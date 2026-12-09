@@ -8459,3 +8459,251 @@ msgstr "يجب تقديم {0} {1} قبل إنشاء إدخالات دفع الت
 #: xpos/x_pos/workspace/x_pos/x_pos.json
 msgid "{} Active"
 msgstr "{} نشيط"
+
+#: xpos/xpos_restaurant
+msgid "Send to kitchen"
+msgstr "إرسال للمطبخ"
+
+#: xpos/xpos_restaurant
+msgid "Kitchen"
+msgstr "المطبخ"
+
+#: xpos/xpos_restaurant
+msgid "Nothing new to send to the kitchen"
+msgstr "لا يوجد جديد لإرساله للمطبخ"
+
+#: xpos/xpos_restaurant
+msgid "Sent to kitchen — ticket #{0}"
+msgstr "تم الإرسال للمطبخ — تذكرة #{0}"
+
+#: xpos/xpos_restaurant
+msgid "Could not send to kitchen: {0}"
+msgstr "تعذّر الإرسال للمطبخ: {0}"
+
+#: xpos/xpos_restaurant
+msgid "Offline: the kitchen ticket will be sent when the connection returns"
+msgstr "بدون إنترنت: سيتم إرسال تذكرة المطبخ عند عودة الاتصال"
+
+#: xpos/xpos_restaurant
+msgid "{0} kitchen ticket(s) sent after reconnecting"
+msgstr "تم إرسال {0} تذكرة مطبخ بعد عودة الاتصال"
+
+#: xpos/xpos_restaurant
+msgid "CANCEL"
+msgstr "إلغاء"
+
+#: xpos/xpos_restaurant
+msgid "CANCELLATION"
+msgstr "إلغاء طلب"
+
+#: xpos/xpos_restaurant
+msgid "Table"
+msgstr "ترابيزة"
+
+#: xpos/xpos_restaurant
+msgid "Takeaway"
+msgstr "تيك أواي"
+
+#: xpos/xpos_restaurant
+msgid "Delivery"
+msgstr "توصيل"
+
+#: xpos/xpos_restaurant
+msgid "Dine In"
+msgstr "صالة"
+
+#: xpos/xpos_restaurant
+msgid "All stations"
+msgstr "كل الأقسام"
+
+#: xpos/xpos_restaurant
+msgid "Kitchen Station"
+msgstr "قسم المطبخ"
+
+#: xpos/xpos_restaurant
+msgid "Auto print"
+msgstr "طباعة تلقائية"
+
+#: xpos/xpos_restaurant
+msgid "Served"
+msgstr "تم التسليم"
+
+#: xpos/xpos_restaurant
+msgid "Full screen"
+msgstr "ملء الشاشة"
+
+#: xpos/xpos_restaurant
+msgid "No tickets"
+msgstr "لا توجد طلبات"
+
+#: xpos/xpos_restaurant
+msgid "New"
+msgstr "جديد"
+
+#: xpos/xpos_restaurant
+msgid "Preparing"
+msgstr "قيد التحضير"
+
+#: xpos/xpos_restaurant
+msgid "Ready"
+msgstr "جاهز"
+
+#: xpos/xpos_restaurant
+msgid "Start"
+msgstr "ابدأ"
+
+#: xpos/xpos_restaurant
+msgid "Acknowledge"
+msgstr "تم الاطلاع"
+
+#: xpos/xpos_restaurant
+msgid "Undo"
+msgstr "تراجع"
+
+#: xpos/xpos_restaurant
+msgid "Reprint"
+msgstr "إعادة طباعة"
+
+#: xpos/xpos_restaurant
+msgid "Print new tickets of 'Print Station' stations on this device's printer"
+msgstr "اطبع الطلبات الجديدة لأقسام «Print Station» على طابعة هذا الجهاز"
+
+#: xpos/xpos_restaurant
+msgid "Could not update the ticket: {0}"
+msgstr "تعذّر تحديث الطلب: {0}"
+
+#: xpos/xpos_restaurant
+msgid "WhatsApp"
+msgstr "واتساب"
+
+#: xpos/xpos_restaurant
+msgid "Kitchen Order"
+msgstr "طلب مطبخ"
+
+#: xpos/xpos_restaurant
+msgid "Kitchen Order Item"
+msgstr "صنف طلب المطبخ"
+
+#: xpos/xpos_restaurant
+msgid "Kitchen Station Item Group"
+msgstr "مجموعة أصناف قسم المطبخ"
+
+#: xpos/xpos_restaurant
+msgid "Station Name"
+msgstr "اسم القسم"
+
+#: xpos/xpos_restaurant
+msgid "Default Station"
+msgstr "القسم الافتراضي"
+
+#: xpos/xpos_restaurant
+msgid "Kitchen Printing"
+msgstr "طباعة المطبخ"
+
+#: xpos/xpos_restaurant
+msgid "Print Station"
+msgstr "شاشة المطبخ تطبع"
+
+#: xpos/xpos_restaurant
+msgid "Cashier Device"
+msgstr "جهاز الكاشير يطبع"
+
+#: xpos/xpos_restaurant
+msgid "Copies"
+msgstr "عدد النسخ"
+
+#: xpos/xpos_restaurant
+msgid "Ticket No"
+msgstr "رقم التذكرة"
+
+#: xpos/xpos_restaurant
+msgid "Cancellation Ticket"
+msgstr "تذكرة إلغاء"
+
+#: xpos/xpos_restaurant
+msgid "Order Type"
+msgstr "نوع الطلب"
+
+#: xpos/xpos_restaurant
+msgid "Order Notes"
+msgstr "ملاحظات الطلب"
+
+#: xpos/xpos_restaurant
+msgid "Order Reference"
+msgstr "مرجع الطلب"
+
+#: xpos/xpos_restaurant
+msgid "Printed"
+msgstr "تمت الطباعة"
+
+#: xpos/xpos_restaurant
+msgid "Started At"
+msgstr "بدأ في"
+
+#: xpos/xpos_restaurant
+msgid "Ready At"
+msgstr "جاهز في"
+
+#: xpos/xpos_restaurant
+msgid "Served At"
+msgstr "سُلّم في"
+
+#: xpos/xpos_restaurant
+msgid "Restaurant"
+msgstr "المطعم"
+
+#: xpos/xpos_restaurant
+msgid "Enable Kitchen (KOT)"
+msgstr "تفعيل المطبخ (KOT)"
+
+#: xpos/xpos_restaurant
+msgid "Send to Kitchen on Payment"
+msgstr "إرسال للمطبخ عند الدفع"
+
+#: xpos/xpos_restaurant
+msgid "Send to Kitchen on Save as Draft"
+msgstr "إرسال للمطبخ عند الحفظ كمسودة"
+
+#: xpos/xpos_restaurant
+msgid "Default Order Type"
+msgstr "نوع الطلب الافتراضي"
+
+#: xpos/xpos_restaurant
+msgid "Enable Kitchen Screen (KDS)"
+msgstr "تفعيل شاشة المطبخ (KDS)"
+
+#: xpos/xpos_restaurant
+msgid "Show the Send to Kitchen button and the Kitchen screen."
+msgstr "إظهار زر «إرسال للمطبخ» وشاشة المطبخ."
+
+#: xpos/xpos_restaurant
+msgid "Items not yet sent go to the kitchen automatically when the sale is paid."
+msgstr "الأصناف التي لم تُرسل تذهب للمطبخ تلقائيًا عند الدفع."
+
+#: xpos/xpos_restaurant
+msgid "Show the Kitchen screen link in X POS. Turn off if you only use kitchen printers."
+msgstr "إظهار رابط شاشة المطبخ في X POS. أوقفه إذا كنت تستخدم طابعات المطبخ فقط."
+
+#: xpos/xpos_restaurant
+msgid "Items that do not match any station's item groups are sent here."
+msgstr "الأصناف التي لا تتبع مجموعات أي قسم تُرسل إلى هنا."
+
+#: xpos/xpos_restaurant
+msgid "Items from these groups (and their sub-groups) are sent to this station."
+msgstr "أصناف هذه المجموعات (ومجموعاتها الفرعية) تُرسل لهذا القسم."
+
+#: xpos/xpos_restaurant
+msgid "Print Station: the Kitchen screen of this station prints each new ticket automatically on its device's printer. Cashier Device: the cashier's device prints the ticket after sending."
+msgstr "شاشة المطبخ تطبع: شاشة هذا القسم تطبع كل طلب جديد تلقائيًا على طابعة جهازها. جهاز الكاشير يطبع: جهاز الكاشير يطبع التذكرة بعد الإرسال."
+
+#: xpos/xpos_restaurant
+msgid "Negative quantity means the item was removed after it was sent."
+msgstr "الكمية السالبة تعني أن الصنف أُلغي بعد إرساله."
+
+#: xpos/xpos_restaurant
+msgid "Daily running number per company."
+msgstr "رقم متسلسل يومي لكل شركة."
+
+#: xpos/xpos_restaurant
+msgid "Cart session, draft or invoice the ticket belongs to."
+msgstr "الطلب أو المسودة أو الفاتورة التي تتبعها التذكرة."

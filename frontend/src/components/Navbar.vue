@@ -67,6 +67,15 @@
 				<BarChart3 class="w-4 h-4" />
 				<span>{{ __("Reports") }}</span>
 			</router-link>
+			<router-link
+				v-if="showKitchenLink"
+				to="/kitchen"
+				data-testid="nav-kitchen"
+				:class="cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'gap-1.5 no-underline text-orange-600 dark:text-orange-400')"
+			>
+				<ChefHat class="w-4 h-4" />
+				<span>{{ __("Kitchen") }}</span>
+			</router-link>
 		</nav>
 
 		<div class="flex-1"></div>
@@ -280,7 +289,9 @@ import {
 	Keyboard,
 	Menu,
 	LayoutDashboard,
+	ChefHat,
 } from "lucide-vue-next";
+import { kitchenScreenEnabled } from "@/services/kitchen";
 import OfflinePendingPanel from "@/components/offline/OfflinePendingPanel.vue";
 import AboutDialog from "@/components/dialogs/AboutDialog.vue";
 import KeyboardShortcutsDialog from "@/components/dialogs/KeyboardShortcutsDialog.vue";
@@ -293,6 +304,7 @@ import { useRouter } from "vue-router";
 
 const router = useRouter();
 const posStore = usePosStore();
+const showKitchenLink = computed(() => kitchenScreenEnabled(posStore.posProfile));
 const { openInvoicePrintView } = usePrintInvoice();
 const paymentStore = usePaymentStore();
 const authStore = useAuthStore();

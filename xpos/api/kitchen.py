@@ -1,0 +1,298 @@
+# Copyright (c) 2026, Ali Raza and contributors
+# For license information, please see license.txt
+
+"""Kitchen tickets (KOT): sending cart items to kitchen stations and running the kitchen screen."""
+
+import json
+
+import frappe
+from frappe import _
+from frappe.utils import add_to_date, cint, flt, now_datetime
+
+from xpos.api.profiles import user_may_use_profile
+from xpos.xpos_restaurant.doctype.kitchen_order.kitchen_order import next_ticket_no
+
+ACTIVE_STATUSES = ("New", "Preparing", "Ready")
+ALL_STATUSES = ("New", "Preparing", "Ready", "Served", "Cancelled")
+ORDER_TYPES = ("", "Takeaway", "Delivery", "Dine In")
+SOURCES = ("POS", "WhatsApp", "Other")
+DEFAULT_STATION = "Kitchen"
+
+
+def _parse(data):
+	if isinstance(data, str):
+		data = json.loads(data or "{}")
+	return frappe._dict(data or {})
+
+
+def _check_kitchen_read():
+	if not frappe.has_permission("Kitchen Order", "read"):
+		frappe.throw(_("Not permitted to view kitchen orders"), frappe.PermissionError)
+
+
+def _active_stations(company: str | None) -> list[dict]:
+	"""Enabled stations of the company, plus stations not tied to any company."""
+	stations = frappe.get_all(
+		"Kitchen Station",
+		filters={"disabled": 0},
+		fields=["name", "company", "is_default", "print_mode", "copies"],
+		order_by="is_default desc, creation asc",
+	)
+	return [s for s in stations if not s.get("company") or s.get("company") == company]
+
+
+def _ensure_default_station(company: str | None) -> dict:
+	"""A site without stations still gets a working kitchen: one default station is created on first use."""
+	if not frappe.db.exists("Kitchen Station", DEFAULT_STATION):
+		station = frappe.get_doc(
+			{
+				"doctype": "Kitchen Station",
+				"station_name": DEFAULT_STATION,
+				"is_default": 1,
+				"print_mode": "Print Station",
+				"copies": 1,
+			}
+		)
+		station.insert(ignore_permissions=True)
+	return frappe.db.get_value(
+		"Kitchen Station", DEFAULT_STATION, ["name", "is_default", "print_mode", "copies"], as_dict=True
+	)
+
+
+def _group_station_map(stations: list[dict]) -> list[tuple[int, int, str]]:
+	"""(lft, rgt, station) for every item group a station claims, narrowest first."""
+	ranges = []
+	for station in stations:
+		groups = frappe.get_all(
+			"Kitchen Station Item Group",
+			filters={"parent": station["name"], "parenttype": "Kitchen Station"},
+			pluck="item_group",
+		)
+		for group in groups:
+			lft, rgt = frappe.db.get_value("Item Group", group, ["lft", "rgt"]) or (None, None)
+			if lft is not None:
+				ranges.append((cint(lft), cint(rgt), station["name"]))
+	ranges.sort(key=lambda r: r[1] - r[0])
+	return ranges
+
+
+def route_items(items: list[dict], company: str | None) -> dict[str, list[dict]]:
+	"""Split ticket rows by kitchen station, using each station's item groups."""
+	stations = _active_stations(company)
+	if not stations:
+		stations = [_ensure_default_station(company)]
+
+	default = next((s["name"] for s in stations if s.get("is_default")), stations[0]["name"])
+	ranges = _group_station_map(stations)
+
+	routed: dict[str, list[dict]] = {}
+	for row in items:
+		station = default
+		group = row.get("item_group") or (
+			frappe.db.get_value("Item", row.get("item_code"), "item_group") if row.get("item_code") else None
+		)
+		if group and ranges:
+			lft = frappe.db.get_value("Item Group", group, "lft")
+			if lft is not None:
+				for g_lft, g_rgt, name in ranges:
+					if g_lft <= cint(lft) <= g_rgt:
+						station = name
+						break
+		routed.setdefault(station, []).append(row)
+	return routed
+
+
+def _ticket_dict(doc) -> dict:
+	station = frappe.db.get_value(
+		"Kitchen Station", doc.kitchen_station, ["print_mode", "copies"], as_dict=True
+	) or frappe._dict()
+	return {
+		"name": doc.name,
+		"ticket_no": doc.ticket_no,
+		"status": doc.status,
+		"kitchen_station": doc.kitchen_station,
+		"print_mode": station.get("print_mode") or "None",
+		"copies": cint(station.get("copies")) or 1,
+		"order_type": doc.order_type,
+		"table_no": doc.table_no,
+		"customer_name": doc.customer_name,
+		"source": doc.source,
+		"notes": doc.notes,
+		"order_ref": doc.order_ref,
+		"cashier": doc.cashier,
+		"is_cancellation": cint(doc.is_cancellation),
+		"printed": cint(doc.printed),
+		"creation": str(doc.creation),
+		"started_at": str(doc.started_at) if doc.started_at else None,
+		"ready_at": str(doc.ready_at) if doc.ready_at else None,
+		"items": [
+			{
+				"item_code": row.item_code,
+				"item_name": row.item_name,
+				"qty": flt(row.qty),
+				"uom": row.uom,
+				"notes": row.notes,
+			}
+			for row in doc.items
+		],
+	}
+
+
+@frappe.whitelist()
+def submit_kitchen_order(data: str | dict) -> list[dict]:
+	"""Create kitchen tickets for the given rows, one per station. Safe to resend: the client UUID
+	makes the call idempotent, so an offline queue can retry without duplicating tickets."""
+	data = _parse(data)
+	client_uuid = (data.client_uuid or "").strip()
+	if not client_uuid:
+		frappe.throw(_("Missing client_uuid"))
+
+	if not data.pos_profile or not frappe.db.exists("POS Profile", data.pos_profile):
+		frappe.throw(_("Invalid POS Profile"))
+	if not user_may_use_profile(data.pos_profile):
+		frappe.throw(_("You are not allowed to use this POS Profile"), frappe.PermissionError)
+
+	existing = frappe.get_all(
+		"Kitchen Order",
+		filters={"client_uuid": ("like", f"{client_uuid}:%")},
+		pluck="name",
+		order_by="name asc",
+	)
+	if existing:
+		return [_ticket_dict(frappe.get_doc("Kitchen Order", name)) for name in existing]
+
+	rows = []
+	for row in data.get("items") or []:
+		qty = flt(row.get("qty"))
+		if not qty:
+			continue
+		rows.append(
+			{
+				"item_code": row.get("item_code") if row.get("item_code") and frappe.db.exists("Item", row.get("item_code")) else None,
+				"item_name": (row.get("item_name") or row.get("item_code") or "")[:140],
+				"item_group": row.get("item_group"),
+				"qty": qty,
+				"uom": row.get("uom"),
+				"notes": row.get("notes"),
+			}
+		)
+	if not rows:
+		frappe.throw(_("Nothing to send to the kitchen"))
+
+	company = frappe.db.get_value("POS Profile", data.pos_profile, "company")
+	order_type = data.order_type if data.order_type in ORDER_TYPES else ""
+	source = data.source if data.source in SOURCES else "POS"
+
+	# One order keeps one ticket number across stations and later additions, so the grill and the
+	# bar call out the same number for the whole order.
+	ticket_no = None
+	if data.order_ref:
+		ticket_no = frappe.db.get_value(
+			"Kitchen Order",
+			{"order_ref": data.order_ref, "creation": (">=", add_to_date(now_datetime(), hours=-24))},
+			"ticket_no",
+			order_by="creation desc",
+		)
+	ticket_no = ticket_no or next_ticket_no(company)
+	tickets = []
+	for station, station_rows in route_items(rows, company).items():
+		doc = frappe.get_doc(
+			{
+				"doctype": "Kitchen Order",
+				"status": "New",
+				"ticket_no": ticket_no,
+				"kitchen_station": station,
+				"pos_profile": data.pos_profile,
+				"company": company,
+				"order_ref": (data.order_ref or "")[:140],
+				"order_type": order_type,
+				"table_no": (data.table_no or "")[:140],
+				"customer_name": (data.customer_name or "")[:140],
+				"source": source,
+				"notes": data.notes,
+				"cashier": data.cashier or frappe.session.user,
+				"client_uuid": f"{client_uuid}:{station}"[:140],
+				"items": [{k: v for k, v in r.items() if k != "item_group"} for r in station_rows],
+			}
+		)
+		doc.insert(ignore_permissions=True)
+		tickets.append(_ticket_dict(doc))
+	return tickets
+
+
+@frappe.whitelist()
+def get_sent_quantities(order_ref: str) -> list[dict]:
+	"""What has already gone to the kitchen for an order, so resending only sends the difference."""
+	if not order_ref:
+		return []
+	_check_kitchen_read()
+	return frappe.db.sql(
+		"""select i.item_code, i.item_name, ifnull(i.notes, '') as notes, sum(i.qty) as qty
+		from `tabKitchen Order Item` i join `tabKitchen Order` o on o.name = i.parent
+		where o.order_ref = %s
+		group by i.item_code, i.item_name, ifnull(i.notes, '')""",
+		(order_ref,),
+		as_dict=True,
+	)
+
+
+@frappe.whitelist()
+def get_kitchen_stations() -> list[dict]:
+	_check_kitchen_read()
+	return frappe.get_all(
+		"Kitchen Station",
+		filters={"disabled": 0},
+		fields=["name", "company", "is_default", "print_mode", "copies"],
+		order_by="is_default desc, station_name asc",
+	)
+
+
+@frappe.whitelist()
+def get_kitchen_board(station: str | None = None, include_served: int = 0) -> dict:
+	"""Tickets plus the server clock, so ticket ages are right even when the screen's clock is off."""
+	return {
+		"server_time": str(now_datetime()),
+		"tickets": get_kitchen_orders(station, include_served),
+	}
+
+
+@frappe.whitelist()
+def get_kitchen_orders(station: str | None = None, include_served: int = 0) -> list[dict]:
+	"""Open tickets for the kitchen screen, oldest first. Served tickets of the last hour can be
+	included so a mistake can be undone."""
+	_check_kitchen_read()
+	filters = {"status": ("in", ACTIVE_STATUSES)}
+	if station:
+		filters["kitchen_station"] = station
+	names = frappe.get_all("Kitchen Order", filters=filters, pluck="name", order_by="creation asc", limit=300)
+	if cint(include_served):
+		served_filters = {"status": "Served", "served_at": (">=", add_to_date(now_datetime(), hours=-1))}
+		if station:
+			served_filters["kitchen_station"] = station
+		names += frappe.get_all(
+			"Kitchen Order", filters=served_filters, pluck="name", order_by="served_at desc", limit=50
+		)
+	return [_ticket_dict(frappe.get_doc("Kitchen Order", name)) for name in names]
+
+
+@frappe.whitelist()
+def set_kitchen_order_status(name: str, status: str) -> dict:
+	if status not in ALL_STATUSES:
+		frappe.throw(_("Invalid status {0}").format(status))
+	doc = frappe.get_doc("Kitchen Order", name)
+	doc.check_permission("write")
+	doc.status = status
+	doc.save()
+	return _ticket_dict(doc)
+
+
+@frappe.whitelist()
+def mark_printed(names: str | list) -> int:
+	if isinstance(names, str):
+		names = json.loads(names) if names.startswith("[") else [names]
+	count = 0
+	for name in names or []:
+		if frappe.db.exists("Kitchen Order", name) and frappe.has_permission("Kitchen Order", "write", name):
+			frappe.db.set_value("Kitchen Order", name, "printed", 1, update_modified=False)
+			count += 1
+	return count

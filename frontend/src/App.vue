@@ -156,6 +156,7 @@
 </template>
 
 <script setup lang="ts">
+import { kitchenEnabled, resetKitchenSession, sendToKitchen, startKitchenQueue } from "@/services/kitchen";
 import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { Toaster } from "vue-sonner";
@@ -236,10 +237,38 @@ function confirmClearCart() {
 }
 
 async function doClearCart() {
+	await cancelKitchenForClearedCart();
 	cartStore.clearCart();
 	if (!cartStore.customer && posStore.defaultCustomer) {
 		const customer = await getCustomer(posStore.defaultCustomer);
 		cartStore.setCustomer(customer as any);
+	}
+}
+
+/**
+ * Clearing an unsaved cart whose items already reached the kitchen sends a cancellation ticket.
+ * A recalled draft is only unloaded from the screen, so its tickets stand.
+ */
+async function cancelKitchenForClearedCart() {
+	if (!kitchenEnabled(posStore.posProfile) || cartStore.currentDraftName) {
+		resetKitchenSession();
+		return;
+	}
+	try {
+		await sendToKitchen({
+			profile: posStore.posProfile,
+			cart: {
+				items: [],
+				currentDraftName: "",
+				customerName: cartStore.customerName,
+				orderNotes: cartStore.orderNotes,
+			},
+			silent: true,
+		});
+	} catch (error) {
+		console.error("Kitchen cancellation failed", error);
+	} finally {
+		resetKitchenSession();
 	}
 }
 
@@ -381,6 +410,7 @@ function handleSystemThemeChange(e: MediaQueryListEvent) {
 }
 
 onMounted(() => {
+	startKitchenQueue();
 	const saved = localStorage.getItem("xpos-theme") as "light" | "dark" | "system" | null;
 	if (saved && ["light", "dark", "system"].includes(saved)) {
 		theme.value = saved;

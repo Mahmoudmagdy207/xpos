@@ -99,13 +99,14 @@ jinja = {
 # ------------
 
 # before_install = "xpos.install.before_install"
-after_install = "xpos.install.after_install"
+after_install = ["xpos.install.after_install", "xpos.xpos_restaurant.setup.setup_restaurant"]
 
 # Migration
 # ---------
 
 after_migrate = [
 	"xpos.patches.add_pos_query_indexes.execute",
+	"xpos.xpos_restaurant.setup.setup_restaurant",
 	"xpos.x_pos.doctype.referral_code.referral_code.add_customer_company_unique",
 ]
 

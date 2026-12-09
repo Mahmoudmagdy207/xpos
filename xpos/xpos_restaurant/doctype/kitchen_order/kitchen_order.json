@@ -1,0 +1,237 @@
+{
+ "actions": [],
+ "autoname": "KOT-.YY.-.#####",
+ "creation": "2026-12-10 01:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "status",
+  "kitchen_station",
+  "ticket_no",
+  "is_cancellation",
+  "column_break_a",
+  "order_type",
+  "table_no",
+  "customer_name",
+  "source",
+  "section_items",
+  "items",
+  "notes",
+  "section_ref",
+  "pos_profile",
+  "company",
+  "order_ref",
+  "cashier",
+  "column_break_b",
+  "client_uuid",
+  "printed",
+  "started_at",
+  "ready_at",
+  "served_at"
+ ],
+ "fields": [
+  {
+   "default": "New",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "New\nPreparing\nReady\nServed\nCancelled"
+  },
+  {
+   "fieldname": "kitchen_station",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Kitchen Station",
+   "options": "Kitchen Station"
+  },
+  {
+   "description": "Daily running number per company.",
+   "fieldname": "ticket_no",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Ticket No",
+   "read_only": 1
+  },
+  {
+   "fieldname": "is_cancellation",
+   "fieldtype": "Check",
+   "label": "Cancellation Ticket",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_a",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "order_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Order Type",
+   "options": "\nTakeaway\nDelivery\nDine In"
+  },
+  {
+   "fieldname": "table_no",
+   "fieldtype": "Data",
+   "label": "Table"
+  },
+  {
+   "fieldname": "customer_name",
+   "fieldtype": "Data",
+   "label": "Customer"
+  },
+  {
+   "default": "POS",
+   "fieldname": "source",
+   "fieldtype": "Select",
+   "label": "Source",
+   "options": "POS\nWhatsApp\nOther"
+  },
+  {
+   "fieldname": "section_items",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "Kitchen Order Item",
+   "reqd": 1
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Order Notes"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_ref",
+   "fieldtype": "Section Break",
+   "label": "Reference"
+  },
+  {
+   "fieldname": "pos_profile",
+   "fieldtype": "Link",
+   "label": "POS Profile",
+   "options": "POS Profile"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company"
+  },
+  {
+   "description": "Cart session, draft or invoice the ticket belongs to.",
+   "fieldname": "order_ref",
+   "fieldtype": "Data",
+   "label": "Order Reference",
+   "search_index": 1
+  },
+  {
+   "fieldname": "cashier",
+   "fieldtype": "Data",
+   "label": "Cashier"
+  },
+  {
+   "fieldname": "column_break_b",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "client_uuid",
+   "fieldtype": "Data",
+   "label": "Client UUID",
+   "no_copy": 1,
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "printed",
+   "fieldtype": "Check",
+   "label": "Printed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "started_at",
+   "fieldtype": "Datetime",
+   "label": "Started At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ready_at",
+   "fieldtype": "Datetime",
+   "label": "Ready At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "served_at",
+   "fieldtype": "Datetime",
+   "label": "Served At",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-10 01:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "XPOS Restaurant",
+ "name": "Kitchen Order",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales User",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Kitchen User",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "kitchen_station",
+ "track_changes": 0
+}

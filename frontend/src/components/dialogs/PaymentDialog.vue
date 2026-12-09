@@ -830,6 +830,7 @@
 </template>
 
 <script setup lang="ts">
+import { kotOnPayment, sendToKitchen, resetKitchenSession } from "@/services/kitchen";
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { usePosStore } from "@/stores/posStore";
 import { useMoney } from "@/composables/useMoney";
@@ -1677,6 +1678,9 @@ async function submitPayment(withPrint: boolean = true) {
 
 	const invoiceData = buildInvoicePayload();
 	const giftCardSale = hasGiftCardActivity(invoiceData);
+	// Taken before the cart is cleared, sent to the kitchen once the sale is safely stored.
+	const kitchenSnapshot = takeKitchenSnapshot();
+	let saleStored = false;
 	try {
 		const shiftName = posStore.posOpeningShift?.name || "";
 
@@ -1711,6 +1715,7 @@ async function submitPayment(withPrint: boolean = true) {
 				);
 			}
 
+			saleStored = true;
 			if (withPrint && localId && window.electronAPI?.print) {
 				await printInvoiceLocal(localId);
 			}
@@ -1724,6 +1729,7 @@ async function submitPayment(withPrint: boolean = true) {
 				withPrint,
 				cashier: authStore.userFullName,
 			});
+			saleStored = !!saved;
 			if (!saved) showError(__("Failed to save invoice offline"));
 			return;
 		}
@@ -1739,6 +1745,7 @@ async function submitPayment(withPrint: boolean = true) {
 		);
 		if (handleRepricing(result)) return;
 
+		saleStored = true;
 		posStore.lastInvoiceName = result.name;
 
 		if (cartStore.isReturnMode) {
@@ -1767,6 +1774,7 @@ async function submitPayment(withPrint: boolean = true) {
 				withPrint,
 				cashier: authStore.userFullName,
 			});
+			saleStored = !!saved;
 			if (saved) return;
 			showError(__("You are offline. Invoice could not be saved locally."));
 		} else {
@@ -1776,6 +1784,35 @@ async function submitPayment(withPrint: boolean = true) {
 	} finally {
 		isSubmitting.value = false;
 		printAfterSave.value = false;
+		if (saleStored) void sendKitchenAfterSale(kitchenSnapshot);
+	}
+}
+
+function takeKitchenSnapshot() {
+	if (cartStore.isReturnMode || !kotOnPayment(posStore.posProfile)) return null;
+	return {
+		items: cartStore.items.map((item) => ({ ...item })),
+		currentDraftName: cartStore.currentDraftName,
+		customerName: cartStore.customerName,
+		orderNotes: cartStore.orderNotes,
+	};
+}
+
+/** The sale is already saved, so a kitchen failure only shows a message; it never undoes the sale. */
+async function sendKitchenAfterSale(snapshot: ReturnType<typeof takeKitchenSnapshot>) {
+	try {
+		if (snapshot) {
+			await sendToKitchen({
+				profile: posStore.posProfile,
+				cart: snapshot,
+				cashier: authStore.userFullName,
+				silent: true,
+			});
+		}
+	} catch (error) {
+		console.error("Kitchen send after sale failed", error);
+	} finally {
+		resetKitchenSession();
 	}
 }
 

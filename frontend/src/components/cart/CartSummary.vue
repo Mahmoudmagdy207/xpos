@@ -214,6 +214,20 @@
 				</Button>
 			</TooltipWrapper>
 
+			<TooltipWrapper v-if="kitchenOn" :content="__('Send to kitchen')">
+				<Button
+					variant="outline"
+					size="lg"
+					class="flex-1 min-w-0 px-2 border-orange-300 text-orange-600 hover:text-orange-700 dark:border-orange-700 dark:text-orange-400"
+					:disabled="cartStore.isEmpty || isSendingKitchen || cartStore.isReturnMode"
+					data-testid="send-to-kitchen"
+					@click="handleSendToKitchen"
+				>
+					<Loader2 v-if="isSendingKitchen" class="w-4 h-4 animate-spin" />
+					<ChefHat v-else class="w-4 h-4" />
+				</Button>
+			</TooltipWrapper>
+
 			<TooltipWrapper :content="__('Save as draft')">
 				<Button
 					variant="outline"
@@ -449,10 +463,12 @@ import {
 	Truck,
 	WifiOff,
 	X,
+	ChefHat,
 } from "lucide-vue-next";
 import type { DeliveryCharge } from "@/types/pos.types";
 import { useMoney } from "@/composables/useMoney";
 import { formatTaxAmount } from "@/utils/numberFormat";
+import { kitchenEnabled, kotOnHold, sendToKitchen, adoptSessionForDraft } from "@/services/kitchen";
 
 const posStore = usePosStore();
 const { money, moneyPrecision, percent } = useMoney();
@@ -794,12 +810,15 @@ async function holdOrder() {
 				delete serverData.pos_opening_shift;
 			}
 			if (offlineStore.isOnline) {
-				await call("xpos.api.invoices.save_draft_invoice", {
+				if (kotOnHold(posStore.posProfile)) await sendKitchenSilently();
+				const saved = await call<{ name: string }>("xpos.api.invoices.save_draft_invoice", {
 					data: JSON.stringify(serverData),
 				});
+				if (saved?.name) adoptSessionForDraft(saved.name);
 				cartStore.clearAll();
 				showSuccess(__("Order saved as draft"));
 			} else {
+				if (kotOnHold(posStore.posProfile)) await sendKitchenSilently();
 				await offlineStore.saveOffline(
 					{ ...serverData, is_draft: true } as Parameters<typeof offlineStore.saveOffline>[0],
 					cartStore.customerName || data.customer,
@@ -812,6 +831,36 @@ async function holdOrder() {
 	} catch (error: unknown) {
 		if (handleTabConflict(error)) return;
 		showError(__("Failed to save draft: {0}", [extractErrorMessage(error)]));
+	}
+}
+
+const kitchenOn = computed(() => kitchenEnabled(posStore.posProfile) && !cartStore.isGiftCardSale);
+const isSendingKitchen = ref(false);
+
+function kitchenSendOptions() {
+	return {
+		profile: posStore.posProfile,
+		cart: cartStore,
+		cashier: authStore.userFullName,
+	};
+}
+
+async function handleSendToKitchen() {
+	if (isSendingKitchen.value || cartStore.isEmpty) return;
+	isSendingKitchen.value = true;
+	try {
+		await sendToKitchen(kitchenSendOptions());
+	} finally {
+		isSendingKitchen.value = false;
+	}
+}
+
+/** Draft saves still succeed when the kitchen send fails: the cashier can resend from the tab. */
+async function sendKitchenSilently() {
+	try {
+		await sendToKitchen({ ...kitchenSendOptions(), silent: true });
+	} catch (error) {
+		console.error("Kitchen send failed", error);
 	}
 }
 
