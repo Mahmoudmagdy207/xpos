@@ -80,6 +80,14 @@ def get_custom_fields() -> dict:
 				"insert_after": "xpos_enable_tables",
 				"description": "Show Takeaway / Delivery / Dine In buttons in the cart.",
 			},
+			{
+				"fieldname": "xpos_show_close_result",
+				"label": "Show Over / Short to Cashier After Closing",
+				"fieldtype": "Check",
+				"default": "1",
+				"insert_after": "xpos_show_order_type",
+				"description": "With blind closing the cashier enters the counted cash without seeing the expected amount; once the shift is closed they see whether the drawer was right, short or over.",
+			},
 		]
 	}
 

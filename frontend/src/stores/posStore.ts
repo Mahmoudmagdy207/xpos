@@ -38,6 +38,8 @@ export const usePosStore = defineStore("pos", () => {
 	const showOpeningDialog = ref(false);
 	const openingData = ref<OpeningData | null>(null);
 	const showClosingDialog = ref(false);
+	// What a closed shift came out to (counted vs. expected), shown once the shift is closed.
+	const shiftCloseResult = ref<Record<string, any> | null>(null);
 	const printFormats = ref<PrintFormat[]>([]);
 	const lastInvoiceName = ref("");
 	const isShiftOpen = computed(() => !!posOpeningShift.value);
@@ -484,6 +486,8 @@ export const usePosStore = defineStore("pos", () => {
 				opening_shift: posOpeningShift.value.name,
 				closing_details: JSON.stringify(closingDetails),
 			});
+			const closed = result as Record<string, any> | undefined;
+			shiftCloseResult.value = closed?.reconciliation ? closed : null;
 
 			posOpeningShift.value = null;
 			posProfile.value = null;
@@ -551,6 +555,7 @@ export const usePosStore = defineStore("pos", () => {
 		showOpeningDialog,
 		openingData,
 		showClosingDialog,
+		shiftCloseResult,
 		printFormats,
 		lastInvoiceName,
 		invoiceType,

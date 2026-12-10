@@ -2079,7 +2079,7 @@ msgstr ""
 #: frontend/src/components/dialogs/GiftCardIssuedDialog.vue:42
 #: frontend/src/components/ui/table/Table.vue:1158
 msgid "Done"
-msgstr ""
+msgstr "تمام"
 
 #: frontend/src/components/dialogs/OpeningDialog.vue:64
 msgid "Downloading profiles from server…"
@@ -9143,3 +9143,35 @@ msgstr "طلبات في المطبخ"
 #: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
 msgid "Sales Last 7 Days"
 msgstr "مبيعات آخر 7 أيام"
+
+#: frontend/src/components/dialogs/ShiftCloseResultDialog.vue
+msgid "Shift Closing Result"
+msgstr "نتيجة قفل الوردية"
+
+#: frontend/src/components/dialogs/ShiftCloseResultDialog.vue
+msgid "The shift is closed. Here is how your count compares."
+msgstr "الوردية اتقفلت. دي نتيجة العدّ بتاعك."
+
+#: frontend/src/components/dialogs/ShiftCloseResultDialog.vue
+msgid "You Counted"
+msgstr "اللي انت عدّيته"
+
+#: frontend/src/components/dialogs/ShiftCloseResultDialog.vue
+msgid "Drawer is balanced"
+msgstr "الدرج مظبوط"
+
+#: frontend/src/components/dialogs/ShiftCloseResultDialog.vue
+msgid "Short"
+msgstr "عجز"
+
+#: frontend/src/components/dialogs/ShiftCloseResultDialog.vue
+msgid "Over"
+msgstr "زيادة"
+
+#: frontend/src/components/dialogs/ShiftCloseResultDialog.vue
+msgid "Show Over / Short to Cashier After Closing"
+msgstr "اعرض للكاشير العجز أو الزيادة بعد قفل الوردية"
+
+#: frontend/src/components/dialogs/ShiftCloseResultDialog.vue
+msgid "Count the drawer and enter what you counted. Expected amounts are hidden for this POS Profile."
+msgstr "عُدّ الفلوس اللي في الدرج واكتب المبلغ. المبلغ المتوقع مش ظاهر للكاشير."

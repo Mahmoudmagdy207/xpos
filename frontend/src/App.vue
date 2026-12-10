@@ -44,6 +44,8 @@
 
 			<ClosingDialog v-if="posStore.showClosingDialog" />
 
+			<ShiftCloseResultDialog v-if="posStore.shiftCloseResult" />
+
 			<PaymentDialog v-if="cartStore.showPaymentDialog" />
 
 			<GiftCardIssuedDialog v-if="cartStore.issuedGiftCards.length" />
@@ -169,6 +171,7 @@ import { useAuthStore } from "@/stores/authStore";
 import DefaultLayout from "@/layouts/DefaultLayout.vue";
 import OpeningDialog from "@/components/dialogs/OpeningDialog.vue";
 import ClosingDialog from "@/components/dialogs/ClosingDialog.vue";
+import ShiftCloseResultDialog from "@/components/dialogs/ShiftCloseResultDialog.vue";
 import PaymentDialog from "@/components/dialogs/PaymentDialog.vue";
 import GiftCardIssuedDialog from "@/components/dialogs/GiftCardIssuedDialog.vue";
 import CustomerSelect from "@/components/customer/CustomerSelect.vue";

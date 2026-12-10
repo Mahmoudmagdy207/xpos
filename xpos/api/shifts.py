@@ -517,8 +517,33 @@ def close_shift(opening_shift: str, closing_details: str | list[dict] | None):
 		"total_invoices": total_qty,
 		"returns_count": returns_count,
 	}
-	if not is_blind_closing(opening.pos_profile):
+	blind = is_blind_closing(opening.pos_profile)
+	if not blind:
 		result.update(grand_total=grand_total, net_total=net_total)
+	show_result = frappe.get_meta("POS Profile").has_field("xpos_show_close_result") and cint(
+		frappe.db.get_value("POS Profile", opening.pos_profile, "xpos_show_close_result")
+	)
+	if not blind or show_result:
+		# Once the shift is closed the count can no longer change, so the cashier may see
+		# whether the drawer was right, short or over.
+		rows = [
+			{
+				"mode_of_payment": row.mode_of_payment,
+				"currency": row.currency,
+				"closing_amount": flt(row.closing_amount),
+				"difference": flt(row.difference),
+			}
+			for row in closing_shift.get("payment_reconciliation") or []
+		]
+		result.update(
+			reconciliation=rows,
+			total_difference=sum(r["difference"] for r in rows),
+			total_counted=sum(r["closing_amount"] for r in rows),
+			total_invoices=total_qty,
+			posting_date=str(closing_shift.posting_date),
+			user=frappe.session.user,
+			pos_profile=opening.pos_profile,
+		)
 	return result
 
 
