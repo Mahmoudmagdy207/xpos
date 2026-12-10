@@ -50,7 +50,7 @@ doctype_js = {
 
 extend_bootinfo = ["xpos.startup.boot.extend_bootinfo", "xpos.xpos_restaurant.home.extend_bootinfo"]
 
-app_include_js = ["/assets/xpos/js/xpos_restaurant_desk.js"]
+app_include_js = ["xpos_restaurant_desk.bundle.js"]
 
 on_login = ["xpos.xpos_restaurant.home.on_login"]
 
