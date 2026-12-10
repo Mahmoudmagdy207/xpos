@@ -9039,3 +9039,7 @@ msgstr "الطلب جاهز"
 #: xpos/xpos_restaurant
 msgid "Order Link Valid For (Hours)"
 msgstr "صلاحية لينك الطلب (ساعات)"
+
+#: frontend/src/views/TablesView.vue
+msgid "Available"
+msgstr "فاضية"

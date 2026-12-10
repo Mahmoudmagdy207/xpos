@@ -35,7 +35,7 @@
 			</div>
 			<div class="ms-auto flex items-center gap-3 text-xs font-medium text-muted-foreground">
 				<span class="flex items-center gap-1"
-					><span class="h-2.5 w-2.5 rounded-full bg-emerald-500" /> {{ __("Free") }}
+					><span class="h-2.5 w-2.5 rounded-full bg-emerald-500" /> {{ __("Available") }}
 					{{ counts.free }}</span
 				>
 				<span class="flex items-center gap-1"
@@ -88,7 +88,7 @@
 							<span class="font-mono">{{ elapsed(table.since) }}</span>
 						</div>
 					</div>
-					<div v-else class="text-sm font-semibold opacity-70">{{ __("Free") }}</div>
+					<div v-else class="text-sm font-semibold opacity-70">{{ __("Available") }}</div>
 					<span
 						v-if="table.name === cartStore.xposTable"
 						class="absolute -top-2 end-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground"
