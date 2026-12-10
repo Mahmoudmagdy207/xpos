@@ -1,0 +1,221 @@
+{
+ "app": "xpos",
+ "charts": [
+  {
+   "chart_name": "Sales Last 7 Days",
+   "label": "Sales Last 7 Days",
+   "doctype": "Workspace Chart"
+  }
+ ],
+ "content": "[{\"id\": \"xposr001\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Run the Restaurant</b></span>\", \"col\": 12}}, {\"id\": \"xposr002\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"POS Screen\", \"col\": 3}}, {\"id\": \"xposr003\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kitchen Screen\", \"col\": 3}}, {\"id\": \"xposr004\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tables\", \"col\": 3}}, {\"id\": \"xposr005\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xposr006\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Today</b></span>\", \"col\": 12}}, {\"id\": \"xposr007\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Sales Today\", \"col\": 4}}, {\"id\": \"xposr008\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Orders Today\", \"col\": 4}}, {\"id\": \"xposr009\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open Kitchen Tickets\", \"col\": 4}}, {\"id\": \"xposr010\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Sales Last 7 Days\", \"col\": 12}}, {\"id\": \"xposr011\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xposr012\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Menu</b></span>\", \"col\": 12}}, {\"id\": \"xposr013\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Menu Items\", \"col\": 3}}, {\"id\": \"xposr014\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Modifiers\", \"col\": 3}}, {\"id\": \"xposr015\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Recipes\", \"col\": 3}}, {\"id\": \"xposr016\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Prices\", \"col\": 3}}, {\"id\": \"xposr017\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xposr018\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Stock</b></span>\", \"col\": 12}}, {\"id\": \"xposr019\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Receive Stock\", \"col\": 3}}, {\"id\": \"xposr020\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Stock Count\", \"col\": 3}}, {\"id\": \"xposr021\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Stock Balance\", \"col\": 3}}, {\"id\": \"xposr022\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Stock Movements\", \"col\": 3}}, {\"id\": \"xposr023\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xposr024\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Sales</b></span>\", \"col\": 12}}, {\"id\": \"xposr025\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Invoices\", \"col\": 3}}, {\"id\": \"xposr026\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sales by Item\", \"col\": 3}}, {\"id\": \"xposr027\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Shift Closings\", \"col\": 3}}, {\"id\": \"xposr028\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kitchen Tickets\", \"col\": 3}}, {\"id\": \"xposr029\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xposr030\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Settings</b></span>\", \"col\": 12}}, {\"id\": \"xposr031\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Users\", \"col\": 3}}, {\"id\": \"xposr032\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Cashier Permissions\", \"col\": 3}}, {\"id\": \"xposr033\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Cashier Settings\", \"col\": 3}}, {\"id\": \"xposr034\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kitchen Stations\", \"col\": 3}}, {\"id\": \"xposr035\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Restaurant Tables\", \"col\": 3}}, {\"id\": \"xposr036\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"WhatsApp Settings\", \"col\": 3}}, {\"id\": \"xposr037\", \"type\": \"spacer\", \"data\": {\"col\": 12}}]",
+ "creation": "2026-12-10 22:00:00",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "restaurant",
+ "idx": 0,
+ "is_hidden": 0,
+ "label": "Restaurant",
+ "links": [],
+ "modified": "2026-12-10 22:00:00",
+ "modified_by": "Administrator",
+ "module": "XPOS Restaurant",
+ "name": "Restaurant",
+ "number_cards": [
+  {
+   "number_card_name": "Sales Today",
+   "label": "Sales Today",
+   "doctype": "Workspace Number Card"
+  },
+  {
+   "number_card_name": "Orders Today",
+   "label": "Orders Today",
+   "doctype": "Workspace Number Card"
+  },
+  {
+   "number_card_name": "Open Kitchen Tickets",
+   "label": "Open Kitchen Tickets",
+   "doctype": "Workspace Number Card"
+  }
+ ],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "restrict_to_domain": "",
+ "roles": [],
+ "sequence_id": 0.5,
+ "shortcuts": [
+  {
+   "label": "POS Screen",
+   "type": "URL",
+   "color": "Blue",
+   "doctype": "Workspace Shortcut",
+   "url": "/xpos/pos",
+   "link_to": ""
+  },
+  {
+   "label": "Kitchen Screen",
+   "type": "URL",
+   "color": "Orange",
+   "doctype": "Workspace Shortcut",
+   "url": "/xpos/kitchen",
+   "link_to": ""
+  },
+  {
+   "label": "Tables",
+   "type": "URL",
+   "color": "Green",
+   "doctype": "Workspace Shortcut",
+   "url": "/xpos/tables",
+   "link_to": ""
+  },
+  {
+   "label": "Menu Items",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Item",
+   "doc_view": "List"
+  },
+  {
+   "label": "Modifiers",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Item Modifier Group",
+   "doc_view": "List"
+  },
+  {
+   "label": "Recipes",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Product Bundle",
+   "doc_view": "List"
+  },
+  {
+   "label": "Prices",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Item Price",
+   "doc_view": "List"
+  },
+  {
+   "label": "Receive Stock",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Stock Entry",
+   "doc_view": "List"
+  },
+  {
+   "label": "Stock Count",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Stock Reconciliation",
+   "doc_view": "List"
+  },
+  {
+   "label": "Stock Balance",
+   "type": "Report",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Stock Balance",
+   "report_ref_doctype": "Stock Ledger Entry"
+  },
+  {
+   "label": "Stock Movements",
+   "type": "Report",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Stock Ledger",
+   "report_ref_doctype": "Stock Ledger Entry"
+  },
+  {
+   "label": "Invoices",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Sales Invoice",
+   "doc_view": "List"
+  },
+  {
+   "label": "Sales by Item",
+   "type": "Report",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Item-wise Sales Register",
+   "report_ref_doctype": "Sales Invoice"
+  },
+  {
+   "label": "Shift Closings",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "POS Closing Entry",
+   "doc_view": "List"
+  },
+  {
+   "label": "Kitchen Tickets",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Kitchen Order",
+   "doc_view": "List"
+  },
+  {
+   "label": "Users",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "User",
+   "doc_view": "List"
+  },
+  {
+   "label": "Cashier Permissions",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "POS Role",
+   "doc_view": "List"
+  },
+  {
+   "label": "Cashier Settings",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "POS Profile",
+   "doc_view": "List"
+  },
+  {
+   "label": "Kitchen Stations",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Kitchen Station",
+   "doc_view": "List"
+  },
+  {
+   "label": "Restaurant Tables",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Restaurant Table",
+   "doc_view": "List"
+  },
+  {
+   "label": "WhatsApp Settings",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "XPOS WhatsApp Settings"
+  }
+ ],
+ "title": "Restaurant",
+ "type": "Workspace"
+}

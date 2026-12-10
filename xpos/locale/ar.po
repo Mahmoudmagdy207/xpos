@@ -3107,7 +3107,7 @@ msgstr ""
 #: xpos/x_pos/sidebar/promotions_&_offers/promotions_&_offers.json
 #: xpos/x_pos/sidebar/x_pos/x_pos.json
 msgid "Home"
-msgstr ""
+msgstr "الرئيسية"
 
 #: frontend/src/components/dialogs/AboutDialog.vue:66
 msgid "Hub"
@@ -3295,7 +3295,7 @@ msgstr ""
 #: frontend/src/views/PurchaseInvoiceView.vue:953
 #: xpos/x_pos/custom/pos_profile.json
 msgid "Invoices"
-msgstr ""
+msgstr "الفواتير"
 
 #. Label of the is_cashier (Check) field in DocType 'POS Profile User'
 #: xpos/x_pos/custom/pos_profile_user.json
@@ -3803,7 +3803,7 @@ msgstr ""
 
 #: frontend/src/layouts/DefaultLayout.vue:58
 msgid "Menu"
-msgstr ""
+msgstr "المنيو"
 
 #: frontend/src/components/dialogs/ClosingDialog.vue:116
 #: frontend/src/components/dialogs/PaymentDialog.vue:149
@@ -6817,7 +6817,7 @@ msgstr ""
 #: frontend/src/components/items/CommandSearch.vue:381
 #: xpos/x_pos/custom/pos_profile.json
 msgid "Settings"
-msgstr ""
+msgstr "الإعدادات"
 
 #: frontend/src/components/dialogs/SettleOutstandingDialog.vue:12
 msgid "Settle Invoice"
@@ -7063,7 +7063,7 @@ msgstr "يجب أن تكون حالة واحدة من {0}"
 #: xpos/x_pos/report/slow_fast_moving_items/slow_fast_moving_items.py:79
 #: xpos/x_pos/report/zero_qty_sales_report/zero_qty_sales_report.py:86
 msgid "Stock"
-msgstr ""
+msgstr "المخزن"
 
 #. Name of a report
 #. Label of a Link in the X POS Workspace
@@ -7557,7 +7557,7 @@ msgstr ""
 
 #: frontend/src/components/ui/datetime-picker/DateTimePicker.vue:863
 msgid "Today"
-msgstr ""
+msgstr "النهارده"
 
 #: frontend/src/components/dialogs/KeyboardShortcutsDialog.vue:42
 msgid "Toggle Full Screen"
@@ -9043,3 +9043,103 @@ msgstr "صلاحية لينك الطلب (ساعات)"
 #: frontend/src/views/TablesView.vue
 msgid "Available"
 msgstr "فاضية"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Run the Restaurant"
+msgstr "تشغيل المطعم"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "POS Screen"
+msgstr "شاشة الكاشير"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Kitchen Screen"
+msgstr "شاشة المطبخ"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Menu Items"
+msgstr "أصناف المنيو"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Modifiers"
+msgstr "الإضافات"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Recipes"
+msgstr "الريسبي (المكونات)"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Prices"
+msgstr "الأسعار"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Receive Stock"
+msgstr "استلام بضاعة"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Stock Count"
+msgstr "جرد المخزن"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Stock Balance"
+msgstr "رصيد المخزن"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Stock Movements"
+msgstr "حركة المخزن"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Sales"
+msgstr "المبيعات"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Sales by Item"
+msgstr "المبيعات حسب الصنف"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Shift Closings"
+msgstr "قفل الورديات"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Kitchen Tickets"
+msgstr "تذاكر المطبخ"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Users"
+msgstr "المستخدمين"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Cashier Permissions"
+msgstr "صلاحيات الكاشير"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Cashier Settings"
+msgstr "إعدادات الكاشير"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Kitchen Stations"
+msgstr "محطات المطبخ"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Restaurant Tables"
+msgstr "الترابيزات"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "WhatsApp Settings"
+msgstr "إعدادات الواتساب"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Sales Today"
+msgstr "مبيعات النهارده"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Orders Today"
+msgstr "طلبات النهارده"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Open Kitchen Tickets"
+msgstr "طلبات في المطبخ"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Sales Last 7 Days"
+msgstr "مبيعات آخر 7 أيام"

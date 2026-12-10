@@ -203,3 +203,75 @@ def setup_restaurant():
 		)
 	create_custom_fields(get_custom_fields(), ignore_validate=True, update=True)
 	create_custom_fields(get_restaurant_fields(), ignore_validate=True, update=True)
+	setup_dashboard()
+
+
+def get_dashboard_cards() -> list[dict]:
+	"""Number cards on the Restaurant workspace (created once, so owners can restyle them)."""
+	submitted_today = [
+		["Sales Invoice", "docstatus", "=", 1],
+		["Sales Invoice", "posting_date", "Timespan", "today"],
+	]
+	return [
+		{
+			"name": "Sales Today",
+			"label": "Sales Today",
+			"document_type": "Sales Invoice",
+			"function": "Sum",
+			"aggregate_function_based_on": "grand_total",
+			"filters_json": frappe.as_json(submitted_today),
+			"color": "#16a34a",
+		},
+		{
+			"name": "Orders Today",
+			"label": "Orders Today",
+			"document_type": "Sales Invoice",
+			"function": "Count",
+			"filters_json": frappe.as_json(submitted_today),
+			"color": "#2563eb",
+		},
+		{
+			"name": "Open Kitchen Tickets",
+			"label": "Open Kitchen Tickets",
+			"document_type": "Kitchen Order",
+			"function": "Count",
+			"filters_json": frappe.as_json([["Kitchen Order", "status", "in", ["New", "Preparing"]]]),
+			"color": "#ea580c",
+		},
+	]
+
+
+def setup_dashboard():
+	for card in get_dashboard_cards():
+		if frappe.db.exists("Number Card", card["name"]):
+			continue
+		doc = frappe.get_doc(
+			{
+				"doctype": "Number Card",
+				"type": "Document Type",
+				"is_public": 1,
+				"show_percentage_stats": 1,
+				"stats_time_interval": "Daily",
+				**card,
+			}
+		)
+		doc.flags.name_set = True
+		doc.insert(ignore_permissions=True, set_name=card["name"])
+	if not frappe.db.exists("Dashboard Chart", "Sales Last 7 Days"):
+		frappe.get_doc(
+			{
+				"doctype": "Dashboard Chart",
+				"chart_name": "Sales Last 7 Days",
+				"chart_type": "Sum",
+				"document_type": "Sales Invoice",
+				"based_on": "posting_date",
+				"value_based_on": "grand_total",
+				"timespan": "Last Week",
+				"time_interval": "Daily",
+				"timeseries": 1,
+				"type": "Bar",
+				"color": "#4f46e5",
+				"is_public": 1,
+				"filters_json": frappe.as_json([["Sales Invoice", "docstatus", "=", 1]]),
+			}
+		).insert(ignore_permissions=True)
