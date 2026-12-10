@@ -50,7 +50,9 @@ export const deviceGate = reactive<{ reason: "" | "device" | "hours"; message: s
 	message: "",
 });
 
-export function noteAccessError(excType: string | undefined, message: string): void {
+export function noteAccessError(excType: string | undefined, rawMessage: string): void {
+	// Drop the "xpos.module.ClassName: " prefix the server adds to the message.
+	const message = rawMessage.replace(/^[\w.]+(?:NotApproved|OpeningHours):\s*/, "");
 	if (excType === "XPosDeviceNotApproved") {
 		deviceGate.reason = "device";
 		deviceGate.message = message;
