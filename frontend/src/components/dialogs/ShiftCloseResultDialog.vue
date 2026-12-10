@@ -3,7 +3,9 @@
 		<DialogScrollContent class="max-w-md p-0 gap-0 overflow-hidden" data-testid="shift-close-result">
 			<DialogHeader class="px-5 pt-5 pb-3 border-b border-border">
 				<DialogTitle>{{ __("Shift Closing Result") }}</DialogTitle>
-				<DialogDescription>{{ __("The shift is closed. Here is how your count compares.") }}</DialogDescription>
+				<DialogDescription>{{
+					__("The shift is closed. Here is how your count compares.")
+				}}</DialogDescription>
 			</DialogHeader>
 
 			<div class="p-5 space-y-4">
@@ -31,9 +33,12 @@
 					<tbody>
 						<tr v-for="row in rows" :key="row.mode_of_payment" class="border-t border-border">
 							<td class="py-2 font-medium">{{ row.mode_of_payment }}</td>
-							<td class="py-2 text-end">{{ formatFor(row.currency || currency, row.closing_amount) }}</td>
+							<td class="py-2 text-end">
+								{{ formatFor(row.currency || currency, row.closing_amount) }}
+							</td>
 							<td class="py-2 text-end font-bold" :class="diffClass(row.difference)">
-								{{ row.difference > 0 ? "+" : "" }}{{ formatFor(row.currency || currency, row.difference) }}
+								{{ row.difference > 0 ? "+" : ""
+								}}{{ formatFor(row.currency || currency, row.difference) }}
 							</td>
 						</tr>
 					</tbody>
@@ -85,10 +90,16 @@ const currency = computed(
 	() => rows.value.find((r) => r.currency)?.currency || posStore.invoiceCurrency || "EGP",
 );
 const total = computed(() => Math.round(Number(result.value?.total_difference || 0) * 100) / 100);
-const status = computed(() => (Math.abs(total.value) < 0.01 ? "balanced" : total.value < 0 ? "short" : "over"));
+const status = computed(() =>
+	Math.abs(total.value) < 0.01 ? "balanced" : total.value < 0 ? "short" : "over",
+);
 
 const statusLabel = computed(() =>
-	status.value === "balanced" ? __("Drawer is balanced") : status.value === "short" ? __("Short") : __("Over"),
+	status.value === "balanced"
+		? __("Drawer is balanced")
+		: status.value === "short"
+			? __("Short")
+			: __("Over"),
 );
 const statusIcon = computed(() =>
 	status.value === "balanced" ? CheckCircle2 : status.value === "short" ? TrendingDown : TrendingUp,

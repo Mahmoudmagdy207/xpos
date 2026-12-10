@@ -286,3 +286,111 @@ def merge_tabs(pos_profile: str, source_invoice: str, target_invoice: str) -> di
 		"grand_total": flt(target.grand_total),
 		"modified": str(target.modified),
 	}
+
+
+# ---------------------------------------------------------------------------------------------
+# Drawer spot check: count the cash while the cashier keeps selling.
+# ---------------------------------------------------------------------------------------------
+
+COUNTER_ROLES = {"System Manager", "Restaurant Manager"}
+
+
+def _may_count_drawer(pos_profile: str | None = None, user: str | None = None) -> bool:
+	"""Managers, and POS users allowed to see the expected amount, may count a drawer."""
+	from xpos.api.auth import user_has_pos_permission
+
+	user = user or frappe.session.user
+	if user == "Administrator" or COUNTER_ROLES & set(frappe.get_roles(user)):
+		return True
+	return bool(pos_profile) and user_has_pos_permission("view_expected_amount", user, pos_profile)
+
+
+def _expected_cash(opening) -> tuple[str, float]:
+	from xpos.api.shifts import (
+		CLOSING_INVOICE_FIELDS,
+		get_shift_expected_amounts,
+		get_shift_invoices,
+		resolve_cash_mode_of_payment,
+	)
+
+	doctype = get_invoice_type()
+	invoices = get_shift_invoices(opening, doctype, CLOSING_INVOICE_FIELDS)
+	expected = get_shift_expected_amounts(opening, doctype, invoices)
+	cash_mode = resolve_cash_mode_of_payment(opening.pos_profile)
+	return cash_mode, flt((expected.get(cash_mode) or {}).get("amount"))
+
+
+@frappe.whitelist()
+def get_drawer_count_shifts() -> dict:
+	"""Open shifts the current user may count, with today's earlier counts."""
+	shifts = []
+	for row in frappe.get_all(
+		"POS Opening Shift",
+		filters={"status": "Open", "docstatus": 1},
+		fields=["name", "user", "pos_profile", "company", "period_start_date"],
+		order_by="period_start_date desc",
+		ignore_permissions=True,
+	):
+		if not _may_count_drawer(row.pos_profile):
+			continue
+		row.cashier_name = frappe.utils.get_fullname(row.user)
+		row.counts = frappe.get_all(
+			"Drawer Count",
+			filters={"pos_opening_shift": row.name},
+			fields=["name", "count_time", "counted_by", "expected_amount", "counted_amount", "difference", "result"],
+			order_by="count_time desc",
+			ignore_permissions=True,
+		)
+		shifts.append(row)
+	return {
+		"shifts": shifts,
+		"allowed": _may_count_drawer() or bool(shifts),
+		"currency": frappe.db.get_default("currency"),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def count_drawer(opening_shift: str, counted_amount: float, notes: str | None = None) -> dict:
+	"""Record what is in the drawer now against what should be there. The shift stays open."""
+	opening = frappe.get_doc("POS Opening Shift", opening_shift)
+	if not _may_count_drawer(opening.pos_profile):
+		frappe.throw(_("Only a manager can count the drawer."), frappe.PermissionError)
+	if opening.docstatus != 1 or opening.status != "Open":
+		frappe.throw(_("This shift is already closed."))
+
+	counted = flt(counted_amount)
+	if counted < 0:
+		frappe.throw(_("The counted amount cannot be negative."))
+	cash_mode, expected = _expected_cash(opening)
+	difference = flt(counted - expected, 2)
+	result = "Balanced" if abs(difference) < 0.01 else ("Short" if difference < 0 else "Over")
+
+	doc = frappe.get_doc(
+		{
+			"doctype": "Drawer Count",
+			"pos_opening_shift": opening.name,
+			"cashier": opening.user,
+			"pos_profile": opening.pos_profile,
+			"company": opening.company,
+			"count_time": frappe.utils.now_datetime(),
+			"counted_by": frappe.session.user,
+			"mode_of_payment": cash_mode,
+			"expected_amount": expected,
+			"counted_amount": counted,
+			"difference": difference,
+			"result": result,
+			"notes": notes,
+		}
+	)
+	doc.insert(ignore_permissions=True)
+	return {
+		"name": doc.name,
+		"expected_amount": expected,
+		"counted_amount": counted,
+		"difference": difference,
+		"result": result,
+		"mode_of_payment": cash_mode,
+		"cashier": opening.user,
+		"cashier_name": frappe.utils.get_fullname(opening.user),
+		"count_time": str(doc.count_time),
+	}

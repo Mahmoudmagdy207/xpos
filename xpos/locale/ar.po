@@ -243,7 +243,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:315
 msgid "All shifts"
-msgstr ""
+msgstr "كل الورديات"
 
 #: xpos/x_pos/api/payment_processing/reconciliation.py:438
 msgid "Allocated {0} across {1} payment(s)."
@@ -2092,7 +2092,7 @@ msgstr ""
 #: frontend/src/views/PurchaseOrderView.vue:385
 #: xpos/x_pos/doctype/pos_opening_shift/pos_opening_shift.json
 msgid "Draft"
-msgstr "مشروع"
+msgstr "مسودة"
 
 #: frontend/src/views/PurchaseInvoiceView.vue:740
 msgid "Draft deleted"
@@ -2313,7 +2313,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:190
 msgid "Every submitted invoice is settled"
-msgstr ""
+msgstr "كل الفواتير متدفعة"
 
 #. Label of the exchange_rate (Float) field in DocType 'POS Change Leg'
 #: xpos/x_pos/doctype/pos_change_leg/pos_change_leg.json
@@ -2529,7 +2529,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:401
 msgid "Failed to fetch unpaid invoices"
-msgstr ""
+msgstr "تعذّر تحميل الفواتير غير المدفوعة"
 
 #: frontend/src/views/BankDropView.vue:723
 msgid "Failed to load bank drops"
@@ -4223,7 +4223,7 @@ msgstr "لم يتم العثور على نوبة مفتوحة. يرجى فتح �
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:87
 msgid "No open tabs on this POS Profile"
-msgstr ""
+msgstr "مفيش طلبات مفتوحة"
 
 #: xpos/x_pos/api/payment_processing/processor.py:114
 msgid "No outstanding invoices available for allocation of credit note {0}"
@@ -4303,7 +4303,7 @@ msgstr "لم تكن هناك مدفوعات غير مخصصة متاحة للت�
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:189
 msgid "No unpaid invoices found"
-msgstr ""
+msgstr "مفيش فواتير غير مدفوعة"
 
 #: frontend/src/views/CashierView.vue:59
 msgid "No unsettled invoices"
@@ -4537,7 +4537,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:309
 msgid "Open tabs"
-msgstr ""
+msgstr "الطلبات المفتوحة"
 
 #: frontend/src/components/dialogs/OpeningDialog.vue:13
 msgid "Open your shift to get started"
@@ -4644,7 +4644,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:334
 msgid "Other shift"
-msgstr ""
+msgstr "وردية تانية"
 
 #: frontend/src/components/items/ItemCard.vue:44
 #: frontend/src/components/items/ItemListRow.vue:46
@@ -5039,7 +5039,7 @@ msgstr ""
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:153
 #: frontend/src/components/dialogs/PurchaseInvoiceDetailDialog.vue:73
 msgid "Paid"
-msgstr ""
+msgstr "مدفوعة"
 
 #: frontend/src/components/items/CommandSearch.vue:452
 msgid "Park current invoice as draft"
@@ -5879,7 +5879,7 @@ msgstr "السبب / الملاحظات"
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:20
 msgid "Recall Order"
-msgstr ""
+msgstr "استرجاع طلب"
 
 #. Label of the receipt_footer (Text Editor) field in DocType 'Company'
 #: xpos/x_pos/custom/company.json
@@ -6189,7 +6189,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:23
 msgid "Restore an open tab, or settle a past unpaid invoice"
-msgstr ""
+msgstr "افتح طلب مفتوح أو اقفل حساب فاتورة قديمة"
 
 #: frontend/src/components/cart/CartSummary.vue:205
 msgid "Restore draft"
@@ -6786,7 +6786,7 @@ msgstr ""
 #: frontend/src/components/cart/CartSummary.vue:849
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:123
 msgid "Sent to cashier"
-msgstr ""
+msgstr "اتبعت للكاشير"
 
 #. Label of the server_cache_duration (Int) field in DocType 'POS Profile'
 #: xpos/x_pos/custom/pos_profile.json
@@ -7522,7 +7522,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:314
 msgid "This shift"
-msgstr ""
+msgstr "الوردية دي"
 
 #: frontend/src/components/cart/CartSummary.vue:778
 #: frontend/src/components/dialogs/PaymentDialog.vue:1598
@@ -7744,11 +7744,11 @@ msgstr ""
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:208
 msgid "Unpaid"
-msgstr ""
+msgstr "غير مدفوعة"
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:310
 msgid "Unpaid invoices"
-msgstr ""
+msgstr "فواتير غير مدفوعة"
 
 #: xpos/api/print_formats.py:85
 msgid "Unsupported doctype for print tracking: {0}"
@@ -7945,7 +7945,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:133
 msgid "Walk-in Customer"
-msgstr "عميل بدون موعد"
+msgstr "عميل نقدي"
 
 #. Label of the warehouse (Link) field in DocType 'POS Offer'
 #: xpos/x_pos/doctype/pos_offer/pos_offer.json
@@ -9251,3 +9251,79 @@ msgstr "المصروفات والخزنة"
 #: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
 msgid "Sales &amp; Profit"
 msgstr "المبيعات والأرباح"
+
+#: xpos/xpos_restaurant
+msgid "Count the Drawer"
+msgstr "جرد الدرج"
+
+#: xpos/xpos_restaurant
+msgid "Count the cash in the drawer and enter it. The cashier keeps selling; the shift stays open."
+msgstr "عُدّ الفلوس اللي في الدرج واكتب المبلغ. الكاشير يكمّل بيع عادي والوردية فاضلة مفتوحة."
+
+#: xpos/xpos_restaurant
+msgid "No open shift to count right now."
+msgstr "مفيش وردية مفتوحة دلوقتي."
+
+#: xpos/xpos_restaurant
+msgid "Since"
+msgstr "من"
+
+#: xpos/xpos_restaurant
+msgid "Cash counted in the drawer"
+msgstr "الفلوس اللي اتعدّت في الدرج"
+
+#: xpos/xpos_restaurant
+msgid "Check"
+msgstr "اجرد"
+
+#: xpos/xpos_restaurant
+msgid "Should be"
+msgstr "المفروض"
+
+#: xpos/xpos_restaurant
+msgid "Counted"
+msgstr "اتعدّ"
+
+#: xpos/xpos_restaurant
+msgid "Earlier counts"
+msgstr "جرود سابقة"
+
+#: xpos/xpos_restaurant
+msgid "Only a manager can count the drawer."
+msgstr "جرد الدرج للمدير بس."
+
+#: xpos/xpos_restaurant
+msgid "This shift is already closed."
+msgstr "الوردية دي اتقفلت خلاص."
+
+#: xpos/xpos_restaurant
+msgid "The counted amount cannot be negative."
+msgstr "المبلغ ميبقاش بالسالب."
+
+#: xpos/xpos_restaurant
+msgid "Drawer Count"
+msgstr "جرد الدرج"
+
+#: xpos/xpos_restaurant
+msgid "Expected in Drawer"
+msgstr "المفروض في الدرج"
+
+#: xpos/xpos_restaurant
+msgid "Difference (Over + / Short -)"
+msgstr "الفرق (زيادة + / عجز -)"
+
+#: xpos/xpos_restaurant
+msgid "Counted At"
+msgstr "وقت الجرد"
+
+#: xpos/xpos_restaurant
+msgid "Counted By"
+msgstr "جرده"
+
+#: xpos/xpos_restaurant
+msgid "Balanced"
+msgstr "مظبوط"
+
+#: xpos/xpos_restaurant
+msgid "Drawer Counts"
+msgstr "سجل جرد الدرج"

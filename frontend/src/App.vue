@@ -77,7 +77,7 @@
 
 		<Toaster
 			:theme="isDark ? 'dark' : 'light'"
-			:position="isRtl ? 'bottom-left' : 'bottom-right'"
+			position="top-center"
 			:duration="4000"
 			:expand="true"
 			rich-colors

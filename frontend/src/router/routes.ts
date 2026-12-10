@@ -18,6 +18,7 @@ const BarcodePrintView = () => import("@/views/BarcodePrintView.vue");
 const SetupWizardView = () => import("@/views/SetupWizardView.vue");
 const RolePermissionsView = () => import("@/views/RolePermissionsView.vue");
 const KitchenView = () => import("@/views/KitchenView.vue");
+const DrawerCountView = () => import("@/views/DrawerCountView.vue");
 const TablesView = () => import("@/views/TablesView.vue");
 import { RouteRecordRaw } from "vue-router";
 
@@ -61,6 +62,12 @@ const routes: RouteRecordRaw[] = [
 		name: "kitchen",
 		component: KitchenView,
 		meta: { title: "Kitchen", requiresAuth: true, fullScreen: true },
+	},
+	{
+		path: "/drawer-count",
+		name: "drawer-count",
+		component: DrawerCountView,
+		meta: { title: "Count the Drawer", requiresAuth: true, fullScreen: true },
 	},
 	{
 		path: "/orders",

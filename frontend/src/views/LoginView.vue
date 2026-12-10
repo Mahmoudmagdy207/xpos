@@ -105,6 +105,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { User, Lock, Eye, EyeOff, LogIn, Loader2, AlertCircle } from "lucide-vue-next";
 import { useBranding } from "@/composables/useBranding";
+import { isElectron } from "@/services/electronBridge";
 const isDark = inject("isDark")! as boolean;
 const { logoLight, logoDark } = useBranding();
 
@@ -121,7 +122,12 @@ async function handleLogin() {
 	const success = await authStore.login(username.value, password.value);
 	if (success) {
 		const redirectTo = (router.currentRoute.value.query.redirect as string) || "/pos";
-		router.push(redirectTo);
+		if (isElectron()) {
+			router.push(redirectTo);
+		} else {
+			// Reload so the page is served in the user's own language and with their boot data.
+			window.location.replace(`/xpos${redirectTo.startsWith("/") ? redirectTo : `/${redirectTo}`}`);
+		}
 	}
 }
 

@@ -91,6 +91,15 @@
 				<ChefHat class="w-4 h-4" />
 				<span>{{ __("Kitchen") }}</span>
 			</router-link>
+			<router-link
+				v-if="hasPermission('view_expected_amount')"
+				to="/drawer-count"
+				data-testid="nav-drawer-count"
+				:class="cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'gap-1.5 no-underline')"
+			>
+				<Calculator class="w-4 h-4" />
+				<span>{{ __("Count the Drawer") }}</span>
+			</router-link>
 		</nav>
 
 		<div class="flex-1"></div>
@@ -307,6 +316,7 @@ import {
 	Menu,
 	LayoutDashboard,
 	ChefHat,
+	Calculator,
 } from "lucide-vue-next";
 import { kitchenScreenEnabled } from "@/services/kitchen";
 import WebOrdersButton from "@/components/WebOrdersButton.vue";

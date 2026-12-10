@@ -270,6 +270,7 @@ MANAGER_DOCTYPES = (
 	"Kitchen Order",
 	"XPOS WhatsApp Settings",
 	"POS Role",
+	"Drawer Count",
 )
 
 
