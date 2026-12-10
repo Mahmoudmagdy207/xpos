@@ -1,3 +1,6 @@
+import "@fontsource/cairo/arabic-400.css";
+import "@fontsource/cairo/arabic-600.css";
+import "@fontsource/cairo/arabic-700.css";
 import "./style.css";
 import { createApp } from "vue";
 import { createPinia } from "pinia";

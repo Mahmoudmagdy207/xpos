@@ -200,6 +200,17 @@
 	text-align: right;
 }
 
+/* Arabic: a clear UI font (bundled, works offline) instead of the Urdu Nastaliq script font. */
+html[lang^="ar"] body,
+html[lang^="ar"] .font-sans,
+html[lang^="ar"] input,
+html[lang^="ar"] textarea,
+html[lang^="ar"] select,
+html[lang^="ar"] button {
+	font-family: "Cairo", "Inter", system-ui, sans-serif;
+	line-height: 1.5;
+}
+
 [dir="rtl"] input,
 [dir="rtl"] textarea,
 [dir="rtl"] select {

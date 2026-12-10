@@ -32,6 +32,7 @@
     "test:e2e:run": "node scripts/run-cypress.mjs run"
   },
   "dependencies": {
+    "@fontsource/cairo": "5.3.1",
     "@zxing/browser": "^0.1.5",
     "@zxing/library": "^0.21.3",
     "class-variance-authority": "^0.7.1",
