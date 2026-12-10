@@ -9327,3 +9327,35 @@ msgstr "مظبوط"
 #: xpos/xpos_restaurant
 msgid "Drawer Counts"
 msgstr "سجل جرد الدرج"
+
+#: xpos/xpos_restaurant
+msgid "The manager signs in here to count. The cashier stays signed in and the shift stays open."
+msgstr "المدير يكتب بياناته هنا ويجرد. الكاشير يفضل داخل والوردية مفتوحة."
+
+#: xpos/xpos_restaurant
+msgid "Manager login"
+msgstr "يوزر المدير"
+
+#: xpos/xpos_restaurant
+msgid "Manager password"
+msgstr "باسورد المدير"
+
+#: xpos/xpos_restaurant
+msgid "Counted by"
+msgstr "جرده"
+
+#: xpos/xpos_restaurant
+msgid "Wrong manager login or password."
+msgstr "يوزر أو باسورد المدير غلط."
+
+#: xpos/xpos_restaurant
+msgid "This user is not allowed to count the drawer."
+msgstr "اليوزر ده مش مسموحله يجرد الدرج."
+
+#: xpos/xpos_restaurant
+msgid "You can only count your own drawer."
+msgstr "تقدر تجرد الدرج بتاعك بس."
+
+#: xpos/xpos_restaurant
+msgid "Unsupported language"
+msgstr "اللغة دي مش متاحة"

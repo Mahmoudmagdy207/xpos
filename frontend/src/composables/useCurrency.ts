@@ -143,6 +143,19 @@ export function formatWithSymbol(
 	return meta.symbol_on_right ? `${amount} ${meta.symbol}` : `${meta.symbol}${amount}`;
 }
 
+/** Format with a symbol the server sent along (for screens that run without the POS settings). */
+export function formatWithGivenSymbol(
+	currency: string | null | undefined,
+	value: number,
+	symbol?: string | null,
+	symbolOnRight?: number | boolean | null,
+): string {
+	const amount = formatFor(currency, value);
+	const sym = symbol || currencyMeta(currency).symbol || currency || "";
+	if (!sym) return amount;
+	return symbolOnRight ? `${amount} ${sym}` : `${sym} ${amount}`;
+}
+
 export function convertToBase(
 	currency: string | null | undefined,
 	baseCurrency: string | null | undefined,

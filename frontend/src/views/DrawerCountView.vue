@@ -138,7 +138,7 @@
 import { onMounted, reactive, ref } from "vue";
 import { ArrowLeft, Calculator, Loader2, RefreshCw, User } from "lucide-vue-next";
 import { call } from "@/services/api";
-import { formatFor } from "@/composables/useCurrency";
+import { formatWithGivenSymbol } from "@/composables/useCurrency";
 import __ from "@/lib/translate";
 
 interface CountRow {
@@ -166,13 +166,16 @@ interface CountResult {
 
 const shifts = ref<ShiftRow[]>([]);
 const currency = ref("EGP");
+const symbol = ref("");
+const symbolOnRight = ref(0);
 const loading = ref(false);
 const error = ref("");
 const busy = ref("");
 const amounts = reactive<Record<string, number | undefined>>({});
 const results = reactive<Record<string, CountResult>>({});
 
-const money = (value: number) => formatFor(currency.value, Number(value || 0));
+const money = (value: number) =>
+	formatWithGivenSymbol(currency.value, Number(value || 0), symbol.value, symbolOnRight.value);
 
 function formatTime(value: string) {
 	if (!value) return "";
@@ -204,9 +207,13 @@ async function load() {
 		const data = (await call("xpos.api.restaurant.get_drawer_count_shifts")) as {
 			shifts: ShiftRow[];
 			currency?: string;
+			symbol?: string;
+			symbol_on_right?: number;
 		};
 		shifts.value = data?.shifts || [];
 		if (data?.currency) currency.value = data.currency;
+		symbol.value = data?.symbol || "";
+		symbolOnRight.value = data?.symbol_on_right || 0;
 	} catch (e) {
 		error.value = (e as Error)?.message || __("Only a manager can count the drawer.");
 	} finally {

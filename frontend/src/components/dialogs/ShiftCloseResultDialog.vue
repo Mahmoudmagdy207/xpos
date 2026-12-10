@@ -18,7 +18,7 @@
 					<component :is="statusIcon" class="w-10 h-10 mx-auto mb-2" />
 					<p class="text-2xl font-extrabold">{{ statusLabel }}</p>
 					<p v-if="status !== 'balanced'" class="text-3xl font-black mt-1" dir="ltr">
-						{{ formatFor(currency, Math.abs(total)) }}
+						{{ fmt(currency, Math.abs(total)) }}
 					</p>
 				</div>
 
@@ -34,11 +34,10 @@
 						<tr v-for="row in rows" :key="row.mode_of_payment" class="border-t border-border">
 							<td class="py-2 font-medium">{{ row.mode_of_payment }}</td>
 							<td class="py-2 text-end">
-								{{ formatFor(row.currency || currency, row.closing_amount) }}
+								{{ fmt(row.currency, row.closing_amount) }}
 							</td>
 							<td class="py-2 text-end font-bold" :class="diffClass(row.difference)">
-								{{ row.difference > 0 ? "+" : ""
-								}}{{ formatFor(row.currency || currency, row.difference) }}
+								{{ row.difference > 0 ? "+" : "" }}{{ fmt(row.currency, row.difference) }}
 							</td>
 						</tr>
 					</tbody>
@@ -71,7 +70,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { formatFor } from "@/composables/useCurrency";
+import { formatWithGivenSymbol } from "@/composables/useCurrency";
 import { printHtml } from "@/composables/usePrintInvoice";
 import { usePosStore } from "@/stores/posStore";
 import __ from "@/lib/translate";
@@ -89,6 +88,13 @@ const rows = computed<ResultRow[]>(() => (result.value?.reconciliation as Result
 const currency = computed(
 	() => rows.value.find((r) => r.currency)?.currency || posStore.invoiceCurrency || "EGP",
 );
+const fmt = (cur: string | undefined, value: number) =>
+	formatWithGivenSymbol(
+		cur || currency.value,
+		value,
+		result.value?.currency_symbol,
+		result.value?.symbol_on_right,
+	);
 const total = computed(() => Math.round(Number(result.value?.total_difference || 0) * 100) / 100);
 const status = computed(() =>
 	Math.abs(total.value) < 0.01 ? "balanced" : total.value < 0 ? "short" : "over",
@@ -128,7 +134,7 @@ function print() {
 	const lines = rows.value
 		.map(
 			(row) =>
-				`<tr><td>${escapeHtml(row.mode_of_payment)}</td><td class="n">${escapeHtml(formatFor(row.currency || currency.value, row.closing_amount))}</td><td class="n">${escapeHtml(formatFor(row.currency || currency.value, row.difference))}</td></tr>`,
+				`<tr><td>${escapeHtml(row.mode_of_payment)}</td><td class="n">${escapeHtml(fmt(row.currency, row.closing_amount))}</td><td class="n">${escapeHtml(fmt(row.currency, row.difference))}</td></tr>`,
 		)
 		.join("");
 	printHtml(`<!DOCTYPE html><html dir="${rtl ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>
@@ -139,7 +145,7 @@ function print() {
 		<h1>${escapeHtml(__("Shift Closing Result"))}</h1>
 		<div class="c">${escapeHtml(r.pos_profile || "")} — ${escapeHtml(r.user || "")}</div>
 		<div class="c">${escapeHtml(r.posting_date || "")} · ${escapeHtml(r.name || "")}</div>
-		<div class="big">${escapeHtml(statusLabel.value)}${status.value === "balanced" ? "" : " " + escapeHtml(formatFor(currency.value, Math.abs(total.value)))}</div>
+		<div class="big">${escapeHtml(statusLabel.value)}${status.value === "balanced" ? "" : " " + escapeHtml(fmt(currency.value, Math.abs(total.value)))}</div>
 		<table><tr><th>${escapeHtml(__("Method"))}</th><th class="n">${escapeHtml(__("You Counted"))}</th><th class="n">${escapeHtml(__("Difference"))}</th></tr>${lines}</table>
 		<div class="c" style="margin-top:2mm">${escapeHtml(__("Invoices"))}: ${escapeHtml(r.total_invoices ?? 0)}</div>
 	</body></html>`);

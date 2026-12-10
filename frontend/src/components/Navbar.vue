@@ -91,15 +91,20 @@
 				<ChefHat class="w-4 h-4" />
 				<span>{{ __("Kitchen") }}</span>
 			</router-link>
-			<router-link
-				v-if="hasPermission('view_expected_amount')"
-				to="/drawer-count"
+			<button
+				type="button"
 				data-testid="nav-drawer-count"
-				:class="cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'gap-1.5 no-underline')"
+				:class="cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'gap-1.5')"
+				@click="openDrawerCount"
 			>
 				<Calculator class="w-4 h-4" />
 				<span>{{ __("Count the Drawer") }}</span>
-			</router-link>
+			</button>
+			<ManagerDrawerCountDialog
+				v-if="showManagerCount"
+				:open="showManagerCount"
+				@close="showManagerCount = false"
+			/>
 		</nav>
 
 		<div class="flex-1"></div>
@@ -320,6 +325,7 @@ import {
 } from "lucide-vue-next";
 import { kitchenScreenEnabled } from "@/services/kitchen";
 import WebOrdersButton from "@/components/WebOrdersButton.vue";
+import ManagerDrawerCountDialog from "@/components/dialogs/ManagerDrawerCountDialog.vue";
 import OfflinePendingPanel from "@/components/offline/OfflinePendingPanel.vue";
 import AboutDialog from "@/components/dialogs/AboutDialog.vue";
 import KeyboardShortcutsDialog from "@/components/dialogs/KeyboardShortcutsDialog.vue";
@@ -332,6 +338,14 @@ import { useRouter } from "vue-router";
 
 const router = useRouter();
 const posStore = usePosStore();
+
+// Drawer spot check: a manager signed in here goes to the full screen; at a cashier's till the
+// manager signs it off in a dialog while the cashier stays signed in.
+const showManagerCount = ref(false);
+function openDrawerCount() {
+	if (hasPermission("view_expected_amount")) router.push("/drawer-count");
+	else showManagerCount.value = true;
+}
 const showKitchenLink = computed(() => kitchenScreenEnabled(posStore.posProfile));
 const showTablesLink = computed(() => {
 	const v = (posStore.posProfile as Record<string, unknown> | null)?.xpos_enable_tables;

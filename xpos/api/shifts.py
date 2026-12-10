@@ -545,6 +545,10 @@ def close_shift(opening_shift: str, closing_details: str | list[dict] | None):
 			user=frappe.session.user,
 			pos_profile=opening.pos_profile,
 		)
+		from xpos.api.restaurant import currency_info
+
+		info = currency_info(opening.company)
+		result.update(currency_symbol=info["symbol"], symbol_on_right=info["symbol_on_right"])
 	return result
 
 

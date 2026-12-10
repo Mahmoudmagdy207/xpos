@@ -5,6 +5,7 @@
 
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, flt
 
 from xpos.api.profiles import user_may_use_profile
@@ -295,6 +296,17 @@ def merge_tabs(pos_profile: str, source_invoice: str, target_invoice: str) -> di
 COUNTER_ROLES = {"System Manager", "Restaurant Manager"}
 
 
+def currency_info(company: str | None = None) -> dict:
+	"""Currency code and how to show its symbol, for screens that run without the POS settings."""
+	code = (
+		company and frappe.get_cached_value("Company", company, "default_currency")
+	) or frappe.db.get_default("currency")
+	symbol, on_right = (
+		frappe.get_cached_value("Currency", code, ["symbol", "symbol_on_right"]) if code else (None, 0)
+	) or (None, 0)
+	return {"currency": code, "symbol": symbol or code or "", "symbol_on_right": cint(on_right)}
+
+
 def _may_count_drawer(pos_profile: str | None = None, user: str | None = None) -> bool:
 	"""Managers, and POS users allowed to see the expected amount, may count a drawer."""
 	from xpos.api.auth import user_has_pos_permission
@@ -345,19 +357,13 @@ def get_drawer_count_shifts() -> dict:
 	return {
 		"shifts": shifts,
 		"allowed": _may_count_drawer() or bool(shifts),
-		"currency": frappe.db.get_default("currency"),
+		**currency_info(shifts[0].company if shifts else None),
 	}
 
 
-@frappe.whitelist(methods=["POST"])
-def count_drawer(opening_shift: str, counted_amount: float, notes: str | None = None) -> dict:
-	"""Record what is in the drawer now against what should be there. The shift stays open."""
-	opening = frappe.get_doc("POS Opening Shift", opening_shift)
-	if not _may_count_drawer(opening.pos_profile):
-		frappe.throw(_("Only a manager can count the drawer."), frappe.PermissionError)
+def _record_count(opening, counted_amount, counted_by: str, notes: str | None = None) -> dict:
 	if opening.docstatus != 1 or opening.status != "Open":
 		frappe.throw(_("This shift is already closed."))
-
 	counted = flt(counted_amount)
 	if counted < 0:
 		frappe.throw(_("The counted amount cannot be negative."))
@@ -373,7 +379,7 @@ def count_drawer(opening_shift: str, counted_amount: float, notes: str | None = 
 			"pos_profile": opening.pos_profile,
 			"company": opening.company,
 			"count_time": frappe.utils.now_datetime(),
-			"counted_by": frappe.session.user,
+			"counted_by": counted_by,
 			"mode_of_payment": cash_mode,
 			"expected_amount": expected,
 			"counted_amount": counted,
@@ -392,5 +398,79 @@ def count_drawer(opening_shift: str, counted_amount: float, notes: str | None = 
 		"mode_of_payment": cash_mode,
 		"cashier": opening.user,
 		"cashier_name": frappe.utils.get_fullname(opening.user),
+		"counted_by": counted_by,
 		"count_time": str(doc.count_time),
+		**currency_info(opening.company),
 	}
+
+
+@frappe.whitelist(methods=["POST"])
+def count_drawer(opening_shift: str, counted_amount: float, notes: str | None = None) -> dict:
+	"""Record what is in the drawer now against what should be there. The shift stays open."""
+	opening = frappe.get_doc("POS Opening Shift", opening_shift)
+	if not _may_count_drawer(opening.pos_profile):
+		frappe.throw(_("Only a manager can count the drawer."), frappe.PermissionError)
+	return _record_count(opening, counted_amount, frappe.session.user, notes)
+
+
+def _manager_user(login: str) -> str | None:
+	login = (login or "").strip()
+	if not login:
+		return None
+	if frappe.db.exists("User", login):
+		return login
+	return frappe.db.get_value("User", {"username": login}) or frappe.db.get_value(
+		"User", {"mobile_no": login}
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=10, seconds=300)
+def count_drawer_with_manager(
+	opening_shift: str, manager: str, password: str, counted_amount: float, notes: str | None = None
+) -> dict:
+	"""Count the drawer at the cashier's own till: the manager signs it off with their own login,
+	the cashier stays signed in and keeps selling. The expected amount is not sent back, so the
+	cashier only learns whether the drawer was right, short or over."""
+	from frappe.utils.password import check_password
+
+	opening = frappe.get_doc("POS Opening Shift", opening_shift)
+	if opening.user != frappe.session.user and not _may_count_drawer(opening.pos_profile):
+		frappe.throw(_("You can only count your own drawer."), frappe.PermissionError)
+
+	manager_user = _manager_user(manager)
+	try:
+		if not manager_user or not frappe.db.get_value("User", manager_user, "enabled"):
+			raise frappe.AuthenticationError
+		check_password(manager_user, password)
+	except frappe.AuthenticationError:
+		frappe.throw(_("Wrong manager login or password."), frappe.AuthenticationError)
+	if not _may_count_drawer(opening.pos_profile, manager_user):
+		frappe.throw(_("This user is not allowed to count the drawer."), frappe.PermissionError)
+
+	result = _record_count(opening, counted_amount, manager_user, notes)
+	result.pop("expected_amount", None)
+	result["counted_by_name"] = frappe.utils.get_fullname(manager_user)
+	return result
+
+
+# ---------------------------------------------------------------------------------------------
+# One-tap language switch (Arabic / English), from the POS and from the desk.
+# ---------------------------------------------------------------------------------------------
+
+SWITCHABLE_LANGUAGES = ("ar", "en")
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=30, seconds=60)
+def set_language(lang: str) -> str:
+	"""Switch the signed-in user's language (or the visitor's, by cookie, on the sign-in page)."""
+	if lang not in SWITCHABLE_LANGUAGES:
+		frappe.throw(_("Unsupported language"))
+	cookie_manager = getattr(frappe.local, "cookie_manager", None)
+	if cookie_manager:
+		cookie_manager.set_cookie("preferred_language", lang)
+	if frappe.session.user != "Guest":
+		frappe.db.set_value("User", frappe.session.user, "language", lang, update_modified=False)
+		frappe.clear_cache(user=frappe.session.user)
+	return lang
