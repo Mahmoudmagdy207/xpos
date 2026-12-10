@@ -444,7 +444,9 @@ def count_drawer_with_manager(
 			raise frappe.AuthenticationError
 		check_password(manager_user, password)
 	except frappe.AuthenticationError:
-		frappe.throw(_("Wrong manager login or password."), frappe.AuthenticationError)
+		# Not an AuthenticationError: Frappe answers that with 401 and clears the session cookies,
+		# which would sign the cashier out of their own till.
+		frappe.throw(_("Wrong manager login or password."), frappe.ValidationError)
 	if not _may_count_drawer(opening.pos_profile, manager_user):
 		frappe.throw(_("This user is not allowed to count the drawer."), frappe.PermissionError)
 
