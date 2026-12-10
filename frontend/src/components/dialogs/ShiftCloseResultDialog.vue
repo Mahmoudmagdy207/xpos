@@ -81,7 +81,9 @@ interface ResultRow {
 const posStore = usePosStore();
 const result = computed(() => posStore.shiftCloseResult);
 const rows = computed<ResultRow[]>(() => (result.value?.reconciliation as ResultRow[]) || []);
-const currency = computed(() => rows.value.find((r) => r.currency)?.currency || posStore.invoiceCurrency);
+const currency = computed(
+	() => rows.value.find((r) => r.currency)?.currency || posStore.invoiceCurrency || "EGP",
+);
 const total = computed(() => Math.round(Number(result.value?.total_difference || 0) * 100) / 100);
 const status = computed(() => (Math.abs(total.value) < 0.01 ? "balanced" : total.value < 0 ? "short" : "over"));
 

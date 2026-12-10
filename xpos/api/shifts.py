@@ -526,10 +526,11 @@ def close_shift(opening_shift: str, closing_details: str | list[dict] | None):
 	if not blind or show_result:
 		# Once the shift is closed the count can no longer change, so the cashier may see
 		# whether the drawer was right, short or over.
+		company_currency = frappe.get_cached_value("Company", opening.company, "default_currency")
 		rows = [
 			{
 				"mode_of_payment": row.mode_of_payment,
-				"currency": row.currency,
+				"currency": row.currency or company_currency,
 				"closing_amount": flt(row.closing_amount),
 				"difference": flt(row.difference),
 			}

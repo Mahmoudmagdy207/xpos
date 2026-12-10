@@ -9175,3 +9175,7 @@ msgstr "اعرض للكاشير العجز أو الزيادة بعد قفل ا�
 #: frontend/src/components/dialogs/ShiftCloseResultDialog.vue
 msgid "Count the drawer and enter what you counted. Expected amounts are hidden for this POS Profile."
 msgstr "عُدّ الفلوس اللي في الدرج واكتب المبلغ. المبلغ المتوقع مش ظاهر للكاشير."
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Over / Short Report"
+msgstr "تقرير العجز والزيادة"

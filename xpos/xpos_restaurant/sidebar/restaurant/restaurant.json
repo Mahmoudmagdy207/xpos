@@ -277,8 +277,23 @@
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "type": "Link",
-   "link_to": "POS Closing Entry",
+   "link_to": "POS Closing Shift",
    "idx": 18
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Over / Short Report",
+   "link_type": "Report",
+   "link_to": "POS Shift Reconciliation",
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "type": "Link",
+   "idx": 19
   },
   {
    "child": 1,
@@ -293,7 +308,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Kitchen Order",
-   "idx": 19
+   "idx": 20
   },
   {
    "child": 0,
@@ -308,7 +323,7 @@
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "type": "Section Break",
-   "idx": 20
+   "idx": 21
   },
   {
    "child": 1,
@@ -323,7 +338,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "User",
-   "idx": 21
+   "idx": 22
   },
   {
    "child": 1,
@@ -338,7 +353,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "POS Role",
-   "idx": 22
+   "idx": 23
   },
   {
    "child": 1,
@@ -353,7 +368,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "POS Profile",
-   "idx": 23
+   "idx": 24
   },
   {
    "child": 1,
@@ -368,7 +383,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Kitchen Station",
-   "idx": 24
+   "idx": 25
   },
   {
    "child": 1,
@@ -383,7 +398,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Restaurant Table",
-   "idx": 25
+   "idx": 26
   },
   {
    "child": 1,
@@ -398,10 +413,10 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "XPOS WhatsApp Settings",
-   "idx": 26
+   "idx": 27
   }
  ],
- "modified": "2026-12-10 22:00:00",
+ "modified": "2026-12-10 22:40:00",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant",
