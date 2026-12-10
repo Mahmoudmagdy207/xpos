@@ -1,0 +1,23 @@
+{
+	"name": "X POS Restaurant (ERPNext v16)",
+	"dockerComposeFile": "docker-compose.yml",
+	"service": "app",
+	"workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+	"shutdownAction": "stopCompose",
+	"hostRequirements": { "cpus": 4, "memory": "8gb", "storage": "32gb" },
+	"forwardPorts": [8000],
+	"portsAttributes": {
+		"8000": { "label": "ERPNext / X POS", "onAutoForward": "openBrowser" }
+	},
+	"remoteUser": "vscode",
+	"postCreateCommand": "bash .devcontainer/setup.sh",
+	"postAttachCommand": "bash .devcontainer/start.sh",
+	"customizations": {
+		"vscode": {
+			"extensions": ["Vue.volar", "ms-python.python"]
+		},
+		"codespaces": {
+			"openFiles": [".devcontainer/README.md"]
+		}
+	}
+}
