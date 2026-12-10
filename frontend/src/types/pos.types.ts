@@ -232,6 +232,10 @@ export interface CartItem extends POSItem {
 	gift_card_issue?: boolean;
 	/** On a return: the card sold on the original line. */
 	gift_card?: string;
+	/** Restaurant modifiers: uid of the line this priced modifier belongs to. */
+	xpos_modifier_parent?: string;
+	/** Restaurant modifiers: chosen option ids, so equal choices merge into one line. */
+	xpos_modifier_sig?: string;
 }
 
 export interface ItemGroup {
@@ -412,6 +416,8 @@ export interface InvoiceItem {
 	pricing_rules?: string;
 	gift_card_issue?: number;
 	gift_card?: string;
+	xpos_line_uid?: string;
+	xpos_modifier_of?: string;
 }
 
 export interface InvoicePayment {
@@ -514,6 +520,8 @@ export interface InvoiceData {
 	pos_awaiting_settlement?: boolean;
 	pos_delivery_charges?: string;
 	pos_delivery_charges_rate?: number;
+	xpos_order_type?: string;
+	xpos_table?: string;
 }
 
 export interface InvoiceTax {

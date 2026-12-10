@@ -160,6 +160,14 @@
 				<Cart />
 			</div>
 
+			<ModifierDialog
+				:open="!!modifierItem"
+				:item="modifierItem"
+				:groups="modifierGroups"
+				@close="modifierItem = null"
+				@confirm="confirmModifiers"
+			/>
+
 			<CameraBarcodeDialog
 				:open="showCameraScanner"
 				@close="showCameraScanner = false"
@@ -195,6 +203,13 @@ import { Autocomplete } from "@/components/ui/autocomplete";
 import { LayoutGrid, List, Search, ShoppingCart, Package, ScanLine } from "lucide-vue-next";
 
 import CameraBarcodeDialog from "@/components/dialogs/CameraBarcodeDialog.vue";
+import ModifierDialog from "@/components/dialogs/ModifierDialog.vue";
+import {
+	modifierGroupsFor,
+	refreshModifierConfig,
+	type ModifierChoice,
+	type ModifierGroup,
+} from "@/services/restaurant";
 import type { POSItem } from "@/types/pos.types";
 import __ from "@/lib/translate";
 
@@ -242,6 +257,7 @@ const groupAutocompleteOptions = computed(() => {
 });
 
 onMounted(() => {
+	void refreshModifierConfig(posStore.profileName);
 	if (posStore.isReady) {
 		loadInitialData();
 	}
@@ -487,6 +503,13 @@ function handleAddItem(item: POSItem) {
 		return;
 	}
 
+	const groups = cartStore.isReturnMode ? [] : modifierGroupsFor(item);
+	if (groups.length) {
+		modifierGroups.value = groups;
+		modifierItem.value = item;
+		return;
+	}
+
 	if (posStore.inputQty) {
 		handleShowDetail(item);
 		return;
@@ -497,6 +520,25 @@ function handleAddItem(item: POSItem) {
 		showError(result.message || __("Cannot add item to cart"));
 		return;
 	}
+	afterItemAdded(item);
+}
+
+const modifierItem = ref<POSItem | null>(null);
+const modifierGroups = ref<ModifierGroup[]>([]);
+
+function confirmModifiers(choices: ModifierChoice[]) {
+	const item = modifierItem.value;
+	modifierItem.value = null;
+	if (!item) return;
+	const result = cartStore.addItemWithModifiers(item, choices);
+	if (!result.success) {
+		showError(result.message || __("Cannot add item to cart"));
+		return;
+	}
+	afterItemAdded(item);
+}
+
+function afterItemAdded(item: POSItem) {
 	fetchAndApplyItemTax(item);
 
 	if (posStore.fetchCoupon) {

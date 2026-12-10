@@ -1,0 +1,174 @@
+{
+ "actions": [],
+ "creation": "2026-12-10 02:10:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "pos_profile",
+  "order_user",
+  "column_break_a",
+  "default_order_type",
+  "allow_web_orders",
+  "notify_on_ready",
+  "section_meta",
+  "phone_number_id",
+  "access_token",
+  "graph_api_version",
+  "column_break_b",
+  "verify_token",
+  "app_secret",
+  "webhook_url",
+  "section_messages",
+  "welcome_message",
+  "accepted_message",
+  "ready_message",
+  "link_expiry_hours"
+ ],
+ "fields": [
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enable WhatsApp Ordering"
+  },
+  {
+   "description": "Orders arrive as open tabs of this profile and go to its kitchen.",
+   "fieldname": "pos_profile",
+   "fieldtype": "Link",
+   "label": "POS Profile for Orders",
+   "mandatory_depends_on": "eval:doc.enabled",
+   "options": "POS Profile"
+  },
+  {
+   "default": "Administrator",
+   "description": "Must be allowed to use the POS Profile above.",
+   "fieldname": "order_user",
+   "fieldtype": "Link",
+   "label": "Create Orders As",
+   "options": "User"
+  },
+  {
+   "fieldname": "column_break_a",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Delivery",
+   "fieldname": "default_order_type",
+   "fieldtype": "Select",
+   "label": "Order Type",
+   "options": "Delivery\nTakeaway"
+  },
+  {
+   "description": "The menu page also accepts orders from customers who type their phone number (e.g. a QR code in the shop).",
+   "fieldname": "allow_web_orders",
+   "fieldtype": "Check",
+   "label": "Allow Ordering Without WhatsApp"
+  },
+  {
+   "default": "1",
+   "fieldname": "notify_on_ready",
+   "fieldtype": "Check",
+   "label": "Message the Customer When Ready"
+  },
+  {
+   "fieldname": "section_meta",
+   "fieldtype": "Section Break",
+   "label": "WhatsApp Cloud API (Meta)"
+  },
+  {
+   "fieldname": "phone_number_id",
+   "fieldtype": "Data",
+   "label": "Phone Number ID"
+  },
+  {
+   "fieldname": "access_token",
+   "fieldtype": "Password",
+   "label": "Access Token",
+   "length": 500
+  },
+  {
+   "default": "v21.0",
+   "fieldname": "graph_api_version",
+   "fieldtype": "Data",
+   "label": "Graph API Version"
+  },
+  {
+   "fieldname": "column_break_b",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Any secret text. Enter the same text in Meta's webhook settings.",
+   "fieldname": "verify_token",
+   "fieldtype": "Data",
+   "label": "Webhook Verify Token"
+  },
+  {
+   "description": "Used to check that webhook calls really come from Meta.",
+   "fieldname": "app_secret",
+   "fieldtype": "Password",
+   "label": "App Secret"
+  },
+  {
+   "description": "Callback URL to enter in Meta → WhatsApp → Configuration.",
+   "fieldname": "webhook_url",
+   "fieldtype": "Data",
+   "is_virtual": 1,
+   "label": "Webhook URL",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_messages",
+   "fieldtype": "Section Break",
+   "label": "Messages"
+  },
+  {
+   "default": "أهلاً بيك 👋\nاطلب من هنا: {link}",
+   "description": "{link} is replaced by the customer's personal order link.",
+   "fieldname": "welcome_message",
+   "fieldtype": "Small Text",
+   "label": "Reply With Menu Link"
+  },
+  {
+   "default": "تم استلام طلبك رقم #{ticket} ✅\nالإجمالي: {total}",
+   "fieldname": "accepted_message",
+   "fieldtype": "Small Text",
+   "label": "Order Received"
+  },
+  {
+   "default": "طلبك رقم #{ticket} جاهز 🎉",
+   "fieldname": "ready_message",
+   "fieldtype": "Small Text",
+   "label": "Order Ready"
+  },
+  {
+   "default": "12",
+   "fieldname": "link_expiry_hours",
+   "fieldtype": "Int",
+   "label": "Order Link Valid For (Hours)"
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-10 02:10:00.000000",
+ "modified_by": "Administrator",
+ "module": "XPOS Restaurant",
+ "name": "XPOS WhatsApp Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

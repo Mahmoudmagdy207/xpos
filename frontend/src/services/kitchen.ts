@@ -76,6 +76,8 @@ interface CartLike {
 	currentDraftName: string;
 	customerName: string;
 	orderNotes: string;
+	effectiveOrderType?: string;
+	xposTable?: string;
 }
 
 const QUEUE_KEY = "xpos_kot_queue";
@@ -155,12 +157,28 @@ export function resetKitchenSession(): void {
 export function adoptSessionForDraft(draftName: string): void {
 	const session = localStorage.getItem(SESSION_KEY);
 	if (!session || !draftName || session === draftName) return;
+	// Tickets still waiting offline go out under the draft's name.
+	setQueue(getQueue().map((p) => (p.order_ref === session ? { ...p, order_ref: draftName } : p)));
+	if (navigator.onLine) {
+		call("xpos.api.kitchen.link_order_ref", { old_ref: session, new_ref: draftName }).catch(() => {
+			/* not fatal: the local record still prevents resending */
+		});
+	}
 	const sent = readJson<Record<string, number>>(SENT_PREFIX + session, {});
 	const existing = readJson<Record<string, number>>(SENT_PREFIX + draftName, {});
 	for (const [key, qty] of Object.entries(sent)) existing[key] = (existing[key] || 0) + qty;
 	writeJson(SENT_PREFIX + draftName, existing);
 	localStorage.removeItem(SENT_PREFIX + session);
 	localStorage.removeItem(SESSION_KEY);
+}
+
+/** After two tabs are merged on the server, what was sent for both counts for the merged tab. */
+export function mergeSentRecords(sourceRef: string, targetRef: string): void {
+	const source = readJson<Record<string, number>>(SENT_PREFIX + sourceRef, {});
+	const target = readJson<Record<string, number>>(SENT_PREFIX + targetRef, {});
+	for (const [key, qty] of Object.entries(source)) target[key] = (target[key] || 0) + qty;
+	writeJson(SENT_PREFIX + targetRef, target);
+	localStorage.removeItem(SENT_PREFIX + sourceRef);
 }
 
 const rowKey = (code: string | null | undefined, notes: string | null | undefined) =>
@@ -203,14 +221,8 @@ async function syncSentFromServer(ref: string): Promise<void> {
 		const local = getSent(ref);
 		const merged: Record<string, number> = {};
 		for (const row of rows || []) merged[rowKey(row.item_code, row.notes)] = round(row.qty);
-		// Rows still waiting in the offline queue are known only locally.
-		for (const payload of getQueue().filter((p) => p.order_ref === ref)) {
-			for (const row of payload.items) {
-				const key = rowKey(row.item_code, row.notes);
-				merged[key] = round((merged[key] || 0) + row.qty);
-			}
-		}
-		for (const key of Object.keys(local)) if (!(key in merged)) merged[key] = 0;
+		// Never forget what this device knows it sent (the server may not have it yet).
+		for (const [key, qty] of Object.entries(local)) merged[key] = Math.max(merged[key] || 0, qty);
 		writeJson(SENT_PREFIX + ref, merged);
 	} catch {
 		/* offline or no permission: keep the local record */
@@ -223,7 +235,8 @@ const round = (n: number) => Math.round(n * 1000) / 1000;
 export function buildKitchenDelta(items: CartItem[], sent: Record<string, number>): KitchenRow[] {
 	const wanted = new Map<string, KitchenRow>();
 	for (const item of items) {
-		if (item.gift_card_issue || !item.item_code) continue;
+		// Priced modifiers are already on their item's note; the kitchen needs one line, not two.
+		if (item.gift_card_issue || !item.item_code || item.xpos_modifier_parent) continue;
 		const qty = Number(item.qty) || 0;
 		if (qty <= 0) continue;
 		const key = rowKey(item.item_code, item.pos_notes);
@@ -362,11 +375,13 @@ export async function sendToKitchen(options: SendOptions): Promise<KitchenTicket
 		client_uuid: uuid(),
 		pos_profile: profile.name,
 		order_ref: ref,
-		order_type: options.orderType || defaultOrderType(profile),
-		table_no: options.tableNo || "",
+		order_type: (options.orderType || cart.effectiveOrderType || defaultOrderType(profile)) as OrderType,
+		table_no: options.tableNo || cart.xposTable || "",
 		// The walk-in default says nothing to the kitchen; a named customer does.
 		customer_name:
-			cart.customerName && cart.customerName !== String(profile.customer || "") ? cart.customerName : "",
+			cart.customerName && cart.customerName !== String(profile.customer || "")
+				? cart.customerName
+				: "",
 		notes: cart.orderNotes || "",
 		cashier: options.cashier || "",
 		source: "POS",

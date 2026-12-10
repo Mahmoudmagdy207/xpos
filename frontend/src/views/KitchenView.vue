@@ -1,6 +1,8 @@
 <template>
 	<div class="flex h-dvh flex-col overflow-hidden bg-muted/40 text-foreground antialiased">
-		<header class="flex flex-none flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-2 sm:px-5">
+		<header
+			class="flex flex-none flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-2 sm:px-5"
+		>
 			<router-link
 				to="/pos"
 				class="flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium text-muted-foreground hover:bg-muted no-underline"
@@ -30,7 +32,11 @@
 				>
 					<WifiOff class="h-3.5 w-3.5" /> {{ __("Offline") }}
 				</span>
-				<button :class="toggleClass(autoPrint)" :title="autoPrintHint" @click="autoPrint = !autoPrint">
+				<button
+					:class="toggleClass(autoPrint)"
+					:title="autoPrintHint"
+					@click="autoPrint = !autoPrint"
+				>
 					<Printer class="h-4 w-4" /> {{ __("Auto print") }}
 				</button>
 				<button :class="toggleClass(sound)" @click="toggleSound">
@@ -50,11 +56,17 @@
 			</div>
 		</header>
 
-		<div v-if="error" class="bg-red-50 px-4 py-2 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">
+		<div
+			v-if="error"
+			class="bg-red-50 px-4 py-2 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300"
+		>
 			{{ error }}
 		</div>
 
-		<main class="grid min-h-0 flex-1 gap-3 overflow-hidden p-3" :class="showServed ? 'grid-cols-4' : 'grid-cols-3'">
+		<main
+			class="grid min-h-0 flex-1 gap-3 overflow-hidden p-3"
+			:class="showServed ? 'grid-cols-4' : 'grid-cols-3'"
+		>
 			<section
 				v-for="column in columns"
 				:key="column.status"
@@ -66,7 +78,9 @@
 						<span class="h-2.5 w-2.5 rounded-full" :class="column.dot" />
 						{{ __(column.label) }}
 					</span>
-					<span class="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">{{ column.tickets.length }}</span>
+					<span class="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">{{
+						column.tickets.length
+					}}</span>
 				</div>
 				<div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
 					<p v-if="!column.tickets.length" class="py-8 text-center text-sm text-muted-foreground">
@@ -83,9 +97,11 @@
 							<div>
 								<div class="text-2xl font-black leading-none">#{{ ticket.ticket_no }}</div>
 								<div class="mt-1 flex flex-wrap gap-1 text-xs">
-									<span v-if="ticket.order_type" class="rounded bg-muted px-1.5 py-0.5 font-semibold">{{
-										__(ticket.order_type)
-									}}</span>
+									<span
+										v-if="ticket.order_type"
+										class="rounded bg-muted px-1.5 py-0.5 font-semibold"
+										>{{ __(ticket.order_type) }}</span
+									>
 									<span
 										v-if="ticket.table_no"
 										class="rounded bg-blue-100 px-1.5 py-0.5 font-semibold text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
@@ -96,16 +112,25 @@
 										class="rounded bg-green-100 px-1.5 py-0.5 font-semibold text-green-700 dark:bg-green-900/30 dark:text-green-300"
 										>{{ __(ticket.source) }}</span
 									>
-									<span v-if="!station" class="rounded bg-orange-100 px-1.5 py-0.5 font-semibold text-orange-700 dark:bg-orange-900/30 dark:text-orange-300">{{
-										ticket.kitchen_station
-									}}</span>
+									<span
+										v-if="!station"
+										class="rounded bg-orange-100 px-1.5 py-0.5 font-semibold text-orange-700 dark:bg-orange-900/30 dark:text-orange-300"
+										>{{ ticket.kitchen_station }}</span
+									>
 								</div>
 							</div>
 							<div class="text-end">
-								<div class="font-mono text-lg font-bold tabular-nums" :class="ageClass(ticket)">
+								<div
+									class="font-mono text-lg font-bold tabular-nums"
+									:class="ageClass(ticket)"
+								>
 									{{ age(ticket) }}
 								</div>
-								<div v-if="ticket.customer_name" class="max-w-[10rem] truncate text-xs text-muted-foreground" dir="auto">
+								<div
+									v-if="ticket.customer_name"
+									class="max-w-[10rem] truncate text-xs text-muted-foreground"
+									dir="auto"
+								>
 									{{ ticket.customer_name }}
 								</div>
 							</div>
@@ -125,14 +150,25 @@
 								class="flex gap-2 px-3 py-1.5"
 								:class="{ 'bg-red-50 dark:bg-red-900/20': row.qty < 0 }"
 							>
-								<span class="min-w-[2.25rem] text-lg font-black tabular-nums" :class="{ 'text-red-600': row.qty < 0 }">
+								<span
+									class="min-w-[2.25rem] text-lg font-black tabular-nums"
+									:class="{ 'text-red-600': row.qty < 0 }"
+								>
 									{{ row.qty < 0 ? "−" : "" }}{{ formatQty(row.qty) }}
 								</span>
 								<div class="min-w-0 flex-1">
-									<div class="text-base font-bold" :class="{ 'line-through': row.qty < 0 }" dir="auto">
+									<div
+										class="text-base font-bold"
+										:class="{ 'line-through': row.qty < 0 }"
+										dir="auto"
+									>
 										{{ row.item_name }}
 									</div>
-									<div v-if="row.notes" class="text-sm font-semibold text-amber-700 dark:text-amber-300" dir="auto">
+									<div
+										v-if="row.notes"
+										class="text-sm font-semibold text-amber-700 dark:text-amber-300"
+										dir="auto"
+									>
 										» {{ row.notes }}
 									</div>
 								</div>
@@ -197,11 +233,7 @@ import {
 } from "lucide-vue-next";
 import { call, isNetworkError, showError } from "@/services/api";
 import { __ } from "@/lib/translate";
-import {
-	printKitchenTickets,
-	type KitchenStatus,
-	type KitchenTicket,
-} from "@/services/kitchen";
+import { printKitchenTickets, type KitchenStatus, type KitchenTicket } from "@/services/kitchen";
 
 interface Station {
 	name: string;

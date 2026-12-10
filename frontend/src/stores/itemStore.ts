@@ -1,9 +1,10 @@
 import { defineStore } from "pinia";
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
 import { call, isNetworkError } from "@/services/api";
 import { isElectron } from "@/services/electronBridge";
 import { usePosStore } from "@/stores/posStore";
 import { useSettingsStore } from "@/stores/settingsStore";
+import { MODIFIER_ITEM_GROUP } from "@/services/restaurant";
 import {
 	cacheItems as idbCacheItems,
 	getCachedItems as idbGetCachedItems,
@@ -41,6 +42,19 @@ export const useItemStore = defineStore("items", () => {
 	const totalCount = ref(0);
 	const itemGroups = ref<ItemGroup[]>([]);
 	const parentGroups = ref<ItemGroup[]>([]);
+
+	// Billing items of restaurant modifiers are sold only through their item's modifier dialog,
+	// never picked from the catalog.
+	watch(items, (list) => {
+		if (list.some((i) => i.item_group === MODIFIER_ITEM_GROUP)) {
+			items.value = list.filter((i) => i.item_group !== MODIFIER_ITEM_GROUP);
+		}
+	});
+	watch(itemGroups, (list) => {
+		if (list.some((g) => g.name === MODIFIER_ITEM_GROUP)) {
+			itemGroups.value = list.filter((g) => g.name !== MODIFIER_ITEM_GROUP);
+		}
+	});
 
 	function offlineSearchConfig() {
 		const settings = useSettingsStore();

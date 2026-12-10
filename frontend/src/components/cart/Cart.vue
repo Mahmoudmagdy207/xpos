@@ -62,6 +62,8 @@
 				</div>
 			</div>
 
+			<RestaurantBar />
+
 			<div class="w-full flex items-center gap-2">
 				<button
 					@click="handleCustomerClick"
@@ -259,6 +261,7 @@
 </template>
 
 <script setup lang="ts">
+import RestaurantBar from "@/components/cart/RestaurantBar.vue";
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from "vue";
 import { usePosStore } from "@/stores/posStore";
 import { useCartStore } from "@/stores/cartStore";

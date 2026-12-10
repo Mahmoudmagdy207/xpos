@@ -18,6 +18,7 @@ const BarcodePrintView = () => import("@/views/BarcodePrintView.vue");
 const SetupWizardView = () => import("@/views/SetupWizardView.vue");
 const RolePermissionsView = () => import("@/views/RolePermissionsView.vue");
 const KitchenView = () => import("@/views/KitchenView.vue");
+const TablesView = () => import("@/views/TablesView.vue");
 import { RouteRecordRaw } from "vue-router";
 
 const routes: RouteRecordRaw[] = [
@@ -48,6 +49,12 @@ const routes: RouteRecordRaw[] = [
 		name: "pos",
 		component: PosView,
 		meta: { title: "Point of Sale", requiresAuth: true },
+	},
+	{
+		path: "/tables",
+		name: "tables",
+		component: TablesView,
+		meta: { title: "Tables", requiresAuth: true },
 	},
 	{
 		path: "/kitchen",

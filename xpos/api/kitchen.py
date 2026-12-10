@@ -103,9 +103,10 @@ def route_items(items: list[dict], company: str | None) -> dict[str, list[dict]]
 
 
 def _ticket_dict(doc) -> dict:
-	station = frappe.db.get_value(
-		"Kitchen Station", doc.kitchen_station, ["print_mode", "copies"], as_dict=True
-	) or frappe._dict()
+	station = (
+		frappe.db.get_value("Kitchen Station", doc.kitchen_station, ["print_mode", "copies"], as_dict=True)
+		or frappe._dict()
+	)
 	return {
 		"name": doc.name,
 		"ticket_no": doc.ticket_no,
@@ -168,7 +169,9 @@ def submit_kitchen_order(data: str | dict) -> list[dict]:
 			continue
 		rows.append(
 			{
-				"item_code": row.get("item_code") if row.get("item_code") and frappe.db.exists("Item", row.get("item_code")) else None,
+				"item_code": row.get("item_code")
+				if row.get("item_code") and frappe.db.exists("Item", row.get("item_code"))
+				else None,
 				"item_name": (row.get("item_name") or row.get("item_code") or "")[:140],
 				"item_group": row.get("item_group"),
 				"qty": qty,
@@ -209,6 +212,7 @@ def submit_kitchen_order(data: str | dict) -> list[dict]:
 				"table_no": (data.table_no or "")[:140],
 				"customer_name": (data.customer_name or "")[:140],
 				"source": source,
+				"contact_phone": (data.contact_phone or "")[:140],
 				"notes": data.notes,
 				"cashier": data.cashier or frappe.session.user,
 				"client_uuid": f"{client_uuid}:{station}"[:140],
@@ -296,3 +300,17 @@ def mark_printed(names: str | list) -> int:
 			frappe.db.set_value("Kitchen Order", name, "printed", 1, update_modified=False)
 			count += 1
 	return count
+
+
+@frappe.whitelist()
+def link_order_ref(old_ref: str, new_ref: str) -> int:
+	"""A cart that was sent to the kitchen and then saved as a draft: its tickets now belong to the
+	draft, so table moves, merges and later sends find them."""
+	if not old_ref or not new_ref or old_ref == new_ref:
+		return 0
+	if not frappe.has_permission("Kitchen Order", "write"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	names = frappe.get_all("Kitchen Order", filters={"order_ref": old_ref}, pluck="name")
+	for name in names:
+		frappe.db.set_value("Kitchen Order", name, "order_ref", new_ref[:140], update_modified=False)
+	return len(names)

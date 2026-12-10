@@ -1795,6 +1795,8 @@ function takeKitchenSnapshot() {
 		currentDraftName: cartStore.currentDraftName,
 		customerName: cartStore.customerName,
 		orderNotes: cartStore.orderNotes,
+		effectiveOrderType: cartStore.effectiveOrderType,
+		xposTable: cartStore.xposTable,
 	};
 }
 

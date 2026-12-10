@@ -116,6 +116,16 @@ export const useCartStore = defineStore("cart", () => {
 	const currency = ref("");
 	const conversionRate = ref(1);
 	const selectedDeliveryCharge = ref<DeliveryCharge | null>(null);
+	/** Restaurant: Takeaway / Delivery / Dine In, and the table of a dine-in tab. */
+	const xposOrderType = ref("");
+	const xposTable = ref("");
+	/** What the order type is when the cashier has not picked one: the POS Profile default. */
+	const effectiveOrderType = computed(() => {
+		if (xposOrderType.value) return xposOrderType.value;
+		const profile = usePosStore().posProfile as Record<string, unknown> | null;
+		if (!profile || !(profile.xpos_enable_kitchen || profile.xpos_enable_tables || profile.xpos_show_order_type)) return "";
+		return String(profile.xpos_default_order_type || "Takeaway");
+	});
 	const settingsStore = useSettingsStore();
 
 	const ruleDiscountPercentage = ref(0);
@@ -717,7 +727,13 @@ export const useCartStore = defineStore("cart", () => {
 
 	function removeItem(index: number): void {
 		if (index < 0 || index >= items.value.length) return;
+		const removed = items.value[index];
 		items.value.splice(index, 1);
+		// Priced modifiers belong to their item: they go with it.
+		if (removed?.uid && items.value.some((i) => i.xpos_modifier_parent === removed.uid)) {
+			items.value = items.value.filter((i) => i.xpos_modifier_parent !== removed.uid);
+			index = Math.min(index, items.value.length);
+		}
 		if (items.value.length === 0) {
 			selectedCartIndex.value = -1;
 		} else if (selectedCartIndex.value > index) {
@@ -740,6 +756,9 @@ export const useCartStore = defineStore("cart", () => {
 
 		const item = items.value[index];
 		if (!item) return { success: false, message: __("Item not found") };
+		if (item.xpos_modifier_parent) {
+			return { success: false, message: __("Change the quantity on the main item") };
+		}
 
 		if (!isReturnMode.value && qty > item.qty) {
 			const stockCheck = checkAvailability(
@@ -755,8 +774,113 @@ export const useCartStore = defineStore("cart", () => {
 		}
 
 		items.value[index].qty = qty;
+		syncModifierQty(items.value[index]);
 		syncFreeItems();
 		return { success: true };
+	}
+
+	/** Modifier lines follow the quantity of the item they modify. */
+	function syncModifierQty(parent: CartItem | undefined): void {
+		if (!parent?.uid) return;
+		for (const row of items.value) {
+			if (row.xpos_modifier_parent === parent.uid) row.qty = parent.qty;
+		}
+	}
+
+	/**
+	 * Add an item with chosen modifiers. Free choices become the line's note; priced choices are
+	 * extra lines (their billing items) tied to the item, so prices, taxes and stock are ERPNext's.
+	 * The same item with the same choices adds to the existing line.
+	 */
+	function addItemWithModifiers(
+		item: POSItem,
+		choices: { option: { id: string; label: string; price: number; item?: string | null } }[],
+	): { success: boolean; message?: string } {
+		if (isGiftCardSale.value) {
+			return { success: false, message: __("Sell gift cards on their own sale, without other items.") };
+		}
+		if (isReturnMode.value) {
+			return addItem(item);
+		}
+		const stockCheck = canAddItem(item);
+		if (!stockCheck.allowed) {
+			return { success: false, message: stockCheck.message };
+		}
+		const sig = choices
+			.map((c) => c.option.id)
+			.sort()
+			.join(",");
+		const note = choices.map((c) => c.option.label).join("، ");
+		const existing = items.value.find(
+			(i) =>
+				i.item_code === item.item_code &&
+				!i.xpos_modifier_parent &&
+				(i.xpos_modifier_sig || "") === sig &&
+				!i.serial_no &&
+				!i.batch_no,
+		);
+		if (existing) {
+			existing.qty += 1;
+			syncModifierQty(existing);
+			return { success: true };
+		}
+
+		const parentUid = nextRowId();
+		items.value.push({
+			uid: parentUid,
+			item_code: item.item_code,
+			item_name: item.item_name,
+			local_item_name: item.local_item_name,
+			rate: normalizeItemRate(item.rate || 0),
+			qty: 1,
+			uom: item.uom || item.stock_uom,
+			stock_uom: item.stock_uom,
+			image: item.image,
+			discount_percentage: 0,
+			discount_amount: 0,
+			serial_no: "",
+			batch_no: "",
+			actual_qty: item.actual_qty || 0,
+			is_stock_item: item.is_stock_item,
+			has_serial_no: item.has_serial_no,
+			has_batch_no: item.has_batch_no,
+			conversion_factor: (item as CartItem).conversion_factor || 1,
+			item_group: item.item_group,
+			brand: item.brand,
+			variant_of: item.variant_of,
+			pos_notes: note,
+			xpos_modifier_sig: sig,
+		});
+		for (const choice of choices) {
+			if (!choice.option.item) continue;
+			items.value.push({
+				uid: nextRowId(),
+				item_code: choice.option.item,
+				item_name: `+ ${choice.option.label}`,
+				rate: normalizeItemRate(choice.option.price || 0),
+				qty: 1,
+				uom: item.stock_uom || "Nos",
+				stock_uom: item.stock_uom || "Nos",
+				discount_percentage: 0,
+				discount_amount: 0,
+				serial_no: "",
+				batch_no: "",
+				is_stock_item: false,
+				conversion_factor: 1,
+				xpos_modifier_parent: parentUid,
+			});
+		}
+		return { success: true };
+	}
+
+	function setOrderType(value: string): void {
+		xposOrderType.value = value || "";
+		if (value !== "Dine In") xposTable.value = "";
+	}
+
+	function setTable(table: string): void {
+		xposTable.value = table || "";
+		if (table) xposOrderType.value = "Dine In";
 	}
 
 	function updateItemRate(index: number, rate: number): void {
@@ -1474,6 +1598,8 @@ export const useCartStore = defineStore("cart", () => {
 		selectedDeliveryCharge.value = null;
 		giftCardTender.value = false;
 		returnGiftCards.value = [];
+		xposOrderType.value = "";
+		xposTable.value = "";
 	}
 
 	function clearAll(): void {
@@ -1568,9 +1694,13 @@ export const useCartStore = defineStore("cart", () => {
 					}
 
 					items.value.push({
-						uid: nextRowId(),
+						uid: item.xpos_line_uid || nextRowId(),
+						xpos_modifier_parent: item.xpos_modifier_of || undefined,
 						item_code: item.item_code,
-						item_name: item.item_name,
+						item_name:
+							item.xpos_modifier_of && !String(item.item_name || "").startsWith("+")
+								? `+ ${item.item_name}`
+								: item.item_name,
 						local_item_name: item.local_item_name,
 						rate: normalizeItemRate(item.price_list_rate || item.rate || 0),
 						qty: item.qty || 1,
@@ -1618,6 +1748,8 @@ export const useCartStore = defineStore("cart", () => {
 					default_rate: Number(result.pos_delivery_charges_rate || 0),
 				};
 			}
+			xposOrderType.value = result.xpos_order_type || "";
+			xposTable.value = result.xpos_table || "";
 			currentDraftName.value = draftName;
 			currentDraftModified.value = result.modified || "";
 
@@ -1713,6 +1845,8 @@ export const useCartStore = defineStore("cart", () => {
 					gift_card_issue:
 						item.gift_card_issue || item.item_code === posStore.giftCards?.item ? 1 : undefined,
 					gift_card: item.gift_card,
+					xpos_line_uid: item.uid,
+					xpos_modifier_of: item.xpos_modifier_parent,
 				}),
 			),
 			pos_opening_shift: posOpeningShift,
@@ -1771,6 +1905,8 @@ export const useCartStore = defineStore("cart", () => {
 		}
 
 		if (orderNotes.value) data.pos_notes = orderNotes.value;
+		if (effectiveOrderType.value) data.xpos_order_type = effectiveOrderType.value;
+		if (xposTable.value) data.xpos_table = xposTable.value;
 		if (deliveryDate.value) data.pos_delivery_date = deliveryDate.value;
 		if (salesPerson.value) data.sales_person = salesPerson.value;
 
@@ -1975,6 +2111,12 @@ export const useCartStore = defineStore("cart", () => {
 		canAddItemWithDetails,
 		addItem,
 		addItemWithDetails,
+		addItemWithModifiers,
+		setOrderType,
+		setTable,
+		xposOrderType,
+		xposTable,
+		effectiveOrderType,
 		removeItem,
 		setSelectedCartIndex,
 		updateItemQty,

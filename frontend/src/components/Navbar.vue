@@ -68,6 +68,21 @@
 				<span>{{ __("Reports") }}</span>
 			</router-link>
 			<router-link
+				v-if="showTablesLink"
+				to="/tables"
+				data-testid="nav-tables"
+				:class="
+					cn(
+						buttonVariants({ variant: $route.name === 'tables' ? 'secondary' : 'ghost', size: 'sm' }),
+						'gap-1.5 no-underline',
+						$route.name === 'tables' && 'bg-primary/10 text-primary hover:bg-primary/15',
+					)
+				"
+			>
+				<LayoutGrid class="w-4 h-4" />
+				<span>{{ __("Tables") }}</span>
+			</router-link>
+			<router-link
 				v-if="showKitchenLink"
 				to="/kitchen"
 				data-testid="nav-kitchen"
@@ -79,6 +94,8 @@
 		</nav>
 
 		<div class="flex-1"></div>
+
+		<WebOrdersButton v-if="posStore.profileName" class="me-1" />
 
 		<TooltipWrapper :content="__('Search Items (Ctrl+K)')">
 			<Button
@@ -292,6 +309,7 @@ import {
 	ChefHat,
 } from "lucide-vue-next";
 import { kitchenScreenEnabled } from "@/services/kitchen";
+import WebOrdersButton from "@/components/WebOrdersButton.vue";
 import OfflinePendingPanel from "@/components/offline/OfflinePendingPanel.vue";
 import AboutDialog from "@/components/dialogs/AboutDialog.vue";
 import KeyboardShortcutsDialog from "@/components/dialogs/KeyboardShortcutsDialog.vue";
@@ -305,6 +323,10 @@ import { useRouter } from "vue-router";
 const router = useRouter();
 const posStore = usePosStore();
 const showKitchenLink = computed(() => kitchenScreenEnabled(posStore.posProfile));
+const showTablesLink = computed(() => {
+	const v = (posStore.posProfile as Record<string, unknown> | null)?.xpos_enable_tables;
+	return v === 1 || v === true;
+});
 const { openInvoicePrintView } = usePrintInvoice();
 const paymentStore = usePaymentStore();
 const authStore = useAuthStore();

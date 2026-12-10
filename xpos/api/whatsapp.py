@@ -1,0 +1,532 @@
+# Copyright (c) 2026, Ali Raza and contributors
+# For license information, please see license.txt
+
+"""WhatsApp ordering.
+
+A customer writes to the restaurant's WhatsApp number. The webhook answers with a personal,
+signed link to the menu page (/xpos-order). The order placed there becomes an open tab (draft
+invoice) of the configured POS Profile and a kitchen ticket; the customer gets a confirmation and,
+when the kitchen marks the order ready, a second message.
+"""
+
+import base64
+import binascii
+import hashlib
+import hmac
+import json
+import re
+import time
+
+import frappe
+import requests
+from frappe import _
+from frappe.rate_limiter import rate_limit
+from frappe.utils import cint, flt, fmt_money, get_url
+from werkzeug.wrappers import Response
+
+SETTINGS = "XPOS WhatsApp Settings"
+MAX_LINES = 60
+MAX_QTY = 50
+
+
+# ------------------------------------------------------------------ settings & helpers
+
+
+def get_settings():
+	return frappe.get_cached_doc(SETTINGS)
+
+
+def _secret() -> bytes:
+	from frappe.utils.password import get_encryption_key
+
+	return (get_encryption_key() + ":xpos-order-link").encode()
+
+
+def normalize_phone(phone: str | None) -> str:
+	"""Digits only, in international form without '+', as WhatsApp sends it. A local Egyptian
+	number (01xxxxxxxxx) is assumed to be +20."""
+	digits = re.sub(r"\D", "", phone or "")
+	digits = digits.removeprefix("00")
+	if len(digits) == 11 and digits.startswith("01"):
+		digits = "2" + digits
+	return digits
+
+
+def make_order_token(phone: str, hours: int | None = None) -> str:
+	hours = hours or cint(get_settings().link_expiry_hours) or 12
+	payload = f"{normalize_phone(phone)}|{int(time.time()) + hours * 3600}"
+	body = base64.urlsafe_b64encode(payload.encode()).decode().rstrip("=")
+	sig = hmac.new(_secret(), body.encode(), hashlib.sha256).hexdigest()[:32]
+	return f"{body}.{sig}"
+
+
+def read_order_token(token: str | None) -> str | None:
+	"""The customer's phone if the token is genuine and not expired, else None."""
+	if not token or "." not in token:
+		return None
+	body, sig = token.rsplit(".", 1)
+	expected = hmac.new(_secret(), body.encode(), hashlib.sha256).hexdigest()[:32]
+	if not hmac.compare_digest(sig, expected):
+		return None
+	try:
+		phone, expires = base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)).decode().split("|")
+	except (ValueError, UnicodeDecodeError, binascii.Error):
+		return None
+	if int(expires) < time.time():
+		return None
+	return phone
+
+
+def order_link(phone: str) -> str:
+	return get_url(f"/xpos-order?t={make_order_token(phone)}")
+
+
+def _log(direction: str, phone: str, status: str, message: str = "", reference: str = "", error: str = ""):
+	try:
+		frappe.get_doc(
+			{
+				"doctype": "XPOS WhatsApp Log",
+				"direction": direction,
+				"phone": phone,
+				"status": status,
+				"message": (message or "")[:2000],
+				"reference": (reference or "")[:140],
+				"error": (error or "")[:2000],
+			}
+		).insert(ignore_permissions=True)
+	except Exception:  # noqa: BLE001 - an audit log must never break a sale or a webhook
+		frappe.log_error("XPOS WhatsApp log failed")
+
+
+def send_text(phone: str, body: str, reference: str = "") -> bool:
+	"""Send a text message through the WhatsApp Cloud API. Never raises: failures are logged."""
+	settings = get_settings()
+	token = settings.get_password("access_token", raise_exception=False) if settings.access_token else None
+	if not (settings.enabled and settings.phone_number_id and token):
+		_log("Out", phone, "Failed", body, reference, "WhatsApp is not configured")
+		return False
+	url = f"https://graph.facebook.com/{settings.graph_api_version or 'v21.0'}/{settings.phone_number_id}/messages"
+	try:
+		response = requests.post(
+			url,
+			headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+			json={
+				"messaging_product": "whatsapp",
+				"to": normalize_phone(phone),
+				"type": "text",
+				"text": {"body": body, "preview_url": True},
+			},
+			timeout=15,
+		)
+		if response.status_code >= 400:
+			_log("Out", phone, "Failed", body, reference, response.text)
+			return False
+	except requests.RequestException as e:
+		_log("Out", phone, "Failed", body, reference, str(e))
+		return False
+	_log("Out", phone, "Sent", body, reference)
+	return True
+
+
+def _fill(template: str | None, **values) -> str:
+	text = template or ""
+	for key, value in values.items():
+		text = text.replace("{" + key + "}", str(value))
+	return text
+
+
+# ------------------------------------------------------------------ webhook
+
+
+def _valid_signature(raw: bytes, header: str | None) -> bool:
+	settings = get_settings()
+	secret = settings.get_password("app_secret", raise_exception=False) if settings.app_secret else None
+	if not secret:
+		# Without an app secret the webhook cannot tell Meta from anyone else: refuse.
+		return False
+	if not header or not header.startswith("sha256="):
+		return False
+	expected = hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+	return hmac.compare_digest(header[7:], expected)
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
+def webhook():
+	settings = get_settings()
+	request = frappe.request
+
+	if request.method == "GET":
+		args = request.args
+		if (
+			args.get("hub.mode") == "subscribe"
+			and settings.verify_token
+			and hmac.compare_digest(args.get("hub.verify_token") or "", settings.verify_token)
+		):
+			return Response(args.get("hub.challenge") or "", mimetype="text/plain")
+		return Response("forbidden", status=403, mimetype="text/plain")
+
+	raw = request.get_data() or b""
+	if not _valid_signature(raw, request.headers.get("X-Hub-Signature-256")):
+		return Response("invalid signature", status=401, mimetype="text/plain")
+	if not settings.enabled:
+		return Response("disabled", status=200, mimetype="text/plain")
+
+	try:
+		payload = json.loads(raw or b"{}")
+	except ValueError:
+		return Response("bad request", status=400, mimetype="text/plain")
+
+	for entry in payload.get("entry") or []:
+		for change in entry.get("changes") or []:
+			value = change.get("value") or {}
+			for message in value.get("messages") or []:
+				phone = normalize_phone(message.get("from"))
+				if not phone:
+					continue
+				text = (message.get("text") or {}).get("body") or message.get("type") or ""
+				_log("In", phone, "Received", text, message.get("id") or "")
+				frappe.enqueue(
+					"xpos.api.whatsapp.reply_with_menu",
+					phone=phone,
+					enqueue_after_commit=True,
+					queue="short",
+				)
+	return Response("ok", status=200, mimetype="text/plain")
+
+
+def reply_with_menu(phone: str):
+	settings = get_settings()
+	send_text(phone, _fill(settings.welcome_message, link=order_link(phone)), reference="menu")
+
+
+# ------------------------------------------------------------------ menu & ordering (public page)
+
+
+def _resolve_customer_phone(token: str | None, phone: str | None) -> str:
+	settings = get_settings()
+	if not settings.enabled:
+		frappe.throw(_("Online ordering is not available right now"))
+	from_token = read_order_token(token)
+	if from_token:
+		return from_token
+	if settings.allow_web_orders and normalize_phone(phone) and len(normalize_phone(phone)) >= 10:
+		return normalize_phone(phone)
+	frappe.throw(_("This order link has expired. Send us a message on WhatsApp to get a new one."))
+
+
+def _price_map(price_list: str) -> dict[str, float]:
+	rows = frappe.get_all(
+		"Item Price",
+		filters={"price_list": price_list, "customer": ["in", ["", None]]},
+		fields=["item_code", "price_list_rate"],
+	)
+	return {r.item_code: flt(r.price_list_rate) for r in rows}
+
+
+def _menu_items(profile) -> list[dict]:
+	from xpos.xpos_restaurant.doctype.item_modifier_group.item_modifier_group import MODIFIER_ITEM_GROUP
+
+	prices = _price_map(profile.selling_price_list)
+	filters = {
+		"disabled": 0,
+		"is_sales_item": 1,
+		"has_variants": 0,
+		"item_group": ["!=", MODIFIER_ITEM_GROUP],
+	}
+	groups = [row.item_group for row in (profile.get("item_groups") or [])]
+	if groups:
+		allowed = set()
+		for group in groups:
+			lft, rgt = frappe.db.get_value("Item Group", group, ["lft", "rgt"])
+			allowed.update(
+				frappe.get_all("Item Group", filters={"lft": [">=", lft], "rgt": ["<=", rgt]}, pluck="name")
+			)
+		filters["item_group"] = ["in", list(allowed - {MODIFIER_ITEM_GROUP})]
+	items = frappe.get_all(
+		"Item",
+		filters=filters,
+		fields=["name", "item_name", "item_group", "image", "description"],
+		order_by="item_group asc, item_name asc",
+		limit=1000,
+	)
+	return [
+		{
+			"item_code": i.name,
+			"item_name": i.item_name,
+			"item_group": i.item_group,
+			"image": i.image,
+			"price": prices[i.name],
+		}
+		for i in items
+		if i.name in prices
+	]
+
+
+@frappe.whitelist(allow_guest=True)
+@rate_limit(limit=60, seconds=60)
+def get_menu(token: str | None = None) -> dict:
+	settings = get_settings()
+	if not settings.enabled or not settings.pos_profile:
+		frappe.throw(_("Online ordering is not available right now"))
+	phone = read_order_token(token)
+	if not phone and not settings.allow_web_orders:
+		frappe.throw(_("This order link has expired. Send us a message on WhatsApp to get a new one."))
+
+	from xpos.api.restaurant import get_modifier_config
+
+	profile = frappe.get_cached_doc("POS Profile", settings.pos_profile)
+	company = frappe.get_cached_doc("Company", profile.company)
+	return {
+		"store": company.company_name,
+		"currency": profile.currency or company.default_currency,
+		"phone": phone,
+		"needs_phone": not phone,
+		"order_type": settings.default_order_type or "Delivery",
+		"items": _menu_items(profile),
+		"modifiers": get_modifier_config(settings.pos_profile),
+	}
+
+
+def _build_lines(cart: list, profile) -> tuple[list[dict], list[dict]]:
+	"""Invoice lines and kitchen lines from the customer's cart, priced on the server only."""
+	from xpos.api.restaurant import get_modifier_config
+
+	if not isinstance(cart, list) or not cart:
+		frappe.throw(_("Your cart is empty"))
+	if len(cart) > MAX_LINES:
+		frappe.throw(_("Too many lines in one order"))
+
+	menu = {i["item_code"]: i for i in _menu_items(profile)}
+	config = get_modifier_config(profile.name)
+	invoice_lines, kitchen_lines = [], []
+	for index, line in enumerate(cart):
+		item = menu.get((line or {}).get("item_code"))
+		if not item:
+			frappe.throw(_("An item in your cart is no longer available"))
+		qty = cint(line.get("qty"))
+		if qty < 1 or qty > MAX_QTY:
+			frappe.throw(_("Invalid quantity"))
+
+		group_names = (
+			config["items"].get(item["item_code"]) or config["item_groups"].get(item["item_group"]) or []
+		)
+		chosen = set(line.get("options") or [])
+		labels, priced = [], []
+		for group_name in group_names:
+			group = config["groups"].get(group_name)
+			if not group:
+				continue
+			picked = [o for o in group["options"] if o["id"] in chosen]
+			if group["min"] and len(picked) < group["min"]:
+				frappe.throw(_("Please choose {0} for {1}").format(group["label"], item["item_name"]))
+			if group["max"] and len(picked) > group["max"]:
+				frappe.throw(_("Too many choices of {0} for {1}").format(group["label"], item["item_name"]))
+			for option in picked:
+				labels.append(option["label"])
+				if option["item"]:
+					priced.append(option)
+		note = "، ".join(labels)
+		extra_note = (line.get("note") or "").strip()[:140]
+		if extra_note:
+			note = f"{note} — {extra_note}" if note else extra_note
+
+		uid = f"web-{index}-{frappe.generate_hash(length=6)}"
+		invoice_lines.append(
+			{
+				"item_code": item["item_code"],
+				"item_name": item["item_name"],
+				"qty": qty,
+				"rate": item["price"],
+				"additional_notes": note,
+				"xpos_line_uid": uid,
+			}
+		)
+		for option in priced:
+			invoice_lines.append(
+				{
+					"item_code": option["item"],
+					"item_name": f"+ {option['label']}",
+					"qty": qty,
+					"rate": flt(option["price"]),
+					"xpos_modifier_of": uid,
+					"xpos_line_uid": f"{uid}-{option['id']}",
+				}
+			)
+		kitchen_lines.append(
+			{
+				"item_code": item["item_code"],
+				"item_name": item["item_name"],
+				"item_group": item["item_group"],
+				"qty": qty,
+				"notes": note or None,
+			}
+		)
+	return invoice_lines, kitchen_lines
+
+
+def _get_or_create_customer(phone: str, name: str) -> str:
+	mobile = "+" + phone
+	existing = frappe.db.get_value("Customer", {"mobile_no": ["in", [mobile, phone]]}, "name")
+	if existing:
+		return existing
+	customer = frappe.get_doc(
+		{
+			"doctype": "Customer",
+			"customer_name": (name or mobile)[:140],
+			"customer_type": "Individual",
+			"customer_group": frappe.db.get_single_value("Selling Settings", "customer_group")
+			or frappe.db.get_value("Customer Group", {"is_group": 0}),
+			"territory": frappe.db.get_single_value("Selling Settings", "territory")
+			or frappe.db.get_value("Territory", {"is_group": 0}),
+			"mobile_no": mobile,
+		}
+	)
+	customer.insert(ignore_permissions=True)
+	return customer.name
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=10, seconds=60 * 10)
+def place_order(
+	cart: str | list,
+	customer_name: str = "",
+	address: str = "",
+	notes: str = "",
+	token: str | None = None,
+	phone: str | None = None,
+	order_type: str | None = None,
+) -> dict:
+	settings = get_settings()
+	customer_phone = _resolve_customer_phone(token, phone)
+	if isinstance(cart, str):
+		cart = json.loads(cart or "[]")
+	order_type = (
+		order_type if order_type in ("Delivery", "Takeaway") else (settings.default_order_type or "Delivery")
+	)
+	address = (address or "").strip()[:500]
+	if order_type == "Delivery" and not address:
+		frappe.throw(_("Please enter the delivery address"))
+
+	profile = frappe.get_cached_doc("POS Profile", settings.pos_profile)
+	invoice_lines, kitchen_lines = _build_lines(cart, profile)
+
+	from xpos.api.invoices import save_draft_invoice
+	from xpos.api.kitchen import submit_kitchen_order
+
+	previous_user = frappe.session.user
+	frappe.set_user(settings.order_user or "Administrator")
+	try:
+		customer = _get_or_create_customer(customer_phone, (customer_name or "").strip())
+		shift = frappe.db.get_value(
+			"POS Opening Shift",
+			{"pos_profile": profile.name, "status": "Open", "docstatus": 1},
+			"name",
+			order_by="creation desc",
+		)
+		order_notes = " / ".join(
+			x
+			for x in [(notes or "").strip()[:500], f"📞 +{customer_phone}", address and f"📍 {address}"]
+			if x
+		)
+		draft = save_draft_invoice(
+			{
+				"pos_profile": profile.name,
+				"customer": customer,
+				"items": invoice_lines,
+				"pos_opening_shift": shift,
+				"pos_notes": order_notes,
+				"xpos_order_type": order_type,
+				"xpos_source": "WhatsApp",
+				"xpos_contact_phone": "+" + customer_phone,
+				"xpos_delivery_address": address,
+			}
+		)
+		tickets = submit_kitchen_order(
+			{
+				"client_uuid": f"web-{draft['name']}",
+				"pos_profile": profile.name,
+				"order_ref": draft["name"],
+				"order_type": order_type,
+				"customer_name": draft.get("customer_name") or customer_name,
+				"contact_phone": customer_phone,
+				"notes": order_notes,
+				"source": "WhatsApp",
+				"cashier": "WhatsApp",
+				"items": kitchen_lines,
+			}
+		)
+	finally:
+		frappe.set_user(previous_user)
+
+	ticket_no = tickets[0]["ticket_no"] if tickets else ""
+	total = fmt_money(draft.get("grand_total"), currency=profile.currency)
+	frappe.enqueue(
+		"xpos.api.whatsapp.send_text",
+		phone=customer_phone,
+		body=_fill(settings.accepted_message, ticket=ticket_no, total=total),
+		reference=draft["name"],
+		enqueue_after_commit=True,
+		queue="short",
+	)
+	frappe.publish_realtime("xpos_web_order", {"invoice": draft["name"], "pos_profile": profile.name})
+	return {
+		"order": draft["name"],
+		"ticket_no": ticket_no,
+		"total": draft.get("grand_total"),
+		"total_text": total,
+	}
+
+
+def notify_ready(kitchen_order: str):
+	"""Tell the customer the order is ready, once, when every station has finished it."""
+	settings = get_settings()
+	if not (settings.enabled and settings.notify_on_ready):
+		return
+	ticket = frappe.db.get_value(
+		"Kitchen Order", kitchen_order, ["order_ref", "ticket_no", "contact_phone"], as_dict=True
+	)
+	if not ticket or not ticket.contact_phone:
+		return
+	pending = frappe.db.count(
+		"Kitchen Order",
+		{"order_ref": ticket.order_ref, "status": ["in", ["New", "Preparing"]], "is_cancellation": 0},
+	)
+	if pending:
+		return
+	reference = f"ready:{ticket.order_ref}"
+	if frappe.db.exists("XPOS WhatsApp Log", {"reference": reference, "status": "Sent"}):
+		return
+	send_text(
+		ticket.contact_phone, _fill(settings.ready_message, ticket=ticket.ticket_no), reference=reference
+	)
+
+
+# ------------------------------------------------------------------ POS side
+
+
+@frappe.whitelist()
+def get_open_web_orders(pos_profile: str) -> list[dict]:
+	"""WhatsApp orders still open as tabs, for the cashier's badge."""
+	from xpos.api.profiles import user_may_use_profile
+	from xpos.api.utilities import get_invoice_type
+
+	if not user_may_use_profile(pos_profile):
+		frappe.throw(_("You are not allowed to use this POS Profile"), frappe.PermissionError)
+	doctype = get_invoice_type()
+	if not frappe.get_meta(doctype).has_field("xpos_source"):
+		return []
+	return frappe.get_all(
+		doctype,
+		filters={"docstatus": 0, "pos_profile": pos_profile, "xpos_source": "WhatsApp"},
+		fields=[
+			"name",
+			"customer_name",
+			"grand_total",
+			"creation",
+			"xpos_order_type",
+			"xpos_contact_phone",
+			"xpos_delivery_address",
+		],
+		order_by="creation desc",
+		limit=50,
+	)

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>اطلب أونلاين</title>
+<style>
+	:root { --p: #ea580c; --p2: #c2410c; --bg: #f8f7f5; --card: #fff; --mut: #6b7280; --bd: #e7e5e4; --ok: #16a34a; --err: #dc2626; }
+	* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+	body { margin: 0; font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif; background: var(--bg); color: #1c1917; }
+	header { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--bd); padding: 14px 16px 8px; }
+	h1 { margin: 0 0 8px; font-size: 20px; }
+	.chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+	.chip { white-space: nowrap; border: 1px solid var(--bd); background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 14px; cursor: pointer; }
+	.chip.on { background: var(--p); color: #fff; border-color: var(--p); }
+	main { padding: 12px 12px 110px; max-width: 720px; margin: 0 auto; }
+	.group-title { font-weight: 700; margin: 16px 4px 8px; color: var(--mut); }
+	.item { display: flex; gap: 12px; align-items: center; background: var(--card); border: 1px solid var(--bd); border-radius: 14px; padding: 10px; margin-bottom: 8px; }
+	.item img, .item .ph { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; background: #f1efec; flex: none; display: flex; align-items: center; justify-content: center; font-size: 26px; }
+	.item .info { flex: 1; min-width: 0; }
+	.item .name { font-weight: 700; }
+	.item .price { color: var(--p2); font-weight: 700; margin-top: 4px; }
+	.add { border: 0; background: var(--p); color: #fff; border-radius: 10px; width: 40px; height: 40px; font-size: 22px; cursor: pointer; flex: none; }
+	.qtyctl { display: flex; align-items: center; gap: 8px; }
+	.qtyctl button { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--bd); background: #fff; font-size: 18px; cursor: pointer; }
+	.bar { position: fixed; inset: auto 0 0 0; padding: 12px; background: linear-gradient(transparent, var(--bg) 30%); }
+	.bar button { width: 100%; max-width: 720px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; border: 0; border-radius: 14px; background: var(--p); color: #fff; padding: 15px 18px; font-size: 17px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 24px -10px var(--p); }
+	.bar button:disabled { opacity: .5; }
+	.sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+	.sheet { background: #fff; width: 100%; max-width: 720px; max-height: 92vh; overflow: auto; border-radius: 18px 18px 0 0; padding: 16px 16px 20px; }
+	.sheet h2 { margin: 0 0 4px; font-size: 19px; }
+	.grp { margin-top: 14px; }
+	.grp-h { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 6px; }
+	.grp-h small { font-weight: 500; color: var(--mut); }
+	.grp-h small.bad { color: var(--err); }
+	.opt { display: flex; justify-content: space-between; align-items: center; border: 2px solid var(--bd); border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; cursor: pointer; }
+	.opt.on { border-color: var(--p); background: #fff7ed; }
+	label.f { display: block; font-weight: 600; margin: 12px 0 4px; }
+	input, textarea { width: 100%; border: 1px solid var(--bd); border-radius: 10px; padding: 11px 12px; font: inherit; background: #fff; }
+	textarea { min-height: 70px; }
+	.btn { width: 100%; border: 0; border-radius: 12px; background: var(--p); color: #fff; padding: 14px; font-size: 17px; font-weight: 700; margin-top: 16px; cursor: pointer; }
+	.btn.ghost { background: #f5f5f4; color: #1c1917; }
+	.btn:disabled { opacity: .5; }
+	.line { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px dashed var(--bd); }
+	.line .n { font-weight: 600; } .line .note { color: var(--mut); font-size: 13px; }
+	.seg { display: flex; gap: 6px; } .seg button { flex: 1; padding: 10px; border-radius: 10px; border: 2px solid var(--bd); background: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+	.seg button.on { border-color: var(--p); color: var(--p2); background: #fff7ed; }
+	.center { text-align: center; padding: 60px 20px; }
+	.big { font-size: 56px; } .err { color: var(--err); }
+	.total { display: flex; justify-content: space-between; font-size: 18px; font-weight: 800; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div id="app"><div class="center">جاري التحميل…</div></div>
+<script>
+(function () {
+	const TOKEN = {{ token | tojson }};
+	const app = document.getElementById("app");
+	const state = { menu: null, group: "", cart: [], sheet: null, checkout: false, done: null, busy: false, form: { name: "", phone: "", address: "", notes: "", type: "Delivery" } };
+
+	function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+	function money(v) { const n = Number(v || 0); return n.toLocaleString("ar-EG", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " " + (state.menu && state.menu.currency === "EGP" ? "ج.م" : (state.menu ? state.menu.currency : "")); }
+
+	async function api(method, args, post) {
+		const body = new URLSearchParams({ _lang: "ar" });
+		Object.entries(args || {}).forEach(([k, v]) => { if (v !== undefined && v !== null) body.append(k, typeof v === "string" ? v : JSON.stringify(v)); });
+		const res = await fetch("/api/method/" + method + (post ? "" : "?" + body.toString()), post ? { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" }, body } : { headers: { "Accept": "application/json" } });
+		const data = await res.json().catch(() => ({}));
+		if (!res.ok) {
+			let msg = "حدث خطأ، حاول مرة أخرى";
+			try { const m = JSON.parse(data._server_messages || "[]"); if (m.length) msg = JSON.parse(m[0]).message || msg; } catch (e) {}
+			if (res.status === 429) msg = "محاولات كثيرة، انتظر قليلاً ثم حاول مرة أخرى";
+			throw new Error(msg.replace(/<[^>]+>/g, ""));
+		}
+		return data.message;
+	}
+
+	function groupsFor(item) {
+		const c = state.menu.modifiers || { groups: {}, items: {}, item_groups: {} };
+		const names = c.items[item.item_code] || c.item_groups[item.item_group] || [];
+		return names.map(n => c.groups[n]).filter(g => g && g.options.length).sort((a, b) => a.sort - b.sort);
+	}
+	function defaults(groups) {
+		const sel = {};
+		groups.forEach(g => { let ids = g.options.filter(o => o.is_default).map(o => o.id); if (g.max) ids = ids.slice(0, g.max); if (!ids.length && g.min === 1 && g.max === 1) ids = [g.options[0].id]; sel[g.name] = ids; });
+		return sel;
+	}
+	function invalid(groups, sel) { return groups.filter(g => { const n = (sel[g.name] || []).length; return (g.min && n < g.min) || (g.max && n > g.max); }).map(g => g.name); }
+	function lineTotal(l) { return l.qty * (l.price + l.extras.reduce((s, o) => s + (o.item ? o.price : 0), 0)); }
+	function cartTotal() { return state.cart.reduce((s, l) => s + lineTotal(l), 0); }
+	function cartCount() { return state.cart.reduce((s, l) => s + l.qty, 0); }
+
+	function addToCart(item, options) {
+		const key = item.item_code + "|" + options.map(o => o.id).sort().join(",");
+		const ex = state.cart.find(l => l.key === key);
+		if (ex) ex.qty += 1; else state.cart.push({ key, item_code: item.item_code, name: item.item_name, price: item.price, qty: 1, extras: options });
+		render();
+	}
+
+	function openItem(item) {
+		const groups = groupsFor(item);
+		if (!groups.length) return addToCart(item, []);
+		state.sheet = { item, groups, sel: defaults(groups) };
+		render();
+	}
+
+	function render() {
+		const m = state.menu;
+		if (state.done) {
+			app.innerHTML = `<div class="center"><div class="big">✅</div><h2>تم استلام طلبك</h2><p>رقم الطلب <b>#${esc(state.done.ticket_no)}</b></p><p>الإجمالي ${esc(state.done.total_text)}</p><p style="color:var(--mut)">هيوصلك تأكيد على واتساب، وهنبعتلك لما الطلب يجهز.</p></div>`;
+			return;
+		}
+		const groups = [...new Set(m.items.map(i => i.item_group))];
+		const items = m.items.filter(i => !state.group || i.item_group === state.group);
+		let html = `<header><h1>${esc(m.store)}</h1><div class="chips"><button class="chip ${state.group ? "" : "on"}" data-g="">الكل</button>${groups.map(g => `<button class="chip ${state.group === g ? "on" : ""}" data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div></header><main>`;
+		let last = null;
+		items.forEach(i => {
+			if (!state.group && i.item_group !== last) { html += `<div class="group-title">${esc(i.item_group)}</div>`; last = i.item_group; }
+			const inCart = state.cart.filter(l => l.item_code === i.item_code).reduce((s, l) => s + l.qty, 0);
+			html += `<div class="item">${i.image ? `<img src="${esc(i.image)}" alt="">` : `<div class="ph">🍽️</div>`}<div class="info"><div class="name">${esc(i.item_name)}</div><div class="price">${money(i.price)}</div></div>${inCart ? `<span style="font-weight:700;color:var(--p2)">×${inCart}</span>` : ""}<button class="add" data-add="${esc(i.item_code)}" aria-label="أضف">+</button></div>`;
+		});
+		if (!items.length) html += `<div class="center">لا توجد أصناف</div>`;
+		html += `</main><div class="bar"><button id="go" ${state.cart.length ? "" : "disabled"}><span>${state.cart.length ? "عرض الطلب (" + cartCount() + ")" : "اختار أصناف"}</span><span>${money(cartTotal())}</span></button></div>`;
+
+		if (state.sheet) {
+			const s = state.sheet, bad = invalid(s.groups, s.sel);
+			const extra = s.groups.flatMap(g => g.options.filter(o => (s.sel[g.name] || []).includes(o.id) && o.item)).reduce((a, o) => a + o.price, 0);
+			html += `<div class="sheet-bg" id="bg"><div class="sheet"><h2>${esc(s.item.item_name)}</h2><div style="color:var(--mut)">${money(s.item.price)}</div>`;
+			s.groups.forEach(g => {
+				const rule = g.min && g.max && g.min === g.max ? `مطلوب · اختار ${g.min}` : g.min ? `مطلوب · ${g.min} على الأقل` : g.max ? `اختياري · لحد ${g.max}` : "اختياري";
+				html += `<div class="grp"><div class="grp-h"><span>${esc(g.label)}</span><small class="${bad.includes(g.name) ? "bad" : ""}">${rule}</small></div>`;
+				g.options.forEach(o => { const on = (s.sel[g.name] || []).includes(o.id); html += `<div class="opt ${on ? "on" : ""}" data-gr="${esc(g.name)}" data-op="${esc(o.id)}"><span>${on ? "☑" : "☐"} ${esc(o.label)}</span>${o.item && o.price ? `<b>+${money(o.price)}</b>` : ""}</div>`; });
+				html += `</div>`;
+			});
+			html += `<button class="btn" id="addsheet" ${bad.length ? "disabled" : ""}>أضف للطلب · ${money(s.item.price + extra)}</button><button class="btn ghost" id="closesheet">إلغاء</button></div></div>`;
+		}
+
+		if (state.checkout) {
+			const f = state.form;
+			html += `<div class="sheet-bg" id="bg2"><div class="sheet"><h2>طلبك</h2>`;
+			state.cart.forEach((l, idx) => {
+				const note = l.extras.map(o => o.label).join("، ");
+				html += `<div class="line"><div><div class="n">${esc(l.name)}</div>${note ? `<div class="note">${esc(note)}</div>` : ""}<div class="qtyctl"><button data-dec="${idx}">−</button><b>${l.qty}</b><button data-inc="${idx}">+</button></div></div><b>${money(lineTotal(l))}</b></div>`;
+			});
+			html += `<div class="total"><span>الإجمالي</span><span>${money(cartTotal())}</span></div>`;
+			html += `<label class="f">نوع الطلب</label><div class="seg"><button data-type="Delivery" class="${f.type === "Delivery" ? "on" : ""}">🛵 توصيل</button><button data-type="Takeaway" class="${f.type === "Takeaway" ? "on" : ""}">🛍️ استلام من الفرع</button></div>`;
+			html += `<label class="f">الاسم</label><input id="fname" value="${esc(f.name)}" autocomplete="name">`;
+			if (m.needs_phone) html += `<label class="f">رقم الموبايل</label><input id="fphone" value="${esc(f.phone)}" inputmode="tel" autocomplete="tel" dir="ltr">`;
+			if (f.type === "Delivery") html += `<label class="f">العنوان بالتفصيل</label><textarea id="faddr">${esc(f.address)}</textarea>`;
+			html += `<label class="f">ملاحظات (اختياري)</label><textarea id="fnotes">${esc(f.notes)}</textarea>`;
+			html += `<div id="ferr" class="err"></div><button class="btn" id="submit" ${state.busy ? "disabled" : ""}>${state.busy ? "جاري الإرسال…" : "تأكيد الطلب"}</button><button class="btn ghost" id="back">رجوع للمنيو</button></div></div>`;
+		}
+		app.innerHTML = html;
+		bind();
+	}
+
+	function readForm() {
+		const g = id => document.getElementById(id);
+		if (g("fname")) state.form.name = g("fname").value;
+		if (g("fphone")) state.form.phone = g("fphone").value;
+		if (g("faddr")) state.form.address = g("faddr").value;
+		if (g("fnotes")) state.form.notes = g("fnotes").value;
+	}
+
+	function bind() {
+		app.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { state.group = b.dataset.g; render(); });
+		app.querySelectorAll("[data-add]").forEach(b => b.onclick = () => openItem(state.menu.items.find(i => i.item_code === b.dataset.add)));
+		const go = document.getElementById("go"); if (go) go.onclick = () => { state.checkout = true; render(); };
+		app.querySelectorAll("[data-op]").forEach(el => el.onclick = () => {
+			const s = state.sheet, g = s.groups.find(x => x.name === el.dataset.gr), id = el.dataset.op, cur = s.sel[g.name] || [];
+			let next = cur.includes(id) ? cur.filter(x => x !== id) : g.max === 1 ? [id] : (g.max && cur.length >= g.max ? [...cur.slice(1), id] : [...cur, id]);
+			s.sel[g.name] = next; render();
+		});
+		const add = document.getElementById("addsheet");
+		if (add) add.onclick = () => { const s = state.sheet; const opts = s.groups.flatMap(g => g.options.filter(o => (s.sel[g.name] || []).includes(o.id))); state.sheet = null; addToCart(s.item, opts); };
+		const cs = document.getElementById("closesheet"); if (cs) cs.onclick = () => { state.sheet = null; render(); };
+		const bg = document.getElementById("bg"); if (bg) bg.onclick = e => { if (e.target === bg) { state.sheet = null; render(); } };
+		app.querySelectorAll("[data-inc]").forEach(b => b.onclick = () => { readForm(); state.cart[+b.dataset.inc].qty++; render(); });
+		app.querySelectorAll("[data-dec]").forEach(b => b.onclick = () => { readForm(); const l = state.cart[+b.dataset.dec]; l.qty--; if (l.qty <= 0) state.cart.splice(+b.dataset.dec, 1); if (!state.cart.length) state.checkout = false; render(); });
+		app.querySelectorAll("[data-type]").forEach(b => b.onclick = () => { readForm(); state.form.type = b.dataset.type; render(); });
+		const back = document.getElementById("back"); if (back) back.onclick = () => { readForm(); state.checkout = false; render(); };
+		const submit = document.getElementById("submit");
+		if (submit) submit.onclick = async () => {
+			readForm();
+			const err = document.getElementById("ferr");
+			if (state.form.type === "Delivery" && !state.form.address.trim()) { err.textContent = "اكتب العنوان من فضلك"; return; }
+			if (state.menu.needs_phone && state.form.phone.replace(/\D/g, "").length < 10) { err.textContent = "اكتب رقم موبايل صحيح"; return; }
+			state.busy = true; render();
+			try {
+				const cart = state.cart.map(l => ({ item_code: l.item_code, qty: l.qty, options: l.extras.map(o => o.id) }));
+				state.done = await api("xpos.api.whatsapp.place_order", { cart, customer_name: state.form.name, address: state.form.address, notes: state.form.notes, token: TOKEN, phone: state.form.phone, order_type: state.form.type }, true);
+				state.cart = []; state.checkout = false;
+			} catch (e) { state.busy = false; render(); document.getElementById("ferr").textContent = e.message; return; }
+			state.busy = false; render();
+		};
+	}
+
+	api("xpos.api.whatsapp.get_menu", { token: TOKEN })
+		.then(menu => { state.menu = menu; state.form.type = menu.order_type || "Delivery"; render(); })
+		.catch(e => { app.innerHTML = `<div class="center"><div class="big">⏳</div><p>${esc(e.message)}</p></div>`; });
+})();
+</script>
+</body>
+</html>

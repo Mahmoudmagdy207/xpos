@@ -1,11 +1,12 @@
 <template>
 	<div
 		class="group flex items-start gap-2 rounded-xl border-2 p-2 transition-all duration-200 scroll-mt-1 focus:outline-none"
-		:class="
+		:class="[
+			item.xpos_modifier_parent ? 'ms-8 py-1 opacity-90' : '',
 			isSelected
 				? 'border-primary bg-primary/5 shadow-[0_0_0_1px_hsl(var(--primary)/0.18),0_10px_30px_-18px_hsl(var(--primary)/0.9)] dark:bg-primary/10'
-				: 'border-transparent hover:bg-muted/50 dark:hover:bg-accent/50'
-		"
+				: 'border-transparent hover:bg-muted/50 dark:hover:bg-accent/50',
+		]"
 		:data-cart-index="index"
 		tabindex="0"
 		@focusin="selectRow"
@@ -52,6 +53,14 @@
 				</span>
 			</p>
 
+			<p
+				v-if="item.pos_notes && !item.xpos_modifier_parent"
+				class="mt-0.5 truncate text-[10px] font-semibold text-amber-700 dark:text-amber-300"
+				dir="auto"
+				data-testid="cart-modifier-note"
+			>
+				{{ item.pos_notes }}
+			</p>
 			<div class="flex items-center gap-1 mt-0.5 flex-wrap">
 				<template v-if="hasPermission('allow_change_price') && !item.pos_is_free_item">
 					<span class="text-[11px] text-muted-foreground">{{ currencySymbol }}</span>
@@ -128,7 +137,7 @@
 			</div>
 
 			<div class="flex items-center gap-1 mt-1 flex-wrap">
-				<template v-if="item.pos_is_free_item">
+				<template v-if="item.pos_is_free_item || item.xpos_modifier_parent">
 					<span class="text-[10px] font-semibold text-muted-foreground px-1">
 						{{ __("Qty") }}: {{ qty(item.qty) }}
 					</span>

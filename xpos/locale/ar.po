@@ -8707,3 +8707,335 @@ msgstr "رقم متسلسل يومي لكل شركة."
 #: xpos/xpos_restaurant
 msgid "Cart session, draft or invoice the ticket belongs to."
 msgstr "الطلب أو المسودة أو الفاتورة التي تتبعها التذكرة."
+
+#: xpos/xpos_restaurant
+msgid "Add to cart"
+msgstr "أضف للسلة"
+
+#: xpos/xpos_restaurant
+msgid "Change the quantity on the main item"
+msgstr "غيّر الكمية من الصنف الأساسي"
+
+#: xpos/xpos_restaurant
+msgid "Choose a free table to move {0} to"
+msgstr "اختار ترابيزة فاضية لنقل {0} عليها"
+
+#: xpos/xpos_restaurant
+msgid "Choose a table"
+msgstr "اختار ترابيزة"
+
+#: xpos/xpos_restaurant
+msgid "Choose the table to merge {0} into"
+msgstr "اختار الترابيزة اللي هيتدمج فيها {0}"
+
+#: xpos/xpos_restaurant
+msgid "Close the open order on the cart before merging it"
+msgstr "اقفل الأوردر المفتوح في السلة قبل الدمج"
+
+#: xpos/xpos_restaurant
+msgid "Could not load tables: {0}"
+msgstr "تعذّر تحميل الترابيزات: {0}"
+
+#: xpos/xpos_restaurant
+msgid "Could not open order {0}"
+msgstr "تعذّر فتح الطلب {0}"
+
+#: xpos/xpos_restaurant
+msgid "Could not open the order of table {0}"
+msgstr "تعذّر فتح طلب الترابيزة {0}"
+
+#: xpos/xpos_restaurant
+msgid "Current"
+msgstr "الحالية"
+
+#: xpos/xpos_restaurant
+msgid "Merge into another table"
+msgstr "دمج مع ترابيزة تانية"
+
+#: xpos/xpos_restaurant
+msgid "Move to another table"
+msgstr "نقل لترابيزة تانية"
+
+#: xpos/xpos_restaurant
+msgid "Moved to table {0}"
+msgstr "اتنقل لترابيزة {0}"
+
+#: xpos/xpos_restaurant
+msgid "New WhatsApp order from {0}"
+msgstr "طلب واتساب جديد من {0}"
+
+#: xpos/xpos_restaurant
+msgid "No tables yet. Add them in Restaurant Table."
+msgstr "لا توجد ترابيزات. أضفها من Restaurant Table."
+
+#: xpos/xpos_restaurant
+msgid "Occupied"
+msgstr "مشغولة"
+
+#: xpos/xpos_restaurant
+msgid "Open WhatsApp orders"
+msgstr "طلبات واتساب مفتوحة"
+
+#: xpos/xpos_restaurant
+msgid "Open order"
+msgstr "فتح الطلب"
+
+#: xpos/xpos_restaurant
+msgid "Optional · up to {0}"
+msgstr "اختياري · لحد {0}"
+
+#: xpos/xpos_restaurant
+msgid "Optional"
+msgstr "اختياري"
+
+#: xpos/xpos_restaurant
+msgid "Required · at least {0}"
+msgstr "مطلوب · {0} على الأقل"
+
+#: xpos/xpos_restaurant
+msgid "Required · choose 1"
+msgstr "مطلوب · اختار 1"
+
+#: xpos/xpos_restaurant
+msgid "Required · choose {0}"
+msgstr "مطلوب · اختار {0}"
+
+#: xpos/xpos_restaurant
+msgid "Save the current order as draft (or clear it) before opening another one"
+msgstr "احفظ الطلب الحالي كمسودة (أو امسحه) قبل فتح طلب تاني"
+
+#: xpos/xpos_restaurant
+msgid "Save the current order as draft (or clear it) before opening another table"
+msgstr "احفظ الطلب الحالي كمسودة (أو امسحه) قبل فتح ترابيزة تانية"
+
+#: xpos/xpos_restaurant
+msgid "Table {0} merged into {1}"
+msgstr "ترابيزة {0} اتدمجت في {1}"
+
+#: xpos/xpos_restaurant
+msgid "Table {0} moved to {1}"
+msgstr "ترابيزة {0} اتنقلت لـ {1}"
+
+#: xpos/xpos_restaurant
+msgid "Tables"
+msgstr "الترابيزات"
+
+#: xpos/xpos_restaurant
+msgid "An item in your cart is no longer available"
+msgstr "صنف في طلبك لم يعد متاحًا"
+
+#: xpos/xpos_restaurant
+msgid "Choose the POS Profile that receives the orders"
+msgstr "اختار POS Profile اللي هيستقبل الطلبات"
+
+#: xpos/xpos_restaurant
+msgid "Choose two different tabs"
+msgstr "اختار طلبين مختلفين"
+
+#: xpos/xpos_restaurant
+msgid "Invalid quantity"
+msgstr "كمية غير صحيحة"
+
+#: xpos/xpos_restaurant
+msgid "Minimum Choices cannot be more than Maximum Choices"
+msgstr "أقل عدد اختيارات لا يمكن أن يزيد عن أقصى عدد"
+
+#: xpos/xpos_restaurant
+msgid "Modifier: {0}"
+msgstr "إضافة: {0}"
+
+#: xpos/xpos_restaurant
+msgid "More options are selected by default than the maximum allows"
+msgstr "الاختيارات الافتراضية أكثر من الحد الأقصى"
+
+#: xpos/xpos_restaurant
+msgid "Online ordering is not available right now"
+msgstr "الطلب أونلاين غير متاح حاليًا"
+
+#: xpos/xpos_restaurant
+msgid "Option names must be unique within the group"
+msgstr "أسماء الاختيارات يجب ألا تتكرر في نفس المجموعة"
+
+#: xpos/xpos_restaurant
+msgid "Please choose {0} for {1}"
+msgstr "اختار {0} لـ {1}"
+
+#: xpos/xpos_restaurant
+msgid "Please enter the delivery address"
+msgstr "اكتب عنوان التوصيل من فضلك"
+
+#: xpos/xpos_restaurant
+msgid "Row {0}: Extra Price cannot be negative"
+msgstr "صف {0}: السعر الإضافي لا يمكن أن يكون سالبًا"
+
+#: xpos/xpos_restaurant
+msgid "Table {0} already has an open tab ({1}). Use Merge instead."
+msgstr "ترابيزة {0} عليها طلب مفتوح ({1}). استخدم الدمج."
+
+#: xpos/xpos_restaurant
+msgid "Table {0} does not exist"
+msgstr "ترابيزة {0} غير موجودة"
+
+#: xpos/xpos_restaurant
+msgid "This order link has expired. Send us a message on WhatsApp to get a new one."
+msgstr "لينك الطلب انتهى. ابعتلنا رسالة على واتساب علشان توصلك لينك جديد."
+
+#: xpos/xpos_restaurant
+msgid "Too many choices of {0} for {1}"
+msgstr "اختيارات كتير من {0} لـ {1}"
+
+#: xpos/xpos_restaurant
+msgid "Too many lines in one order"
+msgstr "أصناف كتير في طلب واحد"
+
+#: xpos/xpos_restaurant
+msgid "User {0} is not allowed to use POS Profile {1}"
+msgstr "المستخدم {0} غير مسموح له باستخدام POS Profile {1}"
+
+#: xpos/xpos_restaurant
+msgid "Your cart is empty"
+msgstr "طلبك فاضي"
+
+#: xpos/xpos_restaurant
+msgid "{0} belongs to another POS Profile"
+msgstr "{0} تابع لـ POS Profile آخر"
+
+#: xpos/xpos_restaurant
+msgid "{0} is no longer an open tab"
+msgstr "{0} لم يعد طلبًا مفتوحًا"
+
+#: xpos/xpos_restaurant
+msgid "{0} is no longer the default station."
+msgstr "{0} لم يعد القسم الافتراضي."
+
+#: xpos/xpos_restaurant
+msgid "Item Modifier Group"
+msgstr "مجموعة إضافات"
+
+#: xpos/xpos_restaurant
+msgid "Item Modifier Option"
+msgstr "اختيار إضافة"
+
+#: xpos/xpos_restaurant
+msgid "Restaurant Table"
+msgstr "ترابيزة مطعم"
+
+#: xpos/xpos_restaurant
+msgid "Modifier Groups"
+msgstr "مجموعات الإضافات"
+
+#: xpos/xpos_restaurant
+msgid "POS Modifiers"
+msgstr "إضافات الكاشير"
+
+#: xpos/xpos_restaurant
+msgid "Group Name"
+msgstr "اسم المجموعة"
+
+#: xpos/xpos_restaurant
+msgid "Minimum Choices"
+msgstr "أقل عدد اختيارات"
+
+#: xpos/xpos_restaurant
+msgid "Maximum Choices"
+msgstr "أقصى عدد اختيارات"
+
+#: xpos/xpos_restaurant
+msgid "Extra Price"
+msgstr "سعر إضافي"
+
+#: xpos/xpos_restaurant
+msgid "Billing Item"
+msgstr "صنف الفوترة"
+
+#: xpos/xpos_restaurant
+msgid "Selected by Default"
+msgstr "مختار افتراضيًا"
+
+#: xpos/xpos_restaurant
+msgid "Floor / Area"
+msgstr "الدور / المنطقة"
+
+#: xpos/xpos_restaurant
+msgid "Seats"
+msgstr "عدد الكراسي"
+
+#: xpos/xpos_restaurant
+msgid "Enable Tables (Dine In)"
+msgstr "تفعيل الترابيزات (صالة)"
+
+#: xpos/xpos_restaurant
+msgid "Ask for Order Type"
+msgstr "اسأل عن نوع الطلب"
+
+#: xpos/xpos_restaurant
+msgid "Order Source"
+msgstr "مصدر الطلب"
+
+#: xpos/xpos_restaurant
+msgid "Contact Phone"
+msgstr "رقم التواصل"
+
+#: xpos/xpos_restaurant
+msgid "Delivery Address"
+msgstr "عنوان التوصيل"
+
+#: xpos/xpos_restaurant
+msgid "XPOS WhatsApp Settings"
+msgstr "إعدادات واتساب X POS"
+
+#: xpos/xpos_restaurant
+msgid "Enable WhatsApp Ordering"
+msgstr "تفعيل الطلب بالواتساب"
+
+#: xpos/xpos_restaurant
+msgid "POS Profile for Orders"
+msgstr "POS Profile للطلبات"
+
+#: xpos/xpos_restaurant
+msgid "Create Orders As"
+msgstr "إنشاء الطلبات باسم"
+
+#: xpos/xpos_restaurant
+msgid "Allow Ordering Without WhatsApp"
+msgstr "السماح بالطلب بدون واتساب"
+
+#: xpos/xpos_restaurant
+msgid "Message the Customer When Ready"
+msgstr "ابعت للعميل لما الطلب يجهز"
+
+#: xpos/xpos_restaurant
+msgid "Phone Number ID"
+msgstr "Phone Number ID"
+
+#: xpos/xpos_restaurant
+msgid "Access Token"
+msgstr "Access Token"
+
+#: xpos/xpos_restaurant
+msgid "Webhook Verify Token"
+msgstr "Webhook Verify Token"
+
+#: xpos/xpos_restaurant
+msgid "App Secret"
+msgstr "App Secret"
+
+#: xpos/xpos_restaurant
+msgid "Webhook URL"
+msgstr "Webhook URL"
+
+#: xpos/xpos_restaurant
+msgid "Reply With Menu Link"
+msgstr "الرد بلينك المنيو"
+
+#: xpos/xpos_restaurant
+msgid "Order Received"
+msgstr "تم استلام الطلب"
+
+#: xpos/xpos_restaurant
+msgid "Order Ready"
+msgstr "الطلب جاهز"
+
+#: xpos/xpos_restaurant
+msgid "Order Link Valid For (Hours)"
+msgstr "صلاحية لينك الطلب (ساعات)"

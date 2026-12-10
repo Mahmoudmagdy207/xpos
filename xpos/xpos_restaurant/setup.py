@@ -65,8 +65,135 @@ def get_custom_fields() -> dict:
 				"depends_on": "eval:doc.xpos_enable_kitchen",
 				"description": "Show the Kitchen screen link in X POS. Turn off if you only use kitchen printers.",
 			},
+			{
+				"fieldname": "xpos_enable_tables",
+				"fieldtype": "Check",
+				"label": "Enable Tables (Dine In)",
+				"insert_after": "xpos_kitchen_screen",
+				"description": "Show the Tables screen: one open tab per table, with transfer and merge.",
+			},
+			{
+				"fieldname": "xpos_show_order_type",
+				"fieldtype": "Check",
+				"label": "Ask for Order Type",
+				"default": "1",
+				"insert_after": "xpos_enable_tables",
+				"description": "Show Takeaway / Delivery / Dine In buttons in the cart.",
+			},
 		]
 	}
+
+
+def _modifier_fields(insert_after: str) -> list[dict]:
+	return [
+		{
+			"fieldname": "xpos_modifiers_section",
+			"fieldtype": "Section Break",
+			"label": "POS Modifiers",
+			"insert_after": insert_after,
+			"collapsible": 1,
+		},
+		{
+			"fieldname": "xpos_modifier_groups",
+			"fieldtype": "Table MultiSelect",
+			"label": "Modifier Groups",
+			"options": "Item Modifier Group Link",
+			"insert_after": "xpos_modifiers_section",
+			"description": "Choices the cashier is asked for when adding this item (size, extras, remove...).",
+		},
+	]
+
+
+def _invoice_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": "xpos_restaurant_section",
+			"fieldtype": "Section Break",
+			"label": "Restaurant",
+			"insert_after": "pos_notes",
+			"collapsible": 1,
+		},
+		{
+			"fieldname": "xpos_order_type",
+			"fieldtype": "Select",
+			"label": "Order Type",
+			"options": "\nTakeaway\nDelivery\nDine In",
+			"insert_after": "xpos_restaurant_section",
+			"in_standard_filter": 1,
+			"allow_on_submit": 1,
+		},
+		{
+			"fieldname": "xpos_table",
+			"fieldtype": "Link",
+			"label": "Table",
+			"options": "Restaurant Table",
+			"insert_after": "xpos_order_type",
+			"search_index": 1,
+		},
+		{
+			"fieldname": "xpos_source",
+			"fieldtype": "Select",
+			"label": "Order Source",
+			"options": "POS\nWhatsApp\nOther",
+			"default": "POS",
+			"insert_after": "xpos_table",
+		},
+		{
+			"fieldname": "xpos_restaurant_column",
+			"fieldtype": "Column Break",
+			"insert_after": "xpos_source",
+		},
+		{
+			"fieldname": "xpos_contact_phone",
+			"fieldtype": "Data",
+			"label": "Contact Phone",
+			"options": "Phone",
+			"insert_after": "xpos_restaurant_column",
+		},
+		{
+			"fieldname": "xpos_delivery_address",
+			"fieldtype": "Small Text",
+			"label": "Delivery Address",
+			"insert_after": "xpos_contact_phone",
+		},
+	]
+
+
+def _invoice_item_fields() -> list[dict]:
+	return [
+		{
+			"fieldname": "xpos_line_uid",
+			"fieldtype": "Data",
+			"label": "POS Line ID",
+			"insert_after": "additional_notes",
+			"read_only": 1,
+			"hidden": 1,
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "xpos_modifier_of",
+			"fieldtype": "Data",
+			"label": "Modifier Of (POS Line ID)",
+			"insert_after": "xpos_line_uid",
+			"read_only": 1,
+			"hidden": 1,
+			"no_copy": 1,
+		},
+	]
+
+
+def get_restaurant_fields() -> dict:
+	fields = {
+		"Item": _modifier_fields("description"),
+		"Item Group": _modifier_fields("parent_item_group"),
+	}
+	for doctype in ("Sales Invoice", "POS Invoice"):
+		if frappe.db.exists("DocType", doctype):
+			fields[doctype] = _invoice_fields()
+	for doctype in ("Sales Invoice Item", "POS Invoice Item"):
+		if frappe.db.exists("DocType", doctype):
+			fields[doctype] = _invoice_item_fields()
+	return fields
 
 
 def setup_restaurant():
@@ -75,3 +202,4 @@ def setup_restaurant():
 			ignore_permissions=True
 		)
 	create_custom_fields(get_custom_fields(), ignore_validate=True, update=True)
+	create_custom_fields(get_restaurant_fields(), ignore_validate=True, update=True)

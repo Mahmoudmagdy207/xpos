@@ -26,6 +26,12 @@ from xpos.api.profile_rules import (
 	verified_pricing_rule_free_line,
 )
 from xpos.api.profiles import resolve_pos_profile, user_may_use_profile
+from xpos.api.restaurant import (
+	apply_restaurant_fields,
+	apply_restaurant_item_fields,
+	restaurant_invoice_details,
+	restaurant_item_details,
+)
 from xpos.api.tender import build_change_legs, build_tender_legs, invoice_currency_of
 from xpos.api.utilities import can_recall_other_shift_tabs, get_invoice_type, is_pos_cashier
 from xpos.utils import read_latest_on_lock
@@ -600,6 +606,7 @@ def create_invoice(data: str | dict, local_id: str | None = None):
 		invoice_doc.apply_discount_on = data.get("apply_discount_on") or "Grand Total"
 
 	invoice_doc.pos_notes = data.get("pos_notes", "")
+	apply_restaurant_fields(invoice_doc, data)
 
 	sales_person = data.get("sales_person") or None
 	if sales_person:
@@ -742,6 +749,7 @@ def create_invoice(data: str | dict, local_id: str | None = None):
 
 		if item_data.get("additional_notes"):
 			item.additional_notes = item_data["additional_notes"]
+		apply_restaurant_item_fields(item, item_data)
 
 	apply_invoice_delivery_dates(invoice_doc, data, items)
 
@@ -1333,6 +1341,7 @@ def save_draft_invoice(data: str | dict):
 		invoice_doc.apply_discount_on = data.get("apply_discount_on") or "Grand Total"
 
 	invoice_doc.pos_notes = data.get("pos_notes") or ""
+	apply_restaurant_fields(invoice_doc, data)
 
 	apply_sales_person(invoice_doc, data.get("sales_person") or None, pos_profile)
 
@@ -1369,6 +1378,7 @@ def save_draft_invoice(data: str | dict):
 			item.serial_no = item_data["serial_no"]
 		if item_data.get("batch_no"):
 			item.batch_no = item_data["batch_no"]
+		apply_restaurant_item_fields(item, item_data, copy_notes=True)
 
 	apply_invoice_delivery_dates(invoice_doc, data, items)
 
@@ -1782,6 +1792,7 @@ def get_invoice_details(invoice_name: str, doctype: str = ""):
 		"pos_profile": getattr(doc, "pos_profile", None),
 		"coupon_code": getattr(doc, "coupon_code", None),
 		"remarks": getattr(doc, "remarks", None),
+		**restaurant_invoice_details(doc),
 		"pos_delivery_charges": getattr(doc, "pos_delivery_charges", None),
 		"pos_delivery_charges_rate": getattr(doc, "pos_delivery_charges_rate", 0),
 		"pos_delivery_charges_label": (
@@ -1804,6 +1815,7 @@ def get_invoice_details(invoice_name: str, doctype: str = ""):
 				"pricing_rules": getattr(i, "pricing_rules", None),
 				"serial_no": getattr(i, "serial_no", None),
 				"batch_no": getattr(i, "batch_no", None),
+				**restaurant_item_details(i),
 			}
 			for i in doc.items
 		],

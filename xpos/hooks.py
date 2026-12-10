@@ -308,4 +308,5 @@ export_python_type_annotations = True
 website_route_rules = [
 	{"from_route": "/xpos", "to_route": "xpos"},
 	{"from_route": "/xpos/<path:app_path>", "to_route": "xpos"},
+	{"from_route": "/xpos-order", "to_route": "xpos_order"},
 ]
