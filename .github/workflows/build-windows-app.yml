@@ -1,0 +1,32 @@
+name: Build Windows app (restaurant)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [restaurant]
+    paths: [frontend/**]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: corepack enable
+      - name: Install
+        working-directory: frontend
+        run: yarn install --frozen-lockfile
+      - name: Build Electron bundle
+        working-directory: frontend
+        run: yarn build:electron
+      - name: Build installer
+        working-directory: frontend
+        run: npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XPOS-Windows-Setup
+          path: frontend/release/*.exe
+          retention-days: 30
