@@ -15,6 +15,6 @@ if curl -s -o /dev/null http://127.0.0.1:8000/api/method/ping; then
 fi
 bash "$(dirname "$0")/services.sh"
 cd "$BENCH_DIR" || exit 1
-echo "Starting ERPNext on port 8000 — open the Ports tab and click the globe next to 8000."
-echo "Login: Administrator / admin    (stop with Ctrl+C, start again with: bash .devcontainer/start.sh)"
+echo "Starting ERPNext on http://localhost:8000 (in Codespaces: Ports tab, globe next to 8000)."
+echo "Login: Administrator / admin    (stop with Ctrl+C, start again with the same command)"
 exec bench start
