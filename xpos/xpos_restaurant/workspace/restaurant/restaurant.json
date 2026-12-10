@@ -7,7 +7,7 @@
    "doctype": "Workspace Chart"
   }
  ],
- "content": "[{\"id\": \"xposr001\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Run the Restaurant</b></span>\", \"col\": 12}}, {\"id\": \"xposr002\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"POS Screen\", \"col\": 3}}, {\"id\": \"xposr003\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kitchen Screen\", \"col\": 3}}, {\"id\": \"xposr004\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tables\", \"col\": 3}}, {\"id\": \"xposr005\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xposr006\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Today</b></span>\", \"col\": 12}}, {\"id\": \"xposr007\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Sales Today\", \"col\": 4}}, {\"id\": \"xposr008\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Orders Today\", \"col\": 4}}, {\"id\": \"xposr009\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open Kitchen Tickets\", \"col\": 4}}, {\"id\": \"xposr010\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Sales Last 7 Days\", \"col\": 12}}, {\"id\": \"xposr011\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xposr012\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Menu</b></span>\", \"col\": 12}}, {\"id\": \"xposr013\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Menu Items\", \"col\": 3}}, {\"id\": \"xposr014\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Modifiers\", \"col\": 3}}, {\"id\": \"xposr015\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Recipes\", \"col\": 3}}, {\"id\": \"xposr016\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Prices\", \"col\": 3}}, {\"id\": \"xposr017\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xposr018\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Stock</b></span>\", \"col\": 12}}, {\"id\": \"xposr019\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Receive Stock\", \"col\": 3}}, {\"id\": \"xposr020\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Stock Count\", \"col\": 3}}, {\"id\": \"xposr021\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Stock Balance\", \"col\": 3}}, {\"id\": \"xposr022\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Stock Movements\", \"col\": 3}}, {\"id\": \"xposr023\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xposr024\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Sales</b></span>\", \"col\": 12}}, {\"id\": \"xposr025\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Invoices\", \"col\": 3}}, {\"id\": \"xposr026\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sales by Item\", \"col\": 3}}, {\"id\": \"xposr027\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Shift Closings\", \"col\": 3}}, {\"id\": \"xposr900\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Over / Short Report\", \"col\": 3}}, {\"id\": \"xposr028\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kitchen Tickets\", \"col\": 3}}, {\"id\": \"xposr029\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xposr030\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Settings</b></span>\", \"col\": 12}}, {\"id\": \"xposr031\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Users\", \"col\": 3}}, {\"id\": \"xposr032\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Cashier Permissions\", \"col\": 3}}, {\"id\": \"xposr033\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Cashier Settings\", \"col\": 3}}, {\"id\": \"xposr034\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kitchen Stations\", \"col\": 3}}, {\"id\": \"xposr035\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Restaurant Tables\", \"col\": 3}}, {\"id\": \"xposr036\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"WhatsApp Settings\", \"col\": 3}}, {\"id\": \"xposr037\", \"type\": \"spacer\", \"data\": {\"col\": 12}}]",
+ "content": "[{\"id\": \"xposr001\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Run the Restaurant</b></span>\", \"col\": 12}}, {\"id\": \"xposr002\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"POS Screen\", \"col\": 3}}, {\"id\": \"xposr003\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kitchen Screen\", \"col\": 3}}, {\"id\": \"xposr004\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tables\", \"col\": 3}}, {\"id\": \"xposr005\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xposr006\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Today</b></span>\", \"col\": 12}}, {\"id\": \"xposr007\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Sales Today\", \"col\": 3}}, {\"id\": \"xposr008\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Orders Today\", \"col\": 3}}, {\"id\": \"xposr009\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Purchases This Month\", \"col\": 3}}, {\"id\": \"xposr010\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open Kitchen Tickets\", \"col\": 3}}, {\"id\": \"xposr011\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Sales Last 7 Days\", \"col\": 12}}, {\"id\": \"xposr012\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xposr013\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Menu</b></span>\", \"col\": 12}}, {\"id\": \"xposr014\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Menu Items\", \"col\": 3}}, {\"id\": \"xposr015\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Modifiers\", \"col\": 3}}, {\"id\": \"xposr016\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Recipes\", \"col\": 3}}, {\"id\": \"xposr017\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Prices\", \"col\": 3}}, {\"id\": \"xposr018\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xposr019\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Stock</b></span>\", \"col\": 12}}, {\"id\": \"xposr020\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Receive Stock\", \"col\": 3}}, {\"id\": \"xposr021\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Stock Count\", \"col\": 3}}, {\"id\": \"xposr022\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Stock Balance\", \"col\": 3}}, {\"id\": \"xposr023\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Low Stock\", \"col\": 3}}, {\"id\": \"xposr024\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Stock Movements\", \"col\": 3}}, {\"id\": \"xposr025\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xposr026\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Purchases</b></span>\", \"col\": 12}}, {\"id\": \"xposr027\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Suppliers\", \"col\": 3}}, {\"id\": \"xposr028\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Supplier Invoices\", \"col\": 3}}, {\"id\": \"xposr029\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Supplier Payments\", \"col\": 3}}, {\"id\": \"xposr030\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"What We Owe Suppliers\", \"col\": 3}}, {\"id\": \"xposr031\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xposr032\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Expenses & Cash</b></span>\", \"col\": 12}}, {\"id\": \"xposr033\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Drawer Expenses\", \"col\": 3}}, {\"id\": \"xposr034\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Expenses & Journal Entries\", \"col\": 3}}, {\"id\": \"xposr035\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Cash Book\", \"col\": 3}}, {\"id\": \"xposr036\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Shift Closings\", \"col\": 3}}, {\"id\": \"xposr037\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Over / Short Report\", \"col\": 3}}, {\"id\": \"xposr038\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xposr039\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Sales & Profit</b></span>\", \"col\": 12}}, {\"id\": \"xposr040\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Invoices\", \"col\": 3}}, {\"id\": \"xposr041\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sales by Item\", \"col\": 3}}, {\"id\": \"xposr042\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Profit by Item\", \"col\": 3}}, {\"id\": \"xposr043\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Profit and Loss\", \"col\": 3}}, {\"id\": \"xposr044\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sales Trend\", \"col\": 3}}, {\"id\": \"xposr045\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kitchen Tickets\", \"col\": 3}}, {\"id\": \"xposr046\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"xposr047\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Settings</b></span>\", \"col\": 12}}, {\"id\": \"xposr048\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Users\", \"col\": 3}}, {\"id\": \"xposr049\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Cashier Permissions\", \"col\": 3}}, {\"id\": \"xposr050\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Cashier Settings\", \"col\": 3}}, {\"id\": \"xposr051\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kitchen Stations\", \"col\": 3}}, {\"id\": \"xposr052\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Restaurant Tables\", \"col\": 3}}, {\"id\": \"xposr053\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"WhatsApp Settings\", \"col\": 3}}, {\"id\": \"xposr054\", \"type\": \"spacer\", \"data\": {\"col\": 12}}]",
  "creation": "2026-12-10 22:00:00",
  "custom_blocks": [],
  "docstatus": 0,
@@ -19,7 +19,7 @@
  "is_hidden": 0,
  "label": "Restaurant",
  "links": [],
- "modified": "2026-12-10 22:40:00",
+ "modified": "2026-12-10 23:00:00",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant",
@@ -32,6 +32,11 @@
   {
    "number_card_name": "Orders Today",
    "label": "Orders Today",
+   "doctype": "Workspace Number Card"
+  },
+  {
+   "number_card_name": "Purchases This Month",
+   "label": "Purchases This Month",
    "doctype": "Workspace Number Card"
   },
   {
@@ -129,12 +134,92 @@
    "report_ref_doctype": "Stock Ledger Entry"
   },
   {
+   "label": "Low Stock",
+   "type": "Report",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Stock Projected Qty",
+   "report_ref_doctype": "Item"
+  },
+  {
    "label": "Stock Movements",
    "type": "Report",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
    "link_to": "Stock Ledger",
    "report_ref_doctype": "Stock Ledger Entry"
+  },
+  {
+   "label": "Suppliers",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Supplier",
+   "doc_view": "List"
+  },
+  {
+   "label": "Supplier Invoices",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Purchase Invoice",
+   "doc_view": "List"
+  },
+  {
+   "label": "Supplier Payments",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Payment Entry",
+   "doc_view": "List"
+  },
+  {
+   "label": "What We Owe Suppliers",
+   "type": "Report",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Accounts Payable",
+   "report_ref_doctype": "Purchase Invoice"
+  },
+  {
+   "label": "Drawer Expenses",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "POS Cash Movement",
+   "doc_view": "List"
+  },
+  {
+   "label": "Expenses & Journal Entries",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Journal Entry",
+   "doc_view": "List"
+  },
+  {
+   "label": "Cash Book",
+   "type": "Report",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "General Ledger",
+   "report_ref_doctype": "GL Entry"
+  },
+  {
+   "label": "Shift Closings",
+   "type": "DocType",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "POS Closing Shift",
+   "doc_view": "List"
+  },
+  {
+   "label": "Over / Short Report",
+   "type": "Report",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "POS Shift Reconciliation",
+   "report_ref_doctype": "POS Opening Shift"
   },
   {
    "label": "Invoices",
@@ -153,20 +238,28 @@
    "report_ref_doctype": "Sales Invoice"
   },
   {
-   "label": "Shift Closings",
-   "type": "DocType",
+   "label": "Profit by Item",
+   "type": "Report",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "POS Closing Shift",
-   "doc_view": "List"
+   "link_to": "Gross Profit",
+   "report_ref_doctype": "Sales Invoice"
   },
   {
-   "label": "Over / Short Report",
+   "label": "Profit and Loss",
    "type": "Report",
-   "link_to": "POS Shift Reconciliation",
-   "report_ref_doctype": "POS Opening Shift",
    "color": "Grey",
-   "doctype": "Workspace Shortcut"
+   "doctype": "Workspace Shortcut",
+   "link_to": "Profit and Loss Statement",
+   "report_ref_doctype": "GL Entry"
+  },
+  {
+   "label": "Sales Trend",
+   "type": "Report",
+   "color": "Grey",
+   "doctype": "Workspace Shortcut",
+   "link_to": "Sales Analytics",
+   "report_ref_doctype": "Sales Order"
   },
   {
    "label": "Kitchen Tickets",

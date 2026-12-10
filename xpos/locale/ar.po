@@ -9179,3 +9179,67 @@ msgstr "عُدّ الفلوس اللي في الدرج واكتب المبلغ. 
 #: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
 msgid "Over / Short Report"
 msgstr "تقرير العجز والزيادة"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Low Stock"
+msgstr "خامات قربت تخلص"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Purchases"
+msgstr "المشتريات"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Suppliers"
+msgstr "الموردين"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Supplier Invoices"
+msgstr "فواتير الموردين"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Supplier Payments"
+msgstr "مدفوعات الموردين"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "What We Owe Suppliers"
+msgstr "فلوس علينا للموردين"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Expenses & Cash"
+msgstr "المصروفات والخزنة"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Drawer Expenses"
+msgstr "مصروفات من الدرج"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Expenses & Journal Entries"
+msgstr "المصروفات والقيود"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Cash Book"
+msgstr "دفتر الخزنة"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Sales & Profit"
+msgstr "المبيعات والأرباح"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Profit by Item"
+msgstr "ربح كل صنف"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Profit and Loss"
+msgstr "الأرباح والخسائر"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Sales Trend"
+msgstr "اتجاه المبيعات"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Purchases This Month"
+msgstr "مشتريات الشهر"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Restaurant Manager"
+msgstr "مدير المطعم"

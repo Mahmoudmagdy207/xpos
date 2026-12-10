@@ -76,7 +76,7 @@
    "doctype": "Sidebar Item",
    "icon": "utensils",
    "indent": 1,
-   "keep_closed": 0,
+   "keep_closed": 1,
    "label": "Menu",
    "link_type": "DocType",
    "parentfield": "items",
@@ -151,7 +151,7 @@
    "doctype": "Sidebar Item",
    "icon": "package",
    "indent": 1,
-   "keep_closed": 0,
+   "keep_closed": 1,
    "label": "Stock",
    "link_type": "DocType",
    "parentfield": "items",
@@ -211,29 +211,14 @@
    "doctype": "Sidebar Item",
    "indent": 0,
    "keep_closed": 0,
-   "label": "Stock Movements",
+   "label": "Low Stock",
    "link_type": "Report",
    "parentfield": "items",
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "type": "Link",
-   "link_to": "Stock Ledger",
+   "link_to": "Stock Projected Qty",
    "idx": 14
-  },
-  {
-   "child": 0,
-   "collapsible": 1,
-   "doctype": "Sidebar Item",
-   "icon": "receipt-text",
-   "indent": 1,
-   "keep_closed": 0,
-   "label": "Sales",
-   "link_type": "DocType",
-   "parentfield": "items",
-   "parenttype": "Sidebar",
-   "show_arrow": 0,
-   "type": "Section Break",
-   "idx": 15
   },
   {
    "child": 1,
@@ -241,13 +226,28 @@
    "doctype": "Sidebar Item",
    "indent": 0,
    "keep_closed": 0,
-   "label": "Invoices",
-   "link_type": "DocType",
+   "label": "Stock Movements",
+   "link_type": "Report",
    "parentfield": "items",
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "type": "Link",
-   "link_to": "Sales Invoice",
+   "link_to": "Stock Ledger",
+   "idx": 15
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "icon": "truck",
+   "indent": 1,
+   "keep_closed": 1,
+   "label": "Purchases",
+   "link_type": "DocType",
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "type": "Section Break",
    "idx": 16
   },
   {
@@ -256,14 +256,119 @@
    "doctype": "Sidebar Item",
    "indent": 0,
    "keep_closed": 0,
-   "label": "Sales by Item",
+   "label": "Suppliers",
+   "link_type": "DocType",
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "type": "Link",
+   "link_to": "Supplier",
+   "idx": 17
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Supplier Invoices",
+   "link_type": "DocType",
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "type": "Link",
+   "link_to": "Purchase Invoice",
+   "idx": 18
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Supplier Payments",
+   "link_type": "DocType",
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "type": "Link",
+   "link_to": "Payment Entry",
+   "idx": 19
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "What We Owe Suppliers",
    "link_type": "Report",
    "parentfield": "items",
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "type": "Link",
-   "link_to": "Item-wise Sales Register",
-   "idx": 17
+   "link_to": "Accounts Payable",
+   "idx": 20
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "icon": "wallet",
+   "indent": 1,
+   "keep_closed": 1,
+   "label": "Expenses & Cash",
+   "link_type": "DocType",
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "type": "Section Break",
+   "idx": 21
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Drawer Expenses",
+   "link_type": "DocType",
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "type": "Link",
+   "link_to": "POS Cash Movement",
+   "idx": 22
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Expenses & Journal Entries",
+   "link_type": "DocType",
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "type": "Link",
+   "link_to": "Journal Entry",
+   "idx": 23
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Cash Book",
+   "link_type": "Report",
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "type": "Link",
+   "link_to": "General Ledger",
+   "idx": 24
   },
   {
    "child": 1,
@@ -278,7 +383,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "POS Closing Shift",
-   "idx": 18
+   "idx": 25
   },
   {
    "child": 1,
@@ -288,12 +393,102 @@
    "keep_closed": 0,
    "label": "Over / Short Report",
    "link_type": "Report",
-   "link_to": "POS Shift Reconciliation",
    "parentfield": "items",
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "type": "Link",
-   "idx": 19
+   "link_to": "POS Shift Reconciliation",
+   "idx": 26
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "icon": "chart-column",
+   "indent": 1,
+   "keep_closed": 1,
+   "label": "Sales & Profit",
+   "link_type": "DocType",
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "type": "Section Break",
+   "idx": 27
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Invoices",
+   "link_type": "DocType",
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "type": "Link",
+   "link_to": "Sales Invoice",
+   "idx": 28
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Sales by Item",
+   "link_type": "Report",
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "type": "Link",
+   "link_to": "Item-wise Sales Register",
+   "idx": 29
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Profit by Item",
+   "link_type": "Report",
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "type": "Link",
+   "link_to": "Gross Profit",
+   "idx": 30
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Profit and Loss",
+   "link_type": "Report",
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "type": "Link",
+   "link_to": "Profit and Loss Statement",
+   "idx": 31
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Sales Trend",
+   "link_type": "Report",
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "type": "Link",
+   "link_to": "Sales Analytics",
+   "idx": 32
   },
   {
    "child": 1,
@@ -308,7 +503,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Kitchen Order",
-   "idx": 20
+   "idx": 33
   },
   {
    "child": 0,
@@ -316,14 +511,14 @@
    "doctype": "Sidebar Item",
    "icon": "settings",
    "indent": 1,
-   "keep_closed": 0,
+   "keep_closed": 1,
    "label": "Settings",
    "link_type": "DocType",
    "parentfield": "items",
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "type": "Section Break",
-   "idx": 21
+   "idx": 34
   },
   {
    "child": 1,
@@ -338,7 +533,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "User",
-   "idx": 22
+   "idx": 35
   },
   {
    "child": 1,
@@ -353,7 +548,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "POS Role",
-   "idx": 23
+   "idx": 36
   },
   {
    "child": 1,
@@ -368,7 +563,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "POS Profile",
-   "idx": 24
+   "idx": 37
   },
   {
    "child": 1,
@@ -383,7 +578,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Kitchen Station",
-   "idx": 25
+   "idx": 38
   },
   {
    "child": 1,
@@ -398,7 +593,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Restaurant Table",
-   "idx": 26
+   "idx": 39
   },
   {
    "child": 1,
@@ -413,10 +608,10 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "XPOS WhatsApp Settings",
-   "idx": 27
+   "idx": 40
   }
  ],
- "modified": "2026-12-10 22:40:00",
+ "modified": "2026-12-10 23:00:00",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant",

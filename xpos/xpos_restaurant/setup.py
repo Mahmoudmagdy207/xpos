@@ -211,7 +211,40 @@ def setup_restaurant():
 		)
 	create_custom_fields(get_custom_fields(), ignore_validate=True, update=True)
 	create_custom_fields(get_restaurant_fields(), ignore_validate=True, update=True)
+	setup_manager_role()
 	setup_dashboard()
+
+
+MANAGER_ROLE = "Restaurant Manager"
+MANAGER_PROFILE_ROLES = (
+	MANAGER_ROLE,
+	"Item Manager",
+	"Stock Manager",
+	"Stock User",
+	"Purchase Manager",
+	"Purchase User",
+	"Accounts Manager",
+	"Accounts User",
+	"Sales Manager",
+	"Sales User",
+)
+
+
+def setup_manager_role():
+	"""A "Restaurant Manager" role (opens the Restaurant workspace on login) and a Role Profile that
+	bundles it with the ERPNext roles a manager needs, so giving someone the profile is one click."""
+	if not frappe.db.exists("Role", MANAGER_ROLE):
+		frappe.get_doc({"doctype": "Role", "role_name": MANAGER_ROLE, "desk_access": 1}).insert(
+			ignore_permissions=True
+		)
+	if not frappe.db.exists("Role Profile", MANAGER_ROLE):
+		frappe.get_doc(
+			{
+				"doctype": "Role Profile",
+				"role_profile": MANAGER_ROLE,
+				"roles": [{"role": r} for r in MANAGER_PROFILE_ROLES if frappe.db.exists("Role", r)],
+			}
+		).insert(ignore_permissions=True)
 
 
 def get_dashboard_cards() -> list[dict]:
@@ -237,6 +270,20 @@ def get_dashboard_cards() -> list[dict]:
 			"function": "Count",
 			"filters_json": frappe.as_json(submitted_today),
 			"color": "#2563eb",
+		},
+		{
+			"name": "Purchases This Month",
+			"label": "Purchases This Month",
+			"document_type": "Purchase Invoice",
+			"function": "Sum",
+			"aggregate_function_based_on": "grand_total",
+			"filters_json": frappe.as_json(
+				[
+					["Purchase Invoice", "docstatus", "=", 1],
+					["Purchase Invoice", "posting_date", "Timespan", "this month"],
+				]
+			),
+			"color": "#7c3aed",
 		},
 		{
 			"name": "Open Kitchen Tickets",

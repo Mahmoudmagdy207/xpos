@@ -48,7 +48,11 @@ doctype_js = {
 	"Company": "x_pos/api/company.js",
 }
 
-extend_bootinfo = "xpos.startup.boot.extend_bootinfo"
+extend_bootinfo = ["xpos.startup.boot.extend_bootinfo", "xpos.xpos_restaurant.home.extend_bootinfo"]
+
+app_include_js = ["/assets/xpos/js/xpos_restaurant_desk.js"]
+
+on_login = ["xpos.xpos_restaurant.home.on_login"]
 
 page_renderer = ["xpos.pwa.ServiceWorkerPage"]
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
