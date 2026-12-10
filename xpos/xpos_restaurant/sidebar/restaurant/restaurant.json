@@ -571,6 +571,21 @@
    "doctype": "Sidebar Item",
    "indent": 0,
    "keep_closed": 0,
+   "label": "Devices",
+   "link_type": "DocType",
+   "link_to": "POS Device",
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "type": "Link",
+   "idx": 38
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "indent": 0,
+   "keep_closed": 0,
    "label": "Cashier Permissions",
    "link_type": "DocType",
    "parentfield": "items",
@@ -578,7 +593,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "POS Role",
-   "idx": 38
+   "idx": 39
   },
   {
    "child": 1,
@@ -593,7 +608,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "POS Profile",
-   "idx": 39
+   "idx": 40
   },
   {
    "child": 1,
@@ -608,7 +623,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Kitchen Station",
-   "idx": 40
+   "idx": 41
   },
   {
    "child": 1,
@@ -623,7 +638,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Restaurant Table",
-   "idx": 41
+   "idx": 42
   },
   {
    "child": 1,
@@ -638,10 +653,10 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "XPOS WhatsApp Settings",
-   "idx": 42
+   "idx": 43
   }
  ],
- "modified": "2026-12-10 23:45:00",
+ "modified": "2026-12-11 00:45:00",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant",

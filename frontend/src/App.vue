@@ -84,6 +84,7 @@
 			close-button
 			:dir="isRtl ? 'rtl' : 'ltr'"
 		/>
+		<DeviceGate v-if="deviceGate.reason" />
 		<LanguageToggle />
 		<ErrorInspector v-model:open="showErrorInspector" />
 		<Transition name="fade">
@@ -174,6 +175,8 @@ import OpeningDialog from "@/components/dialogs/OpeningDialog.vue";
 import ClosingDialog from "@/components/dialogs/ClosingDialog.vue";
 import ShiftCloseResultDialog from "@/components/dialogs/ShiftCloseResultDialog.vue";
 import LanguageToggle from "@/components/LanguageToggle.vue";
+import DeviceGate from "@/components/DeviceGate.vue";
+import { deviceGate } from "@/services/device";
 import PaymentDialog from "@/components/dialogs/PaymentDialog.vue";
 import GiftCardIssuedDialog from "@/components/dialogs/GiftCardIssuedDialog.vue";
 import CustomerSelect from "@/components/customer/CustomerSelect.vue";

@@ -54,6 +54,9 @@ app_include_js = ["xpos_restaurant_desk.bundle.js"]
 
 on_login = ["xpos.xpos_restaurant.home.on_login"]
 
+# Cashiers on profiles that require it: approved devices and opening hours only.
+before_request = ["xpos.xpos_restaurant.devices.enforce"]
+
 page_renderer = ["xpos.pwa.ServiceWorkerPage"]
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
@@ -204,6 +207,7 @@ doc_events = {
 	},
 	"POS Profile": {
 		"validate": "xpos.api.print_formats.validate_print_format_rules",
+		"on_update": "xpos.xpos_restaurant.devices.clear_rules_cache",
 	},
 }
 

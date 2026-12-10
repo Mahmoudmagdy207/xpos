@@ -88,6 +88,32 @@ def get_custom_fields() -> dict:
 				"insert_after": "xpos_show_order_type",
 				"description": "With blind closing the cashier enters the counted cash without seeing the expected amount; once the shift is closed they see whether the drawer was right, short or over.",
 			},
+			{
+				"fieldname": "xpos_security_section",
+				"fieldtype": "Section Break",
+				"label": "Devices & Opening Hours",
+				"insert_after": "xpos_show_close_result",
+			},
+			{
+				"fieldname": "xpos_require_approved_device",
+				"fieldtype": "Check",
+				"label": "Only Approved Devices",
+				"insert_after": "xpos_security_section",
+				"description": "Cashiers can use the POS only on a device a manager approved (POS Device list). Managers are not restricted.",
+			},
+			{
+				"fieldname": "xpos_open_from",
+				"fieldtype": "Time",
+				"label": "Cashiers Can Sign In From",
+				"insert_after": "xpos_require_approved_device",
+			},
+			{
+				"fieldname": "xpos_open_to",
+				"fieldtype": "Time",
+				"label": "Until",
+				"insert_after": "xpos_open_from",
+				"description": "Leave both empty for no limit. May run past midnight, e.g. 10:00 to 03:00.",
+			},
 		]
 	}
 
@@ -271,6 +297,7 @@ MANAGER_DOCTYPES = (
 	"XPOS WhatsApp Settings",
 	"POS Role",
 	"Drawer Count",
+	"POS Device",
 )
 
 

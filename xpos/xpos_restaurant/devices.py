@@ -1,0 +1,247 @@
+# Copyright (c) 2026, Ali Raza and contributors
+# For license information, please see license.txt
+
+"""Approved devices and opening hours for cashiers.
+
+A POS Profile can require that its cashiers work only from devices a manager approved, and only
+within the restaurant's opening hours. A device is a browser or tablet identified by a random id it
+keeps (cookie + local storage). Until a manager approves it, a cashier signed in on it can't reach
+anything: the POS shows a screen to ask for approval, or for a manager to approve on the spot.
+
+Managers (System Manager, Restaurant Manager) and the desktop app (API key per device) are not
+restricted. Nothing changes for a profile that does not turn the setting on.
+"""
+
+import frappe
+from frappe import _
+from frappe.rate_limiter import rate_limit
+from frappe.utils import cint, get_datetime, get_time, now_datetime
+
+DEVICE_COOKIE = "xpos_device"
+EXEMPT_ROLES = {"System Manager", "Restaurant Manager"}
+
+# What an unapproved device may still call: signing in and out, asking for approval, the language
+# switch and the bare minimum the POS shell needs to show the approval screen.
+ALLOWED_METHODS = {
+	"login",
+	"logout",
+	"frappe.auth.get_logged_user",
+	"frappe.www.login.login_via_token",
+	"xpos.xpos_restaurant.devices.device_status",
+	"xpos.xpos_restaurant.devices.request_device_approval",
+	"xpos.xpos_restaurant.devices.approve_device_with_manager",
+	"xpos.api.restaurant.set_language",
+	"ping",
+}
+
+
+class XPosDeviceNotApproved(frappe.PermissionError):
+	pass
+
+
+class XPosOutsideOpeningHours(frappe.PermissionError):
+	pass
+
+
+def _rules_for(user: str) -> dict | None:
+	"""The strictest rules among the POS Profiles this user works on, or None if unrestricted."""
+	key = f"xpos_device_rules:{user}"
+	cached = frappe.cache.get_value(key)
+	if cached is not None:
+		return cached or None
+
+	rules: dict = {}
+	if user not in ("Guest", "Administrator") and not (EXEMPT_ROLES & set(frappe.get_roles(user))):
+		meta = frappe.get_meta("POS Profile")
+		if meta.has_field("xpos_require_approved_device"):
+			profiles = frappe.get_all(
+				"POS Profile User",
+				filters={"user": user, "parenttype": "POS Profile"},
+				pluck="parent",
+				ignore_permissions=True,
+			)
+			for row in frappe.get_all(
+				"POS Profile",
+				filters={"name": ["in", profiles or [""]], "disabled": 0},
+				fields=["xpos_require_approved_device", "xpos_open_from", "xpos_open_to"],
+				ignore_permissions=True,
+			):
+				if cint(row.xpos_require_approved_device):
+					rules["device"] = True
+				if row.xpos_open_from and row.xpos_open_to:
+					rules["hours"] = (str(row.xpos_open_from), str(row.xpos_open_to))
+	frappe.cache.set_value(key, rules, expires_in_sec=60)
+	return rules or None
+
+
+def clear_rules_cache(doc=None, method=None):
+	frappe.cache.delete_keys("xpos_device_rules:")
+
+
+def within_hours(open_from: str, open_to: str, now=None) -> bool:
+	"""Opening hours that may run past midnight (e.g. 10:00 to 03:00)."""
+	now = (now or now_datetime()).time()
+	start, end = get_time(open_from), get_time(open_to)
+	if start <= end:
+		return start <= now <= end
+	return now >= start or now <= end
+
+
+def _request_method() -> str | None:
+	path = frappe.request.path if getattr(frappe, "request", None) else ""
+	if path.startswith("/api/method/"):
+		return path[len("/api/method/") :].strip("/")
+	return None
+
+
+def _device(device_id: str | None) -> dict | None:
+	if not device_id:
+		return None
+	key = f"xpos_device:{device_id}"
+	cached = frappe.cache.get_value(key)
+	if cached is None:
+		cached = (
+			frappe.db.get_value("POS Device", {"device_id": device_id}, ["name", "status", "last_seen"], as_dict=True)
+			or {}
+		)
+		frappe.cache.set_value(key, cached, expires_in_sec=300)
+	return cached or None
+
+
+def enforce(*args, **kwargs):
+	"""before_request: keep restricted cashiers to approved devices and opening hours."""
+	try:
+		user = frappe.session.user
+	except Exception:
+		return
+	if not user or user == "Guest" or not getattr(frappe, "request", None):
+		return
+	path = frappe.request.path or ""
+	if path.startswith(("/assets", "/files", "/socket.io", "/api/method/ping")):
+		return
+	if _header("Authorization"):
+		return  # desktop app / integrations: authenticated per device by API key
+	rules = _rules_for(user)
+	if not rules:
+		return
+	method = _request_method()
+	if method in ALLOWED_METHODS:
+		return
+	is_api = path.startswith("/api/")
+	# The POS page itself must load to show the approval screen; the desk does not.
+	if not is_api and not path.startswith(("/desk", "/app")):
+		return
+
+	if rules.get("hours") and not within_hours(*rules["hours"]):
+		raise XPosOutsideOpeningHours(
+			_("The POS is closed now. Cashiers can sign in from {0} to {1}.").format(
+				*(get_time(t).strftime("%H:%M") for t in rules["hours"])
+			)
+		)
+
+	if rules.get("device"):
+		device_id = frappe.request.cookies.get(DEVICE_COOKIE)
+		device = _device(device_id)
+		if not device or device.get("status") != "Approved":
+			raise XPosDeviceNotApproved(_("This device is not approved for the POS. Ask a manager to approve it."))
+		_touch(device, device_id, user)
+
+
+def _touch(device: dict, device_id: str, user: str):
+	"""Record who used the device, at most every ten minutes."""
+	last = device.get("last_seen")
+	if last and (now_datetime() - get_datetime(last)).total_seconds() < 600:
+		return
+	frappe.db.set_value(
+		"POS Device",
+		device["name"],
+		{"last_seen": now_datetime(), "last_user": user, "ip_address": getattr(frappe.local, "request_ip", None)},
+		update_modified=False,
+	)
+	device["last_seen"] = str(now_datetime())
+	frappe.cache.set_value(f"xpos_device:{device_id}", device, expires_in_sec=300)
+
+
+def _header(name: str) -> str:
+	return (frappe.get_request_header(name) or "") if getattr(frappe.local, "request", None) else ""
+
+
+def _clean_id(device_id: str) -> str:
+	device_id = (device_id or "").strip()
+	if not (16 <= len(device_id) <= 80) or not all(c.isalnum() or c == "-" for c in device_id):
+		frappe.throw(_("Invalid device id"))
+	return device_id
+
+
+@frappe.whitelist()
+def device_status(device_id: str) -> dict:
+	"""Whether this device may open the POS for the signed-in user, and why not."""
+	rules = _rules_for(frappe.session.user) or {}
+	device = _device(_clean_id(device_id)) if device_id else None
+	return {
+		"required": bool(rules.get("device")),
+		"status": (device or {}).get("status") or "New",
+		"hours": rules.get("hours"),
+		"open_now": within_hours(*rules["hours"]) if rules.get("hours") else True,
+	}
+
+
+def _upsert(device_id: str, device_name: str | None, status: str | None = None, approved_by=None) -> dict:
+	name = frappe.db.get_value("POS Device", {"device_id": device_id})
+	if name:
+		doc = frappe.get_doc("POS Device", name)
+		if device_name:
+			doc.device_name = device_name[:140]
+	else:
+		doc = frappe.get_doc(
+			{
+				"doctype": "POS Device",
+				"device_id": device_id,
+				"device_name": (device_name or _("Unnamed device"))[:140],
+				"status": "Pending",
+				"requested_by": frappe.session.user,
+				"requested_at": now_datetime(),
+				"user_agent": _header("User-Agent")[:500],
+				"ip_address": getattr(frappe.local, "request_ip", None),
+			}
+		)
+	if status and doc.status != "Blocked":
+		doc.status = status
+		if status == "Approved":
+			doc.approved_by = approved_by
+			doc.approved_at = now_datetime()
+	doc.flags.ignore_permissions = True
+	doc.save() if not doc.is_new() else doc.insert()
+	frappe.cache.delete_value(f"xpos_device:{device_id}")
+	return {"status": doc.status, "name": doc.name}
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=10, seconds=300)
+def request_device_approval(device_id: str, device_name: str | None = None) -> dict:
+	"""Register this device as waiting for a manager's approval."""
+	return _upsert(_clean_id(device_id), device_name)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=10, seconds=300)
+def approve_device_with_manager(device_id: str, manager: str, password: str, device_name: str | None = None) -> dict:
+	"""A manager approves this device on the spot with their own login; the cashier stays signed in."""
+	from frappe.utils.password import check_password
+
+	from xpos.api.restaurant import _manager_user
+
+	device_id = _clean_id(device_id)
+	manager_user = _manager_user(manager)
+	try:
+		if not manager_user or not frappe.db.get_value("User", manager_user, "enabled"):
+			raise frappe.AuthenticationError
+		check_password(manager_user, password)
+	except frappe.AuthenticationError:
+		# Not an AuthenticationError: that answers 401 and signs the cashier out.
+		frappe.throw(_("Wrong manager login or password."), frappe.ValidationError)
+	if manager_user != "Administrator" and not (EXEMPT_ROLES & set(frappe.get_roles(manager_user))):
+		frappe.throw(_("Only a manager can approve a device."), frappe.ValidationError)
+	if frappe.db.get_value("POS Device", {"device_id": device_id}, "status") == "Blocked":
+		frappe.throw(_("This device is blocked. Unblock it from the Devices list first."))
+	return _upsert(device_id, device_name, "Approved", manager_user)

@@ -194,6 +194,11 @@ function handleResponse<T>(
 			exceptionType: data.exc_type,
 		});
 
+		if (data.exc_type === "XPosDeviceNotApproved" || data.exc_type === "XPosOutsideOpeningHours") {
+			void import("@/services/device").then(({ noteAccessError }) =>
+				noteAccessError(data.exc_type, errorMsg),
+			);
+		}
 		const err = new Error(errorMsg) as Error & { excType?: string };
 		if (data.exc_type) err.excType = data.exc_type;
 		throw err;

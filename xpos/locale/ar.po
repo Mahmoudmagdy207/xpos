@@ -9383,3 +9383,107 @@ msgstr "هتتبعت لما الاتصال يرجع، والنتيجة هتظه�
 #: xpos/xpos_restaurant
 msgid "A local id is required"
 msgstr "لازم رقم محلي"
+
+#: xpos/xpos_restaurant
+msgid "The POS is closed now"
+msgstr "الكاشير مقفول دلوقتي"
+
+#: xpos/xpos_restaurant
+msgid "This device is not approved"
+msgstr "الجهاز ده مش معتمد"
+
+#: xpos/xpos_restaurant
+msgid "Approval requested. A manager can approve it from Restaurant → Settings → Devices, or right here."
+msgstr "اتطلب الاعتماد. المدير يقدر يعتمده من صفحة المطعم ← الإعدادات ← الأجهزة، أو من هنا على طول."
+
+#: xpos/xpos_restaurant
+msgid "A manager blocked this device."
+msgstr "المدير حظر الجهاز ده."
+
+#: xpos/xpos_restaurant
+msgid "Device name"
+msgstr "اسم الجهاز"
+
+#: xpos/xpos_restaurant
+msgid "e.g. Front counter tablet"
+msgstr "مثلًا: تابلت الكاشير"
+
+#: xpos/xpos_restaurant
+msgid "Request approval"
+msgstr "اطلب الاعتماد"
+
+#: xpos/xpos_restaurant
+msgid "Manager approves now"
+msgstr "المدير يعتمده دلوقتي"
+
+#: xpos/xpos_restaurant
+msgid "Approve this device"
+msgstr "اعتمد الجهاز ده"
+
+#: xpos/xpos_restaurant
+msgid "Check again"
+msgstr "اتأكد تاني"
+
+#: xpos/xpos_restaurant
+msgid "Sign out"
+msgstr "خروج"
+
+#: xpos/xpos_restaurant
+msgid "The POS is closed now. Cashiers can sign in from {0} to {1}."
+msgstr "الكاشير مقفول دلوقتي. الدخول متاح من {0} لحد {1}."
+
+#: xpos/xpos_restaurant
+msgid "This device is not approved for the POS. Ask a manager to approve it."
+msgstr "الجهاز ده مش معتمد للكاشير. اطلب من المدير يعتمده."
+
+#: xpos/xpos_restaurant
+msgid "Invalid device id"
+msgstr "رقم الجهاز غلط"
+
+#: xpos/xpos_restaurant
+msgid "Unnamed device"
+msgstr "جهاز من غير اسم"
+
+#: xpos/xpos_restaurant
+msgid "Only a manager can approve a device."
+msgstr "المدير بس اللي يعتمد الأجهزة."
+
+#: xpos/xpos_restaurant
+msgid "This device is blocked. Unblock it from the Devices list first."
+msgstr "الجهاز ده محظور. فك الحظر من قايمة الأجهزة الأول."
+
+#: xpos/xpos_restaurant
+msgid "POS Device"
+msgstr "جهاز الكاشير"
+
+#: xpos/xpos_restaurant
+msgid "Devices"
+msgstr "الأجهزة"
+
+#: xpos/xpos_restaurant
+msgid "Only Approved Devices"
+msgstr "الأجهزة المعتمدة بس"
+
+#: xpos/xpos_restaurant
+msgid "Devices & Opening Hours"
+msgstr "الأجهزة ومواعيد الشغل"
+
+#: xpos/xpos_restaurant
+msgid "Cashiers Can Sign In From"
+msgstr "الكاشير يقدر يدخل من"
+
+#: xpos/xpos_restaurant
+msgid "Until"
+msgstr "لحد"
+
+#: xpos/xpos_restaurant
+msgid "Pending"
+msgstr "مستني"
+
+#: xpos/xpos_restaurant
+msgid "Approved"
+msgstr "معتمد"
+
+#: xpos/xpos_restaurant
+msgid "Blocked"
+msgstr "محظور"

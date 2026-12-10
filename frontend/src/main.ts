@@ -102,6 +102,10 @@ async function initializeNumberFormat(): Promise<void> {
 }
 
 (async () => {
+	if (!isElectron()) {
+		const { ensureDeviceCookie } = await import("@/services/device");
+		ensureDeviceCookie();
+	}
 	const app = createApp(App);
 	const pinia = createPinia();
 	window.__ = translate;
