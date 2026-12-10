@@ -476,3 +476,40 @@ def set_language(lang: str) -> str:
 		frappe.db.set_value("User", frappe.session.user, "language", lang, update_modified=False)
 		frappe.clear_cache(user=frappe.session.user)
 	return lang
+
+
+# ---------------------------------------------------------------------------------------------
+# Shift closings made on a device while the server was unreachable.
+# ---------------------------------------------------------------------------------------------
+
+
+@frappe.whitelist(methods=["POST"])
+def close_shift_deferred(opening_shift: str, closing_details: str | list, local_id: str) -> dict:
+	"""Close a shift the till closed offline. Safe to send twice: the device's ``local_id`` (or an
+	already closed shift) returns the existing closing instead of making another one."""
+	from xpos.api.shifts import close_shift
+
+	if not local_id:
+		frappe.throw(_("A local id is required"))
+	existing = frappe.db.get_value("POS Closing Shift", {"xpos_local_id": local_id, "docstatus": 1}, "name")
+	if not existing:
+		existing = frappe.db.get_value(
+			"POS Closing Shift", {"pos_opening_shift": opening_shift, "docstatus": 1}, "name"
+		)
+	if existing:
+		return {"name": existing, "duplicate": True, **_closing_result(existing)}
+
+	result = close_shift(opening_shift, closing_details)
+	if result and result.get("name"):
+		frappe.db.set_value("POS Closing Shift", result["name"], "xpos_local_id", local_id, update_modified=False)
+	return result
+
+
+def _closing_result(name: str) -> dict:
+	rows = frappe.get_all(
+		"POS Closing Shift Detail",
+		filters={"parent": name, "parenttype": "POS Closing Shift"},
+		fields=["difference"],
+		ignore_permissions=True,
+	)
+	return {"total_difference": sum(flt(r.difference) for r in rows)}

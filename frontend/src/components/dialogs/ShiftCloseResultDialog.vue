@@ -10,6 +10,21 @@
 
 			<div class="p-5 space-y-4">
 				<div
+					v-if="result?.offline"
+					class="rounded-xl p-5 text-center border bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-200"
+					data-testid="shift-close-offline"
+				>
+					<p class="text-xl font-extrabold">{{ __("Shift closed on this device") }}</p>
+					<p class="mt-1 text-sm">
+						{{
+							__(
+								"It will be sent when the connection returns, and the result will appear then.",
+							)
+						}}
+					</p>
+				</div>
+				<div
+					v-else
 					class="rounded-xl p-5 text-center border"
 					:class="statusClass"
 					data-testid="shift-close-status"
@@ -22,7 +37,7 @@
 					</p>
 				</div>
 
-				<table class="w-full text-sm">
+				<table v-if="!result?.offline" class="w-full text-sm">
 					<thead>
 						<tr class="text-muted-foreground">
 							<th class="text-start py-1.5 font-medium">{{ __("Method") }}</th>

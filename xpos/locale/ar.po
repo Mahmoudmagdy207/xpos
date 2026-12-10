@@ -9359,3 +9359,27 @@ msgstr "تقدر تجرد الدرج بتاعك بس."
 #: xpos/xpos_restaurant
 msgid "Unsupported language"
 msgstr "اللغة دي مش متاحة"
+
+#: xpos/xpos_restaurant
+msgid "Offline shift closing sent: {0}"
+msgstr "اتبعتت قفلة الوردية اللي اتعملت أوفلاين: {0}"
+
+#: xpos/xpos_restaurant
+msgid "A shift closed offline is waiting to be sent to the server."
+msgstr "فيه وردية اتقفلت أوفلاين مستنية تتبعت للسيرفر."
+
+#: xpos/xpos_restaurant
+msgid "No connection to the server. The shift closes on this device and is sent when the connection returns."
+msgstr "مفيش اتصال بالسيرفر. الوردية هتتقفل على الجهاز ده وتتبعت أول ما الاتصال يرجع."
+
+#: xpos/xpos_restaurant
+msgid "Shift closed on this device"
+msgstr "الوردية اتقفلت على الجهاز ده"
+
+#: xpos/xpos_restaurant
+msgid "It will be sent when the connection returns, and the result will appear then."
+msgstr "هتتبعت لما الاتصال يرجع، والنتيجة هتظهر ساعتها."
+
+#: xpos/xpos_restaurant
+msgid "A local id is required"
+msgstr "لازم رقم محلي"

@@ -30,6 +30,17 @@
 							)
 						}}
 					</p>
+					<p
+						v-if="(summary as any).offline"
+						class="text-sm text-amber-700 bg-amber-500/10 rounded-lg px-3 py-2"
+						data-testid="offline-closing-note"
+					>
+						{{
+							__(
+								"No connection to the server. The shift closes on this device and is sent when the connection returns.",
+							)
+						}}
+					</p>
 					<div :class="blind ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-3 gap-3'">
 						<Card class="bg-primary/5 border-primary/20">
 							<CardContent class="p-4 text-center">
@@ -262,6 +273,7 @@ import { usePosStore } from "@/stores/posStore";
 import { useMoney } from "@/composables/useMoney";
 import { showSuccess, showError } from "@/services/api";
 import { hasPermission } from "@/services/userRights";
+import { isNetworkError } from "@/utils";
 import { formatFor, precisionFor, roundFor } from "@/composables/useCurrency";
 import type { ShiftModeTotal } from "@/types/pos.types";
 import {
@@ -369,7 +381,24 @@ onMounted(async () => {
 		summary.value = data || null;
 		if (data) closingDetails.value = buildClosingDetails(data);
 	} catch (error) {
-		showError("Failed to load shift data");
+		if (isNetworkError(error)) {
+			// Server unreachable: count blind now, the result comes when the closing is sent.
+			const modes: Record<string, { currency: string }> = {};
+			for (const m of posStore.paymentMethods) {
+				modes[m.mode_of_payment] = { currency: m.pos_tender_currency || posStore.invoiceCurrency };
+			}
+			const { useOfflineStore } = await import("@/stores/offlineStore");
+			const data: ClosingSummary = {
+				blind_closing: true,
+				offline: true,
+				total_invoices: useOfflineStore().pendingCount,
+				payment_modes: modes,
+			};
+			summary.value = data;
+			closingDetails.value = buildClosingDetails(data);
+		} else {
+			showError("Failed to load shift data");
+		}
 	} finally {
 		isLoading.value = false;
 	}

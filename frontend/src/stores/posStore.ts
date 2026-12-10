@@ -18,7 +18,7 @@ import {
 	type ReceiptContext,
 	type GiftCardConfig,
 } from "@/types/pos.types";
-import { isOnline } from "@/utils";
+import { isOnline, isNetworkError } from "@/utils";
 import { symbolFor } from "@/composables/useCurrency";
 
 export const usePosStore = defineStore("pos", () => {
@@ -488,7 +488,29 @@ export const usePosStore = defineStore("pos", () => {
 			});
 			const closed = result as Record<string, any> | undefined;
 			shiftCloseResult.value = closed?.reconciliation ? closed : null;
+			resetAfterClose();
+			return result;
+		} catch (error) {
+			if (!isElectron() && isNetworkError(error)) {
+				// Server unreachable: keep the count on this device and close the till; it is sent
+				// (and reconciled) when the connection returns. See services/pendingClosings.ts.
+				const { queueClosing } = await import("@/services/pendingClosings");
+				const queued = queueClosing({
+					opening_shift: posOpeningShift.value.name,
+					pos_profile: posProfile.value?.name,
+					closing_details: closingDetails,
+				});
+				shiftCloseResult.value = { offline: true, name: queued.local_id };
+				resetAfterClose();
+				return { name: queued.local_id, offline: true };
+			}
+			console.error("Error closing shift:", error);
+			throw error;
+		}
+	}
 
+	function resetAfterClose(): void {
+		{
 			posOpeningShift.value = null;
 			posProfile.value = null;
 			company.value = null;
@@ -507,11 +529,6 @@ export const usePosStore = defineStore("pos", () => {
 				const settingsStore = useSettingsStore();
 				settingsStore.reset();
 			});
-
-			return result;
-		} catch (error) {
-			console.error("Error closing shift:", error);
-			throw error;
 		}
 	}
 
