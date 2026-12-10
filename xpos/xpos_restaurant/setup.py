@@ -219,6 +219,8 @@ MANAGER_ROLE = "Restaurant Manager"
 MANAGER_PROFILE_ROLES = (
 	MANAGER_ROLE,
 	"Item Manager",
+	"Sales Master Manager",
+	"Purchase Master Manager",
 	"Stock Manager",
 	"Stock User",
 	"Purchase Manager",
@@ -245,6 +247,44 @@ def setup_manager_role():
 				"roles": [{"role": r} for r in MANAGER_PROFILE_ROLES if frappe.db.exists("Role", r)],
 			}
 		).insert(ignore_permissions=True)
+	else:
+		profile = frappe.get_doc("Role Profile", MANAGER_ROLE)
+		have = {row.role for row in profile.roles}
+		missing = [r for r in MANAGER_PROFILE_ROLES if r not in have and frappe.db.exists("Role", r)]
+		if missing:
+			# Not profile.save(): Role Profile queues a locked background job for its users, which
+			# would block the next migrate until a worker runs. Add the rows and the users directly.
+			for role in missing:
+				profile.append("roles", {"role": role})
+			profile.update_children()
+			for user in frappe.get_all("User", filters={"role_profile_name": MANAGER_ROLE}, pluck="name"):
+				frappe.get_doc("User", user).add_roles(*missing)
+	grant_manager_permissions()
+
+
+# Restaurant settings a manager runs day to day (core ERPNext doctypes come from the profile roles).
+MANAGER_DOCTYPES = (
+	"Item Modifier Group",
+	"Kitchen Station",
+	"Restaurant Table",
+	"Kitchen Order",
+	"XPOS WhatsApp Settings",
+	"POS Role",
+)
+
+
+def grant_manager_permissions():
+	from frappe.permissions import add_permission, update_permission_property
+
+	for doctype in MANAGER_DOCTYPES:
+		if not frappe.db.exists("DocType", doctype):
+			continue
+		if frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": MANAGER_ROLE, "permlevel": 0}):
+			continue
+		add_permission(doctype, MANAGER_ROLE, 0)
+		is_single = frappe.get_meta(doctype).issingle
+		for ptype in ("write",) if is_single else ("write", "create", "report", "export", "print"):
+			update_permission_property(doctype, MANAGER_ROLE, 0, ptype, 1)
 
 
 def get_dashboard_cards() -> list[dict]:

@@ -9243,3 +9243,11 @@ msgstr "مشتريات الشهر"
 #: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
 msgid "Restaurant Manager"
 msgstr "مدير المطعم"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Expenses &amp; Cash"
+msgstr "المصروفات والخزنة"
+
+#: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
+msgid "Sales &amp; Profit"
+msgstr "المبيعات والأرباح"
