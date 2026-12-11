@@ -523,6 +523,7 @@ export async function upsertBatch(
 	table: string,
 	rows: Record<string, unknown>[],
 	primaryKey: string,
+	keepOnUpdate: string[] = [],
 ): Promise<number> {
 	if (rows.length === 0) return 0;
 
@@ -533,7 +534,7 @@ export async function upsertBatch(
 	if (columns.length === 0) return 0;
 	const placeholders = columns.map(() => "?").join(", ");
 	const updateCols = columns
-		.filter((c) => c !== primaryKey)
+		.filter((c) => c !== primaryKey && !keepOnUpdate.includes(c))
 		.map((c) => `\`${c}\` = VALUES(\`${c}\`)`)
 		.join(", ");
 

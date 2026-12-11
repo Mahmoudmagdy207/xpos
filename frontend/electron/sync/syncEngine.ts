@@ -198,14 +198,14 @@ async function pullTable(config: SyncTableConfig): Promise<number> {
 						}
 						return r;
 					});
-		if (config.idbStore === "pos_users") {
-			// The server never sends passwords; keep the hash cached at sign-in.
-			for (const r of processedBatch) {
-				delete (r as Record<string, unknown>)["password_hash"];
-				delete (r as Record<string, unknown>)["password_salt"];
-			}
-		}
-		await upsertBatch(config.idbStore, processedBatch, primaryKey);
+		// The server never sends passwords: insert new users with an empty hash, but
+		// never overwrite the hash cached at sign-in.
+		await upsertBatch(
+			config.idbStore,
+			processedBatch,
+			primaryKey,
+			config.idbStore === "pos_users" ? ["password_hash", "password_salt"] : [],
+		);
 
 		totalPulled += batch.length;
 		start += config.batchSize;
