@@ -11,13 +11,20 @@ permissions:
 
 jobs:
   build-windows:
-    runs-on: windows-latest
+    # Built on Linux (same as tested locally); wine runs the Windows installer tool (NSIS).
+    runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      - name: Wine for NSIS
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends wine wine64 wine32:i386 >/dev/null
+          wine --version
       - name: Install
         working-directory: frontend
         env:
