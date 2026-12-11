@@ -6,7 +6,7 @@
  * The renderer never touches MariaDB directly - all access goes through here.
  */
 
-import { ipcMain } from "electron";
+import { ipcMain, net } from "electron";
 import {
 	query,
 	queryOne,
@@ -842,6 +842,53 @@ export function registerDbHandlers(): void {
 			return true;
 		},
 	);
+
+	// Sign in with the same ERPNext user and password as the web POS. On success
+	// the password is cached (hashed) so the same login works offline later, and
+	// local-only setup users (e.g. "admin") are switched off.
+	ipcMain.handle("auth:server-login", async (_e, username: string, password: string) => {
+		const row = await queryOne<{ name: string; enabled: number }>(
+			"SELECT `name`, `enabled` FROM `pos_users` WHERE (`username` = ? OR `name` = ?) AND `company` IS NOT NULL AND `company` <> ''",
+			[username, username],
+		);
+		if (!row) {
+			// Local-only users (the setup "admin") only work until server users have synced.
+			const serverUsers = await queryOne<{ n: number }>(
+				"SELECT COUNT(*) AS n FROM `pos_users` WHERE `company` IS NOT NULL AND `company` <> ''",
+			);
+			return { ok: false, reason: Number(serverUsers?.n || 0) > 0 ? "not_pos_user" : "no_server_users" };
+		}
+		if (!Number(row.enabled)) return { ok: false, reason: "disabled" };
+
+		const serverUrl = await getMeta("server_url");
+		if (!serverUrl) return { ok: false, reason: "offline" };
+
+		const status = await new Promise<number>((resolve) => {
+			const req = net.request({ method: "POST", url: `${serverUrl.replace(/\/$/, "")}/api/method/login` });
+			req.setHeader("Content-Type", "application/json");
+			req.setHeader("Accept", "application/json");
+			req.on("response", (res) => {
+				res.on("data", () => {});
+				res.on("end", () => resolve(res.statusCode || 0));
+			});
+			req.on("error", () => resolve(0));
+			setTimeout(() => resolve(0), 10000);
+			req.write(JSON.stringify({ usr: row.name, pwd: password }));
+			req.end();
+		});
+		if (status === 0 || status >= 500) return { ok: false, reason: "offline" };
+		if (status !== 200) return { ok: false, reason: "invalid" };
+
+		const { hashPassword } = await import("./passwordHash");
+		const { hash, salt } = await hashPassword(password);
+		await execute("UPDATE `pos_users` SET `password_hash` = ?, `password_salt` = ? WHERE `name` = ?", [
+			hash,
+			salt,
+			row.name,
+		]);
+		await execute("UPDATE `pos_users` SET `enabled` = 0 WHERE `company` IS NULL OR `company` = ''");
+		return { ok: true, name: row.name };
+	});
 
 	ipcMain.handle("db:verify-password", async (_e, username: string, password: string) => {
 		const row = await queryOne<{ name: string; password_hash: string; password_salt: string | null }>(

@@ -289,6 +289,10 @@ export interface ElectronDbAPI {
 		role?: string;
 	}) => Promise<{ success: boolean; error?: string }>;
 	verifyPassword: (username: string, password: string) => Promise<boolean>;
+	serverLogin: (
+		username: string,
+		password: string,
+	) => Promise<{ ok: boolean; reason?: "not_pos_user" | "no_server_users" | "disabled" | "offline" | "invalid"; name?: string }>;
 	createPosOpeningShift: (shift: Record<string, unknown>) => Promise<Record<string, unknown>>;
 	getOpenShift: (user: string) => Promise<Record<string, unknown> | null>;
 	checkOpenShift: (user: string) => Promise<Record<string, unknown> | null>;

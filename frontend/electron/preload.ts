@@ -315,6 +315,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			ipcRenderer.invoke("db:create-local-user", user),
 		verifyPassword: (username: string, password: string) =>
 			ipcRenderer.invoke("db:verify-password", username, password),
+		serverLogin: (username: string, password: string) =>
+			ipcRenderer.invoke("auth:server-login", username, password),
 
 		getSalesTaxTemplates: (company?: string) => ipcRenderer.invoke("db:get-sales-tax-templates", company),
 		upsertSalesTaxTemplates: (rows: Record<string, unknown>[]) =>

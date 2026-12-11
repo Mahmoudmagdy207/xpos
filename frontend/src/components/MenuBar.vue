@@ -335,7 +335,7 @@ interface Menu {
 	items: MenuItem[];
 }
 
-const menus = computed<Menu[]>(() => [
+const allMenus = computed<Menu[]>(() => [
 	{
 		label: "File",
 		items: [
@@ -627,6 +627,19 @@ const menus = computed<Menu[]>(() => [
 		],
 	},
 ]);
+
+// The restaurant desktop app is a selling till: purchasing and back-office
+// finance stay on the web desk.
+const DESKTOP_HIDDEN_MENUS = new Set(["Purchasing", "Finance"]);
+const DESKTOP_HIDDEN_ITEMS = new Set(["Barcode Printer"]);
+
+const menus = computed<Menu[]>(() =>
+	isElectron()
+		? allMenus.value
+				.filter((m) => !DESKTOP_HIDDEN_MENUS.has(m.label))
+				.map((m) => ({ ...m, items: m.items.filter((i) => !DESKTOP_HIDDEN_ITEMS.has(i.label ?? "")) }))
+		: allMenus.value,
+);
 </script>
 
 <style scoped>

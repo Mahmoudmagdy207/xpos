@@ -112,6 +112,10 @@ export const useAuthStore = defineStore("auth", () => {
 			if (!posUser || posUser.enabled === 0 || posUser.enabled === false) {
 				return false;
 			}
+			// Local-only setup users (no company) must sign in again so the server-user rule applies.
+			if (!posUser.company) {
+				return false;
+			}
 
 			isAuthenticated.value = true;
 			isOfflineAuth.value = true;
@@ -192,15 +196,35 @@ export const useAuthStore = defineStore("auth", () => {
 			}
 
 			const userData = posUser as Record<string, unknown>;
-			if (!userData.password_hash) {
-				error.value = "No password configured for this user.";
+			if (userData.enabled !== undefined && !Number(userData.enabled)) {
+				error.value = "This user is disabled. Sign in with your ERPNext user.";
 				return false;
 			}
 
-			const valid = await window.electronAPI!.db.verifyPassword(username, password);
-			if (!valid) {
-				error.value = "Invalid password";
+			// Same users and passwords as the web POS: ask the server first, and
+			// fall back to the password cached on this device when offline.
+			const server = await window.electronAPI!.db.serverLogin(username, password);
+			if (server.ok) {
+				username = server.name || username;
+			} else if (server.reason === "invalid") {
+				error.value = "Invalid login credentials.";
 				return false;
+			} else if (server.reason === "disabled" || server.reason === "not_pos_user") {
+				error.value = "This user is disabled. Sign in with your ERPNext user.";
+				return false;
+			} else {
+				if (!userData.password_hash) {
+					error.value =
+						server.reason === "offline"
+							? "No connection. Sign in once with the internet on this device, then it works offline."
+							: "No password configured for this user.";
+					return false;
+				}
+				const valid = await window.electronAPI!.db.verifyPassword(username, password);
+				if (!valid) {
+					error.value = "Invalid password";
+					return false;
+				}
 			}
 
 			isAuthenticated.value = true;

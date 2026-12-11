@@ -9553,3 +9553,6 @@ msgstr "طابعة الفواتير (شبكة)"
 
 msgid "Receipt Printer IP"
 msgstr "IP طابعة الفواتير"
+
+msgid "This user is disabled. Sign in with your ERPNext user."
+msgstr "اليوزر ده مش متاح. ادخل بيوزر السيستم (نفس يوزر الويب)."
