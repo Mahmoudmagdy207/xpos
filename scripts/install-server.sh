@@ -13,6 +13,7 @@
 {
 set -Eeuo pipefail
 umask 022
+cd /
 exec </dev/null > >(tee -a /var/log/xpos-install.log) 2>&1
 export CI=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0 PIP_NO_INPUT=1
 
@@ -62,7 +63,7 @@ HTML
 }
 status() { STEP="$*"; echo "==> $(date '+%H:%M:%S') $*"; page "جاري تسطيب السيستم..." "$*"; }
 trap 'echo "!! failed at line $LINENO"; page "حصلت مشكلة - هيتعاد تلقائي كل 10 دقايق" "$STEP"' ERR
-as_frappe() { sudo -u "$FRAPPE_USER" -H bash -lc "export PATH=\$HOME/.local/bin:\$PATH; $*"; }
+as_frappe() { (cd /tmp && sudo -u "$FRAPPE_USER" -H bash -lc "cd ~ && export PATH=\$HOME/.local/bin:\$PATH; $*"); }
 
 # Repair what an earlier run under umask 077 left unreadable (apt keys, global npm, web root, configs).
 chmod 755 /var/www /var/www/html 2>/dev/null || true
