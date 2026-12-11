@@ -830,6 +830,7 @@
 </template>
 
 <script setup lang="ts">
+import { plainClone } from "@/services/dbBridge";
 import { kotOnPayment, sendToKitchen, resetKitchenSession } from "@/services/kitchen";
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { usePosStore } from "@/stores/posStore";
@@ -1690,7 +1691,7 @@ async function submitPayment(withPrint: boolean = true) {
 		}
 
 		if (isElectron() && window.electronAPI?.db) {
-			const result = await window.electronAPI.db.addPendingInvoice({
+			const result = await window.electronAPI.db.addPendingInvoice(plainClone({
 				data: {
 					...invoiceData,
 					pos_opening_shift_local_id: shiftName,
@@ -1700,7 +1701,7 @@ async function submitPayment(withPrint: boolean = true) {
 				},
 				customer_name: cartStore.customerName,
 				grand_total: cartStore.grandTotal,
-			});
+			}));
 
 			const localId = result.id;
 			posStore.lastInvoiceName = `LOCAL-${localId}`;

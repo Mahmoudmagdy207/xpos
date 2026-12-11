@@ -433,6 +433,7 @@
 </template>
 
 <script setup lang="ts">
+import { plainClone } from "@/services/dbBridge";
 import { ref, computed, watch } from "vue";
 import { usePosStore } from "@/stores/posStore";
 import { hasPermission } from "@/services/userRights";
@@ -797,11 +798,11 @@ async function holdOrder() {
 		}
 
 		if (isElectron() && window.electronAPI?.db) {
-			await window.electronAPI.db.addPendingInvoice({
+			await window.electronAPI.db.addPendingInvoice(plainClone({
 				data: { ...data, is_draft: true, pos_opening_shift_local_id: shiftName },
 				customer_name: cartStore.customerName || data.customer,
 				grand_total: cartStore.grandTotal || 0,
-			});
+			}));
 			cartStore.clearAll();
 			showSuccess(__("Order saved as draft locally"));
 		} else {
@@ -910,7 +911,7 @@ async function sendToCashier() {
 		}
 
 		if (isElectron() && window.electronAPI?.db) {
-			const result = await window.electronAPI.db.addPendingInvoice({
+			const result = await window.electronAPI.db.addPendingInvoice(plainClone({
 				data: {
 					...data,
 					is_draft: true,
@@ -919,7 +920,7 @@ async function sendToCashier() {
 				},
 				customer_name: cartStore.customerName || data.customer,
 				grand_total: cartStore.grandTotal || 0,
-			});
+			}));
 			if (posStore.printBackupReceipt && result?.id) {
 				await printInvoiceLocal(result.id);
 			}

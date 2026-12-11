@@ -1,3 +1,4 @@
+import { plainClone } from "@/services/dbBridge";
 import { defineStore } from "pinia";
 import { ref, computed, watch } from "vue";
 import { call } from "@/services/api";
@@ -385,13 +386,13 @@ export const usePosStore = defineStore("pos", () => {
 			if (isElectron()) {
 				const { useAuthStore } = await import("@/stores/authStore");
 				const authStore = useAuthStore();
-				await window.electronAPI!.db.createPosOpeningShift({
+				await window.electronAPI!.db.createPosOpeningShift(plainClone({
 					pos_profile: profileName,
 					company: companyName,
 					user: authStore.userName,
 					opening_date: new Date().toISOString().slice(0, 10),
 					opening_amounts: balanceDetails,
-				});
+				}));
 				const result = (await window.electronAPI!.db.checkOpenShift(
 					authStore.userName,
 				)) as unknown as OpenShiftResult;

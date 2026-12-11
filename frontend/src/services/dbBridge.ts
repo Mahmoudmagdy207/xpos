@@ -2,8 +2,27 @@ import { isElectron } from "./electronBridge";
 import type { PendingPurchase } from "./idbService";
 import { sanitizeForIdb } from "./idbSanitize";
 
+/** Vue reactive proxies cannot cross Electron's context bridge ("An object could not be cloned"). */
+export function plainClone<T>(value: T): T {
+	if (value === null || typeof value !== "object") return value;
+	return JSON.parse(JSON.stringify(value)) as T;
+}
+
+let plainDb: NonNullable<typeof window.electronAPI>["db"] | null = null;
+
 function getDb() {
-	return window.electronAPI!.db;
+	const db = window.electronAPI!.db;
+	if (!plainDb) {
+		plainDb = new Proxy(db, {
+			get(target, key) {
+				const v = (target as unknown as Record<string | symbol, unknown>)[key];
+				return typeof v === "function"
+					? (...args: unknown[]) => (v as (...a: unknown[]) => unknown)(...args.map(plainClone))
+					: v;
+			},
+		});
+	}
+	return plainDb;
 }
 
 export async function getItems(opts?: { search?: string; group?: string; limit?: number; offset?: number }) {
