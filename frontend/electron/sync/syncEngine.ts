@@ -62,12 +62,12 @@ async function apiCall<T = unknown>(
 	let url = baseUrl;
 	let body: string | null = null;
 	if (httpMethod === "POST") {
-		body = JSON.stringify(args);
+		body = JSON.stringify(args, mysqlDateReplacer);
 	} else {
 		const queryString = Object.entries(args)
 			.map(
 				([k, v]) =>
-					`${encodeURIComponent(k)}=${encodeURIComponent(typeof v === "object" ? JSON.stringify(v) : String(v))}`,
+					`${encodeURIComponent(k)}=${encodeURIComponent(typeof v === "object" ? JSON.stringify(v, mysqlDateReplacer) : String(v))}`,
 			)
 			.join("&");
 		if (queryString) url = `${baseUrl}?${queryString}`;
@@ -124,6 +124,17 @@ async function apiCall<T = unknown>(
 		}
 		request.end();
 	});
+}
+
+// mysql2 reads DATETIME/DATE with timezone "+00:00", so a Date's UTC fields hold
+// the wall-clock value stored locally. Send it as Frappe's plain format, never ISO "Z".
+function mysqlDateReplacer(this: Record<string, unknown>, key: string, value: unknown): unknown {
+	const raw = this[key];
+	if (!(raw instanceof Date) || Number.isNaN(raw.getTime())) return value;
+	const p = (n: number) => String(n).padStart(2, "0");
+	const date = `${raw.getUTCFullYear()}-${p(raw.getUTCMonth() + 1)}-${p(raw.getUTCDate())}`;
+	if (raw.getUTCHours() === 0 && raw.getUTCMinutes() === 0 && raw.getUTCSeconds() === 0) return date;
+	return `${date} ${p(raw.getUTCHours())}:${p(raw.getUTCMinutes())}:${p(raw.getUTCSeconds())}`;
 }
 
 async function pullTable(config: SyncTableConfig): Promise<number> {

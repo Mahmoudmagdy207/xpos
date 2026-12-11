@@ -735,6 +735,18 @@ def _get_shift_tax_summary(invoices: list, doctype: str = "Sales Invoice") -> li
 	return taxes
 
 
+def _plain_dt(value):
+	"""Accept ISO strings from older desktop builds ("2026-12-11T23:12:13.000Z")."""
+	if isinstance(value, str) and "T" in value:
+		return value.replace("T", " ").rstrip("Z").split(".")[0]
+	return value
+
+
+def _plain_date(value):
+	value = _plain_dt(value)
+	return value[:10] if isinstance(value, str) else value
+
+
 def _server_user(user: str | None) -> str:
 	"""Desktop hubs may sign in with local-only users (e.g. ``admin``); map those
 	to the API user so the shift still syncs instead of failing on the User link."""
@@ -766,8 +778,8 @@ def create_opening_shift(data: str | dict, local_id: str | None = None) -> dict:
 	new_shift = frappe.get_doc(
 		{
 			"doctype": "POS Opening Shift",
-			"period_start_date": data.get("period_start_date") or now_datetime(),
-			"posting_date": data.get("posting_date") or nowdate(),
+			"period_start_date": _plain_dt(data.get("period_start_date")) or now_datetime(),
+			"posting_date": _plain_date(data.get("posting_date")) or nowdate(),
 			"user": _server_user(data.get("user")),
 			"pos_profile": data.get("pos_profile"),
 			"company": data.get("company"),
@@ -832,7 +844,7 @@ def create_closing_shift(data: str | dict, local_id: str | None = None) -> dict:
 		{
 			"doctype": "POS Closing Shift",
 			"period_start_date": opening.period_start_date,
-			"period_end_date": data.get("period_end_date") or now_datetime(),
+			"period_end_date": _plain_dt(data.get("period_end_date")) or now_datetime(),
 			"posting_date": data.get("posting_date") or nowdate(),
 			"posting_time": data.get("posting_time") or now_datetime().strftime("%H:%M:%S"),
 			"pos_profile": data.get("pos_profile") or opening.pos_profile,
