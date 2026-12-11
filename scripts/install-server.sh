@@ -9,15 +9,32 @@
 # What you get: https://pos-<ip-with-dashes>.sslip.io (free certificate), services that start on boot,
 # a daily backup, and the restaurant set up (company, cashier screen, tables, users, menu).
 # Progress shows on http://<server-ip>/ while it installs. Log: /var/log/xpos-install.log
-set -euo pipefail
-exec > >(tee -a /var/log/xpos-install.log) 2>&1
+# Everything is inside { } so bash reads the whole script before running it: safe with `curl | bash`.
+{
+set -Eeuo pipefail
+exec </dev/null > >(tee -a /var/log/xpos-install.log) 2>&1
+export CI=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0 PIP_NO_INPUT=1
 
-: "${ADMIN_PASSWORD:?set ADMIN_PASSWORD first}"
-export ADMIN_PASSWORD
+# One run at a time; a cron job below retries with the latest script from GitHub until it finishes.
+exec 9>/run/xpos-install.lock
+flock -n 9 || { echo "another install run is active"; exit 0; }
+[ -f /root/xpos-site.txt ] && [ "${XPOS_FORCE:-0}" != "1" ] && { echo "already installed"; exit 0; }
+
+# The password comes from the cloud-init script the first time; later runs read the saved copy.
+PW_FILE=/root/.xpos-admin
+if [ -n "${ADMIN_PASSWORD:-}" ] && [ "$ADMIN_PASSWORD" != "PUT_PASSWORD_HERE" ]; then
+	umask 077; printf '%s' "$ADMIN_PASSWORD" > "$PW_FILE"
+elif [ -f "$PW_FILE" ]; then
+	ADMIN_PASSWORD="$(cat "$PW_FILE")"
+fi
+export ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
 if [ "$ADMIN_PASSWORD" = "PUT_PASSWORD_HERE" ] || [ ${#ADMIN_PASSWORD} -lt 8 ]; then
 	mkdir -p /var/www/html && echo '<meta charset="utf-8"><h2 style="text-align:center">لازم تكتب باسورد الأدمن (8 حروف على الأقل) في سكريبت التسطيب</h2>' > /var/www/html/index.html
 	echo "ADMIN_PASSWORD not set"; exit 1
 fi
+cat > /etc/cron.d/xpos-install-retry <<'CRON'
+*/10 * * * * root [ -f /root/xpos-site.txt ] || (curl -fsSL https://raw.githubusercontent.com/Mahmoudmagdy207/xpos/restaurant/scripts/install-server.sh -o /root/install-server.sh && bash /root/install-server.sh) >/dev/null 2>&1
+CRON
 REPO="${XPOS_REPO:-https://github.com/Mahmoudmagdy207/xpos}"
 BRANCH="${XPOS_BRANCH:-restaurant}"
 COMPANY="${XPOS_COMPANY:-KAK}"
@@ -29,21 +46,28 @@ BENCH=/home/$FRAPPE_USER/frappe-bench
 export DEBIAN_FRONTEND=noninteractive
 
 STATUS=/var/www/html/index.html
-status() {
-	echo "==> $(date '+%H:%M:%S') $*"
+STEP=""
+page() {  # $1 title, $2 message
 	mkdir -p /var/www/html
+	local tail_html
+	tail_html="$(tail -n 25 /var/log/xpos-install.log 2>/dev/null | grep -vF -- "$ADMIN_PASSWORD" \
+		| sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e "s/${DB_ROOT_PASSWORD:-@@none@@}/***/g")"
 	cat > "$STATUS" <<HTML
 <!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="20">
-<title>XPOS install</title><body style="font-family:sans-serif;text-align:center;margin-top:15vh">
-<h2>جاري تسطيب السيستم...</h2><p style="font-size:1.4em">$*</p><p>$(date '+%H:%M')</p></body>
+<title>XPOS install</title><body style="font-family:sans-serif;text-align:center;margin-top:8vh">
+<h2>$1</h2><p style="font-size:1.4em">$2</p><p>$(date '+%H:%M')</p>
+<pre dir="ltr" style="text-align:left;font-size:11px;background:#f4f4f4;padding:8px;max-width:95%;margin:auto;white-space:pre-wrap">$tail_html</pre></body>
 HTML
 }
-trap 'status "حصلت مشكلة في التسطيب: line $LINENO"' ERR
+status() { STEP="$*"; echo "==> $(date '+%H:%M:%S') $*"; page "جاري تسطيب السيستم..." "$*"; }
+trap 'echo "!! failed at line $LINENO"; page "حصلت مشكلة - هيتعاد تلقائي كل 10 دقايق" "$STEP"' ERR
 as_frappe() { sudo -u "$FRAPPE_USER" -H bash -lc "export PATH=\$HOME/.local/bin:\$PATH; $*"; }
 
 status "1/8 تجهيز السيرفر"
 apt-get update -qq
-apt-get install -y -qq nginx curl git build-essential pkg-config libffi-dev libssl-dev \
+apt-get install -y -qq nginx curl git build-essential pkg-config libffi-dev libssl-dev cmake \
+	libjpeg-dev zlib1g-dev libpq-dev libxml2-dev libxslt1-dev libcairo2-dev libfreetype-dev liblcms2-dev libwebp-dev \
+	rustc cargo \
 	supervisor redis-server cron fontconfig xvfb libfontconfig iptables-persistent certbot python3-certbot-nginx >/dev/null
 systemctl enable --now nginx
 systemctl disable --now redis-server >/dev/null 2>&1 || true  # bench runs its own redis
@@ -95,16 +119,18 @@ SITE="${XPOS_SITE:-pos-${PUBLIC_IP//./-}.sslip.io}"
 export ELECTRON_SKIP_BINARY_DOWNLOAD=1 CYPRESS_INSTALL_BINARY=0
 
 status "4/8 تنزيل ERPNext (بياخد وقت)"
-if [ ! -d "$BENCH/apps/frappe" ]; then
+if [ ! -x "$BENCH/env/bin/python" ] || ! "$BENCH/env/bin/python" -c "import frappe" 2>/dev/null; then
+	rm -rf "$BENCH"
 	as_frappe "bench init --frappe-branch version-16 --python \"\$(uv python find 3.14)\" $BENCH"
 fi
 cd "$BENCH"
-[ -d apps/erpnext ] || as_frappe "cd $BENCH && bench get-app --branch version-16 https://github.com/frappe/erpnext"
+"$BENCH/env/bin/python" -c "import erpnext" 2>/dev/null || { rm -rf apps/erpnext; sed -i '/^erpnext$/d' sites/apps.txt; as_frappe "cd $BENCH && bench get-app --branch version-16 https://github.com/frappe/erpnext"; }
 
 status "5/8 تنزيل X POS والتعديلات"
-if [ -d apps/xpos ]; then
+if [ -d apps/xpos ] && "$BENCH/env/bin/python" -c "import xpos" 2>/dev/null; then
 	as_frappe "cd $BENCH/apps/xpos && git pull -q origin $BRANCH"
 else
+	rm -rf apps/xpos; sed -i '/^xpos$/d' sites/apps.txt
 	as_frappe "cd $BENCH && ELECTRON_SKIP_BINARY_DOWNLOAD=1 CYPRESS_INSTALL_BINARY=0 bench get-app --branch $BRANCH $REPO"
 fi
 
@@ -147,4 +173,8 @@ cat > /etc/cron.d/xpos-backup <<CRON
 CRON
 
 echo "$SITE" > /root/xpos-site.txt
+rm -f /etc/cron.d/xpos-install-retry
+page "السيستم جاهز ✅" "https://$SITE"
 echo "==> DONE: https://$SITE"
+exit 0
+}
