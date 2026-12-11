@@ -464,7 +464,10 @@ async function executeSchemaFile(filePath: string): Promise<void> {
 
 export async function query<T = RowDataPacket>(sql: string, params: unknown[] = []): Promise<T[]> {
 	const db = getPool();
-	const [rows] = await db.execute<RowDataPacket[]>(sql, params as (string | number | null | Buffer)[]);
+	// Text protocol (client-side escaping): newer MariaDB/MySQL reject the binary
+	// protocol's DOUBLE-typed JS numbers in `LIMIT ? OFFSET ?`, which silently
+	// emptied item lists and other paged queries.
+	const [rows] = await db.query<RowDataPacket[]>(sql, params as (string | number | null | Buffer)[]);
 	return rows as T[];
 }
 

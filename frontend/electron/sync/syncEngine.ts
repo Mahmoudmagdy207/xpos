@@ -208,11 +208,14 @@ async function pullTable(config: SyncTableConfig): Promise<number> {
 		await setMeta(`last_sync_${config.idbStore}`, newTimestamp);
 	}
 
+	if (totalPulled > 0) log.info(`Pulled ${totalPulled} row(s) for ${config.label}`);
 	return totalPulled;
 }
 
 async function detectDeletions(config: SyncTableConfig): Promise<number> {
 	if (config.direction === "push") return 0;
+	// Custom pull methods (e.g. POS Users) have no matching doctype to list names from.
+	if (config.pullMethod && config.pullMethod !== "frappe.client.get_list") return 0;
 
 	const primaryKey = getPrimaryKeyForTable(config.idbStore);
 
