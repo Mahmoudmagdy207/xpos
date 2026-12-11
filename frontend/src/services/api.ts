@@ -4,7 +4,7 @@ import {
 	showInfo as toastInfo,
 } from "@/composables/useToast";
 import { isOnline, isNetworkError } from "@/utils";
-import { isElectron, getApiBaseUrlSync, getApiCredentialsSync } from "@/services/electronBridge";
+import { isElectron, getApiBaseUrlSync, getApiCredentialsSync, warmApiCredentials } from "@/services/electronBridge";
 import { captureError } from "@/services/errorLog";
 import { getMeta } from "./idbService";
 import { formatWithSymbol } from "@/composables/useCurrency";
@@ -150,6 +150,8 @@ async function postMethod(
 	};
 
 	if (isElectron()) {
+		// Calls made right at start-up can run before the credentials are loaded.
+		if (!getApiCredentialsSync().apiKey) await warmApiCredentials().catch(() => {});
 		const { apiKey, apiSecret } = getApiCredentialsSync();
 		if (apiKey && apiSecret) {
 			(headers as Record<string, string>)["Authorization"] = `token ${apiKey}:${apiSecret}`;

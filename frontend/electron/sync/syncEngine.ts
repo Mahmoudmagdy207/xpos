@@ -1,6 +1,6 @@
 import { BrowserWindow, ipcMain, net } from "electron";
 import { SYNC_TABLES, SYNC_DEFAULTS, getPrimaryKeyForTable, type SyncTableConfig } from "./syncConfig";
-import { query, queryOne, execute, upsertBatch, getMeta, setMeta } from "../database/dbService";
+import { query, queryOne, execute, upsertBatch, getMeta, setMeta, tableHasColumn } from "../database/dbService";
 import { createLogger } from "../logger";
 
 const log = createLogger("SyncEngine");
@@ -236,6 +236,8 @@ async function detectDeletions(config: SyncTableConfig): Promise<number> {
 	if (config.pullMethod && config.pullMethod !== "frappe.client.get_list") return 0;
 
 	const primaryKey = getPrimaryKeyForTable(config.idbStore);
+	// Tables keyed by their own id (e.g. exchange rates) have no server name to compare.
+	if (!(await tableHasColumn(config.idbStore, primaryKey))) return 0;
 
 	const serverNames = await apiCall<{ name: string }[]>("frappe.client.get_list", {
 		doctype: config.doctype,

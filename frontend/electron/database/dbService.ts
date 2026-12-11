@@ -503,6 +503,10 @@ export async function transaction<T>(fn: (conn: PoolConnection) => Promise<T>): 
 
 const tableColumnCache = new Map<string, Set<string>>();
 
+export async function tableHasColumn(table: string, column: string): Promise<boolean> {
+	return (await tableColumns(table)).has(column);
+}
+
 async function tableColumns(table: string): Promise<Set<string>> {
 	const cached = tableColumnCache.get(table);
 	if (cached) return cached;
