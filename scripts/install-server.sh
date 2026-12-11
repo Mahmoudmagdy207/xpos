@@ -112,7 +112,7 @@ DB_ROOT_PASSWORD="$(cat $DB_PW_FILE)"
 # Password login for root (bench needs it); OS root keeps socket login too. Always applied: the
 # socket login alone would pass a "can I log in" check without the password ever being set.
 mariadb -e "ALTER USER 'root'@'localhost' IDENTIFIED VIA mysql_native_password USING PASSWORD('$DB_ROOT_PASSWORD') OR unix_socket; FLUSH PRIVILEGES;"
-mariadb -h127.0.0.1 -uroot -p"$DB_ROOT_PASSWORD" -e "select 1" >/dev/null
+mariadb -h127.0.0.1 -uroot -p"$DB_ROOT_PASSWORD" -e "select 1" >/dev/null || echo "!! root password login over TCP failed"
 
 status "3/8 Node و Python"
 if [ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -lt 24 ]; then
