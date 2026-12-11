@@ -1,5 +1,5 @@
 import { call } from "@/services/api";
-import { isElectron } from "@/services/electronBridge";
+import { isElectron, setActingUser } from "@/services/electronBridge";
 import { loadPermissions, resetPermissions } from "@/services/userRights";
 import { UserSession } from "@/types/pos.types";
 import { defineStore } from "pinia";
@@ -27,6 +27,8 @@ export const useAuthStore = defineStore("auth", () => {
 	const user = ref<UserSession | null>(null);
 	const error = ref("");
 	const resetEmailSent = ref(false);
+	/** Desktop: a kitchen-screen user, who only ever sees the kitchen screen. */
+	const isKitchenUser = ref(false);
 	const isOfflineAuth = ref(false);
 
 	const userName = computed(() => user.value?.user || "Guest");
@@ -119,6 +121,8 @@ export const useAuthStore = defineStore("auth", () => {
 
 			isAuthenticated.value = true;
 			isOfflineAuth.value = true;
+			isKitchenUser.value = posUser.role === "Kitchen";
+			setActingUser((posUser.name as string) || lastUser);
 			user.value = {
 				user: lastUser,
 				user_email: (posUser.email as string) || lastUser,
@@ -229,6 +233,8 @@ export const useAuthStore = defineStore("auth", () => {
 
 			isAuthenticated.value = true;
 			isOfflineAuth.value = true;
+			isKitchenUser.value = userData.role === "Kitchen";
+			setActingUser((userData.name as string) || username);
 			user.value = {
 				user: username,
 				user_email: (userData.email as string) || username,
@@ -286,6 +292,8 @@ export const useAuthStore = defineStore("auth", () => {
 			isAuthenticated.value = false;
 			isOfflineAuth.value = false;
 			user.value = null;
+			isKitchenUser.value = false;
+			setActingUser("");
 			resetPermissions();
 			clearSignedIn();
 
@@ -322,6 +330,7 @@ export const useAuthStore = defineStore("auth", () => {
 	}
 
 	return {
+		isKitchenUser,
 		isLoading,
 		isAuthenticated,
 		isOfflineAuth,

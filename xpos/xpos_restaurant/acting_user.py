@@ -1,0 +1,33 @@
+# Copyright (c) 2026, Ali Raza and contributors
+# For license information, please see license.txt
+
+"""Let the desktop till act as the cashier who is signed in on it.
+
+The till talks to the server with its API key (a System Manager). When it sends
+``X-XPOS-Acting-User``, the request runs as that cashier or kitchen user instead,
+so shift closing, permissions and limits behave exactly as on the web POS. Only a
+System Manager key may do this, and only for enabled POS or kitchen users, so it
+never grants more than the key already has.
+"""
+
+import frappe
+
+from xpos.xpos_restaurant.home import KITCHEN_ROLE, is_pos_user
+
+HEADER = "X-XPOS-Acting-User"
+
+
+def apply():
+	acting = (frappe.get_request_header(HEADER) or "").strip()
+	if not acting:
+		return
+	if not (frappe.get_request_header("Authorization") or "").lower().startswith("token "):
+		return
+	caller = frappe.session.user
+	if caller in ("", "Guest", acting) or "System Manager" not in frappe.get_roles(caller):
+		return
+	if not frappe.db.get_value("User", acting, "enabled"):
+		return
+	if not (is_pos_user(acting) or KITCHEN_ROLE in frappe.get_roles(acting)):
+		return
+	frappe.set_user(acting)

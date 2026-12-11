@@ -75,8 +75,20 @@ router.beforeEach(async (to, _from, next) => {
 	}
 
 	if (isAuthPage && authStore.isAuthenticated) {
-		next({ name: "pos" });
+		next({ name: isElectron() && authStore.isKitchenUser ? "kitchen" : "pos" });
 		return;
+	}
+
+	// Desktop app: the kitchen user sees only the kitchen screen, and only the kitchen user sees it.
+	if (isElectron() && authStore.isAuthenticated && !isAuthPage) {
+		if (authStore.isKitchenUser && to.name !== "kitchen") {
+			next({ name: "kitchen" });
+			return;
+		}
+		if (!authStore.isKitchenUser && to.name === "kitchen") {
+			next({ name: "pos" });
+			return;
+		}
 	}
 
 	if (to.name === "settings" && !isElectron()) {

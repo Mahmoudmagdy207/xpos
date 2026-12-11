@@ -53,7 +53,7 @@ function isOnline(): boolean {
 async function apiCall<T = unknown>(
 	method: string,
 	args: Record<string, unknown> = {},
-	options: { httpMethod?: "GET" | "POST" } = {},
+	options: { httpMethod?: "GET" | "POST"; actingUser?: string } = {},
 ): Promise<T> {
 	if (!syncContext) throw new Error("Sync context not initialized");
 
@@ -85,6 +85,8 @@ async function apiCall<T = unknown>(
 		}
 		if (syncContext!.apiKey && syncContext!.apiSecret) {
 			request.setHeader("Authorization", `token ${syncContext!.apiKey}:${syncContext!.apiSecret}`);
+			// Run as the signed-in cashier so the server applies their rights, as on the web POS.
+			if (options.actingUser) request.setHeader("X-XPOS-Acting-User", options.actingUser);
 		} else {
 			if (syncContext!.csrfToken) {
 				request.setHeader("X-Frappe-CSRF-Token", syncContext!.csrfToken);
@@ -722,9 +724,12 @@ export function initSyncEngine(context: SyncContext): void {
 	);
 
 	// Renderer server calls go through here so they always carry the API key.
-	ipcMain.handle("api:call", async (_e, method: string, args: Record<string, unknown>) => {
+	ipcMain.handle("api:call", async (_e, method: string, args: Record<string, unknown>, actingUser?: string) => {
 		try {
-			return { ok: true, message: await apiCall(method, args || {}, { httpMethod: "POST" }) };
+			return {
+				ok: true,
+				message: await apiCall(method, args || {}, { httpMethod: "POST", actingUser: actingUser || undefined }),
+			};
 		} catch (err) {
 			return { ok: false, error: err instanceof Error ? err.message : String(err) };
 		}

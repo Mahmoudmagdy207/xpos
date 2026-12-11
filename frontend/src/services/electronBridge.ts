@@ -43,7 +43,11 @@ export interface ElectronAPI {
 	logs: ElectronLogsAPI;
 	triggerSync: () => Promise<boolean>;
 	serverShiftName?: (localShiftId: string) => Promise<string | null>;
-	apiCall?: (method: string, args: unknown) => Promise<{ ok: boolean; message?: unknown; error?: string }>;
+	apiCall?: (
+		method: string,
+		args: unknown,
+		actingUser?: string,
+	) => Promise<{ ok: boolean; message?: unknown; error?: string }>;
 	startSyncEngine: (opts?: {
 		csrfToken?: string;
 		sessionCookies?: string;
@@ -359,4 +363,15 @@ export function getApiCredentialsSync(): { apiKey: string | null; apiSecret: str
 export function clearApiCredentialsCache(): void {
 	_apiKey = null;
 	_apiSecret = null;
+}
+
+let _actingUser = "";
+
+/** The server user signed in on this till; server calls run with their rights. */
+export function setActingUser(user: string | null | undefined): void {
+	_actingUser = user || "";
+}
+
+export function getActingUser(): string {
+	return _actingUser;
 }

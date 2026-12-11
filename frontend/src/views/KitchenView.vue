@@ -3,7 +3,17 @@
 		<header
 			class="flex flex-none flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-2 sm:px-5"
 		>
+			<button
+				v-if="authStore.isKitchenUser"
+				class="flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium text-muted-foreground hover:bg-muted"
+				data-testid="kds-sign-out"
+				@click="signOut"
+			>
+				<LogOut class="h-4 w-4 rtl:rotate-180" />
+				{{ __("Sign Out") }}
+			</button>
 			<router-link
+				v-else
 				to="/pos"
 				class="flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium text-muted-foreground hover:bg-muted no-underline"
 			>
@@ -232,6 +242,17 @@ import {
 	WifiOff,
 } from "lucide-vue-next";
 import { call, isNetworkError, showError } from "@/services/api";
+import { useAuthStore } from "@/stores/authStore";
+import { useRouter } from "vue-router";
+import { LogOut } from "lucide-vue-next";
+
+const authStore = useAuthStore();
+const kdsRouter = useRouter();
+
+async function signOut() {
+	await authStore.logout();
+	kdsRouter.push({ name: "login" });
+}
 import { __ } from "@/lib/translate";
 import { printKitchenTickets, type KitchenStatus, type KitchenTicket } from "@/services/kitchen";
 

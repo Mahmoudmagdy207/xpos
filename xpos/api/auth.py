@@ -253,7 +253,50 @@ def get_pos_users(
 		}
 		results.append(row)
 
+	if limit_start == 0:
+		results.extend(_kitchen_users({r["name"] for r in results}))
+
 	return results
+
+
+def _kitchen_users(skip: set) -> list[dict]:
+	"""Kitchen-screen users, so the desktop app can sign them in to the kitchen screen only."""
+	profile = frappe.db.get_value(
+		"POS Profile", {"disabled": 0}, ["name", "company", "warehouse"], as_dict=True, order_by="name asc"
+	)
+	if not profile:
+		return []
+	users = frappe.get_all(
+		"Has Role",
+		filters={"role": "Kitchen User", "parenttype": "User"},
+		pluck="parent",
+		ignore_permissions=True,
+	)
+	rows = []
+	for user in frappe.get_all(
+		"User",
+		filters={"name": ["in", list(set(users) - skip)], "enabled": 1},
+		fields=["name", "username", "full_name", "enabled", "modified"],
+		ignore_permissions=True,
+	):
+		rows.append(
+			{
+				"name": user.name,
+				"username": user.username or user.name,
+				"full_name": user.full_name or user.name,
+				"enabled": 1,
+				"modified": str(user.modified) if user.modified else None,
+				"password_hash": "",
+				"role": "Kitchen",
+				"pos_profile": profile.name,
+				"warehouse": profile.warehouse or "",
+				"company": profile.company or "",
+				"theme": "Default",
+				"discount_limit": 0,
+				**{key: 0 for key in ALL_PERMISSION_KEYS},
+			}
+		)
+	return rows
 
 
 @frappe.whitelist()

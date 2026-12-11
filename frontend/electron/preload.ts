@@ -114,8 +114,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	triggerSync: (): Promise<boolean> => ipcRenderer.invoke("trigger-sync"),
 	serverShiftName: (localShiftId: string): Promise<string | null> =>
 		ipcRenderer.invoke("sync:server-shift-name", localShiftId),
-	apiCall: (method: string, args: unknown): Promise<{ ok: boolean; message?: unknown; error?: string }> =>
-		ipcRenderer.invoke("api:call", method, args),
+	apiCall: (
+		method: string,
+		args: unknown,
+		actingUser?: string,
+	): Promise<{ ok: boolean; message?: unknown; error?: string }> =>
+		ipcRenderer.invoke("api:call", method, args, actingUser),
 	startSyncEngine: (opts?: {
 		csrfToken?: string;
 		sessionCookies?: string;
