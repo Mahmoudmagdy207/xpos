@@ -318,3 +318,5 @@ website_route_rules = [
 	{"from_route": "/xpos/<path:app_path>", "to_route": "xpos"},
 	{"from_route": "/xpos-order", "to_route": "xpos_order"},
 ]
+
+clear_cache = ["xpos.xpos_restaurant.permissions.fix_static_permissions"]

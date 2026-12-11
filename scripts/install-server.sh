@@ -12,6 +12,7 @@
 # Everything is inside { } so bash reads the whole script before running it: safe with `curl | bash`.
 {
 set -Eeuo pipefail
+umask 022
 exec </dev/null > >(tee -a /var/log/xpos-install.log) 2>&1
 export CI=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0 PIP_NO_INPUT=1
 
@@ -23,7 +24,7 @@ flock -n 9 || { echo "another install run is active"; exit 0; }
 # The password comes from the cloud-init script the first time; later runs read the saved copy.
 PW_FILE=/root/.xpos-admin
 if [ -n "${ADMIN_PASSWORD:-}" ] && [ "$ADMIN_PASSWORD" != "PUT_PASSWORD_HERE" ]; then
-	umask 077; printf '%s' "$ADMIN_PASSWORD" > "$PW_FILE"
+	(umask 077; printf '%s' "$ADMIN_PASSWORD" > "$PW_FILE")
 elif [ -f "$PW_FILE" ]; then
 	ADMIN_PASSWORD="$(cat "$PW_FILE")"
 fi
