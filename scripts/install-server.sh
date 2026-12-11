@@ -14,6 +14,10 @@ exec > >(tee -a /var/log/xpos-install.log) 2>&1
 
 : "${ADMIN_PASSWORD:?set ADMIN_PASSWORD first}"
 export ADMIN_PASSWORD
+if [ "$ADMIN_PASSWORD" = "PUT_PASSWORD_HERE" ] || [ ${#ADMIN_PASSWORD} -lt 8 ]; then
+	mkdir -p /var/www/html && echo '<meta charset="utf-8"><h2 style="text-align:center">لازم تكتب باسورد الأدمن (8 حروف على الأقل) في سكريبت التسطيب</h2>' > /var/www/html/index.html
+	echo "ADMIN_PASSWORD not set"; exit 1
+fi
 REPO="${XPOS_REPO:-https://github.com/Mahmoudmagdy207/xpos}"
 BRANCH="${XPOS_BRANCH:-restaurant}"
 COMPANY="${XPOS_COMPANY:-KAK}"
