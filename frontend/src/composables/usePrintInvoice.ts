@@ -5,6 +5,30 @@ import { buildReceiptHtml } from "@/services/receiptTemplate";
 import type { ReceiptSnapshot } from "@/types/pos.types";
 import { __ } from "@/lib/translate";
 import { get_full_url } from "@/utils";
+import { cachedReceiptPrinter, canPrintToNetwork, printToNetwork } from "@/services/networkPrinter";
+
+function insideAndroidApp(): boolean {
+	return !!(window as unknown as { XPOSAndroid?: unknown }).XPOSAndroid;
+}
+
+/** A receipt goes to the network receipt printer when there is one (Android app), else the dialog. */
+export async function printReceiptHtml(html: string): Promise<void> {
+	const printer = cachedReceiptPrinter();
+	if (printer && canPrintToNetwork()) {
+		if (await printToNetwork(html, printer)) return;
+		showError(__("Receipt printer {0} did not answer; printing here instead", [printer.ip]));
+	}
+	printHtml(html);
+}
+
+/** Inside the Android app there are no pop-up windows: fetch the print view and print it in place. */
+async function printUrlInApp(url: string): Promise<boolean> {
+	if (!insideAndroidApp()) return false;
+	const res = await fetch(url.replace("&trigger_print=1", ""), { credentials: "include" });
+	if (!res.ok) throw new Error(`print view ${res.status}`);
+	await printReceiptHtml(await res.text());
+	return true;
+}
 
 export interface PrintInvoiceOptions {
 	format?: string;
@@ -81,13 +105,14 @@ export function usePrintInvoice() {
 		name: string,
 		doctype: string = posStore.invoiceType || resolveDoctype(),
 	) {
-		const printWindow = window.open("about:blank", "_blank");
+		const printWindow = insideAndroidApp() ? null : window.open("about:blank", "_blank");
 		const format = await resolveInvoicePrintFormat(doctype, name);
 		const url = get_full_url(
 			`/printview?doctype=${encodeURIComponent(doctype)}&name=${encodeURIComponent(name)}&format=${encodeURIComponent(
 				format,
 			)}&no_letterhead=0&trigger_print=1`,
 		);
+		if (await printUrlInApp(url).catch(() => false)) return;
 		if (printWindow) printWindow.location.href = url;
 		else window.open(url, "_blank");
 	}
@@ -102,6 +127,12 @@ export function usePrintInvoice() {
 			const printUrl = `${baseUrl}/printview?doctype=${encodeURIComponent(doctype)}&name=${encodeURIComponent(
 				invoiceName,
 			)}&format=${encodeURIComponent(printFormat)}&no_letterhead=${letterHead ? "0" : "1"}`;
+			if (await printUrlInApp(printUrl)) {
+				call("xpos.api.print_formats.mark_invoice_printed", { doctype, name: invoiceName }).catch(() => {
+					/* non-fatal */
+				});
+				return;
+			}
 			const printWindow = window.open(printUrl, "_blank");
 
 			if (printWindow) {
@@ -186,7 +217,7 @@ export function usePrintInvoice() {
 				);
 				return false;
 			}
-			printHtml(buildReceiptHtml(snapshot, context));
+			await printReceiptHtml(buildReceiptHtml(snapshot, context));
 			return true;
 		} catch (error) {
 			console.error("Offline print error:", error);

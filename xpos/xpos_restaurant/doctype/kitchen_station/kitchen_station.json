@@ -12,6 +12,11 @@
   "column_break_1",
   "print_mode",
   "copies",
+  "printer_section",
+  "printer_ip",
+  "printer_port",
+  "column_break_printer",
+  "paper_width",
   "section_groups",
   "item_groups"
  ],
@@ -62,6 +67,34 @@
    "label": "Copies"
   },
   {
+   "fieldname": "printer_section",
+   "fieldtype": "Section Break",
+   "label": "Network Printer"
+  },
+  {
+   "fieldname": "printer_ip",
+   "fieldtype": "Data",
+   "label": "Printer IP",
+   "description": "Kitchen printer on the restaurant network, e.g. 192.168.1.50. Tickets print on it directly from the Android app (and any device that supports it); other devices use the normal print dialog."
+  },
+  {
+   "fieldname": "printer_port",
+   "fieldtype": "Int",
+   "label": "Port",
+   "default": "9100"
+  },
+  {
+   "fieldname": "column_break_printer",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "paper_width",
+   "fieldtype": "Select",
+   "label": "Paper Width",
+   "options": "80mm\n58mm",
+   "default": "80mm"
+  },
+  {
    "fieldname": "section_groups",
    "fieldtype": "Section Break",
    "label": "Item Groups"
@@ -75,7 +108,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-10 01:30:00.000000",
+ "modified": "2026-12-11 19:51:11.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Kitchen Station",

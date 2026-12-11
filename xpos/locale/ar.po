@@ -9532,3 +9532,24 @@ msgstr "اسم المستخدم أو كلمة المرور غلط."
 
 msgid "Cannot reach the server. Check your connection and try again."
 msgstr "مش قادر يوصل للسيرفر. اتأكد من النت وجرّب تاني."
+
+msgid "Kitchen printer {0} did not answer; printing here instead"
+msgstr "طابعة المطبخ {0} مش بترد، هيطبع من الجهاز ده"
+
+msgid "Receipt printer {0} did not answer; printing here instead"
+msgstr "طابعة الفواتير {0} مش بترد، هيطبع من الجهاز ده"
+
+msgid "Network Printer"
+msgstr "طابعة شبكة"
+
+msgid "Printer IP"
+msgstr "IP الطابعة"
+
+msgid "Paper Width"
+msgstr "عرض الورق"
+
+msgid "Receipt Printer (Network)"
+msgstr "طابعة الفواتير (شبكة)"
+
+msgid "Receipt Printer IP"
+msgstr "IP طابعة الفواتير"

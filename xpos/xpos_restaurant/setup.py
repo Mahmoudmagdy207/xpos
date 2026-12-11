@@ -114,6 +114,34 @@ def get_custom_fields() -> dict:
 				"insert_after": "xpos_open_from",
 				"description": "Leave both empty for no limit. May run past midnight, e.g. 10:00 to 03:00.",
 			},
+			{
+				"fieldname": "xpos_printer_section",
+				"fieldtype": "Section Break",
+				"label": "Receipt Printer (Network)",
+				"insert_after": "xpos_open_to",
+			},
+			{
+				"fieldname": "xpos_receipt_printer_ip",
+				"fieldtype": "Data",
+				"label": "Receipt Printer IP",
+				"insert_after": "xpos_printer_section",
+				"description": "Cashier receipt printer on the restaurant network, e.g. 192.168.1.51. The Android app prints on it directly; other devices use the print dialog.",
+			},
+			{
+				"fieldname": "xpos_receipt_printer_port",
+				"fieldtype": "Int",
+				"label": "Port",
+				"default": "9100",
+				"insert_after": "xpos_receipt_printer_ip",
+			},
+			{
+				"fieldname": "xpos_receipt_paper_width",
+				"fieldtype": "Select",
+				"label": "Paper Width",
+				"options": "80mm\n58mm",
+				"default": "80mm",
+				"insert_after": "xpos_receipt_printer_port",
+			},
 		]
 	}
 

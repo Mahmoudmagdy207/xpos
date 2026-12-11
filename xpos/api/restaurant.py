@@ -513,3 +513,24 @@ def _closing_result(name: str) -> dict:
 		ignore_permissions=True,
 	)
 	return {"total_difference": sum(flt(r.difference) for r in rows)}
+
+
+@frappe.whitelist()
+def get_receipt_printer(pos_profile: str) -> dict:
+	"""The network receipt printer set on the POS Profile (cached by the POS for offline printing)."""
+	if not (
+		frappe.has_permission("POS Profile", "read", pos_profile)
+		or frappe.db.exists("POS Profile User", {"parent": pos_profile, "user": frappe.session.user})
+	):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	values = frappe.db.get_value(
+		"POS Profile",
+		pos_profile,
+		["xpos_receipt_printer_ip", "xpos_receipt_printer_port", "xpos_receipt_paper_width"],
+		as_dict=True,
+	) or {}
+	return {
+		"ip": (values.get("xpos_receipt_printer_ip") or "").strip(),
+		"port": cint(values.get("xpos_receipt_printer_port")) or 9100,
+		"paper_width": values.get("xpos_receipt_paper_width") or "80mm",
+	}

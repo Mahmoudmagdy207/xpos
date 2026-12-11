@@ -2,6 +2,15 @@ package com.kak.xpos
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.view.View
+import android.widget.FrameLayout
+import java.io.ByteArrayOutputStream
+import java.net.InetSocketAddress
+import java.net.Socket
+import kotlin.concurrent.thread
 import android.net.Uri
 import android.os.Bundle
 import android.print.PrintAttributes
@@ -32,6 +41,7 @@ import java.security.MessageDigest
  */
 class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
+    private lateinit var root: FrameLayout
     private var printing: WebView? = null
     private val prefs by lazy { getSharedPreferences("xpos", Context.MODE_PRIVATE) }
 
@@ -42,9 +52,13 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Lets a print page be drawn whole into an image (network printers).
+        WebView.enableSlowWholeDocumentDraw()
 
+        root = FrameLayout(this)
         web = WebView(this)
-        setContentView(web)
+        root.addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        setContentView(root)
 
         web.settings.apply {
             javaScriptEnabled = true
@@ -127,6 +141,96 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun done(callbackId: String, ok: Boolean, error: String) = runOnUiThread {
+        val safe = error.replace("\\", " ").replace("'", " ").take(200)
+        web.evaluateJavascript("window.__xposPrintDone && window.__xposPrintDone('$callbackId', $ok, '$safe')", null)
+    }
+
+    /** Lay the page out at a ticket's width off screen and draw it into a bitmap printerDots wide. */
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun renderForPrinter(html: String, printerDots: Int, onReady: (Bitmap?) -> Unit) {
+        val cssWidth = if (printerDots <= 384) 210 else 300
+        val scale = printerDots.toFloat() / cssWidth // physical pixels per CSS pixel
+        val view = WebView(this)
+        view.settings.javaScriptEnabled = true
+        view.settings.loadWithOverviewMode = false
+        view.settings.useWideViewPort = false
+        view.setInitialScale((scale * 100).toInt())
+        view.setBackgroundColor(Color.WHITE)
+        view.translationX = -4f * printerDots // attached (so it paints) but off screen
+        root.addView(view, FrameLayout.LayoutParams(printerDots, printerDots))
+        val fit = "<style>@page{margin:0}html,body{width:100% !important;max-width:100% !important;" +
+            "margin:0 !important;padding:0 !important;background:#fff !important}</style>"
+        val page = if (html.contains("</head>", true)) html.replaceFirst("</head>", "$fit</head>", true) else fit + html
+        var started = false
+        fun finish(bitmap: Bitmap?) {
+            root.removeView(view)
+            view.destroy()
+            onReady(bitmap)
+        }
+        view.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(v: WebView, url: String) {
+                if (started) return
+                started = true
+                v.postDelayed({
+                    v.evaluateJavascript("Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)") { h ->
+                        val pxHeight = ((h?.toFloatOrNull() ?: 0f) * scale).toInt().coerceIn(50, 16000)
+                        v.layoutParams = FrameLayout.LayoutParams(printerDots, pxHeight)
+                        v.requestLayout()
+                        v.postDelayed({
+                            try {
+                                val bitmap = Bitmap.createBitmap(printerDots, pxHeight, Bitmap.Config.ARGB_8888)
+                                bitmap.eraseColor(Color.WHITE)
+                                v.draw(Canvas(bitmap))
+                                finish(bitmap)
+                            } catch (e: Throwable) {
+                                finish(null)
+                            }
+                        }, 400)
+                    }
+                }, 500)
+            }
+        }
+        view.loadDataWithBaseURL(server, page, "text/html", "UTF-8", null)
+    }
+
+    /** ESC/POS raster image (GS v 0) in bands, then feed and cut. Works on most thermal printers. */
+    private fun sendEscPos(bitmap: Bitmap, ip: String, port: Int, widthDots: Int) {
+        val bytesPerRow = widthDots / 8
+        val out = ByteArrayOutputStream()
+        out.write(byteArrayOf(0x1B, 0x40)) // initialise
+        val band = 128
+        var y = 0
+        val row = IntArray(widthDots)
+        while (y < bitmap.height) {
+            val rows = minOf(band, bitmap.height - y)
+            out.write(byteArrayOf(0x1D, 0x76, 0x30, 0x00,
+                (bytesPerRow and 0xFF).toByte(), ((bytesPerRow shr 8) and 0xFF).toByte(),
+                (rows and 0xFF).toByte(), ((rows shr 8) and 0xFF).toByte()))
+            for (r in 0 until rows) {
+                bitmap.getPixels(row, 0, widthDots, 0, y + r, widthDots, 1)
+                for (b in 0 until bytesPerRow) {
+                    var value = 0
+                    for (bit in 0 until 8) {
+                        val px = row[b * 8 + bit]
+                        val lum = (Color.red(px) * 299 + Color.green(px) * 587 + Color.blue(px) * 114) / 1000
+                        if (Color.alpha(px) > 128 && lum < 160) value = value or (0x80 shr bit)
+                    }
+                    out.write(value)
+                }
+            }
+            y += rows
+        }
+        out.write(byteArrayOf(0x1B, 0x64, 0x04)) // feed 4 lines
+        out.write(byteArrayOf(0x1D, 0x56, 0x42, 0x00)) // cut
+        Socket().use { socket ->
+            socket.connect(InetSocketAddress(ip, port), 5000)
+            socket.soTimeout = 15000
+            socket.getOutputStream().apply { write(out.toByteArray()); flush() }
+        }
+        bitmap.recycle()
+    }
+
     inner class Bridge {
         @JavascriptInterface
         fun print(title: String) = runOnUiThread {
@@ -148,6 +252,21 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             printer.loadDataWithBaseURL(server, html, "text/html", "UTF-8", null)
+        }
+
+        /** Render the document to an image and send it to an ESC/POS printer at ip:port. */
+        @JavascriptInterface
+        fun printNetwork(html: String, ip: String, port: Int, widthDots: Int, callbackId: String) = runOnUiThread {
+            renderForPrinter(html, widthDots) { bitmap ->
+                if (bitmap == null) {
+                    done(callbackId, false, "render failed")
+                    return@renderForPrinter
+                }
+                thread {
+                    val error = runCatching { sendEscPos(bitmap, ip, port, widthDots) }.exceptionOrNull()
+                    done(callbackId, error == null, error?.message ?: "")
+                }
+            }
         }
 
         @JavascriptInterface

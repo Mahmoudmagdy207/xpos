@@ -104,7 +104,12 @@ def route_items(items: list[dict], company: str | None) -> dict[str, list[dict]]
 
 def _ticket_dict(doc) -> dict:
 	station = (
-		frappe.db.get_value("Kitchen Station", doc.kitchen_station, ["print_mode", "copies"], as_dict=True)
+		frappe.db.get_value(
+			"Kitchen Station",
+			doc.kitchen_station,
+			["print_mode", "copies", "printer_ip", "printer_port", "paper_width"],
+			as_dict=True,
+		)
 		or frappe._dict()
 	)
 	return {
@@ -114,6 +119,9 @@ def _ticket_dict(doc) -> dict:
 		"kitchen_station": doc.kitchen_station,
 		"print_mode": station.get("print_mode") or "None",
 		"copies": cint(station.get("copies")) or 1,
+		"printer_ip": station.get("printer_ip") or "",
+		"printer_port": cint(station.get("printer_port")) or 9100,
+		"paper_width": station.get("paper_width") or "80mm",
 		"order_type": doc.order_type,
 		"table_no": doc.table_no,
 		"customer_name": doc.customer_name,
@@ -246,7 +254,7 @@ def get_kitchen_stations() -> list[dict]:
 	return frappe.get_all(
 		"Kitchen Station",
 		filters={"disabled": 0},
-		fields=["name", "company", "is_default", "print_mode", "copies"],
+		fields=["name", "company", "is_default", "print_mode", "copies", "printer_ip", "printer_port", "paper_width"],
 		order_by="is_default desc, station_name asc",
 	)
 

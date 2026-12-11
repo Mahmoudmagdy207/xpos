@@ -10,6 +10,7 @@
  */
 import { call, showError, showInfo, showSuccess, isNetworkError } from "@/services/api";
 import { printHtml } from "@/composables/usePrintInvoice";
+import { canPrintToNetwork, printToNetwork } from "@/services/networkPrinter";
 import { __ } from "@/lib/translate";
 import type { CartItem } from "@/types/pos.types";
 
@@ -32,6 +33,9 @@ export interface KitchenTicket {
 	kitchen_station: string;
 	print_mode: "None" | "Print Station" | "Cashier Device";
 	copies: number;
+	printer_ip?: string;
+	printer_port?: number;
+	paper_width?: string;
 	order_type: OrderType;
 	table_no?: string;
 	customer_name?: string;
@@ -331,6 +335,10 @@ interface StationInfo {
 	name: string;
 	print_mode: string;
 	copies: number;
+	is_default?: number;
+	printer_ip?: string;
+	printer_port?: number;
+	paper_width?: string;
 }
 
 export async function refreshStationCache(): Promise<StationInfo[]> {
@@ -429,7 +437,13 @@ function errorText(error: unknown): string {
 }
 
 function localTicket(payload: KitchenPayload): KitchenTicket {
+	// Offline the server cannot route the ticket; it prints on the default station's printer.
+	const stations = readJson<StationInfo[]>(STATIONS_KEY, []);
+	const station = stations.find((s) => s.is_default) || stations[0];
 	return {
+		printer_ip: station?.printer_ip || "",
+		printer_port: station?.printer_port || 9100,
+		paper_width: station?.paper_width || "80mm",
 		name: payload.client_uuid.slice(0, 8),
 		ticket_no: 0,
 		status: "New",
@@ -536,5 +550,31 @@ export function buildKitchenTicketsHtml(tickets: KitchenTicket[]): string {
 
 export function printKitchenTickets(tickets: KitchenTicket[]): void {
 	if (!tickets.length) return;
-	printHtml(buildKitchenTicketsHtml(tickets));
+	if (!canPrintToNetwork()) {
+		printHtml(buildKitchenTicketsHtml(tickets));
+		return;
+	}
+	// Each station's tickets go to that station's IP printer; the rest use the print dialog.
+	const byPrinter = new Map<string, KitchenTicket[]>();
+	const dialog: KitchenTicket[] = [];
+	for (const ticket of tickets) {
+		if (ticket.printer_ip) {
+			const key = `${ticket.printer_ip}:${ticket.printer_port || 9100}:${ticket.paper_width || "80mm"}`;
+			byPrinter.set(key, [...(byPrinter.get(key) || []), ticket]);
+		} else dialog.push(ticket);
+	}
+	for (const group of byPrinter.values()) {
+		const first = group[0];
+		printToNetwork(buildKitchenTicketsHtml(group), {
+			ip: first.printer_ip!,
+			port: first.printer_port,
+			paper_width: first.paper_width,
+		}).then((ok) => {
+			if (!ok) {
+				showError(__("Kitchen printer {0} did not answer; printing here instead", [first.printer_ip!]));
+				printHtml(buildKitchenTicketsHtml(group));
+			}
+		});
+	}
+	if (dialog.length) printHtml(buildKitchenTicketsHtml(dialog));
 }

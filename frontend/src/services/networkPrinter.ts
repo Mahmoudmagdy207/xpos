@@ -1,0 +1,85 @@
+/**
+ * Printing to network (IP) thermal printers, e.g. a kitchen printer at 192.168.1.50:9100.
+ *
+ * A browser cannot open a raw connection to a printer, so this works where the POS runs inside the
+ * Android app: the app renders the ticket (Arabic included) to an image and sends it as ESC/POS.
+ * Everywhere else, and whenever the printer cannot be reached, the normal print dialog is used.
+ */
+import { call } from "@/services/api";
+
+export interface NetworkPrinter {
+	ip: string;
+	port?: number;
+	paper_width?: string;
+}
+
+interface AndroidPrinterBridge {
+	printNetwork?: (html: string, ip: string, port: number, widthDots: number, callbackId: string) => void;
+	printHtml?: (html: string, title: string) => void;
+}
+
+const RECEIPT_KEY = "xpos_receipt_printer";
+const pending = new Map<string, (result: { ok: boolean; error?: string }) => void>();
+
+function android(): AndroidPrinterBridge | undefined {
+	return (window as unknown as { XPOSAndroid?: AndroidPrinterBridge }).XPOSAndroid;
+}
+
+// The Android app reports each job's result here.
+(window as unknown as Record<string, unknown>).__xposPrintDone = (id: string, ok: boolean, error?: string) => {
+	const resolve = pending.get(id);
+	if (resolve) {
+		pending.delete(id);
+		resolve({ ok, error });
+	}
+};
+
+export function canPrintToNetwork(): boolean {
+	return typeof android()?.printNetwork === "function";
+}
+
+/** Printer dots per line: 576 for 80 mm paper, 384 for 58 mm. */
+export function widthDots(paper?: string): number {
+	return String(paper || "").startsWith("58") ? 384 : 576;
+}
+
+/** Send a ready HTML document to an IP printer. Resolves false when it could not be printed there. */
+export function printToNetwork(html: string, printer: NetworkPrinter): Promise<boolean> {
+	const bridge = android();
+	if (!bridge?.printNetwork || !printer?.ip) return Promise.resolve(false);
+	const id = `p${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
+	return new Promise((resolve) => {
+		const timer = setTimeout(() => {
+			pending.delete(id);
+			resolve(false);
+		}, 20_000);
+		pending.set(id, (result) => {
+			clearTimeout(timer);
+			if (!result.ok) console.warn("[XPOS] network print failed:", result.error);
+			resolve(result.ok);
+		});
+		bridge.printNetwork!(html, printer.ip.trim(), Number(printer.port) || 9100, widthDots(printer.paper_width), id);
+	});
+}
+
+export async function refreshReceiptPrinter(posProfile?: string | null): Promise<NetworkPrinter | null> {
+	if (!posProfile) return cachedReceiptPrinter();
+	try {
+		const printer = await call<NetworkPrinter>("xpos.api.restaurant.get_receipt_printer", {
+			pos_profile: posProfile,
+		});
+		localStorage.setItem(RECEIPT_KEY, JSON.stringify(printer || {}));
+		return printer?.ip ? printer : null;
+	} catch {
+		return cachedReceiptPrinter();
+	}
+}
+
+export function cachedReceiptPrinter(): NetworkPrinter | null {
+	try {
+		const printer = JSON.parse(localStorage.getItem(RECEIPT_KEY) || "{}") as NetworkPrinter;
+		return printer?.ip ? printer : null;
+	} catch {
+		return null;
+	}
+}

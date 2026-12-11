@@ -160,7 +160,14 @@
 </template>
 
 <script setup lang="ts">
-import { kitchenEnabled, resetKitchenSession, sendToKitchen, startKitchenQueue } from "@/services/kitchen";
+import {
+	kitchenEnabled,
+	refreshStationCache,
+	resetKitchenSession,
+	sendToKitchen,
+	startKitchenQueue,
+} from "@/services/kitchen";
+import { refreshReceiptPrinter } from "@/services/networkPrinter";
 import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { Toaster } from "vue-sonner";
@@ -419,6 +426,13 @@ function handleSystemThemeChange(e: MediaQueryListEvent) {
 
 onMounted(() => {
 	startKitchenQueue();
+	// Printer settings, cached for printing while offline.
+	refreshStationCache().catch(() => undefined);
+	watch(
+		() => posStore.posProfile?.name,
+		(name) => name && refreshReceiptPrinter(name).catch(() => undefined),
+		{ immediate: true },
+	);
 	const saved = localStorage.getItem("xpos-theme") as "light" | "dark" | "system" | null;
 	if (saved && ["light", "dark", "system"].includes(saved)) {
 		theme.value = saved;
