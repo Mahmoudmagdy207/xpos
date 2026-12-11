@@ -450,6 +450,14 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			html: string,
 			options?: { landscape?: boolean; margins?: Record<string, number> },
 		): Promise<{ success: boolean; error?: string }> => ipcRenderer.invoke("print:report", html, options),
+		/** Send HTML straight to a network (IP) thermal printer as an ESC/POS image. */
+		printNetwork: (
+			html: string,
+			ip: string,
+			port: number,
+			widthDots: number,
+		): Promise<{ success: boolean; error?: string }> =>
+			ipcRenderer.invoke("print:network", html, ip, port, widthDots),
 	},
 
 	fbr: {

@@ -13,6 +13,7 @@ import { initTillClient, runTillSync, pingHub } from "./hub/tillClient";
 import { type NodeRole } from "./hub/nodeConfig";
 import { getMeta, setMeta } from "./database/dbService";
 import { createLogger, getLogDir } from "./logger";
+import { printHtmlToNetwork } from "./networkPrint";
 
 const log = createLogger("Main");
 
@@ -575,6 +576,12 @@ ipcMain.handle(
 			return { success: false, error: err instanceof Error ? err.message : String(err) };
 		}
 	},
+);
+
+ipcMain.handle(
+	"print:network",
+	async (_event, html: string, ip: string, port: number, widthDots: number) =>
+		printHtmlToNetwork(html, ip, port, widthDots),
 );
 
 ipcMain.handle("fbr:fiscalize-local", async (_event, url: string, payload: Record<string, unknown>) => {

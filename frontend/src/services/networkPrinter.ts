@@ -2,7 +2,8 @@
  * Printing to network (IP) thermal printers, e.g. a kitchen printer at 192.168.1.50:9100.
  *
  * A browser cannot open a raw connection to a printer, so this works where the POS runs inside the
- * Android app: the app renders the ticket (Arabic included) to an image and sends it as ESC/POS.
+ * Android or the desktop app: the app renders the ticket (Arabic included) to an image and sends it
+ * as ESC/POS.
  * Everywhere else, and whenever the printer cannot be reached, the normal print dialog is used.
  */
 import { call } from "@/services/api";
@@ -34,8 +35,21 @@ function android(): AndroidPrinterBridge | undefined {
 	}
 };
 
+type DesktopPrint = (
+	html: string,
+	ip: string,
+	port: number,
+	widthDots: number,
+) => Promise<{ success: boolean; error?: string }>;
+
+function desktop(): DesktopPrint | undefined {
+	const api = (window as unknown as { electronAPI?: { print?: { printNetwork?: DesktopPrint } } }).electronAPI;
+	return api?.print?.printNetwork;
+}
+
+/** True inside the Android app or the desktop (Windows) app: both talk to IP printers directly. */
 export function canPrintToNetwork(): boolean {
-	return typeof android()?.printNetwork === "function";
+	return typeof android()?.printNetwork === "function" || typeof desktop() === "function";
 }
 
 /** Printer dots per line: 576 for 80 mm paper, 384 for 58 mm. */
@@ -45,6 +59,15 @@ export function widthDots(paper?: string): number {
 
 /** Send a ready HTML document to an IP printer. Resolves false when it could not be printed there. */
 export function printToNetwork(html: string, printer: NetworkPrinter): Promise<boolean> {
+	const desktopPrint = desktop();
+	if (desktopPrint && printer?.ip) {
+		return desktopPrint(html, printer.ip.trim(), Number(printer.port) || 9100, widthDots(printer.paper_width))
+			.then((r) => {
+				if (!r.success) console.warn("[XPOS] network print failed:", r.error);
+				return r.success;
+			})
+			.catch(() => false);
+	}
 	const bridge = android();
 	if (!bridge?.printNetwork || !printer?.ip) return Promise.resolve(false);
 	const id = `p${Date.now()}${Math.random().toString(36).slice(2, 8)}`;

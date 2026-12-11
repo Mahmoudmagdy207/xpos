@@ -4,29 +4,47 @@ on:
   workflow_dispatch:
   push:
     branches: [restaurant]
-    paths: [frontend/**]
+    paths: [frontend/**, .github/workflows/build-windows-app.yml]
+
+permissions:
+  contents: write
 
 jobs:
   build-windows:
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
-      - run: corepack enable
+          node-version: 24
       - name: Install
         working-directory: frontend
-        run: yarn install --frozen-lockfile
+        env:
+          CYPRESS_INSTALL_BINARY: "0"
+        run: yarn install --frozen-lockfile --ignore-engines
       - name: Build Electron bundle
         working-directory: frontend
         run: yarn build:electron
       - name: Build installer
         working-directory: frontend
         run: npx electron-builder --win --publish never
+      - name: Name it
+        shell: bash
+        run: cp frontend/release/*.exe KAK-POS-Windows-Setup.exe
       - uses: actions/upload-artifact@v4
         with:
           name: XPOS-Windows-Setup
-          path: frontend/release/*.exe
+          path: KAK-POS-Windows-Setup.exe
           retention-days: 30
+      # Fixed download link: .../releases/download/windows-latest/KAK-POS-Windows-Setup.exe
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-latest
+          name: KAK POS for Windows (latest)
+          make_latest: false
+          files: KAK-POS-Windows-Setup.exe
+          body: |
+            Windows installer. Download, run, and enter the server address on first start.
+            Build ${{ github.run_number }} from ${{ github.sha }}.
