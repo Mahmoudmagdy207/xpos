@@ -2,6 +2,7 @@ import { plainClone } from "@/services/dbBridge";
 import { defineStore } from "pinia";
 import { ref, computed, watch } from "vue";
 import { call } from "@/services/api";
+import { __ } from "@/lib/translate";
 import { cachePOSData, getCachedPOSData, cacheReceiptContext } from "@/services/dbBridge";
 import { isElectron } from "@/services/electronBridge";
 import { hasPermission, loadPermissions } from "@/services/userRights";
@@ -468,11 +469,34 @@ export const usePosStore = defineStore("pos", () => {
 		}
 	}
 
+	/**
+	 * Desktop tills open shifts locally and sync them; closing happens on the server copy.
+	 * Pushes pending sales first so the server totals are complete.
+	 */
+	async function serverShiftForClosing(): Promise<string> {
+		const local = String(posOpeningShift.value?.name || "");
+		if (!isElectron() || !window.electronAPI?.serverShiftName) return local;
+		let name = await window.electronAPI.serverShiftName(local);
+		const pending = Number((await window.electronAPI.db.countPendingInvoices?.()) || 0);
+		if (!name || pending > 0) {
+			await window.electronAPI.triggerSync().catch(() => false);
+			name = await window.electronAPI.serverShiftName(local);
+		}
+		if (!name) {
+			throw new Error(__("The shift has not reached the server yet. Check the internet and try again."));
+		}
+		const left = Number((await window.electronAPI.db.countPendingInvoices?.()) || 0);
+		if (left > 0) {
+			throw new Error(__("{0} sale(s) have not reached the server yet. Check the internet and try again.", [left]));
+		}
+		return name;
+	}
+
 	async function fetchClosingData(): Promise<ShiftSummary | undefined> {
 		if (!posOpeningShift.value?.name) return;
 		try {
 			return await call<ShiftSummary>("xpos.api.shifts.get_shift_summary", {
-				opening_shift: posOpeningShift.value.name,
+				opening_shift: await serverShiftForClosing(),
 			});
 		} catch (error) {
 			console.error("Error fetching closing data:", error);
@@ -483,12 +507,14 @@ export const usePosStore = defineStore("pos", () => {
 	async function closeShift(closingDetails: Record<string, unknown>[]): Promise<unknown> {
 		if (!posOpeningShift.value?.name) return;
 		try {
+			const localShift = String(posOpeningShift.value.name);
 			const result = await call("xpos.api.shifts.close_shift", {
-				opening_shift: posOpeningShift.value.name,
+				opening_shift: await serverShiftForClosing(),
 				closing_details: JSON.stringify(closingDetails),
 			});
 			const closed = result as Record<string, any> | undefined;
 			shiftCloseResult.value = closed?.reconciliation ? closed : null;
+			if (isElectron()) await window.electronAPI!.db.closePosShift(localShift);
 			resetAfterClose();
 			return result;
 		} catch (error) {

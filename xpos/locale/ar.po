@@ -9556,3 +9556,9 @@ msgstr "IP طابعة الفواتير"
 
 msgid "This user is disabled. Sign in with your ERPNext user."
 msgstr "اليوزر ده مش متاح. ادخل بيوزر السيستم (نفس يوزر الويب)."
+
+msgid "The shift has not reached the server yet. Check the internet and try again."
+msgstr "الشيفت لسه ما وصلش السيرفر. اتأكد من النت وجرب تاني."
+
+msgid "{0} sale(s) have not reached the server yet. Check the internet and try again."
+msgstr "فيه {0} فاتورة لسه ما وصلتش السيرفر. اتأكد من النت وجرب تاني."

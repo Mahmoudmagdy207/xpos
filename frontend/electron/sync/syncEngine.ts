@@ -717,6 +717,10 @@ export async function runSyncCyclePublic(): Promise<void> {
 export function initSyncEngine(context: SyncContext): void {
 	syncContext = context;
 
+	ipcMain.handle("sync:server-shift-name", async (_e, localShiftId: string) =>
+		getServerShiftName(String(localShiftId)),
+	);
+
 	// Renderer server calls go through here so they always carry the API key.
 	ipcMain.handle("api:call", async (_e, method: string, args: Record<string, unknown>) => {
 		try {

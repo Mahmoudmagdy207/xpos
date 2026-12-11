@@ -397,7 +397,7 @@ onMounted(async () => {
 			summary.value = data;
 			closingDetails.value = buildClosingDetails(data);
 		} else {
-			showError("Failed to load shift data");
+			showError(error instanceof Error && error.message ? error.message : "Failed to load shift data");
 		}
 	} finally {
 		isLoading.value = false;
