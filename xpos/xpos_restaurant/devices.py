@@ -21,6 +21,8 @@ from frappe.utils import cint, get_datetime, get_time, now_datetime
 
 DEVICE_COOKIE = "xpos_device"
 HARDWARE_HEADER = "X-XPOS-Hardware-ID"
+# The Android app sets this cookie itself (a WebView cannot add a header to every request).
+HARDWARE_COOKIE = "xpos_hw"
 EXEMPT_ROLES = {"System Manager", "Restaurant Manager"}
 # Only the owner approves or revokes devices.
 APPROVER_ROLES = {"System Manager"}
@@ -93,6 +95,14 @@ def within_hours(open_from: str, open_to: str, now=None) -> bool:
 	return now >= start or now <= end
 
 
+def _hardware_id() -> str:
+	"""The installed app's hardware id: a header (desktop app) or a cookie set by the Android app."""
+	value = _header(HARDWARE_HEADER)
+	if not value and getattr(frappe, "request", None):
+		value = frappe.request.cookies.get(HARDWARE_COOKIE) or ""
+	return value.strip()[:140]
+
+
 def _request_method() -> str | None:
 	path = frappe.request.path if getattr(frappe, "request", None) else ""
 	if path.startswith("/api/method/"):
@@ -154,7 +164,7 @@ def enforce(*args, **kwargs):
 			raise XPosDeviceNotApproved(_("This device is not approved for the POS. Ask the owner to approve it."))
 		# A device approved from the installed app is also tied to its hardware id: the same
 		# cookie on another machine is refused.
-		if device.get("hardware_id") and device.get("hardware_id") != _header(HARDWARE_HEADER):
+		if device.get("hardware_id") and device.get("hardware_id") != _hardware_id():
 			raise XPosDeviceNotApproved(_("This device does not match the approved one. Ask the owner to approve it."))
 		_touch(device, device_id, user)
 
@@ -219,7 +229,7 @@ def device_status(device_id: str | None = None) -> dict:
 
 
 def _upsert(device_id: str, device_name: str | None, status: str | None = None, approved_by=None) -> dict:
-	hardware_id = _header(HARDWARE_HEADER)[:140]
+	hardware_id = _hardware_id()
 	name = frappe.db.get_value("POS Device", {"device_id": device_id})
 	if name:
 		doc = frappe.get_doc("POS Device", name)

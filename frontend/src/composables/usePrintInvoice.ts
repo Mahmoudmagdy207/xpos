@@ -17,6 +17,13 @@ export interface PrintInvoiceOptions {
  */
 export function printHtml(html: string): HTMLIFrameElement {
 	const frame = document.createElement("iframe");
+	// Inside the Android app: hand the document to Android printing (a WebView cannot print an iframe).
+	const android = (window as unknown as { XPOSAndroid?: { printHtml?: (h: string, t: string) => void } })
+		.XPOSAndroid;
+	if (android?.printHtml) {
+		android.printHtml(html, document.title || "XPOS");
+		return frame;
+	}
 	frame.setAttribute("aria-hidden", "true");
 	Object.assign(frame.style, {
 		position: "fixed",
