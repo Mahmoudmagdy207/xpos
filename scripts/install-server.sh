@@ -174,10 +174,14 @@ as_frappe "cd $BENCH && bench --site '$SITE' execute xpos.xpos_restaurant.bootst
 rm -f "$BOOT"
 as_frappe "cd $BENCH && CYPRESS_INSTALL_BINARY=0 ELECTRON_SKIP_BINARY_DOWNLOAD=1 bench build && bench --site '$SITE' clear-cache"
 as_frappe "cd $BENCH && bench setup nginx --yes"
+# bench's nginx config logs with format "main", which Ubuntu's nginx.conf does not define.
+cat > /etc/nginx/conf.d/00-log-format.conf <<'NGX'
+log_format main '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" "$http_x_forwarded_for"';
+NGX
 ln -sf "$BENCH/config/nginx.conf" /etc/nginx/conf.d/frappe-bench.conf
 rm -f /etc/nginx/sites-enabled/default
 supervisorctl restart all >/dev/null
-nginx -t && systemctl reload nginx
+nginx -t && (systemctl reload nginx || systemctl restart nginx)
 
 status "8/8 شهادة https"
 certbot --nginx -d "$SITE" --non-interactive --agree-tos --register-unsafely-without-email --redirect \
