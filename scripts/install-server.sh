@@ -64,6 +64,13 @@ status() { STEP="$*"; echo "==> $(date '+%H:%M:%S') $*"; page "جاري تسطي
 trap 'echo "!! failed at line $LINENO"; page "حصلت مشكلة - هيتعاد تلقائي كل 10 دقايق" "$STEP"' ERR
 as_frappe() { sudo -u "$FRAPPE_USER" -H bash -lc "export PATH=\$HOME/.local/bin:\$PATH; $*"; }
 
+# Repair what an earlier run under umask 077 left unreadable (apt keys, global npm, web root, configs).
+chmod 755 /var/www /var/www/html 2>/dev/null || true
+chmod a+r /var/www/html/* /etc/apt/sources.list.d/* /etc/apt/keyrings/* /usr/share/keyrings/* \
+	/etc/apt/trusted.gpg.d/* /etc/mysql/mariadb.conf.d/* /etc/cron.d/xpos-* 2>/dev/null || true
+[ -d /usr/lib/node_modules ] && chmod -R a+rX /usr/lib/node_modules
+[ -d /usr/local/lib/node_modules ] && chmod -R a+rX /usr/local/lib/node_modules
+
 status "1/8 تجهيز السيرفر"
 apt-get update -qq
 apt-get install -y -qq nginx curl git build-essential pkg-config libffi-dev libssl-dev cmake \
