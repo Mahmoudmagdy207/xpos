@@ -186,7 +186,7 @@ nginx -t && (systemctl reload nginx || systemctl restart nginx)
 status "8/8 شهادة https"
 certbot --nginx -d "$SITE" --non-interactive --agree-tos --register-unsafely-without-email --redirect \
 	|| echo "!! certificate failed; the site still works on http://$SITE"
-systemctl reload nginx
+systemctl reload nginx || systemctl restart nginx
 
 # Daily backup at 04:00 (kept 7 days).
 cat > /etc/cron.d/xpos-backup <<CRON
