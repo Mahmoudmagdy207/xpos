@@ -109,8 +109,10 @@ systemctl restart mariadb
 DB_PW_FILE=/root/.xpos-db-root
 [ -f $DB_PW_FILE ] || { openssl rand -hex 24 > $DB_PW_FILE; chmod 600 $DB_PW_FILE; }
 DB_ROOT_PASSWORD="$(cat $DB_PW_FILE)"
-mariadb -uroot -p"$DB_ROOT_PASSWORD" -e "select 1" >/dev/null 2>&1 \
-	|| mariadb -e "ALTER USER 'root'@'localhost' IDENTIFIED VIA mysql_native_password USING PASSWORD('$DB_ROOT_PASSWORD'); FLUSH PRIVILEGES;"
+# Password login for root (bench needs it); OS root keeps socket login too. Always applied: the
+# socket login alone would pass a "can I log in" check without the password ever being set.
+mariadb -e "ALTER USER 'root'@'localhost' IDENTIFIED VIA mysql_native_password USING PASSWORD('$DB_ROOT_PASSWORD') OR unix_socket; FLUSH PRIVILEGES;"
+mariadb -h127.0.0.1 -uroot -p"$DB_ROOT_PASSWORD" -e "select 1" >/dev/null
 
 status "3/8 Node و Python"
 if [ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -lt 24 ]; then
@@ -157,8 +159,8 @@ supervisorctl reread >/dev/null && supervisorctl update >/dev/null
 sleep 5
 
 status "7/8 إنشاء الموقع وتجهيز المطعم"
-if [ ! -f "sites/$SITE/site_config.json" ]; then
-	as_frappe "cd $BENCH && bench new-site '$SITE' --db-root-username root --db-root-password '$DB_ROOT_PASSWORD' \
+if ! as_frappe "cd $BENCH && bench --site '$SITE' list-apps 2>/dev/null | grep -q xpos"; then
+	as_frappe "cd $BENCH && bench new-site --force '$SITE' --db-root-username root --db-root-password '$DB_ROOT_PASSWORD' \
 		--admin-password '$ADMIN_PASSWORD' --install-app erpnext --install-app xpos"
 fi
 as_frappe "cd $BENCH && bench use '$SITE' && bench --site '$SITE' enable-scheduler && bench --site '$SITE' set-config host_name 'https://$SITE'"
