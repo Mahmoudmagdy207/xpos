@@ -99,7 +99,7 @@ def get_custom_fields() -> dict:
 				"fieldtype": "Check",
 				"label": "Only Approved Devices",
 				"insert_after": "xpos_security_section",
-				"description": "Cashiers can use the POS only on a device a manager approved (POS Device list). Managers are not restricted.",
+				"description": "Cashiers can use the POS only on a device the owner (System Manager) approved in the POS Device list. Managers are not restricted.",
 			},
 			{
 				"fieldname": "xpos_open_from",
@@ -297,12 +297,19 @@ MANAGER_DOCTYPES = (
 	"XPOS WhatsApp Settings",
 	"POS Role",
 	"Drawer Count",
-	"POS Device",
 )
 
 
 def grant_manager_permissions():
 	from frappe.permissions import add_permission, update_permission_property
+
+	# Devices: managers may look, only the owner approves or revokes.
+	if frappe.db.exists("DocType", "POS Device"):
+		if frappe.db.exists("Custom DocPerm", {"parent": "POS Device", "role": MANAGER_ROLE, "write": 1}):
+			frappe.db.delete("Custom DocPerm", {"parent": "POS Device", "role": MANAGER_ROLE})
+			frappe.clear_cache(doctype="POS Device")
+		if not frappe.db.exists("Custom DocPerm", {"parent": "POS Device", "role": MANAGER_ROLE}):
+			add_permission("POS Device", MANAGER_ROLE, 0)
 
 	for doctype in MANAGER_DOCTYPES:
 		if not frappe.db.exists("DocType", doctype):

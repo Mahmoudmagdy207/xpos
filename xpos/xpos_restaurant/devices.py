@@ -12,13 +12,19 @@ Managers (System Manager, Restaurant Manager) and the desktop app (API key per d
 restricted. Nothing changes for a profile that does not turn the setting on.
 """
 
+import secrets
+
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, get_datetime, get_time, now_datetime
 
 DEVICE_COOKIE = "xpos_device"
+HARDWARE_HEADER = "X-XPOS-Hardware-ID"
 EXEMPT_ROLES = {"System Manager", "Restaurant Manager"}
+# Only the owner approves or revokes devices.
+APPROVER_ROLES = {"System Manager"}
+COOKIE_MAX_AGE = 10 * 365 * 24 * 3600
 
 # What an unapproved device may still call: signing in and out, asking for approval, the language
 # switch and the bare minimum the POS shell needs to show the approval screen.
@@ -101,7 +107,9 @@ def _device(device_id: str | None) -> dict | None:
 	cached = frappe.cache.get_value(key)
 	if cached is None:
 		cached = (
-			frappe.db.get_value("POS Device", {"device_id": device_id}, ["name", "status", "last_seen"], as_dict=True)
+			frappe.db.get_value(
+				"POS Device", {"device_id": device_id}, ["name", "status", "last_seen", "hardware_id"], as_dict=True
+			)
 			or {}
 		)
 		frappe.cache.set_value(key, cached, expires_in_sec=300)
@@ -143,7 +151,11 @@ def enforce(*args, **kwargs):
 		device_id = frappe.request.cookies.get(DEVICE_COOKIE)
 		device = _device(device_id)
 		if not device or device.get("status") != "Approved":
-			raise XPosDeviceNotApproved(_("This device is not approved for the POS. Ask a manager to approve it."))
+			raise XPosDeviceNotApproved(_("This device is not approved for the POS. Ask the owner to approve it."))
+		# A device approved from the installed app is also tied to its hardware id: the same
+		# cookie on another machine is refused.
+		if device.get("hardware_id") and device.get("hardware_id") != _header(HARDWARE_HEADER):
+			raise XPosDeviceNotApproved(_("This device does not match the approved one. Ask the owner to approve it."))
 		_touch(device, device_id, user)
 
 
@@ -173,11 +185,31 @@ def _clean_id(device_id: str) -> str:
 	return device_id
 
 
+def _cookie_id() -> str | None:
+	request = getattr(frappe.local, "request", None)
+	value = request.cookies.get(DEVICE_COOKIE) if request else None
+	try:
+		return _clean_id(value) if value else None
+	except frappe.ValidationError:
+		return None
+
+
+def _issue_id() -> str:
+	"""This browser's device id: kept if it has one, otherwise a new random one. Stored in an
+	httpOnly cookie the page's scripts can't read, so it can't simply be copied from the page."""
+	device_id = _cookie_id() or secrets.token_urlsafe(24).replace("_", "-")
+	cookie_manager = getattr(frappe.local, "cookie_manager", None)
+	if cookie_manager:
+		cookie_manager.set_cookie(DEVICE_COOKIE, device_id, max_age=COOKIE_MAX_AGE, httponly=True)
+	return device_id
+
+
 @frappe.whitelist()
-def device_status(device_id: str) -> dict:
+def device_status(device_id: str | None = None) -> dict:
 	"""Whether this device may open the POS for the signed-in user, and why not."""
 	rules = _rules_for(frappe.session.user) or {}
-	device = _device(_clean_id(device_id)) if device_id else None
+	device_id = _cookie_id() or (device_id and _clean_id(device_id))
+	device = _device(device_id) if device_id else None
 	return {
 		"required": bool(rules.get("device")),
 		"status": (device or {}).get("status") or "New",
@@ -187,6 +219,7 @@ def device_status(device_id: str) -> dict:
 
 
 def _upsert(device_id: str, device_name: str | None, status: str | None = None, approved_by=None) -> dict:
+	hardware_id = _header(HARDWARE_HEADER)[:140]
 	name = frappe.db.get_value("POS Device", {"device_id": device_id})
 	if name:
 		doc = frappe.get_doc("POS Device", name)
@@ -202,6 +235,7 @@ def _upsert(device_id: str, device_name: str | None, status: str | None = None, 
 				"requested_by": frappe.session.user,
 				"requested_at": now_datetime(),
 				"user_agent": _header("User-Agent")[:500],
+				"hardware_id": hardware_id or None,
 				"ip_address": getattr(frappe.local, "request_ip", None),
 			}
 		)
@@ -218,20 +252,22 @@ def _upsert(device_id: str, device_name: str | None, status: str | None = None, 
 
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=10, seconds=300)
-def request_device_approval(device_id: str, device_name: str | None = None) -> dict:
-	"""Register this device as waiting for a manager's approval."""
-	return _upsert(_clean_id(device_id), device_name)
+def request_device_approval(device_name: str | None = None, device_id: str | None = None) -> dict:
+	"""Register this device as waiting for the owner's approval."""
+	return _upsert(_issue_id(), device_name)
 
 
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=10, seconds=300)
-def approve_device_with_manager(device_id: str, manager: str, password: str, device_name: str | None = None) -> dict:
-	"""A manager approves this device on the spot with their own login; the cashier stays signed in."""
+def approve_device_with_manager(
+	manager: str, password: str, device_name: str | None = None, device_id: str | None = None
+) -> dict:
+	"""The owner approves this device on the spot with their own login; the cashier stays signed in."""
 	from frappe.utils.password import check_password
 
 	from xpos.api.restaurant import _manager_user
 
-	device_id = _clean_id(device_id)
+	device_id = _issue_id()
 	manager_user = _manager_user(manager)
 	try:
 		if not manager_user or not frappe.db.get_value("User", manager_user, "enabled"):
@@ -240,8 +276,8 @@ def approve_device_with_manager(device_id: str, manager: str, password: str, dev
 	except frappe.AuthenticationError:
 		# Not an AuthenticationError: that answers 401 and signs the cashier out.
 		frappe.throw(_("Wrong manager login or password."), frappe.ValidationError)
-	if manager_user != "Administrator" and not (EXEMPT_ROLES & set(frappe.get_roles(manager_user))):
-		frappe.throw(_("Only a manager can approve a device."), frappe.ValidationError)
+	if manager_user != "Administrator" and not (APPROVER_ROLES & set(frappe.get_roles(manager_user))):
+		frappe.throw(_("Only the owner (System Manager) can approve a device."), frappe.ValidationError)
 	if frappe.db.get_value("POS Device", {"device_id": device_id}, "status") == "Blocked":
 		frappe.throw(_("This device is blocked. Unblock it from the Devices list first."))
 	return _upsert(device_id, device_name, "Approved", manager_user)

@@ -40,7 +40,7 @@
 					v-else-if="status === 'Blocked'"
 					class="mb-3 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700"
 				>
-					{{ __("A manager blocked this device.") }}
+					{{ __("The owner blocked this device.") }}
 				</p>
 
 				<label class="mb-3 block">
@@ -64,13 +64,13 @@
 				</button>
 
 				<div class="rounded-xl border border-border p-4">
-					<p class="mb-3 text-sm font-semibold">{{ __("Manager approves now") }}</p>
+					<p class="mb-3 text-sm font-semibold">{{ __("Owner approves now") }}</p>
 					<input
 						v-model="manager"
 						dir="ltr"
 						autocomplete="off"
 						class="mb-2 w-full rounded-lg border border-border bg-background px-3 py-2.5"
-						:placeholder="__('Manager login')"
+						:placeholder="__('Owner login')"
 						data-testid="device-manager"
 					/>
 					<input
@@ -79,7 +79,7 @@
 						type="password"
 						autocomplete="new-password"
 						class="mb-3 w-full rounded-lg border border-border bg-background px-3 py-2.5"
-						:placeholder="__('Manager password')"
+						:placeholder="__('Owner password')"
 						data-testid="device-manager-password"
 						@keyup.enter="approveNow"
 					/>
@@ -117,20 +117,17 @@
 					{{ __("Sign out") }}
 				</button>
 			</div>
-			<p class="mt-4 text-center text-[11px] text-muted-foreground" dir="ltr">{{ shortId }}</p>
 		</div>
 	</div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 import { Clock, Loader2, ShieldAlert } from "lucide-vue-next";
 import { call } from "@/services/api";
-import { deviceGate, getDeviceId } from "@/services/device";
+import { deviceGate } from "@/services/device";
 import __ from "@/lib/translate";
 
-const deviceId = getDeviceId();
-const shortId = computed(() => `#${deviceId.slice(0, 8)}`);
 const status = ref("New");
 const deviceName = ref("");
 const manager = ref("");
@@ -140,7 +137,7 @@ const error = ref("");
 
 async function loadStatus() {
 	try {
-		const res = (await call("xpos.xpos_restaurant.devices.device_status", { device_id: deviceId })) as {
+		const res = (await call("xpos.xpos_restaurant.devices.device_status", {})) as {
 			status: string;
 		};
 		status.value = res?.status || "New";
@@ -154,7 +151,6 @@ async function requestApproval() {
 	error.value = "";
 	try {
 		const res = (await call("xpos.xpos_restaurant.devices.request_device_approval", {
-			device_id: deviceId,
 			device_name: deviceName.value,
 		})) as { status: string };
 		status.value = res?.status || "Pending";
@@ -171,7 +167,6 @@ async function approveNow() {
 	error.value = "";
 	try {
 		await call("xpos.xpos_restaurant.devices.approve_device_with_manager", {
-			device_id: deviceId,
 			device_name: deviceName.value,
 			manager: manager.value,
 			password: password.value,

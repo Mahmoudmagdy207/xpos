@@ -9487,3 +9487,39 @@ msgstr "معتمد"
 #: xpos/xpos_restaurant
 msgid "Blocked"
 msgstr "محظور"
+
+#: xpos/xpos_restaurant
+msgid "Owner approves now"
+msgstr "الأدمن يعتمده دلوقتي"
+
+#: xpos/xpos_restaurant
+msgid "Owner login"
+msgstr "يوزر الأدمن"
+
+#: xpos/xpos_restaurant
+msgid "Owner password"
+msgstr "باسورد الأدمن"
+
+#: xpos/xpos_restaurant
+msgid "Approval requested. The owner can approve it from Restaurant → Settings → Devices, or right here."
+msgstr "اتطلب الاعتماد. الأدمن يقدر يعتمده من صفحة المطعم ← الإعدادات ← الأجهزة، أو من هنا على طول."
+
+#: xpos/xpos_restaurant
+msgid "The owner blocked this device."
+msgstr "الأدمن حظر الجهاز ده."
+
+#: xpos/xpos_restaurant
+msgid "This device is not approved for the POS. Ask the owner to approve it."
+msgstr "الجهاز ده مش معتمد للكاشير. اطلب من الأدمن يعتمده."
+
+#: xpos/xpos_restaurant
+msgid "This device does not match the approved one. Ask the owner to approve it."
+msgstr "الجهاز ده مش هو الجهاز المعتمد. اطلب من الأدمن يعتمده."
+
+#: xpos/xpos_restaurant
+msgid "Only the owner (System Manager) can approve a device."
+msgstr "الأدمن بس اللي يعتمد الأجهزة."
+
+#: xpos/xpos_restaurant
+msgid "Hardware ID"
+msgstr "رقم الجهاز (الهاردوير)"

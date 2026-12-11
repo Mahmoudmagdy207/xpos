@@ -17,6 +17,7 @@
   "column_break_2",
   "approved_by",
   "approved_at",
+  "hardware_id",
   "user_agent",
   "ip_address"
  ],
@@ -103,6 +104,13 @@
    "read_only": 1
   },
   {
+   "fieldname": "hardware_id",
+   "fieldtype": "Data",
+   "label": "Hardware ID",
+   "read_only": 1,
+   "description": "Sent by the installed app (Windows / Android). Once set, the device works only with this hardware."
+  },
+  {
    "fieldname": "user_agent",
    "fieldtype": "Small Text",
    "label": "Browser",
@@ -116,7 +124,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-11 00:30:00.000000",
+ "modified": "2026-12-11 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "POS Device",
