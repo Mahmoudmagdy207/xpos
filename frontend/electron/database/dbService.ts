@@ -252,6 +252,25 @@ async function runMigrations(): Promise<void> {
 		}
 	}
 
+	// The push loop marks rows 'syncing' while sending; older schemas lack that value.
+	for (const table of ["pos_opening_shifts", "pos_closing_entries"]) {
+		try {
+			const [cols] = await db.execute<RowDataPacket[]>(
+				"SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'sync_status'",
+				[table],
+			);
+			const type = String((cols as RowDataPacket[])[0]?.COLUMN_TYPE ?? "");
+			if (type.startsWith("enum(") && !type.includes("'syncing'")) {
+				await db.execute(
+					`ALTER TABLE \`${table}\` MODIFY \`sync_status\` ENUM('pending','syncing','synced','failed') DEFAULT 'pending'`,
+				);
+				log.info(`Migration: ${table}.sync_status accepts 'syncing'`);
+			}
+		} catch (err) {
+			log.warn(`Migration for ${table}.sync_status failed`, err);
+		}
+	}
+
 	const posProfileMigrations: [string, string][] = [
 		["allow_rate_change", "TINYINT(1) NOT NULL DEFAULT 0"],
 		["allow_change_posting_date", "TINYINT(1) NOT NULL DEFAULT 0"],
