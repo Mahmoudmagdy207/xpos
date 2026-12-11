@@ -4,7 +4,7 @@ plugins {
 }
 
 // The server the app opens. Change it here (or in the app: long-press the back button) for another restaurant.
-val serverUrl = (project.findProperty("xposServer") as String?) ?: "https://pos-79-72-12-237.sslip.io"
+val serverUrl = (project.findProperty("xposServer") as String?) ?: "https://pos-141-147-128-93.sslip.io"
 
 android {
     namespace = "com.kak.xpos"
