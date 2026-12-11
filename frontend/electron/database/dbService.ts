@@ -326,6 +326,13 @@ async function runMigrations(): Promise<void> {
 		["stock_register", "TINYINT(1) DEFAULT 0"],
 		["current_stock_report", "TINYINT(1) DEFAULT 0"],
 		["discount_limit", "DECIMAL(18,6) DEFAULT 100"],
+		["print_draft_invoice", "TINYINT(1) DEFAULT 0"],
+		["resolve_fiscal_check", "TINYINT(1) DEFAULT 0"],
+		["recall_other_shift_tabs", "TINYINT(1) DEFAULT 0"],
+		["settle_outstanding_invoice", "TINYINT(1) DEFAULT 0"],
+		["sell_gift_card", "TINYINT(1) DEFAULT 0"],
+		["redeem_gift_card", "TINYINT(1) DEFAULT 0"],
+		["manage_role_permissions", "TINYINT(1) DEFAULT 0"],
 	];
 
 	const posUserColumnExists = async (col: string): Promise<boolean> => {
@@ -472,6 +479,24 @@ export async function transaction<T>(fn: (conn: PoolConnection) => Promise<T>): 
 	}
 }
 
+const tableColumnCache = new Map<string, Set<string>>();
+
+async function tableColumns(table: string): Promise<Set<string>> {
+	const cached = tableColumnCache.get(table);
+	if (cached) return cached;
+	try {
+		const [rows] = await getPool().execute<RowDataPacket[]>(
+			"SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+			[table],
+		);
+		const cols = new Set((rows as RowDataPacket[]).map((r) => String(r.COLUMN_NAME)));
+		if (cols.size > 0) tableColumnCache.set(table, cols);
+		return cols;
+	} catch {
+		return new Set();
+	}
+}
+
 export async function upsertBatch(
 	table: string,
 	rows: Record<string, unknown>[],
@@ -479,7 +504,11 @@ export async function upsertBatch(
 ): Promise<number> {
 	if (rows.length === 0) return 0;
 
-	const columns = Object.keys(rows[0]);
+	// The server may send fields this till's schema does not have (e.g. a newer
+	// permission key). Keep only real columns so one extra field can't fail the pull.
+	const known = await tableColumns(table);
+	const columns = Object.keys(rows[0]).filter((c) => known.size === 0 || known.has(c));
+	if (columns.length === 0) return 0;
 	const placeholders = columns.map(() => "?").join(", ");
 	const updateCols = columns
 		.filter((c) => c !== primaryKey)
