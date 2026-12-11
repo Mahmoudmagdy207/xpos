@@ -145,7 +145,7 @@ cd "$BENCH"
 
 status "5/8 تنزيل X POS والتعديلات"
 if [ -d apps/xpos ] && "$BENCH/env/bin/python" -c "import xpos" 2>/dev/null; then
-	as_frappe "cd $BENCH/apps/xpos && git pull -q origin $BRANCH"
+	as_frappe "cd $BENCH/apps/xpos && git fetch -q $REPO $BRANCH && git reset -q --hard FETCH_HEAD"
 else
 	rm -rf apps/xpos; sed -i '/^xpos$/d' sites/apps.txt 2>/dev/null || true
 	as_frappe "cd $BENCH && ELECTRON_SKIP_BINARY_DOWNLOAD=1 CYPRESS_INSTALL_BINARY=0 bench get-app --branch $BRANCH $REPO"
