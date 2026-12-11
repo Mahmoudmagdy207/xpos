@@ -128,18 +128,19 @@ SITE="${XPOS_SITE:-pos-${PUBLIC_IP//./-}.sslip.io}"
 export ELECTRON_SKIP_BINARY_DOWNLOAD=1 CYPRESS_INSTALL_BINARY=0
 
 status "4/8 تنزيل ERPNext (بياخد وقت)"
-if [ ! -x "$BENCH/env/bin/python" ] || ! "$BENCH/env/bin/python" -c "import frappe" 2>/dev/null; then
+if [ ! -f "$BENCH/sites/apps.txt" ] || [ ! -f "$BENCH/Procfile" ] || ! "$BENCH/env/bin/python" -c "import frappe" 2>/dev/null \
+	|| [ ! -d "$BENCH/sites/assets/frappe" ]; then
 	rm -rf "$BENCH"
 	as_frappe "bench init --frappe-branch version-16 --python \"\$(uv python find 3.14)\" $BENCH"
 fi
 cd "$BENCH"
-"$BENCH/env/bin/python" -c "import erpnext" 2>/dev/null || { rm -rf apps/erpnext; sed -i '/^erpnext$/d' sites/apps.txt; as_frappe "cd $BENCH && bench get-app --branch version-16 https://github.com/frappe/erpnext"; }
+"$BENCH/env/bin/python" -c "import erpnext" 2>/dev/null || { rm -rf apps/erpnext; sed -i '/^erpnext$/d' sites/apps.txt 2>/dev/null || true; as_frappe "cd $BENCH && bench get-app --branch version-16 https://github.com/frappe/erpnext"; }
 
 status "5/8 تنزيل X POS والتعديلات"
 if [ -d apps/xpos ] && "$BENCH/env/bin/python" -c "import xpos" 2>/dev/null; then
 	as_frappe "cd $BENCH/apps/xpos && git pull -q origin $BRANCH"
 else
-	rm -rf apps/xpos; sed -i '/^xpos$/d' sites/apps.txt
+	rm -rf apps/xpos; sed -i '/^xpos$/d' sites/apps.txt 2>/dev/null || true
 	as_frappe "cd $BENCH && ELECTRON_SKIP_BINARY_DOWNLOAD=1 CYPRESS_INSTALL_BINARY=0 bench get-app --branch $BRANCH $REPO"
 fi
 
