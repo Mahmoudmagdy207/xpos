@@ -602,6 +602,18 @@ async function runSyncCycle(): Promise<void> {
 	let totalPushed = 0;
 	let totalDeleted = 0;
 
+	if (syncCycleCount === 1) {
+		// Rows left "syncing" by a crash or a closed app would never be retried.
+		for (const [table, col] of [
+			["pos_opening_shifts", "sync_status"],
+			["pos_closing_entries", "sync_status"],
+			["pending_invoices", "status"],
+			["pending_purchases", "status"],
+		] as const) {
+			await execute(`UPDATE \`${table}\` SET \`${col}\` = 'pending' WHERE \`${col}\` = 'syncing'`).catch(() => {});
+		}
+	}
+
 	try {
 		const pullTables = SYNC_TABLES.filter((t) => t.direction === "pull" || t.direction === "both").sort(
 			(a, b) => a.pullOrder - b.pullOrder,
