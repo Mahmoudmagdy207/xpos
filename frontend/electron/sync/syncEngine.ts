@@ -717,6 +717,15 @@ export async function runSyncCyclePublic(): Promise<void> {
 export function initSyncEngine(context: SyncContext): void {
 	syncContext = context;
 
+	// Renderer server calls go through here so they always carry the API key.
+	ipcMain.handle("api:call", async (_e, method: string, args: Record<string, unknown>) => {
+		try {
+			return { ok: true, message: await apiCall(method, args || {}, { httpMethod: "POST" }) };
+		} catch (err) {
+			return { ok: false, error: err instanceof Error ? err.message : String(err) };
+		}
+	});
+
 	ipcMain.handle("trigger-sync", async () => {
 		if (syncState.isSyncing) return false;
 		await runSyncCycle();

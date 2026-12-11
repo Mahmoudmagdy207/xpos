@@ -112,6 +112,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	},
 
 	triggerSync: (): Promise<boolean> => ipcRenderer.invoke("trigger-sync"),
+	apiCall: (method: string, args: unknown): Promise<{ ok: boolean; message?: unknown; error?: string }> =>
+		ipcRenderer.invoke("api:call", method, args),
 	startSyncEngine: (opts?: {
 		csrfToken?: string;
 		sessionCookies?: string;

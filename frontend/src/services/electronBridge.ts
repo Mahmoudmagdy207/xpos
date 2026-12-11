@@ -42,6 +42,7 @@ export interface ElectronAPI {
 	onMainError: (callback: (err: { message: string; stack?: string }) => void) => () => void;
 	logs: ElectronLogsAPI;
 	triggerSync: () => Promise<boolean>;
+	apiCall?: (method: string, args: unknown) => Promise<{ ok: boolean; message?: unknown; error?: string }>;
 	startSyncEngine: (opts?: {
 		csrfToken?: string;
 		sessionCookies?: string;
