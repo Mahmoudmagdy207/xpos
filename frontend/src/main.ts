@@ -52,6 +52,13 @@ if (!isElectron() && import.meta.env.PROD) {
 	warmApiCredentials().then(() => {
 		console.log("[XPOS Electron] API credentials cache warmed");
 	});
+	// Currency symbols arrive with the first sync; refresh them whenever a sync finishes.
+	window.electronAPI?.onSyncComplete?.(() => {
+		import("@/composables/useCurrency").then(({ resetCurrencyCache, primeCurrencyCache }) => {
+			resetCurrencyCache();
+			return primeCurrencyCache();
+		});
+	});
 	window.electronAPI?.onMainError?.((err) => {
 		captureError({
 			source: "main",

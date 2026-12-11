@@ -66,9 +66,10 @@ export async function primeCurrencyCache(): Promise<void> {
 			if (!row?.name) continue;
 			map[row.name] = toMeta(row);
 		}
-		cachedCurrencies = map;
+		// Empty on a first start before the currencies have synced: leave unset to retry.
+		cachedCurrencies = Object.keys(map).length ? map : null;
 	} catch {
-		cachedCurrencies = {};
+		cachedCurrencies = null;
 	}
 }
 
@@ -78,10 +79,13 @@ export function resetCurrencyCache(): void {
 
 export function currencyMeta(currency?: string | null): CurrencyMeta {
 	const name = currency || "";
-	if (cachedCurrencies === null) cachedCurrencies = readBootCurrencies();
+	if (cachedCurrencies === null) {
+		const boot = readBootCurrencies();
+		if (Object.keys(boot).length) cachedCurrencies = boot;
+	}
 
 	return (
-		cachedCurrencies[name] || {
+		cachedCurrencies?.[name] || {
 			name,
 			symbol: name,
 			precision: DEFAULT_CURRENCY_PRECISION,
