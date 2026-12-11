@@ -120,6 +120,11 @@ fi
 command -v yarn >/dev/null || npm install -g yarn >/dev/null
 id $FRAPPE_USER >/dev/null 2>&1 || useradd -m -s /bin/bash $FRAPPE_USER
 chmod o+x /home/$FRAPPE_USER
+# bench restarts its services through sudo; allow just those commands without a password.
+cat > /etc/sudoers.d/frappe-bench <<SUDO
+$FRAPPE_USER ALL=(root) NOPASSWD: /usr/bin/supervisorctl, /usr/sbin/nginx, /usr/bin/systemctl reload nginx
+SUDO
+chmod 440 /etc/sudoers.d/frappe-bench && visudo -cf /etc/sudoers.d/frappe-bench >/dev/null
 as_frappe 'command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null'
 as_frappe 'uv python install 3.14 >/dev/null && (uv tool install frappe-bench >/dev/null 2>&1 || uv tool upgrade frappe-bench >/dev/null)'
 
