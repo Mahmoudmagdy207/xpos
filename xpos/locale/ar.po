@@ -9523,3 +9523,12 @@ msgstr "الأدمن بس اللي يعتمد الأجهزة."
 #: xpos/xpos_restaurant
 msgid "Hardware ID"
 msgstr "رقم الجهاز (الهاردوير)"
+
+msgid "No connection. Sign in once with the internet on this device, then it works offline."
+msgstr "مفيش نت. ادخل مرة واحدة والنت شغال على الجهاز ده، وبعدها هيشتغل من غير نت."
+
+msgid "Invalid login credentials."
+msgstr "اسم المستخدم أو كلمة المرور غلط."
+
+msgid "Cannot reach the server. Check your connection and try again."
+msgstr "مش قادر يوصل للسيرفر. اتأكد من النت وجرّب تاني."

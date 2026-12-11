@@ -72,10 +72,18 @@ export default defineConfig({
 				maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5 MB
 				runtimeCaching: [
 					{
-						urlPattern: /^https?:\/\/[^/]+\/xpos\/?$/,
+						// Every POS page (/xpos, /xpos/pos, /xpos/login...) is the same app shell: keep one
+						// copy, refreshed on each online visit, so the POS reopens with no connection.
+						urlPattern: ({ request, url }) =>
+							request.mode === "navigate" && /^\/xpos(\/|$)/.test(url.pathname),
 						handler: "NetworkFirst",
 						options: {
 							cacheName: "xpos-html-cache",
+							plugins: [
+								{
+									cacheKeyWillBeUsed: async ({ request }) => new URL("/xpos", request.url).href,
+								},
+							],
 							expiration: {
 								maxEntries: 5,
 								maxAgeSeconds: 60 * 60 * 24 * 7, // 7 days

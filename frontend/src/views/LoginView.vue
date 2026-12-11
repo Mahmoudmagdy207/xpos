@@ -24,7 +24,7 @@
 						class="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm flex items-start gap-2"
 					>
 						<AlertCircle class="w-4 h-4 mt-0.5 shrink-0" />
-						<span>{{ authStore.error }}</span>
+						<span>{{ __(authStore.error) }}</span>
 					</div>
 					<div class="space-y-2">
 						<label for="username" class="text-sm font-medium text-foreground">
@@ -97,6 +97,7 @@
 </template>
 
 <script setup lang="ts">
+import { __ } from "@/lib/translate";
 import { ref, onMounted, onUnmounted, inject } from "vue";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/authStore";

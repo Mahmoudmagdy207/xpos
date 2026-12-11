@@ -5,6 +5,14 @@ import { UserSession } from "@/types/pos.types";
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { isOnline, isNetworkError } from "@/utils";
+import {
+	clearSignedIn,
+	currentOfflineUser,
+	hasOfflineUser,
+	markSignedIn,
+	rememberLogin,
+	verifyOffline,
+} from "@/services/offlineLogin";
 
 function friendlyMessage(err: unknown, fallback: string): string {
 	if (isNetworkError(err)) return "Cannot reach the server. Check your connection and try again.";
@@ -62,6 +70,7 @@ export const useAuthStore = defineStore("auth", () => {
 						image: bootUserInfo?.image || "",
 					};
 				}
+				if (user.value) markSignedIn(user.value);
 				await loadPermissions(loggedUser);
 				return true;
 			}
@@ -72,6 +81,15 @@ export const useAuthStore = defineStore("auth", () => {
 		} catch (err) {
 			console.error("Auth check failed:", err);
 			if (isAuthenticated.value && !isOnline()) {
+				return true;
+			}
+			// No connection: a device that was signed in reopens into the POS as the same user.
+			const saved = isNetworkError(err) || !isOnline() ? currentOfflineUser() : null;
+			if (saved) {
+				isAuthenticated.value = true;
+				isOfflineAuth.value = true;
+				user.value = saved;
+				await loadPermissions(saved.user);
 				return true;
 			}
 			isAuthenticated.value = false;
@@ -135,10 +153,28 @@ export const useAuthStore = defineStore("auth", () => {
 				user: username,
 				user_email: username,
 			};
+			// Lets the same user sign in on this device later without a connection.
+			rememberLogin(username, password, user.value).catch((e) =>
+				console.warn("[XPOS] could not keep offline sign-in:", e),
+			);
 
 			await loadPermissions(username);
 			return true;
 		} catch (err) {
+			if (isNetworkError(err) || !isOnline()) {
+				const saved = await verifyOffline(username, password).catch(() => null);
+				if (saved) {
+					isAuthenticated.value = true;
+					isOfflineAuth.value = true;
+					user.value = saved;
+					await loadPermissions(saved.user);
+					return true;
+				}
+				error.value = hasOfflineUser(username)
+					? "Invalid login credentials."
+					: "No connection. Sign in once with the internet on this device, then it works offline.";
+				return false;
+			}
 			console.error("Login failed:", err);
 			error.value = friendlyMessage(err, "Invalid login credentials.");
 			return false;
@@ -227,6 +263,7 @@ export const useAuthStore = defineStore("auth", () => {
 			isOfflineAuth.value = false;
 			user.value = null;
 			resetPermissions();
+			clearSignedIn();
 
 			if (isElectron()) {
 				try {

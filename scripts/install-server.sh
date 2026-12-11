@@ -188,6 +188,12 @@ certbot --nginx -d "$SITE" --non-interactive --agree-tos --register-unsafely-wit
 	|| echo "!! certificate failed; the site still works on http://$SITE"
 systemctl reload nginx || systemctl restart nginx
 
+# Pull new versions of X POS from GitHub automatically (checks every 10 minutes).
+cat > /etc/cron.d/xpos-update <<CRON
+*/10 * * * * $FRAPPE_USER bash $BENCH/apps/xpos/scripts/update-server.sh >/dev/null 2>&1
+CRON
+chmod 644 /etc/cron.d/xpos-update
+
 # Daily backup at 04:00 (kept 7 days).
 cat > /etc/cron.d/xpos-backup <<CRON
 0 4 * * * $FRAPPE_USER cd $BENCH && /home/$FRAPPE_USER/.local/bin/bench --site '$SITE' backup >/dev/null 2>&1 && find $BENCH/sites/'$SITE'/private/backups -mtime +7 -delete
