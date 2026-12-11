@@ -735,6 +735,14 @@ def _get_shift_tax_summary(invoices: list, doctype: str = "Sales Invoice") -> li
 	return taxes
 
 
+def _server_user(user: str | None) -> str:
+	"""Desktop hubs may sign in with local-only users (e.g. ``admin``); map those
+	to the API user so the shift still syncs instead of failing on the User link."""
+	if user and frappe.db.exists("User", user):
+		return user
+	return frappe.session.user
+
+
 @frappe.whitelist()
 def create_opening_shift(data: str | dict, local_id: str | None = None) -> dict:
 	"""Create POS Opening Shift from desktop app sync.
@@ -760,7 +768,7 @@ def create_opening_shift(data: str | dict, local_id: str | None = None) -> dict:
 			"doctype": "POS Opening Shift",
 			"period_start_date": data.get("period_start_date") or now_datetime(),
 			"posting_date": data.get("posting_date") or nowdate(),
-			"user": data.get("user") or frappe.session.user,
+			"user": _server_user(data.get("user")),
 			"pos_profile": data.get("pos_profile"),
 			"company": data.get("company"),
 			"xpos_local_id": local_id,
@@ -828,7 +836,7 @@ def create_closing_shift(data: str | dict, local_id: str | None = None) -> dict:
 			"posting_date": data.get("posting_date") or nowdate(),
 			"posting_time": data.get("posting_time") or now_datetime().strftime("%H:%M:%S"),
 			"pos_profile": data.get("pos_profile") or opening.pos_profile,
-			"user": data.get("user") or frappe.session.user,
+			"user": _server_user(data.get("user")) if data.get("user") else opening.user,
 			"company": data.get("company") or opening.company,
 			"pos_opening_shift": opening.name,
 			"grand_total": flt(data.get("grand_total", 0)),
