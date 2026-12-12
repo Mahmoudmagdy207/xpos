@@ -140,18 +140,20 @@
 					/>
 					<span>
 						<template v-if="syncStatus.isSyncing.value">
-							Syncing{{
-								syncStatus.syncTable.value ? ": " + syncStatus.syncTable.value : "..."
+							{{
+								syncStatus.syncTable.value
+									? __("Syncing: {0}", [__(syncStatus.syncTable.value)])
+									: __("Syncing...")
 							}}
 						</template>
-						<template v-else-if="offlineStore.deadLetterCount > 0"
-							>{{ offlineStore.deadLetterCount }} need attention</template
-						>
-						<template v-else-if="syncStatus.lastError.value">Sync error</template>
-						<template v-else-if="syncStatus.lastSyncTime.value"
-							>Synced {{ syncStatus.lastSyncTime.value }}</template
-						>
-						<template v-else>Sync pending</template>
+						<template v-else-if="offlineStore.deadLetterCount > 0">{{
+							__("{0} need attention", [offlineStore.deadLetterCount])
+						}}</template>
+						<template v-else-if="syncStatus.lastError.value">{{ __("Sync error") }}</template>
+						<template v-else-if="syncStatus.lastSyncTime.value">{{
+							__("Synced {0}", [syncStatus.lastSyncTime.value])
+						}}</template>
+						<template v-else>{{ __("Sync pending") }}</template>
 					</span>
 				</button>
 			</TooltipWrapper>

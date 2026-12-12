@@ -159,7 +159,7 @@ msgstr ""
 
 #: frontend/src/components/cart/CartSummary.vue:343
 msgid "Add gift card"
-msgstr ""
+msgstr "إضافة كارت هدية"
 
 #: frontend/src/components/cart/CartSummary.vue:514
 msgid "Add items to pay"
@@ -195,11 +195,11 @@ msgstr ""
 
 #: frontend/src/components/customer/CustomerSelect.vue:181
 msgid "Address"
-msgstr ""
+msgstr "العنوان"
 
 #: frontend/src/components/customer/CustomerSelect.vue:186
 msgid "Address line 1"
-msgstr ""
+msgstr "العنوان (سطر 1)"
 
 #: xpos/api/gift_cards.py:107
 msgid "Adjusted by {0}"
@@ -235,11 +235,11 @@ msgstr ""
 
 #: frontend/src/App.vue:67
 msgid "All items and order details for this order will be lost."
-msgstr ""
+msgstr "كل الأصناف وتفاصيل الأوردر ده هتتمسح."
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1425
 msgid "All items must have positive quantities"
-msgstr ""
+msgstr "كل الأصناف لازم كميتها تكون موجبة"
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:315
 msgid "All shifts"
@@ -534,7 +534,7 @@ msgstr "طلب"
 
 #: frontend/src/components/cart/CartItem.vue:278
 msgid "Applied by pricing rule: {0}"
-msgstr ""
+msgstr "متطبّق بقاعدة تسعير: {0}"
 
 #. Description of the 'Item Search (X POS)' (Section Break) field in DocType
 #. 'POS Settings'
@@ -620,7 +620,7 @@ msgstr ""
 
 #: frontend/src/components/cart/CartItem.vue:149
 msgid "Auto"
-msgstr ""
+msgstr "تلقائي"
 
 #. Label of the auto (Check) field in DocType 'POS Offer'
 #: xpos/x_pos/doctype/pos_offer/pos_offer.json
@@ -664,7 +664,7 @@ msgstr "البرامج المتاحة"
 
 #: frontend/src/components/dialogs/ReturnDialog.vue:92
 msgid "Back"
-msgstr ""
+msgstr "رجوع"
 
 #. Label of the back_office_cash_account (Link) field in DocType 'POS Profile'
 #: xpos/x_pos/custom/pos_profile.json
@@ -685,7 +685,7 @@ msgstr "يجب أن يكون حساب النقد للمكتب الخلفي حس�
 
 #: frontend/src/components/dialogs/OpeningDialog.vue:129
 msgid "Back to Desk"
-msgstr ""
+msgstr "الرجوع للمكتب"
 
 #: frontend/src/views/ReportViewerView.vue:381
 #: frontend/src/views/ReportViewerView.vue:401
@@ -791,7 +791,7 @@ msgstr ""
 #: frontend/src/components/dialogs/CustomerEditDialog.vue:111
 #: xpos/x_pos/custom/customer.json
 msgid "Birthday"
-msgstr ""
+msgstr "تاريخ الميلاد"
 
 #. Label of the block_sale_beyond_available_qty (Check) field in DocType 'POS
 #. Profile'
@@ -1093,7 +1093,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1459
 msgid "Change of {0} is not fully allocated. {1} is unaccounted for."
-msgstr ""
+msgstr "الباقي {0} مش متوزّع بالكامل. فيه {1} مش محسوب."
 
 #: xpos/api/tender.py:254
 msgid "Change of {0} {1} is due but the change rows account for {2} {1}. The difference is {3} {1}."
@@ -1114,7 +1114,7 @@ msgstr ""
 #: frontend/src/components/customer/CustomerSelect.vue:193
 #: frontend/src/components/customer/CustomerSelect.vue:195
 msgid "City"
-msgstr ""
+msgstr "المدينة"
 
 #: frontend/src/components/core/BaseListView.vue:38
 #: frontend/src/components/errors/ErrorInspector.vue:35
@@ -1137,11 +1137,11 @@ msgstr ""
 
 #: frontend/src/App.vue:68
 msgid "Clear Cart"
-msgstr ""
+msgstr "مسح السلة"
 
 #: frontend/src/components/cart/CartSummary.vue:242
 msgid "Clear all discounts"
-msgstr ""
+msgstr "مسح كل الخصومات"
 
 #: frontend/src/components/cart/CartSummary.vue:215
 msgid "Clear cart"
@@ -1153,7 +1153,7 @@ msgstr ""
 
 #: frontend/src/App.vue:66
 msgid "Clear cart?"
-msgstr ""
+msgstr "تمسح السلة؟"
 
 #: frontend/src/components/cart/Cart.vue:183
 msgid "Click on items to add them here"
@@ -1390,11 +1390,11 @@ msgstr "مركز التكلفة غير محدد في ملف نقاط البيع 
 
 #: frontend/src/views/PosView.vue:476
 msgid "Could not add item to cart"
-msgstr ""
+msgstr "معرفتش أضيف الصنف للسلة"
 
 #: frontend/src/components/cart/CartSummary.vue:449
 msgid "Could not add the gift card."
-msgstr ""
+msgstr "معرفتش أضيف كارت الهدية."
 
 #: xpos/x_pos/api/payment_processing/journal_entry.py:88
 msgid "Could not determine bank/cash account for payment. Please set default cash account for company."
@@ -1410,7 +1410,7 @@ msgstr ""
 
 #: frontend/src/views/OrdersView.vue:219
 msgid "Could not read this invoice's details"
-msgstr ""
+msgstr "معرفتش أقرا تفاصيل الفاتورة دي"
 
 #: frontend/src/components/dialogs/CameraBarcodeDialog.vue:193
 msgid "Could not start camera."
@@ -1418,7 +1418,7 @@ msgstr ""
 
 #: frontend/src/components/customer/CustomerSelect.vue:199
 msgid "Country"
-msgstr ""
+msgstr "الدولة"
 
 #. Label of the coupon (Link) field in DocType 'POS Coupon Detail'
 #. Label of the coupon (Link) field in DocType 'POS Offer Detail'
@@ -1494,7 +1494,7 @@ msgstr ""
 
 #: frontend/src/components/customer/CustomerSelect.vue:271
 msgid "Create & Select"
-msgstr ""
+msgstr "إنشاء واختيار"
 
 #: frontend/src/views/PurchaseInvoiceView.vue:940
 msgid "Create & Submit"
@@ -1502,7 +1502,7 @@ msgstr ""
 
 #: frontend/src/components/customer/CustomerSelect.vue:103
 msgid "Create New Customer"
-msgstr ""
+msgstr "عميل جديد"
 
 #: frontend/src/components/dialogs/CreateItemDialog.vue:87
 msgid "Create New Item"
@@ -1547,7 +1547,7 @@ msgstr "جارٍ الإنشاء..."
 #: frontend/src/components/cart/Cart.vue:154
 #: frontend/src/components/dialogs/PaymentDialog.vue:42
 msgid "Credit Limit"
-msgstr ""
+msgstr "حد الائتمان"
 
 #: xpos/x_pos/api/payment_processing/data.py:272
 #: xpos/x_pos/api/payment_processing/data.py:405
@@ -1712,7 +1712,7 @@ msgstr ""
 
 #: frontend/src/components/customer/CustomerSelect.vue:529
 msgid "Customer created successfully!"
-msgstr ""
+msgstr "العميل اتعمل بنجاح!"
 
 #: frontend/src/components/dialogs/LoyaltyDialog.vue:254
 msgid "Customer enrolled successfully"
@@ -1915,7 +1915,7 @@ msgstr ""
 
 #: frontend/src/components/cart/CartSummary.vue:227
 msgid "Delivery charge"
-msgstr ""
+msgstr "رسوم التوصيل"
 
 #. Option for the 'Status' (Select) field in DocType 'Gift Card'
 #: xpos/x_pos/doctype/gift_card/gift_card.json
@@ -2027,7 +2027,7 @@ msgstr "خصم"
 
 #: frontend/src/components/cart/CartSummary.vue:322
 msgid "Discount %"
-msgstr ""
+msgstr "نسبة الخصم %"
 
 #. Option for the 'Discount Type' (Select) field in DocType 'POS Offer'
 #. Label of the discount_amount (Float) field in DocType 'POS Offer'
@@ -2083,7 +2083,7 @@ msgstr "تمام"
 
 #: frontend/src/components/dialogs/OpeningDialog.vue:64
 msgid "Downloading profiles from server…"
-msgstr ""
+msgstr "بينزّل الإعدادات من السيرفر…"
 
 #. Option for the 'Status' (Select) field in DocType 'POS Opening Shift'
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:108
@@ -2274,7 +2274,7 @@ msgstr "التسجيل ..."
 #: frontend/src/components/dialogs/RepeatInvoiceDialog.vue:81
 #: frontend/src/components/dialogs/ReturnDialog.vue:69
 msgid "Enter an invoice number or customer name to search"
-msgstr ""
+msgstr "اكتب رقم الفاتورة أو اسم العميل للبحث"
 
 #: frontend/src/components/cart/CartSummary.vue:362
 msgid "Enter coupon code..."
@@ -2457,7 +2457,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1688
 msgid "FBR fiscalization failed - both the FBR cloud and the local service are unavailable."
-msgstr ""
+msgstr "فشل الربط الضريبي (FBR) - الخدمة مش متاحة."
 
 #: xpos/x_pos/integrations/fbr.py:170
 msgid "FBR integration is enabled on POS Profile {0}, but these fields are missing: {1}"
@@ -2493,7 +2493,7 @@ msgstr ""
 
 #: frontend/src/components/customer/CustomerSelect.vue:532
 msgid "Failed to create customer: "
-msgstr ""
+msgstr "معرفتش أعمل العميل: "
 
 #: frontend/src/views/PurchaseInvoiceView.vue:614
 msgid "Failed to create invoice"
@@ -2525,7 +2525,7 @@ msgstr "فشل جلب فواتير المسودة"
 
 #: frontend/src/views/OrdersView.vue:272
 msgid "Failed to fetch order details"
-msgstr ""
+msgstr "معرفتش أجيب تفاصيل الأوردر"
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:401
 msgid "Failed to fetch unpaid invoices"
@@ -2616,11 +2616,11 @@ msgstr "فشل حفظ المسودة: {0}"
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1565
 msgid "Failed to save invoice offline"
-msgstr ""
+msgstr "معرفتش أحفظ الفاتورة من غير نت"
 
 #: frontend/src/components/cart/CartSummary.vue:862
 msgid "Failed to send to cashier: {0}"
-msgstr ""
+msgstr "معرفتش أبعت للكاشير: {0}"
 
 #: frontend/src/components/dialogs/SettleOutstandingDialog.vue:153
 msgid "Failed to settle invoice: {0}"
@@ -2656,7 +2656,7 @@ msgstr ""
 #: frontend/src/components/customer/CustomerSelect.vue:330
 #: frontend/src/components/dialogs/CustomerEditDialog.vue:177
 msgid "Female"
-msgstr ""
+msgstr "أنثى"
 
 #. Description of the 'Auto fetch coupons gifts' (Check) field in DocType 'POS
 #. Profile'
@@ -2670,7 +2670,7 @@ msgstr ""
 
 #: frontend/src/components/customer/CustomerSelect.vue:120
 msgid "Fill in customer details"
-msgstr ""
+msgstr "اكتب بيانات العميل"
 
 #: frontend/src/components/core/QueryFilterPanel.vue:14
 #: frontend/src/components/reports/ReportFilterBar.vue:64
@@ -2732,7 +2732,7 @@ msgstr ""
 
 #: frontend/src/components/cart/CartItem.vue:33
 msgid "Free"
-msgstr ""
+msgstr "مجاني"
 
 #: frontend/src/views/PurchaseOrderView.vue:434
 msgid "From"
@@ -2761,7 +2761,7 @@ msgstr ""
 #: frontend/src/components/customer/CustomerSelect.vue:135
 #: frontend/src/components/dialogs/CustomerEditDialog.vue:35
 msgid "Full name"
-msgstr ""
+msgstr "الاسم بالكامل"
 
 #: xpos/x_pos/report/gift_card_liability/gift_card_liability.py:149
 msgid "GL balance"
@@ -2770,7 +2770,7 @@ msgstr ""
 #: frontend/src/components/customer/CustomerSelect.vue:167
 #: frontend/src/components/dialogs/CustomerEditDialog.vue:63
 msgid "Gender"
-msgstr ""
+msgstr "النوع"
 
 #: frontend/src/components/dialogs/KeyboardShortcutsDialog.vue:26
 msgid "General"
@@ -2877,7 +2877,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:207
 msgid "Gift card code"
-msgstr ""
+msgstr "كود كارت الهدية"
 
 #: frontend/src/components/dialogs/GiftCardIssuedDialog.vue:7
 msgid "Gift card issued"
@@ -2901,7 +2901,7 @@ msgstr ""
 
 #: frontend/src/components/cart/CartSummary.vue:339
 msgid "Gift card value"
-msgstr ""
+msgstr "قيمة كارت الهدية"
 
 #: xpos/x_pos/gift_cards.py:636
 msgid "Gift card {0} has been used, so it can no longer be returned."
@@ -2933,7 +2933,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1319
 msgid "Gift card {0}: {1} applied, {2} left on the card."
-msgstr ""
+msgstr "كارت الهدية {0}: اتخصم {1}، وفاضل {2} على الكارت."
 
 #: xpos/x_pos/gift_cards.py:95
 msgid "Gift cards are issued and changed only through POS sales and adjustments."
@@ -2966,12 +2966,12 @@ msgstr ""
 #: frontend/src/components/dialogs/PaymentDialog.vue:198
 #: frontend/src/components/dialogs/PaymentDialog.vue:1291
 msgid "Gift cards need a live connection."
-msgstr ""
+msgstr "كروت الهدية محتاجة نت."
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1432
 #: frontend/src/components/dialogs/PaymentDialog.vue:1625
 msgid "Gift cards need a live connection. This sale cannot be saved offline."
-msgstr ""
+msgstr "كروت الهدية محتاجة نت. البيعة دي مش هتتحفظ من غير نت."
 
 #: frontend/src/components/dialogs/AboutDialog.vue:96
 msgid "GitHub"
@@ -3242,7 +3242,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1548
 msgid "Invoice saved locally (#{0}). It will sync to server automatically."
-msgstr ""
+msgstr "الفاتورة اتحفظت على الجهاز (#{0}) وهتترفع للسيرفر لوحدها."
 
 #: frontend/src/composables/useOfflineSale.ts:43
 msgid "Invoice saved offline ({0}). It will sync when you're back online."
@@ -3258,11 +3258,11 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1080
 msgid "Invoice will be submitted with a partial payment."
-msgstr ""
+msgstr "الفاتورة هتتسجل بدفع جزئي."
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1078
 msgid "Invoice will be submitted with an outstanding credit balance."
-msgstr ""
+msgstr "الفاتورة هتتسجل وعليها رصيد آجل."
 
 #: xpos/x_pos/api/invoice_processing/creation.py:436
 msgid "Invoice {0} has been cancelled and cannot be submitted."
@@ -3289,7 +3289,7 @@ msgstr "الفاتورة {0} غير موجودة"
 #: frontend/src/components/dialogs/PaymentDialog.vue:1585
 #: frontend/src/components/dialogs/PaymentDialog.vue:1648
 msgid "Invoice {0} saved successfully!"
-msgstr ""
+msgstr "الفاتورة {0} اتحفظت بنجاح!"
 
 #. Group in POS Profile's connections
 #: frontend/src/views/PurchaseInvoiceView.vue:953
@@ -3618,7 +3618,7 @@ msgstr ""
 
 #: frontend/src/components/cart/CartSummary.vue:274
 msgid "Loading..."
-msgstr ""
+msgstr "بيحمّل..."
 
 #. Description of the 'X POS Local ID' (Data) field in DocType 'POS Invoice'
 #. Description of the 'X POS Local ID' (Data) field in DocType 'Sales Invoice'
@@ -3638,7 +3638,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:674
 msgid "Locked by POS Profile"
-msgstr ""
+msgstr "مقفول من إعدادات الكاشير"
 
 #. Label of the logo_section (Section Break) field in DocType 'XPOS Branding
 #. Settings'
@@ -3741,7 +3741,7 @@ msgstr ""
 #: frontend/src/components/customer/CustomerSelect.vue:329
 #: frontend/src/components/dialogs/CustomerEditDialog.vue:176
 msgid "Male"
-msgstr ""
+msgstr "ذكر"
 
 #: frontend/src/components/items/CommandSearch.vue:356
 msgid "Manage expenses"
@@ -3858,7 +3858,7 @@ msgstr "رقم الجوال"
 #: frontend/src/components/dialogs/CustomerEditDialog.vue:48
 #: frontend/src/components/dialogs/CustomerEditDialog.vue:50
 msgid "Mobile No"
-msgstr ""
+msgstr "رقم الموبايل"
 
 #: frontend/src/components/dialogs/AboutDialog.vue:58
 msgid "Mode"
@@ -3972,7 +3972,7 @@ msgstr ""
 #: frontend/src/components/offline/OfflinePendingPanel.vue:260
 #: frontend/src/views/OrdersView.vue:232
 msgid "Needs attention"
-msgstr ""
+msgstr "محتاج مراجعة"
 
 #: xpos/x_pos/overrides/pos_invoice_merge_log.py:136
 msgid "Negative Stock"
@@ -4000,7 +4000,7 @@ msgstr ""
 
 #: frontend/src/components/customer/CustomerSelect.vue:118
 msgid "New Customer"
-msgstr ""
+msgstr "عميل جديد"
 
 #: frontend/src/views/ExpenseView.vue:31 frontend/src/views/ExpenseView.vue:123
 msgid "New Expense"
@@ -4091,15 +4091,15 @@ msgstr ""
 
 #: frontend/src/components/cart/CartSummary.vue:766
 msgid "No connection – draft saved offline"
-msgstr ""
+msgstr "مفيش نت – المسودة اتحفظت على الجهاز"
 
 #: frontend/src/components/cart/CartSummary.vue:857
 msgid "No connection – will sync to cashier when back online"
-msgstr ""
+msgstr "مفيش نت – هيتبعت للكاشير لما النت يرجع"
 
 #: frontend/src/components/customer/CustomerSelect.vue:96
 msgid "No customers found"
-msgstr ""
+msgstr "مفيش عملاء"
 
 #: frontend/src/views/ReportViewerView.vue:339
 msgid "No data to print."
@@ -4107,7 +4107,7 @@ msgstr ""
 
 #: frontend/src/components/cart/CartSummary.vue:277
 msgid "No delivery charges available for this profile"
-msgstr ""
+msgstr "مفيش رسوم توصيل للكاشير ده"
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:83
 msgid "No draft invoices found"
@@ -4123,7 +4123,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:289
 msgid "No exchange rate for {0}. Set today's rate before accepting it."
-msgstr ""
+msgstr "مفيش سعر صرف لـ {0}. حدد سعر النهارده الأول."
 
 #: xpos/api/tender.py:190
 msgid "No exchange rate is available for {0} to {1}, so change cannot be given in {0}."
@@ -4135,7 +4135,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1439
 msgid "No exchange rate is available for {0}. Set today's rate before accepting it."
-msgstr ""
+msgstr "مفيش سعر صرف لـ {0}. حدد سعر النهارده الأول."
 
 #: frontend/src/components/core/QueryFilterPanel.vue:50
 msgid "No fields"
@@ -4156,7 +4156,7 @@ msgstr "لا يوجد مخزون في العبور"
 #: frontend/src/components/dialogs/RepeatInvoiceDialog.vue:78
 #: frontend/src/components/dialogs/ReturnDialog.vue:66
 msgid "No invoices found"
-msgstr ""
+msgstr "مفيش فواتير"
 
 #: frontend/src/components/items/ItemGrid.vue:19
 #: frontend/src/views/BarcodePrintView.vue:130
@@ -4181,7 +4181,7 @@ msgstr "لا توجد عناصر في السلة للحفظ."
 
 #: frontend/src/components/cart/CartSummary.vue:816
 msgid "No items in cart to send."
-msgstr ""
+msgstr "مفيش أصناف في السلة."
 
 #: frontend/src/views/BarcodePrintView.vue:180
 msgid "No items selected"
@@ -4259,7 +4259,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/OpeningDialog.vue:65
 msgid "No profiles found. Check server connection or click Refresh."
-msgstr ""
+msgstr "مفيش إعدادات كاشير. اتأكد من النت أو دوس تحديث."
 
 #: frontend/src/components/core/QueryFilterPanel.vue:134
 msgid "No query filters. Click \"Add Filter\" to add one."
@@ -4267,7 +4267,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1350
 msgid "No redeemable loyalty points for this invoice total"
-msgstr ""
+msgstr "مفيش نقاط ولاء تتصرف على الفاتورة دي"
 
 #: frontend/src/views/ReportsIndexView.vue:151
 msgid "No reports match your search"
@@ -4351,7 +4351,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1308
 msgid "Nothing is left to pay."
-msgstr ""
+msgstr "مفيش حاجة فاضلة تتدفع."
 
 #: frontend/src/components/ui/datetime-picker/DateTimePicker.vue:873
 msgid "Now"
@@ -4392,7 +4392,7 @@ msgstr "تم تطبيق العرض"
 #: frontend/src/components/cart/CartSummary.vue:61
 #: frontend/src/components/dialogs/PaymentDialog.vue:117
 msgid "Offer Discount"
-msgstr ""
+msgstr "خصم عرض"
 
 #. Label of the offer_name (Link) field in DocType 'POS Offer Detail'
 #: xpos/x_pos/doctype/pos_offer_detail/pos_offer_detail.json
@@ -4443,7 +4443,7 @@ msgstr "استخدام واحد فقط لكل عميل"
 #: frontend/src/components/dialogs/ClosingDialog.vue:346 xpos/api/shifts.py:419
 #: xpos/api/shifts.py:730
 msgid "Only a Supervisor can close a shift."
-msgstr ""
+msgstr "المشرف بس يقدر يقفل الشيفت."
 
 #: xpos/api/invoices.py:817
 msgid "Only a cashier can discard this invoice."
@@ -4517,7 +4517,7 @@ msgstr ""
 
 #: frontend/src/App.vue:91
 msgid "Open Error Inspector"
-msgstr ""
+msgstr "فتح سجل الأخطاء"
 
 #: frontend/src/components/dialogs/KeyboardShortcutsDialog.vue:41
 msgid "Open Settings"
@@ -4525,7 +4525,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/OpeningDialog.vue:117
 msgid "Open Shift"
-msgstr ""
+msgstr "فتح الشيفت"
 
 #: frontend/src/views/BankDropView.vue:357
 msgid "Open a shift to view bank drops"
@@ -4541,7 +4541,7 @@ msgstr "الطلبات المفتوحة"
 
 #: frontend/src/components/dialogs/OpeningDialog.vue:13
 msgid "Open your shift to get started"
-msgstr ""
+msgstr "افتح الشيفت عشان تبدأ"
 
 #: frontend/src/components/dialogs/ClosingDialog.vue:121
 #: xpos/x_pos/report/gift_card_liability/gift_card_liability.py:40
@@ -4568,7 +4568,7 @@ msgstr "تفاصيل الرصيد الافتتاحي"
 
 #: frontend/src/components/dialogs/OpeningDialog.vue:83
 msgid "Opening Cash Balance"
-msgstr ""
+msgstr "رصيد الدرج في البداية"
 
 #: xpos/x_pos/report/pos_shift_reconciliation/pos_shift_reconciliation.js:8
 msgid "Opening Shift"
@@ -4580,7 +4580,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/OpeningDialog.vue:113
 msgid "Opening Shift..."
-msgstr ""
+msgstr "بيفتح الشيفت..."
 
 #. Label of the operation_id (Data) field in DocType 'Gift Card Transaction'
 #: xpos/x_pos/doctype/gift_card_transaction/gift_card_transaction.json
@@ -4624,7 +4624,7 @@ msgstr "تم حفظ الطلب كمسودة"
 
 #: frontend/src/components/cart/CartSummary.vue:747
 msgid "Order saved as draft locally"
-msgstr ""
+msgstr "الأوردر اتحفظ مسودة على الجهاز"
 
 #: frontend/src/components/Navbar.vue:51
 #: frontend/src/components/Sidebar.vue:178
@@ -4640,7 +4640,7 @@ msgstr "الفاتورة الأصلية {0} غير موجودة"
 #: frontend/src/components/customer/CustomerSelect.vue:331
 #: frontend/src/components/dialogs/CustomerEditDialog.vue:178
 msgid "Other"
-msgstr ""
+msgstr "أخرى"
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:334
 msgid "Other shift"
@@ -4666,11 +4666,11 @@ msgstr "قيد المخزون الصادر مطلوب."
 #: frontend/src/views/PurchaseInvoiceListView.vue:136
 #: xpos/x_pos/report/gift_card_liability/gift_card_liability.py:42
 msgid "Outstanding"
-msgstr ""
+msgstr "المتبقي"
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1072
 msgid "Outstanding After Save"
-msgstr ""
+msgstr "المتبقي بعد الحفظ"
 
 #: frontend/src/views/PurchaseOrderView.vue:418
 msgid "P/O Category"
@@ -5051,7 +5051,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:222
 msgid "Pay with Gift Card"
-msgstr ""
+msgstr "ادفع بكارت هدية"
 
 #: frontend/src/components/cart/CartSummary.vue:518
 msgid "Pay {0}"
@@ -5106,7 +5106,7 @@ msgstr ""
 #: frontend/src/components/dialogs/PaymentDialog.vue:1609
 #: frontend/src/components/dialogs/PaymentDialog.vue:1642
 msgid "Payment failed: {0}"
-msgstr ""
+msgstr "الدفع فشل: {0}"
 
 #: xpos/api/payments.py:289
 msgid "Payment of {0} exceeds the {1} outstanding on invoice {2}."
@@ -5137,7 +5137,7 @@ msgstr ""
 
 #: frontend/src/views/OrdersView.vue:233
 msgid "Pending sync"
-msgstr ""
+msgstr "مستني الرفع"
 
 #: frontend/src/components/orders/Pagination.vue:55
 msgid "Per page:"
@@ -5228,7 +5228,7 @@ msgstr "يرجى اختيار عميل قبل تعليق الطلب."
 
 #: frontend/src/components/cart/CartSummary.vue:811
 msgid "Please select a customer before sending to cashier."
-msgstr ""
+msgstr "اختار عميل قبل ما تبعت للكاشير."
 
 #: frontend/src/views/PurchaseInvoiceView.vue:548
 msgid "Please select a supplier"
@@ -5359,7 +5359,7 @@ msgstr ""
 #: frontend/src/components/customer/CustomerSelect.vue:332
 #: frontend/src/components/dialogs/CustomerEditDialog.vue:179
 msgid "Prefer not to say"
-msgstr ""
+msgstr "مفضّلش أقول"
 
 #. Label of the prefix (Data) field in DocType 'Scale Barcode Settings'
 #: xpos/x_pos/doctype/scale_barcode_settings/scale_barcode_settings.json
@@ -5439,7 +5439,7 @@ msgstr "موضع بداية السعر"
 
 #: frontend/src/components/cart/CartSummary.vue:8
 msgid "Prices calculated offline, will be confirmed when the invoice syncs"
-msgstr ""
+msgstr "الأسعار محسوبة من غير نت وهتتأكد لما الفاتورة تترفع"
 
 #. Label of a Sidebar Item
 #. Label of a Link in the Promotions & Offers Workspace
@@ -5505,7 +5505,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/ClosingDialog.vue:215
 msgid "Print Summary"
-msgstr ""
+msgstr "طباعة الملخص"
 
 #. Description of the 'Print backup receipt' (Check) field in DocType 'POS
 #. Profile'
@@ -5855,11 +5855,11 @@ msgstr "سعر السلعة المفردة"
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:324
 msgid "Rate as of {0}"
-msgstr ""
+msgstr "السعر من {0}"
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:321
 msgid "Rate is from {0} and has not been updated today."
-msgstr ""
+msgstr "السعر من {0} وما اتحدّثش النهارده."
 
 #. Description of the 'Tender Exchange Rate' (Float) field in DocType 'Sales
 #. Invoice Payment'
@@ -5965,7 +5965,7 @@ msgstr "استرداد النقاط"
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:448
 msgid "Redeeming"
-msgstr ""
+msgstr "بيصرف"
 
 #. Group in Sales Invoice's connections
 #: frontend/src/components/dialogs/BankDropDetailDialog.vue:61
@@ -6028,7 +6028,7 @@ msgstr ""
 #: frontend/src/components/customer/CustomerSelect.vue:246
 #: frontend/src/components/dialogs/CustomerEditDialog.vue:107
 msgid "Referral code"
-msgstr ""
+msgstr "كود الإحالة"
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:243
 #: frontend/src/components/dialogs/OpeningDialog.vue:43
@@ -6046,7 +6046,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/OpeningDialog.vue:29
 msgid "Refresh profiles"
-msgstr ""
+msgstr "تحديث الإعدادات"
 
 #. Option for the 'Transaction Type' (Select) field in DocType 'Gift Card
 #. Transaction'
@@ -6060,7 +6060,7 @@ msgstr "مبلغ الاسترداد"
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:248
 msgid "Refund to gift card {0} (up to {1})"
-msgstr ""
+msgstr "استرداد على كارت الهدية {0} (لحد {1})"
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1072
 msgid "Remaining"
@@ -6093,7 +6093,7 @@ msgstr "الملاحظات مطلوبة لحركة النقد في هذا الم
 #: frontend/src/components/cart/CartSummary.vue:270
 #: frontend/src/components/dialogs/PaymentDialog.vue:460
 msgid "Remove"
-msgstr ""
+msgstr "حذف"
 
 #: frontend/src/components/dialogs/KeyboardShortcutsDialog.vue:127
 msgid "Remove Selected Item from Cart"
@@ -6217,7 +6217,7 @@ msgstr "الفاتورة المرجعية للإرجاع مطلوبة للمرت
 #: frontend/src/components/dialogs/ReturnDialog.vue:14
 #: frontend/src/components/items/CommandSearch.vue:431
 msgid "Return Invoice"
-msgstr ""
+msgstr "فاتورة مرتجع"
 
 #: frontend/src/components/cart/Cart.vue:10
 msgid "Return Mode"
@@ -6239,19 +6239,19 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1411
 msgid "Return against invoice is required for returns"
-msgstr ""
+msgstr "المرتجع لازم يكون على فاتورة"
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1416
 msgid "Return items must have negative quantities"
-msgstr ""
+msgstr "أصناف المرتجع لازم كميتها سالبة"
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1544
 msgid "Return saved locally (#{0}). It will sync to server automatically."
-msgstr ""
+msgstr "المرتجع اتحفظ على الجهاز (#{0}) وهيترفع للسيرفر لوحده."
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1420
 msgid "Return total must be negative (refund amount)"
-msgstr ""
+msgstr "إجمالي المرتجع لازم يكون سالب (مبلغ الاسترداد)"
 
 #. Label of the return_valid_upto (Date) field in DocType 'POS Invoice'
 #. Label of the return_valid_upto (Date) field in DocType 'Sales Invoice'
@@ -6261,7 +6261,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1583
 msgid "Return {0} saved successfully!"
-msgstr ""
+msgstr "المرتجع {0} اتحفظ بنجاح!"
 
 #: frontend/src/components/dialogs/ClosingDialog.vue:62
 #: xpos/x_pos/report/pos_shift_reconciliation/pos_shift_reconciliation.py:96
@@ -6412,7 +6412,7 @@ msgstr ""
 #: frontend/src/components/dialogs/PaymentDialog.vue:1593
 #: frontend/src/components/dialogs/PaymentDialog.vue:1655
 msgid "Sale saved. Receipt printing failed; use Reprint."
-msgstr ""
+msgstr "البيعة اتحفظت، بس الطباعة فشلت. استخدم إعادة الطباعة."
 
 #. Label of a Workspace Sidebar Item
 #. Label of the sales_invoice (Link) field in DocType 'Sales Invoice Reference'
@@ -6591,7 +6591,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/ReturnDialog.vue:17
 msgid "Search and select an invoice to return"
-msgstr ""
+msgstr "دوّر واختار الفاتورة اللي هترجّعها"
 
 #: frontend/src/components/dialogs/RepeatInvoiceDialog.vue:31
 msgid "Search by invoice number or customer name..."
@@ -6599,7 +6599,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/ReturnDialog.vue:30
 msgid "Search by invoice number, customer..."
-msgstr ""
+msgstr "دوّر برقم الفاتورة أو العميل..."
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:49
 msgid "Search by invoice or customer"
@@ -6615,7 +6615,7 @@ msgstr ""
 
 #: frontend/src/components/customer/CustomerSelect.vue:19
 msgid "Search for a customer or create a new one"
-msgstr ""
+msgstr "دوّر على عميل أو اعمل واحد جديد"
 
 #: frontend/src/views/BarcodePrintView.vue:136
 msgid "Search for items to add barcode labels"
@@ -6696,11 +6696,11 @@ msgstr ""
 #: frontend/src/components/customer/CustomerSelect.vue:255
 #: frontend/src/components/dialogs/CustomerEditDialog.vue:115
 msgid "Select birthday"
-msgstr ""
+msgstr "اختار تاريخ الميلاد"
 
 #: frontend/src/components/customer/CustomerSelect.vue:204
 msgid "Select country"
-msgstr ""
+msgstr "اختار الدولة"
 
 #: frontend/src/components/cart/CartSummary.vue:515
 msgid "Select customer first"
@@ -6713,12 +6713,12 @@ msgstr ""
 #: frontend/src/components/customer/CustomerSelect.vue:172
 #: frontend/src/components/dialogs/CustomerEditDialog.vue:68
 msgid "Select gender"
-msgstr ""
+msgstr "اختار النوع"
 
 #: frontend/src/components/customer/CustomerSelect.vue:219
 #: frontend/src/components/dialogs/CustomerEditDialog.vue:83
 msgid "Select group"
-msgstr ""
+msgstr "اختار المجموعة"
 
 #: frontend/src/views/PurchaseInvoiceView.vue:398
 msgid "Select item..."
@@ -6731,7 +6731,7 @@ msgstr ""
 #: frontend/src/components/customer/CustomerSelect.vue:231
 #: frontend/src/components/dialogs/CustomerEditDialog.vue:95
 msgid "Select territory"
-msgstr ""
+msgstr "اختار المنطقة"
 
 #: frontend/src/components/dialogs/LoyaltyDialog.vue:120
 msgid "Selected"
@@ -6758,7 +6758,7 @@ msgstr ""
 
 #: frontend/src/components/cart/CartSummary.vue:180
 msgid "Sell gift card"
-msgstr ""
+msgstr "بيع كارت هدية"
 
 #: xpos/x_pos/gift_cards.py:432
 msgid "Sell gift cards on their own invoice, without other items."
@@ -6780,7 +6780,7 @@ msgstr ""
 
 #: frontend/src/components/cart/CartSummary.vue:516
 msgid "Send to Cashier"
-msgstr ""
+msgstr "ابعت للكاشير"
 
 #: frontend/src/components/cart/CartSummary.vue:835
 #: frontend/src/components/cart/CartSummary.vue:849
@@ -6923,7 +6923,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/ReturnDialog.vue:105
 msgid "Sold"
-msgstr ""
+msgstr "اتباع"
 
 #: xpos/x_pos/report/low_qty_sales_report/low_qty_sales_report.py:87
 #: xpos/x_pos/report/purchase_order_report/purchase_order_report.py:149
@@ -7277,7 +7277,7 @@ msgstr ""
 
 #: frontend/src/views/OrdersView.vue:235
 msgid "Sync failed"
-msgstr ""
+msgstr "الرفع فشل"
 
 #: frontend/src/stores/offlineStore.ts:377
 msgid "Sync failed:"
@@ -7285,16 +7285,16 @@ msgstr ""
 
 #: frontend/src/views/OrdersView.vue:236
 msgid "Synced"
-msgstr ""
+msgstr "اترفع"
 
 #: frontend/src/views/OrdersView.vue:234
 msgid "Syncing"
-msgstr ""
+msgstr "بيرفع"
 
 #: frontend/src/components/dialogs/OpeningDialog.vue:29
 #: frontend/src/components/dialogs/OpeningDialog.vue:43
 msgid "Syncing..."
-msgstr ""
+msgstr "بيرفع..."
 
 #. Name of a role
 #: xpos/x_pos/doctype/delivery_charges/delivery_charges.json
@@ -7324,7 +7324,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/ClosingDialog.vue:160
 msgid "Taken from gift cards, not counted in the till"
-msgstr ""
+msgstr "متاخد من كروت الهدية، مش محسوب في الدرج"
 
 #. Label of the target_account (Link) field in DocType 'POS Cash Movement'
 #: xpos/x_pos/doctype/pos_cash_movement/pos_cash_movement.json
@@ -7428,12 +7428,12 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1448
 msgid "Tendered {0} covers {1}. {2} is still due."
-msgstr ""
+msgstr "المدفوع {0} بيغطي {1}. لسه فاضل {2}."
 
 #: frontend/src/components/customer/CustomerSelect.vue:226
 #: frontend/src/components/dialogs/CustomerEditDialog.vue:90
 msgid "Territory"
-msgstr ""
+msgstr "المنطقة"
 
 #. Description of the 'Gift Card' (Link) field in DocType 'Sales Invoice
 #. Payment'
@@ -7490,7 +7490,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1298
 msgid "This gift card is already applied."
-msgstr ""
+msgstr "كارت الهدية ده متطبّق أصلًا."
 
 #: xpos/x_pos/gift_cards.py:196
 msgid "This gift card is not valid here."
@@ -7528,7 +7528,7 @@ msgstr "الوردية دي"
 #: frontend/src/components/dialogs/PaymentDialog.vue:1598
 #: xpos/api/invoices.py:222
 msgid "This tab was changed on another terminal. Reload it and try again."
-msgstr ""
+msgstr "الطلب ده اتغيّر من جهاز تاني. حمّله تاني وجرب."
 
 #: frontend/src/components/dialogs/AboutDialog.vue:66
 msgid "Till"
@@ -7728,7 +7728,7 @@ msgstr "إلغاء التسجيل من البرنامج"
 #: frontend/src/components/offline/OfflinePendingPanel.vue:87
 #: frontend/src/views/OrdersView.vue:22
 msgid "Unknown Customer"
-msgstr ""
+msgstr "عميل غير معروف"
 
 #: xpos/x_pos/integrations/fbr.py:211
 msgid "Unknown Item"
@@ -7756,7 +7756,7 @@ msgstr ""
 
 #: frontend/src/views/OrdersView.vue:7
 msgid "Unsynced (local)"
-msgstr ""
+msgstr "لسه ما اترفعش (على الجهاز)"
 
 #. Label of the update_buying_price (Check) field in DocType 'POS Profile'
 #: xpos/x_pos/custom/pos_profile.json
@@ -8193,7 +8193,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1607
 msgid "You are offline. Invoice could not be saved locally."
-msgstr ""
+msgstr "مفيش نت، والفاتورة ما اتحفظتش على الجهاز."
 
 #: xpos/x_pos/api/invoice_processing/returns.py:360
 msgid "You are trying to return more quantity for item {0} than was sold."
@@ -8231,7 +8231,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:297
 msgid "at"
-msgstr ""
+msgstr "في"
 
 #: frontend/src/views/ReportsIndexView.vue:103
 msgid "available"
@@ -8433,7 +8433,7 @@ msgstr "يجب أن ينتمي {0} إلى الشركة {1}."
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:623
 msgid "{0} of change is still unallocated"
-msgstr ""
+msgstr "فيه {0} من الباقي لسه مش متوزّع"
 
 #: xpos/x_pos/api/payment_processing/reconciliation.py:452
 msgid "{0} payment(s) were skipped."
@@ -9616,3 +9616,21 @@ msgstr "البورت لازم يكون بين 1 و 65535."
 
 msgid "Invoice {0} is not on the server yet."
 msgstr "الفاتورة {0} لسه ما وصلتش السيرفر."
+
+msgid "{0} need attention"
+msgstr "{0} محتاجين مراجعة"
+
+msgid "Sync error"
+msgstr "خطأ في الرفع"
+
+msgid "Synced {0}"
+msgstr "اترفع {0}"
+
+msgid "Sync pending"
+msgstr "مستني الرفع"
+
+msgid "Syncing: {0}"
+msgstr "بيرفع: {0}"
+
+msgid "Sync Now"
+msgstr "رفع دلوقتي"

@@ -62,10 +62,12 @@
 
 	<AboutDialog :open="showAboutDialog" @close="showAboutDialog = false" />
 	<KeyboardShortcutsDialog :open="showShortcutsDialog" @close="showShortcutsDialog = false" />
+	<OfflinePendingPanel :open="showOfflinePanel" @close="showOfflinePanel = false" />
 </template>
 
 <script setup lang="ts">
 import { ref, computed, inject, onMounted, onUnmounted, type Ref } from "vue";
+import OfflinePendingPanel from "@/components/offline/OfflinePendingPanel.vue";
 import { useRouter } from "vue-router";
 import { usePosStore } from "@/stores/posStore";
 import { useCartStore } from "@/stores/cartStore";
@@ -291,13 +293,21 @@ function focusMenuBar() {
 	}
 }
 
+// The sync badge asks for the pending/failed sales panel (the Navbar has it on the web).
+const showOfflinePanel = ref(false);
+function openOfflinePanel() {
+	showOfflinePanel.value = true;
+}
+
 onMounted(() => {
+	window.addEventListener("xpos:open-offline-panel", openOfflinePanel);
 	window.addEventListener("xpos:focus-menubar", focusMenuBar);
 	window.addEventListener("keydown", handleKeyDown);
 	document.addEventListener("click", handleDocumentClick);
 });
 
 onUnmounted(() => {
+	window.removeEventListener("xpos:open-offline-panel", openOfflinePanel);
 	window.removeEventListener("xpos:focus-menubar", focusMenuBar);
 	window.removeEventListener("keydown", handleKeyDown);
 	document.removeEventListener("click", handleDocumentClick);
