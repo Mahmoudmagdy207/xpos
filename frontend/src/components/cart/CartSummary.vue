@@ -797,7 +797,9 @@ async function holdOrder() {
 			return;
 		}
 
-		if (isElectron() && window.electronAPI?.db) {
+		// Desktop: online drafts go to the server like the web POS (so they can be recalled);
+		// offline they wait in the local queue and sync as drafts.
+		if (isElectron() && window.electronAPI?.db && !offlineStore.isOnline) {
 			await window.electronAPI.db.addPendingInvoice(plainClone({
 				data: { ...data, is_draft: true, pos_opening_shift_local_id: shiftName },
 				customer_name: cartStore.customerName || data.customer,
@@ -808,7 +810,12 @@ async function holdOrder() {
 		} else {
 			const serverData = { ...data };
 			if (serverData.pos_opening_shift && /^\d+$/.test(String(serverData.pos_opening_shift))) {
-				delete serverData.pos_opening_shift;
+				// Desktop: a local shift id; use its server copy when it has synced.
+				const serverShift = isElectron()
+					? await window.electronAPI?.serverShiftName?.(String(serverData.pos_opening_shift))
+					: null;
+				if (serverShift) serverData.pos_opening_shift = serverShift;
+				else delete serverData.pos_opening_shift;
 			}
 			if (offlineStore.isOnline) {
 				if (kotOnHold(posStore.posProfile)) await sendKitchenSilently();
@@ -910,7 +917,7 @@ async function sendToCashier() {
 			return;
 		}
 
-		if (isElectron() && window.electronAPI?.db) {
+		if (isElectron() && window.electronAPI?.db && !offlineStore.isOnline) {
 			const result = await window.electronAPI.db.addPendingInvoice(plainClone({
 				data: {
 					...data,
@@ -929,7 +936,12 @@ async function sendToCashier() {
 		} else {
 			const serverData = { ...data };
 			if (serverData.pos_opening_shift && /^\d+$/.test(String(serverData.pos_opening_shift))) {
-				delete serverData.pos_opening_shift;
+				// Desktop: a local shift id; use its server copy when it has synced.
+				const serverShift = isElectron()
+					? await window.electronAPI?.serverShiftName?.(String(serverData.pos_opening_shift))
+					: null;
+				if (serverShift) serverData.pos_opening_shift = serverShift;
+				else delete serverData.pos_opening_shift;
 			}
 			if (offlineStore.isOnline) {
 				const result = await call<{ name: string }>("xpos.api.invoices.save_draft_invoice", {

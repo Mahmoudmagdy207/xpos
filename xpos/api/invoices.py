@@ -467,6 +467,10 @@ def create_invoice(data: str | dict, local_id: str | None = None):
 
 	local_id = local_id or data.get("local_id")
 
+	if data.pop("is_draft", None):
+		# A draft (held order / sent to cashier) saved on a till while offline: keep it a draft.
+		return _create_draft_from_till(data, local_id)
+
 	warehouse = data.get("warehouse")
 	if not warehouse and data.get("pos_profile"):
 		warehouse = frappe.get_cached_doc("POS Profile", data["pos_profile"]).warehouse
@@ -1265,6 +1269,19 @@ def discard_draft_invoice(name: str, doctype: str | None = None) -> dict:
 
 	frappe.delete_doc(doctype, name, ignore_permissions=True, force=True)
 	return {"deleted": True}
+
+
+def _create_draft_from_till(data: dict, local_id: str | None) -> dict:
+	doctype = get_invoice_type()
+	if local_id:
+		existing = frappe.db.get_value(doctype, {"xpos_local_id": local_id, "docstatus": 0}, "name")
+		if existing:
+			return {"name": existing}
+	data.pop("payments", None)
+	result = save_draft_invoice(data)
+	if local_id and result.get("name") and frappe.db.has_column(doctype, "xpos_local_id"):
+		frappe.db.set_value(doctype, result["name"], "xpos_local_id", local_id, update_modified=False)
+	return result
 
 
 @frappe.whitelist()

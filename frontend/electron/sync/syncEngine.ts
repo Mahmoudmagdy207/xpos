@@ -107,7 +107,7 @@ async function apiCall<T = unknown>(
 				try {
 					const data = JSON.parse(responseBody);
 					if (response.statusCode && response.statusCode >= 400) {
-						reject(new Error(data.message || `HTTP ${response.statusCode}`));
+						reject(new Error(serverErrorText(data) || `HTTP ${response.statusCode}`));
 					} else {
 						resolve(data.message as T);
 					}
@@ -126,6 +126,29 @@ async function apiCall<T = unknown>(
 		}
 		request.end();
 	});
+}
+
+/** The readable reason Frappe gives for a failed call (validation messages, exception text). */
+function serverErrorText(data: Record<string, unknown>): string {
+	if (typeof data.message === "string" && data.message) return data.message;
+	try {
+		const msgs = JSON.parse(String(data._server_messages || "[]")) as string[];
+		const texts = msgs
+			.map((m) => {
+				try {
+					return String((JSON.parse(m) as { message?: string }).message || "");
+				} catch {
+					return String(m);
+				}
+			})
+			.map((t) => t.replace(/<[^>]+>/g, "").trim())
+			.filter(Boolean);
+		if (texts.length) return texts.join(" | ");
+	} catch {
+		/* not JSON */
+	}
+	if (typeof data.exception === "string") return data.exception.split("\n")[0];
+	return typeof data.exc_type === "string" ? data.exc_type : "";
 }
 
 // mysql2 reads DATETIME/DATE with timezone "+00:00", so a Date's UTC fields hold

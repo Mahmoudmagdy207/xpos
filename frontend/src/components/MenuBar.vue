@@ -58,8 +58,12 @@
 				</div>
 			</Transition>
 		</div>
+		<!-- Restaurant: WhatsApp orders waiting, as in the web POS header. -->
+		<div class="flex-1" @click.self="closeAll"></div>
+		<WebOrdersButton v-if="posStore.profileName" class="me-1 scale-90" />
 	</div>
 
+	<ManagerDrawerCountDialog v-if="showManagerCount" :open="showManagerCount" @close="showManagerCount = false" />
 	<AboutDialog :open="showAboutDialog" @close="showAboutDialog = false" />
 	<KeyboardShortcutsDialog :open="showShortcutsDialog" @close="showShortcutsDialog = false" />
 	<OfflinePendingPanel :open="showOfflinePanel" @close="showOfflinePanel = false" />
@@ -68,6 +72,8 @@
 <script setup lang="ts">
 import { ref, computed, inject, onMounted, onUnmounted, type Ref } from "vue";
 import OfflinePendingPanel from "@/components/offline/OfflinePendingPanel.vue";
+import ManagerDrawerCountDialog from "@/components/dialogs/ManagerDrawerCountDialog.vue";
+import WebOrdersButton from "@/components/WebOrdersButton.vue";
 import { useRouter } from "vue-router";
 import { usePosStore } from "@/stores/posStore";
 import { useCartStore } from "@/stores/cartStore";
@@ -90,6 +96,7 @@ import {
 	Maximize2,
 	Minimize2,
 	LayoutGrid,
+	Calculator,
 	ClipboardList,
 	ArrowUpCircle,
 	ArrowDownCircle,
@@ -295,6 +302,7 @@ function focusMenuBar() {
 
 // The sync badge asks for the pending/failed sales panel (the Navbar has it on the web).
 const showOfflinePanel = ref(false);
+const showManagerCount = ref(false);
 function openOfflinePanel() {
 	showOfflinePanel.value = true;
 }
@@ -446,6 +454,16 @@ const allMenus = computed<Menu[]>(() => [
 				action: () => router.push("/pos"),
 			},
 			{
+				id: "goto-tables",
+				label: "Tables",
+				icon: LayoutGrid,
+				hidden: () => {
+					const v = (posStore.posProfile as Record<string, unknown> | null)?.xpos_enable_tables;
+					return !(v === 1 || v === true);
+				},
+				action: () => router.push("/tables"),
+			},
+			{
 				id: "goto-orders",
 				label: "Orders",
 				icon: FileText,
@@ -576,6 +594,17 @@ const allMenus = computed<Menu[]>(() => [
 	{
 		label: "Shift",
 		items: [
+			{
+				id: "drawer-count",
+				label: "Count the Drawer",
+				icon: Calculator,
+				disabled: () => !posStore.isShiftOpen,
+				action: () => {
+					// A manager here gets the full screen; at a cashier's till the manager signs off in a dialog.
+					if (hasPermission("view_expected_amount")) router.push("/drawer-count");
+					else showManagerCount.value = true;
+				},
+			},
 			{
 				id: "close-shift",
 				label: "Close Shift",
