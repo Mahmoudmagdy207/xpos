@@ -436,7 +436,7 @@ def find_invoice_by_local_id(
 		if not row:
 			continue
 		# Only the user who created the sale gets it back; older invoices carry no fingerprint.
-		if row.owner != frappe.session.user:
+		if row.owner not in (frappe.session.user, frappe.flags.get("xpos_till_caller")):
 			frappe.throw(
 				_("Sale id {0} was already used for a different sale. Start a new sale.").format(local_id),
 				title=_("Duplicate sale id"),

@@ -34,3 +34,5 @@ def apply():
 	form_dict = frappe.local.form_dict
 	frappe.set_user(acting)
 	frappe.local.form_dict = form_dict
+	# The till's own key user: sales it created before acting as the cashier still match retries.
+	frappe.flags.xpos_till_caller = caller
