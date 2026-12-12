@@ -464,6 +464,9 @@ def create_invoice(data: str | dict, local_id: str | None = None):
 	        same cart is never committed twice (exactly-once invoice creation).
 	"""
 	data = json.loads(data) if isinstance(data, str) else data
+	# Some till records arrive encoded twice ("\"{...}\""); unwrap them.
+	while isinstance(data, str):
+		data = json.loads(data)
 
 	local_id = local_id or data.get("local_id")
 

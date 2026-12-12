@@ -425,10 +425,10 @@ async function pushTable(config: SyncTableConfig): Promise<{ synced: number; fai
 
 			if (pendingTable === "pending_invoices" || pendingTable === "pending_purchases") {
 				const rawData = record.data;
-				data =
-					typeof rawData === "string"
-						? JSON.parse(rawData)
-						: (rawData as Record<string, unknown>) || {};
+				let parsed: unknown = typeof rawData === "string" ? JSON.parse(rawData) : rawData || {};
+				// Older records were stored encoded twice.
+				while (typeof parsed === "string") parsed = JSON.parse(parsed);
+				data = (parsed as Record<string, unknown>) || {};
 
 				if (pendingTable === "pending_invoices") {
 					delete data.receipt;
