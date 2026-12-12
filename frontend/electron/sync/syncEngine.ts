@@ -756,6 +756,15 @@ export function initSyncEngine(context: SyncContext): void {
 	// Renderer server calls go through here so they always carry the API key.
 	ipcMain.handle("api:call", async (_e, method: string, args: Record<string, unknown>, actingUser?: string) => {
 		try {
+			// Screens pass the till's local shift id; the server knows the shift by its own name.
+			args = { ...(args || {}) };
+			for (const key of ["pos_opening_shift", "opening_shift", "pos_opening_entry"]) {
+				const v = args[key];
+				if ((typeof v === "number" || (typeof v === "string" && /^\d+$/.test(v))) && String(v) !== "0") {
+					const serverName = await getServerShiftName(String(v));
+					if (serverName) args[key] = serverName;
+				}
+			}
 			return {
 				ok: true,
 				message: await apiCall(method, args || {}, { httpMethod: "POST", actingUser: actingUser || undefined }),

@@ -265,6 +265,18 @@ async function runMigrations(): Promise<void> {
 		log.warn("Migration for sync_meta.value failed", err);
 	}
 
+	// New synced columns (restaurant settings, hidden items): pull those tables again in full once.
+	try {
+		const [flag] = await db.execute<RowDataPacket[]>("SELECT `value` FROM `sync_meta` WHERE `key` = 'schema_restaurant_v1'");
+		if ((flag as RowDataPacket[]).length === 0) {
+			await db.execute("DELETE FROM `sync_meta` WHERE `key` IN ('last_sync_pos_profiles', 'last_sync_items')");
+			await db.execute("INSERT INTO `sync_meta` (`key`, `value`) VALUES ('schema_restaurant_v1', '1')");
+			log.info("Migration: full re-pull of POS profiles and items scheduled");
+		}
+	} catch (err) {
+		log.warn("Migration flag schema_restaurant_v1 failed", err);
+	}
+
 	// Option-only items (sold as a modifier choice) are kept off the item grid.
 	try {
 		const [hideCol] = await db.execute<RowDataPacket[]>(
@@ -298,6 +310,19 @@ async function runMigrations(): Promise<void> {
 	}
 
 	const posProfileMigrations: [string, string][] = [
+		["xpos_enable_kitchen", "TINYINT(1) NOT NULL DEFAULT 0"],
+		["xpos_kot_on_payment", "TINYINT(1) NOT NULL DEFAULT 0"],
+		["xpos_kot_on_hold", "TINYINT(1) NOT NULL DEFAULT 0"],
+		["xpos_default_order_type", "VARCHAR(40) DEFAULT NULL"],
+		["xpos_kitchen_screen", "TINYINT(1) NOT NULL DEFAULT 0"],
+		["xpos_enable_tables", "TINYINT(1) NOT NULL DEFAULT 0"],
+		["xpos_show_order_type", "TINYINT(1) NOT NULL DEFAULT 0"],
+		["xpos_show_close_result", "TINYINT(1) NOT NULL DEFAULT 0"],
+		["xpos_receipt_printer_ip", "VARCHAR(64) DEFAULT NULL"],
+		["xpos_receipt_printer_port", "INT DEFAULT 9100"],
+		["xpos_receipt_paper_width", "VARCHAR(10) DEFAULT NULL"],
+		["enable_cash_movement", "TINYINT(1) NOT NULL DEFAULT 0"],
+		["allow_pos_expense", "TINYINT(1) NOT NULL DEFAULT 0"],
 		["allow_rate_change", "TINYINT(1) NOT NULL DEFAULT 0"],
 		["allow_change_posting_date", "TINYINT(1) NOT NULL DEFAULT 0"],
 		["hide_images", "TINYINT(1) NOT NULL DEFAULT 0"],

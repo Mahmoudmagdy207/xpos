@@ -508,6 +508,9 @@ def close_shift(opening_shift: str, closing_details: str | list[dict] | None):
 		}
 		closing_shift.append("pos_transactions", row)
 
+	# Who may close was checked above (supervisor / close_shift right); a cashier need not have
+	# desk rights on Sales Invoice for the closing's invoice links and submit hooks.
+	closing_shift.flags.ignore_permissions = True
 	closing_shift.insert(ignore_permissions=True)
 	closing_shift.submit()
 
