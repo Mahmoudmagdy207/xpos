@@ -252,6 +252,19 @@ async function runMigrations(): Promise<void> {
 		}
 	}
 
+	// Cached server data (e.g. translations) is larger than TEXT allows.
+	try {
+		const [metaCol] = await db.execute<RowDataPacket[]>(
+			"SELECT DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sync_meta' AND COLUMN_NAME = 'value'",
+		);
+		if (String((metaCol as RowDataPacket[])[0]?.DATA_TYPE || "").toLowerCase() === "text") {
+			await db.execute("ALTER TABLE `sync_meta` MODIFY `value` LONGTEXT");
+			log.info("Migration: sync_meta.value is LONGTEXT");
+		}
+	} catch (err) {
+		log.warn("Migration for sync_meta.value failed", err);
+	}
+
 	// Option-only items (sold as a modifier choice) are kept off the item grid.
 	try {
 		const [hideCol] = await db.execute<RowDataPacket[]>(

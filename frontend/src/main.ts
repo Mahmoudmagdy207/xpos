@@ -81,6 +81,58 @@ async function initializeBrowserStorage(): Promise<void> {
 	}
 }
 
+interface DesktopBoot {
+	lang?: string;
+	rtl?: boolean;
+	messages?: Record<string, string>;
+	currencies?: unknown[];
+}
+
+function applyDesktopBoot(boot: DesktopBoot): void {
+	window.xpos = window.xpos || ({} as typeof window.xpos);
+	const target = window.xpos as unknown as { boot?: Record<string, unknown>; _messages?: Record<string, string> };
+	target.boot = { ...(target.boot || {}), currencies: boot.currencies || [] };
+	target._messages = boot.messages || {};
+	if (boot.lang) document.documentElement.lang = boot.lang;
+	document.documentElement.dir = boot.rtl ? "rtl" : "ltr";
+}
+
+/**
+ * The web page gets translations and currency symbols in its server-rendered boot data; the
+ * desktop app has no such page, so it asks the server once and keeps a copy for offline starts.
+ */
+async function initializeDesktopBoot(): Promise<void> {
+	if (!isElectron()) return;
+	const { getDb } = { getDb: () => window.electronAPI!.db };
+	let hadCache = false;
+	try {
+		const cached = await getDb().getMeta("desktop_boot");
+		if (cached) {
+			applyDesktopBoot(JSON.parse(cached));
+			hadCache = true;
+		}
+	} catch {
+		/* first start */
+	}
+	const refresh = async () => {
+		try {
+			const { call } = await import("@/services/api");
+			const boot = await call<DesktopBoot>("xpos.api.settings.get_desktop_boot");
+			if (!boot) return;
+			const text = JSON.stringify(boot);
+			const before = await getDb().getMeta("desktop_boot");
+			await getDb().setMeta("desktop_boot", text);
+			// First time (or the language changed): reload once so every screen uses it.
+			if (before !== text && (!hadCache || JSON.parse(before || "{}").lang !== boot.lang)) {
+				window.location.reload();
+			}
+		} catch (error) {
+			console.warn("[XPOS] Desktop boot refresh failed", error);
+		}
+	};
+	void refresh();
+}
+
 async function initializeCurrencyMeta(): Promise<void> {
 	try {
 		const { primeCurrencyCache } = await import("@/composables/useCurrency");
@@ -116,6 +168,7 @@ async function initializeNumberFormat(): Promise<void> {
 	app.use(router);
 	initializeNamespaces();
 	await initializeBrowserStorage();
+	await initializeDesktopBoot();
 	await initializeCurrencyMeta();
 	await initializeNumberFormat();
 	app.config.globalProperties.$dayjs = dayjs;

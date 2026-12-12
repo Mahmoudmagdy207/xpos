@@ -217,3 +217,30 @@ def get_languages():
 		)
 
 	return [row.get("name") for row in rows if row.get("name")]
+
+
+@frappe.whitelist()
+def get_desktop_boot():
+	"""What the web page gets in its boot data, for the desktop app (it has no server-rendered page):
+	the language and its translations, and currency symbols. The app caches it for offline use."""
+	from frappe.translate import get_all_translations
+
+	from xpos.constants import RTL_LANGUAGES
+
+	lang = (
+		frappe.db.get_value("User", frappe.session.user, "language")
+		or frappe.db.get_single_value("System Settings", "language")
+		or "en"
+	)
+	return {
+		"lang": lang,
+		"rtl": lang in RTL_LANGUAGES,
+		"messages": get_all_translations(lang) if lang != "en" else {},
+		"currencies": frappe.get_all(
+			"Currency",
+			filters={"enabled": 1},
+			fields=["name", "currency_name", "symbol", "symbol_on_right", "number_format"],
+			order_by="name asc",
+			limit_page_length=0,
+		),
+	}
