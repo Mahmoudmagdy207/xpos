@@ -584,6 +584,7 @@ export const usePosStore = defineStore("pos", () => {
 	}
 
 	return {
+		closingShiftName: serverShiftForClosing,
 		isLoading,
 		isReady,
 		isCashier,

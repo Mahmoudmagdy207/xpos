@@ -9634,3 +9634,24 @@ msgstr "بيرفع: {0}"
 
 msgid "Sync Now"
 msgstr "رفع دلوقتي"
+
+msgid "Paid out of the drawer"
+msgstr "اللي اتصرف من الدرج"
+
+msgid "Total paid out"
+msgstr "إجمالي المصروف"
+
+msgid "Nothing paid out of the drawer this shift."
+msgstr "مفيش حاجة اتصرفت من الدرج في الشيفت ده."
+
+msgid "What was it for? (e.g. fixing the tap)"
+msgstr "اتصرف على إيه؟ (مثلًا تصليح حنفية)"
+
+msgid "Add"
+msgstr "إضافة"
+
+msgid "Recorded: {0} paid out"
+msgstr "اتسجل: {0} مصروف"
+
+msgid "Could not record the payout."
+msgstr "معرفتش أسجل المصروف."

@@ -231,6 +231,8 @@
 							</div>
 						</div>
 					</div>
+
+					<DrawerPayouts @changed="reloadSummary" />
 				</template>
 			</div>
 
@@ -286,6 +288,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { NumberInput } from "@/components/ui/number-input";
+import DrawerPayouts from "@/components/dialogs/DrawerPayouts.vue";
 import { Card, CardContent } from "@/components/ui/card";
 import { Loader2, Printer } from "lucide-vue-next";
 import __ from "@/lib/translate";
@@ -373,6 +376,24 @@ function buildClosingDetails(data: ClosingSummary): ClosingDetail[] {
 			difference: 0,
 		};
 	});
+}
+
+/** A payout changed the expected cash: refresh it but keep what the cashier already counted. */
+async function reloadSummary() {
+	try {
+		const data = (await posStore.fetchClosingData()) as ClosingSummary | undefined;
+		if (!data) return;
+		const counted = new Map(closingDetails.value.map((d) => [d.mode_of_payment, d.closing_amount]));
+		summary.value = data;
+		closingDetails.value = buildClosingDetails(data).map((d, i) => {
+			const keep = counted.get(d.mode_of_payment);
+			const row = keep !== undefined ? { ...d, closing_amount: keep } : d;
+			return row;
+		});
+		closingDetails.value.forEach((_d, i) => calculateDifference(i));
+	} catch {
+		/* the payout is saved; the totals refresh on the next open */
+	}
 }
 
 onMounted(async () => {

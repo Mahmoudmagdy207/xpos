@@ -187,6 +187,9 @@ def run(
 	profile = _pos_profile(company, users)
 	_tables(company, tables)
 	result = {"pos_profile": profile}
+	from xpos.xpos_restaurant.drawer import configure_profile
+
+	result["drawer"] = configure_profile(profile)
 	if menu:
 		from xpos.xpos_restaurant.menu import load_menu
 
