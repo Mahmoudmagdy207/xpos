@@ -441,7 +441,10 @@ def find_invoice_by_local_id(
 				_("Sale id {0} was already used for a different sale. Start a new sale.").format(local_id),
 				title=_("Duplicate sale id"),
 			)
-		if fingerprint and (
+		# Browser/till ids ("inv_" + 128 random bits) never collide: a different fingerprint there
+		# is the same sale re-sent after the payload was rewritten (e.g. shift name mapped), so
+		# answer with the invoice already made instead of leaving the sale stuck.
+		if fingerprint and not cstr(local_id).startswith("inv_") and (
 			row.set_warehouse != warehouse or (row.xpos_request_hash and row.xpos_request_hash != fingerprint)
 		):
 			frappe.throw(
