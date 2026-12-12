@@ -36,6 +36,31 @@ def apply_restaurant_fields(invoice_doc, data: dict) -> None:
 	for fieldname in ("xpos_contact_phone", "xpos_delivery_address"):
 		if data.get(fieldname) is not None:
 			invoice_doc.set(fieldname, data.get(fieldname))
+	if invoice_doc.xpos_order_type == "Delivery":
+		_fill_delivery_contact(invoice_doc)
+
+
+def _fill_delivery_contact(invoice_doc) -> None:
+	"""A delivery order carries the customer's phone and address for the driver and the ticket."""
+	customer = invoice_doc.get("customer")
+	if not customer:
+		return
+	if not invoice_doc.get("xpos_contact_phone"):
+		invoice_doc.xpos_contact_phone = frappe.db.get_value("Customer", customer, "mobile_no") or None
+	if not invoice_doc.get("xpos_delivery_address"):
+		address = frappe.db.get_value("Customer", customer, "customer_primary_address")
+		if not address:
+			address = frappe.db.get_value(
+				"Dynamic Link",
+				{"link_doctype": "Customer", "link_name": customer, "parenttype": "Address"},
+				"parent",
+			)
+		if address:
+			row = frappe.db.get_value(
+				"Address", address, ["address_line1", "address_line2", "city"], as_dict=True
+			) or {}
+			text = "، ".join(v for v in (row.get("address_line1"), row.get("address_line2"), row.get("city")) if v)
+			invoice_doc.xpos_delivery_address = text or None
 
 
 def apply_restaurant_item_fields(item, item_data: dict, copy_notes: bool = False) -> None:
