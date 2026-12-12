@@ -30,4 +30,7 @@ def apply():
 		return
 	if not (is_pos_user(acting) or KITCHEN_ROLE in frappe.get_roles(acting)):
 		return
+	# set_user() starts a fresh request context; keep the call's arguments.
+	form_dict = frappe.local.form_dict
 	frappe.set_user(acting)
+	frappe.local.form_dict = form_dict

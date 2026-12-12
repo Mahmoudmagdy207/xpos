@@ -9613,3 +9613,6 @@ msgstr "عنوان الطابعة {0} مش صحيح."
 
 msgid "Printer port must be between 1 and 65535."
 msgstr "البورت لازم يكون بين 1 و 65535."
+
+msgid "Invoice {0} is not on the server yet."
+msgstr "الفاتورة {0} لسه ما وصلتش السيرفر."

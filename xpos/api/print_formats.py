@@ -43,8 +43,12 @@ def get_invoice_print_format(doctype: str, name: str) -> dict:
 	"""The print format a posted invoice prints (and reprints) with."""
 	if doctype not in REPRINT_DOCTYPES:
 		frappe.throw(_("Unsupported doctype for printing: {0}").format(doctype))
+	values = frappe.db.get_value(doctype, name, ["pos_profile", "customer"])
+	if not values:
+		# e.g. a sale made on the desktop till that has not reached the server yet.
+		frappe.throw(_("Invoice {0} is not on the server yet.").format(name), frappe.DoesNotExistError)
 	frappe.has_permission(doctype, "read", doc=name, throw=True)
-	pos_profile, customer = frappe.db.get_value(doctype, name, ["pos_profile", "customer"])
+	pos_profile, customer = values
 	return {"print_format": resolve_print_format(pos_profile, customer)}
 
 
