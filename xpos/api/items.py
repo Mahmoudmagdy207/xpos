@@ -58,6 +58,8 @@ def get_pos_items(
 	warehouse = pos.warehouse
 
 	filters = {"disabled": 0, "is_sales_item": 1}
+	if frappe.get_meta("Item").has_field("xpos_hide_in_pos"):
+		filters["xpos_hide_in_pos"] = 0
 
 	if not (include_templates or pos.get("show_template_items")):
 		filters["has_variants"] = 0
@@ -211,6 +213,8 @@ def get_items_count(pos_profile: str, search_term: str = "", item_group: str = "
 	pos = frappe.get_cached_doc("POS Profile", pos_profile)
 
 	conditions = "i.disabled = 0 AND i.is_sales_item = 1 AND i.has_variants = 0"
+	if frappe.get_meta("Item").has_field("xpos_hide_in_pos"):
+		conditions += " AND IFNULL(i.xpos_hide_in_pos, 0) = 0"
 	values = {}
 	bin_join = ""
 

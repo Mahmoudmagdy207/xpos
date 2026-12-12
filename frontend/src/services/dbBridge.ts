@@ -13,9 +13,11 @@ let plainDb: NonNullable<typeof window.electronAPI>["db"] | null = null;
 function getDb() {
 	const db = window.electronAPI!.db;
 	if (!plainDb) {
-		plainDb = new Proxy(db, {
-			get(target, key) {
-				const v = (target as unknown as Record<string | symbol, unknown>)[key];
+		// Proxy an empty object: the bridged API is frozen, and a proxy on it may not
+		// return wrapped functions (that breaks the proxy invariants and throws).
+		plainDb = new Proxy({} as typeof db, {
+			get(_target, key) {
+				const v = (db as unknown as Record<string | symbol, unknown>)[key];
 				return typeof v === "function"
 					? (...args: unknown[]) => (v as (...a: unknown[]) => unknown)(...args.map(plainClone))
 					: v;

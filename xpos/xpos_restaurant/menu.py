@@ -37,7 +37,7 @@ def _rows(group: dict):
 		yield code, name, price, description, override
 
 
-def _upsert_item(code, name, group, description, uom) -> None:
+def _upsert_item(code, name, group, description, uom, hidden: bool = False) -> None:
 	values = {
 		"item_name": name,
 		"item_group": group,
@@ -47,6 +47,8 @@ def _upsert_item(code, name, group, description, uom) -> None:
 		"is_sales_item": 1,
 		"disabled": 0,
 	}
+	if frappe.get_meta("Item").has_field("xpos_hide_in_pos"):
+		values["xpos_hide_in_pos"] = 1 if hidden else 0
 	if frappe.db.exists("Item", code):
 		doc = frappe.get_doc("Item", code)
 		doc.update(values)
@@ -128,7 +130,7 @@ def load_menu(menu: str = "kak", price_list: str | None = None, company: str | N
 	for group in data["groups"]:
 		_item_group(group["name"], parent)
 		for code, name, price, description, _ in _rows(group):
-			_upsert_item(code, name, group["name"], description, uom)
+			_upsert_item(code, name, group["name"], description, uom, bool(group.get("hidden")))
 			_upsert_price(code, price, price_list)
 			count += 1
 
@@ -148,3 +150,19 @@ def load_menu(menu: str = "kak", price_list: str | None = None, company: str | N
 	frappe.db.commit()
 	frappe.clear_cache()
 	return {"items": count, "groups": len(data["groups"]), "price_list": price_list}
+
+
+def mark_hidden_items(menu: str = "kak") -> None:
+	"""Keep option-only items (menu groups marked hidden) off the POS item grid."""
+	if not frappe.get_meta("Item").has_field("xpos_hide_in_pos"):
+		return
+	try:
+		data = _read(menu)
+	except Exception:
+		return
+	for group in data.get("groups", []):
+		if not group.get("hidden"):
+			continue
+		for code, *_ in _rows(group):
+			if frappe.db.exists("Item", code) and not frappe.db.get_value("Item", code, "xpos_hide_in_pos"):
+				frappe.db.set_value("Item", code, "xpos_hide_in_pos", 1, update_modified=True)

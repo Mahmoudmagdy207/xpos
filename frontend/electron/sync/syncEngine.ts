@@ -397,6 +397,8 @@ async function pushTable(config: SyncTableConfig): Promise<{ synced: number; fai
 			);
 
 			let data: Record<string, unknown>;
+			// Sales are recorded on the server under the cashier whose shift they belong to.
+			let actingUser: string | undefined;
 
 			if (pendingTable === "pending_invoices" || pendingTable === "pending_purchases") {
 				const rawData = record.data;
@@ -413,6 +415,11 @@ async function pushTable(config: SyncTableConfig): Promise<{ synced: number; fai
 						if (serverShiftName) {
 							data.pos_opening_shift = serverShiftName;
 							delete data.pos_opening_shift_local_id;
+							const shiftUser = await queryOne<{ user: string }>(
+								"SELECT `user` FROM `pos_opening_shifts` WHERE `id` = ?",
+								[Number(localShiftId) || 0],
+							).catch(() => null);
+							if (shiftUser?.user && String(shiftUser.user).includes("@")) actingUser = shiftUser.user;
 						} else {
 							await execute(
 								`UPDATE \`${pendingTable}\` SET \`${statusField}\` = 'pending' WHERE \`${idField}\` = ?`,
@@ -463,7 +470,7 @@ async function pushTable(config: SyncTableConfig): Promise<{ synced: number; fai
 					data: JSON.stringify(data),
 					local_id: recordLocalId,
 				},
-				{ httpMethod: "POST" },
+				{ httpMethod: "POST", actingUser },
 			);
 
 			if (serverResult?.name) {

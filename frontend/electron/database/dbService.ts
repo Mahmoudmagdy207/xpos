@@ -252,6 +252,19 @@ async function runMigrations(): Promise<void> {
 		}
 	}
 
+	// Option-only items (sold as a modifier choice) are kept off the item grid.
+	try {
+		const [hideCol] = await db.execute<RowDataPacket[]>(
+			"SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'items' AND COLUMN_NAME = 'xpos_hide_in_pos'",
+		);
+		if ((hideCol as RowDataPacket[]).length === 0) {
+			await db.execute("ALTER TABLE `items` ADD COLUMN `xpos_hide_in_pos` TINYINT(1) NOT NULL DEFAULT 0");
+			log.info("Migration: added items.xpos_hide_in_pos");
+		}
+	} catch (err) {
+		log.warn("Migration for items.xpos_hide_in_pos failed", err);
+	}
+
 	// The push loop marks rows 'syncing' while sending; older schemas lack that value.
 	for (const table of ["pos_opening_shifts", "pos_closing_entries"]) {
 		try {

@@ -246,7 +246,16 @@ def _invoice_item_fields() -> list[dict]:
 
 def get_restaurant_fields() -> dict:
 	fields = {
-		"Item": _modifier_fields("description"),
+		"Item": _modifier_fields("description")
+		+ [
+			{
+				"fieldname": "xpos_hide_in_pos",
+				"fieldtype": "Check",
+				"label": "Hide in POS Item List",
+				"insert_after": "xpos_modifier_groups",
+				"description": "For items sold only as a modifier choice (e.g. a size upgrade): kept off the POS item grid.",
+			}
+		],
 		"Item Group": _modifier_fields("parent_item_group"),
 	}
 	for doctype in ("Sales Invoice", "POS Invoice"):
@@ -267,6 +276,10 @@ def setup_restaurant():
 	create_custom_fields(get_restaurant_fields(), ignore_validate=True, update=True)
 	setup_manager_role()
 	setup_dashboard()
+
+	from xpos.xpos_restaurant.menu import mark_hidden_items
+
+	mark_hidden_items()
 
 
 MANAGER_ROLE = "Restaurant Manager"

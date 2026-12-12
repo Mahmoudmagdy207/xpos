@@ -140,7 +140,7 @@ export function registerDbHandlers(): void {
       ) AS actual_qty
       FROM \`items\` i
       LEFT JOIN \`item_barcodes\` ib ON ib.\`parent\` = i.\`item_code\`
-      WHERE i.\`disabled\` = 0`;
+      WHERE i.\`disabled\` = 0 AND IFNULL(i.\`xpos_hide_in_pos\`, 0) = 0`;
 
 			if (opts?.group && opts.group !== "All Item Groups") {
 				sql += " AND i.`item_group` = ?";
@@ -177,7 +177,7 @@ export function registerDbHandlers(): void {
 
 	ipcMain.handle("db:count-items", async () => {
 		const row = await queryOne<{ cnt: number }>(
-			"SELECT COUNT(*) as cnt FROM `items` WHERE `disabled` = 0",
+			"SELECT COUNT(*) as cnt FROM `items` WHERE `disabled` = 0 AND IFNULL(`xpos_hide_in_pos`, 0) = 0",
 		);
 		return row?.cnt ?? 0;
 	});

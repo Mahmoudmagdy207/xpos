@@ -281,6 +281,7 @@ export const SYNC_TABLES: SyncTableConfig[] = [
 			"is_stock_item",
 			"disabled",
 			"standard_rate",
+			"xpos_hide_in_pos",
 		],
 		filters: { disabled: 0 },
 		orderBy: "modified",
