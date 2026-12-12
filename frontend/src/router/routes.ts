@@ -20,6 +20,7 @@ const RolePermissionsView = () => import("@/views/RolePermissionsView.vue");
 const KitchenView = () => import("@/views/KitchenView.vue");
 const DrawerCountView = () => import("@/views/DrawerCountView.vue");
 const TablesView = () => import("@/views/TablesView.vue");
+const PrintersView = () => import("@/views/PrintersView.vue");
 import { RouteRecordRaw } from "vue-router";
 
 const routes: RouteRecordRaw[] = [
@@ -152,6 +153,12 @@ const routes: RouteRecordRaw[] = [
 		name: "role-permissions",
 		component: RolePermissionsView,
 		meta: { title: "Role Permissions", requiresAuth: true, requiresAdmin: true },
+	},
+	{
+		path: "/printers",
+		name: "printers",
+		component: PrintersView,
+		meta: { title: "Printers", requiresAuth: true, fullScreen: true },
 	},
 	{
 		path: "/price-checker",

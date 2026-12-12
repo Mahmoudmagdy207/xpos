@@ -9562,3 +9562,54 @@ msgstr "الشيفت لسه ما وصلش السيرفر. اتأكد من الن
 
 msgid "{0} sale(s) have not reached the server yet. Check the internet and try again."
 msgstr "فيه {0} فاتورة لسه ما وصلتش السيرفر. اتأكد من النت وجرب تاني."
+
+msgid "Printers"
+msgstr "الطابعات"
+
+msgid "Port"
+msgstr "البورت"
+
+msgid "Test Print"
+msgstr "تجربة طباعة"
+
+msgid "Printing..."
+msgstr "بيطبع..."
+
+msgid "Only a manager can change the printers."
+msgstr "المدير بس هو اللي يقدر يغيّر الطابعات."
+
+msgid "Test printing works in the Android app and the desktop app."
+msgstr "تجربة الطباعة بتشتغل من تطبيق الأندرويد وبرنامج الكمبيوتر."
+
+msgid "No kitchen stations yet."
+msgstr "مفيش محطات مطبخ لسه."
+
+msgid "Receipt printer (cashier)"
+msgstr "طابعة الإيصال (الكاشير)"
+
+msgid "Kitchen printer: {0}"
+msgstr "طابعة المطبخ: {0}"
+
+msgid "Could not load the printers."
+msgstr "معرفتش أحمّل الطابعات."
+
+msgid "Could not save the printers."
+msgstr "معرفتش أحفظ الطابعات."
+
+msgid "Printers saved"
+msgstr "الطابعات اتحفظت"
+
+msgid "The printer works"
+msgstr "الطابعة شغالة"
+
+msgid "Test page sent to the printer"
+msgstr "ورقة التجربة اتبعتت للطابعة"
+
+msgid "Could not reach the printer at {0}. Check the IP and that it is on the same network."
+msgstr "معرفتش أوصل للطابعة على {0}. اتأكد من الـ IP وإنها على نفس الشبكة."
+
+msgid "Printer address {0} is not valid."
+msgstr "عنوان الطابعة {0} مش صحيح."
+
+msgid "Printer port must be between 1 and 65535."
+msgstr "البورت لازم يكون بين 1 و 65535."

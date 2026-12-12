@@ -193,6 +193,7 @@ const purchaseNavItems = [
 
 const toolsNavItems = [
 	{ route: "/price-checker", label: __("Price Checker"), icon: ScanBarcode, show: true },
+	{ route: "/printers", label: __("Printers"), icon: Printer, show: true },
 	{ route: "/barcode-print", label: __("Barcode Printer"), icon: Printer, show: true },
 	{ route: "/settings", label: __("Settings"), icon: Settings, show: isElectron() },
 ];

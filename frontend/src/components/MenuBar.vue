@@ -385,6 +385,12 @@ const allMenus = computed<Menu[]>(() => [
 			},
 			{ id: "sep-f1", separator: true },
 			{
+				id: "printers",
+				label: "Printers",
+				icon: Printer,
+				action: () => router.push("/printers"),
+			},
+			{
 				id: "settings",
 				label: "Settings",
 				icon: Settings,

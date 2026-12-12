@@ -3,6 +3,8 @@
 
 """Restaurant features of the POS: item modifiers, order types and tables (open tabs per table)."""
 
+import re
+
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
@@ -534,3 +536,84 @@ def get_receipt_printer(pos_profile: str) -> dict:
 		"port": cint(values.get("xpos_receipt_printer_port")) or 9100,
 		"paper_width": values.get("xpos_receipt_paper_width") or "80mm",
 	}
+
+
+# ---------------------------------------------------------------------------------------------
+# Printer setup from the POS screen (receipt printer and kitchen station printers).
+# ---------------------------------------------------------------------------------------------
+
+PAPER_WIDTHS = ("80mm", "58mm")
+
+
+def _may_manage_printers(pos_profile: str, user: str | None = None) -> bool:
+	user = user or frappe.session.user
+	if user == "Administrator" or set(frappe.get_roles(user)) & COUNTER_ROLES:
+		return True
+	return bool(
+		frappe.db.exists("POS Profile User", {"parent": pos_profile, "user": user, "pos_role": "Manager"})
+	)
+
+
+def _clean_printer(row: dict | None) -> dict:
+	row = row or {}
+	ip = (row.get("ip") or "").strip()
+	if ip and not re.fullmatch(r"[A-Za-z0-9.\-:]{1,64}", ip):
+		frappe.throw(_("Printer address {0} is not valid.").format(ip))
+	port = cint(row.get("port")) or 9100
+	if not 1 <= port <= 65535:
+		frappe.throw(_("Printer port must be between 1 and 65535."))
+	width = row.get("paper_width") if row.get("paper_width") in PAPER_WIDTHS else "80mm"
+	return {"ip": ip, "port": port, "paper_width": width}
+
+
+@frappe.whitelist()
+def get_printer_settings(pos_profile: str) -> dict:
+	"""Receipt printer of the POS Profile and the printers of the kitchen stations."""
+	receipt = get_receipt_printer(pos_profile)
+	stations = [
+		{
+			"name": s.name,
+			"ip": (s.printer_ip or "").strip(),
+			"port": cint(s.printer_port) or 9100,
+			"paper_width": s.paper_width or "80mm",
+		}
+		for s in frappe.get_all(
+			"Kitchen Station",
+			fields=["name", "printer_ip", "printer_port", "paper_width"],
+			order_by="name asc",
+			ignore_permissions=True,
+		)
+	]
+	return {"can_edit": _may_manage_printers(pos_profile), "receipt": receipt, "stations": stations}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_printer_settings(pos_profile: str, receipt=None, stations=None) -> dict:
+	"""Managers set the printers from the POS screen instead of the desk."""
+	if not _may_manage_printers(pos_profile):
+		frappe.throw(_("Only a manager can change the printers."), frappe.PermissionError)
+	receipt = frappe.parse_json(receipt) if isinstance(receipt, str) else receipt
+	stations = frappe.parse_json(stations) if isinstance(stations, str) else (stations or [])
+
+	if receipt is not None:
+		r = _clean_printer(receipt)
+		frappe.db.set_value(
+			"POS Profile",
+			pos_profile,
+			{
+				"xpos_receipt_printer_ip": r["ip"],
+				"xpos_receipt_printer_port": r["port"],
+				"xpos_receipt_paper_width": r["paper_width"],
+			},
+		)
+	for row in stations or []:
+		name = (row or {}).get("name")
+		if not name or not frappe.db.exists("Kitchen Station", name):
+			continue
+		s = _clean_printer(row)
+		frappe.db.set_value(
+			"Kitchen Station",
+			name,
+			{"printer_ip": s["ip"], "printer_port": s["port"], "paper_width": s["paper_width"]},
+		)
+	return get_printer_settings(pos_profile)
