@@ -94,10 +94,13 @@ def delete_draft_invoices(pos_opening_shift, pos_profile):
 	)
 
 	for invoice_name in invoice_names:
+		# The closing user (often a cashier) may lack delete rights on Sales Invoice; the profile
+		# setting is what authorizes clearing the shift's unprinted drafts.
 		frappe.delete_doc(
 			doctype,
 			invoice_name,
 			force=True,
+			ignore_permissions=True,
 		)
 
 
