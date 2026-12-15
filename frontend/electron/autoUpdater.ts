@@ -14,7 +14,7 @@ const log = createLogger("AutoUpdater");
 
 let updateCheckInterval: ReturnType<typeof setInterval> | null = null;
 
-const CHECK_INTERVAL_MS = 2 * 60 * 60 * 1000;
+const CHECK_INTERVAL_MS = 30 * 60 * 1000;
 
 function emitToAllWindows(channel: string, data: unknown): void {
 	for (const win of BrowserWindow.getAllWindows()) {
@@ -31,7 +31,8 @@ function emitToAllWindows(channel: string, data: unknown): void {
  *   electron-updater uses the publish config from electron-builder.yml.
  */
 export function initAutoUpdater(feedUrl?: string): void {
-	autoUpdater.autoDownload = false;
+	// Download new versions quietly; they install when the app is closed (or on "Restart now").
+	autoUpdater.autoDownload = true;
 	autoUpdater.autoInstallOnAppQuit = true;
 
 	if (feedUrl) {

@@ -26,14 +26,14 @@ win:
     - target: nsis
       arch:
         - x64
-  artifactName: ${productName}-${version}-Setup.${ext}
+  artifactName: KAK-POS-Windows-Setup.${ext}
   icon: build/icon.ico
   legalTrademarks: X POS
 
 nsis:
-  oneClick: false
-  allowToChangeInstallationDirectory: true
-  perMachine: true
+  # Per-user, one-click: updates install silently, with no administrator prompt.
+  oneClick: true
+  perMachine: false
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: X POS
@@ -58,6 +58,5 @@ linux:
   category: Office
 
 publish:
-  provider: github
-  owner: Mahmoudmagdy207
-  repo: xpos
+  provider: generic
+  url: https://github.com/Mahmoudmagdy207/xpos/releases/download/windows-latest

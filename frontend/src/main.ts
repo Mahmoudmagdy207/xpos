@@ -1,3 +1,4 @@
+import { __ } from "@/lib/translate";
 import "@fontsource/cairo/arabic-400.css";
 import "@fontsource/cairo/arabic-600.css";
 import "@fontsource/cairo/arabic-700.css";
@@ -51,6 +52,13 @@ if (!isElectron() && import.meta.env.PROD) {
 	});
 	warmApiCredentials().then(() => {
 		console.log("[XPOS Electron] API credentials cache warmed");
+	});
+	// A new version downloaded in the background installs when the app is next closed.
+	window.electronAPI?.update?.onStatus?.((status) => {
+		if (status?.status !== "downloaded") return;
+		import("@/services/api").then(({ showSuccess }) =>
+			showSuccess(__("A new version is ready. It installs the next time you close the app.")),
+		);
 	});
 	// Currency symbols arrive with the first sync; refresh them whenever a sync finishes.
 	window.electronAPI?.onSyncComplete?.(() => {

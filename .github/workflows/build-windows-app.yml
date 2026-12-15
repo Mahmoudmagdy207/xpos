@@ -35,10 +35,14 @@ jobs:
         run: yarn build:electron
       - name: Build installer
         working-directory: frontend
-        run: npx electron-builder --win --publish never
+        # A rising version per build lets installed apps see and fetch the update (latest.yml).
+        run: npx electron-builder --win --publish never -c.extraMetadata.version=2.14.${{ github.run_number }}
       - name: Name it
         shell: bash
-        run: cp frontend/release/*.exe KAK-POS-Windows-Setup.exe
+        run: |
+          cp frontend/release/KAK-POS-Windows-Setup.exe KAK-POS-Windows-Setup.exe
+          cp frontend/release/latest.yml latest.yml
+          cp frontend/release/KAK-POS-Windows-Setup.exe.blockmap KAK-POS-Windows-Setup.exe.blockmap
       - uses: actions/upload-artifact@v4
         with:
           name: XPOS-Windows-Setup
@@ -51,7 +55,10 @@ jobs:
           tag_name: windows-latest
           name: KAK POS for Windows (latest)
           make_latest: false
-          files: KAK-POS-Windows-Setup.exe
+          files: |
+            KAK-POS-Windows-Setup.exe
+            KAK-POS-Windows-Setup.exe.blockmap
+            latest.yml
           body: |
             Windows installer. Download, run, and enter the server address on first start.
             Build ${{ github.run_number }} from ${{ github.sha }}.

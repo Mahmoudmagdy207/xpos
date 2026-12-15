@@ -632,7 +632,8 @@ app.whenReady().then(async () => {
 
 	registerDbHandlers();
 
-	initAutoUpdater();
+	// Builds are published to one fixed release; latest.yml there names the newest installer.
+	initAutoUpdater("https://github.com/Mahmoudmagdy207/xpos/releases/download/windows-latest");
 
 	createWindow();
 

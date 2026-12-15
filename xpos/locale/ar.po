@@ -9655,3 +9655,6 @@ msgstr "اتسجل: {0} مصروف"
 
 msgid "Could not record the payout."
 msgstr "معرفتش أسجل المصروف."
+
+msgid "A new version is ready. It installs the next time you close the app."
+msgstr "فيه نسخة جديدة جاهزة، هتتسطب لما تقفل البرنامج المرة الجاية."
