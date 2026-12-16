@@ -1,18 +1,18 @@
 <template>
 	<div
 		ref="menuBarRef"
-		class="h-7 flex items-center bg-[#3c3c3c] dark:bg-[#1e1e1e] shrink-0 z-50 px-1 select-none border-b border-[#252526] dark:border-[#252526]"
+		class="h-10 flex items-center gap-1 bg-background shrink-0 z-50 px-3 select-none border-b border-border shadow-sm"
 		@click.self="closeAll"
 	>
 		<div v-for="(menu, menuIndex) in menus" :key="menu.label" class="relative">
 			<button
-				class="px-2.5 h-7 flex items-center text-[13px] rounded-sm transition-colors duration-75 outline-none"
+				class="px-3 h-8 flex items-center text-[14px] font-semibold rounded-lg transition-colors duration-75 outline-none"
 				:class="
 					activeMenu === menu.label
-						? 'bg-[#094771] dark:bg-[#094771] text-white'
+						? 'bg-primary/10 text-primary'
 						: focusedMenuIndex === menuIndex && isMenuBarFocused && activeMenu === null
-							? 'bg-[#505050] dark:bg-[#2a2d2e] text-white'
-							: 'text-[#cccccc] hover:bg-[#505050] dark:hover:bg-[#2a2d2e] hover:text-white'
+							? 'bg-muted text-foreground'
+							: 'text-muted-foreground hover:bg-muted hover:text-foreground'
 				"
 				@click.stop="toggleMenu(menu.label, menuIndex)"
 				@mouseenter="handleMenuHover(menu.label, menuIndex)"
@@ -23,20 +23,20 @@
 			<Transition name="menu-drop">
 				<div
 					v-if="activeMenu === menu.label"
-					class="absolute top-full start-0 min-w-[220px] bg-[#252526] dark:bg-[#252526] border border-[#454545] shadow-2xl py-1 z-[200]"
+					class="absolute top-full start-0 min-w-[230px] bg-popover text-popover-foreground border border-border rounded-xl shadow-xl py-1.5 mt-1 z-[200]"
 				>
 					<template v-for="item in menu.items" :key="item.id">
 						<template v-if="item.hidden?.()" />
-						<div v-else-if="item.separator" class="h-px bg-[#3c3c3c] mx-0 my-1" />
+						<div v-else-if="item.separator" class="h-px bg-border mx-2 my-1" />
 						<button
 							v-else
-							class="w-full flex items-center justify-between px-4 py-1 text-[13px] transition-colors duration-75 outline-none"
+							class="w-[calc(100%-12px)] mx-1.5 rounded-lg flex items-center justify-between px-3 py-2 text-[14px] transition-colors duration-75 outline-none"
 							:class="
 								item.disabled?.()
-									? 'text-[#666666] cursor-default'
+									? 'text-muted-foreground/50 cursor-default'
 									: focusedItemId === item.id
-										? 'bg-[#094771] text-white cursor-pointer'
-										: 'text-[#cccccc] hover:bg-[#094771] hover:text-white cursor-pointer'
+										? 'bg-primary/10 text-primary cursor-pointer'
+										: 'text-foreground hover:bg-muted cursor-pointer'
 							"
 							:disabled="item.disabled?.()"
 							@click.stop="!item.disabled?.() && run(item)"
@@ -50,7 +50,7 @@
 								/>
 								<span>{{ __(item.label!) }}</span>
 							</div>
-							<span v-if="item.shortcut" class="ms-8 text-[11px] text-[#666666]">{{
+							<span v-if="item.shortcut" class="ms-8 text-[11px] text-muted-foreground">{{
 								item.shortcut
 							}}</span>
 						</button>
@@ -675,7 +675,7 @@ const allMenus = computed<Menu[]>(() => [
 
 // The restaurant desktop app is a selling till: purchasing and back-office
 // finance stay on the web desk.
-const DESKTOP_HIDDEN_MENUS = new Set(["Purchasing", "Finance"]);
+const DESKTOP_HIDDEN_MENUS = new Set(["Purchasing", "Finance", "View", "Help"]);
 const DESKTOP_HIDDEN_ITEMS = new Set(["Barcode Printer"]);
 
 const menus = computed<Menu[]>(() =>

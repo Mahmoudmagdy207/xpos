@@ -89,7 +89,7 @@
 		<ErrorInspector v-model:open="showErrorInspector" />
 		<Transition name="fade">
 			<button
-				v-if="!isAuthPage && errorCount > 0 && !showErrorInspector"
+				v-if="!isAuthPage && showDiagnostics && errorCount > 0 && !showErrorInspector"
 				type="button"
 				class="fixed bottom-3 inset-e-3 z-50 flex items-center gap-1.5 rounded-full bg-destructive px-3 py-1 text-xs font-medium text-destructive-foreground shadow-md select-none cursor-pointer"
 				:title="__('Open Error Inspector')"
@@ -109,7 +109,7 @@
 
 		<Transition name="fade">
 			<TooltipWrapper
-				v-if="!isAuthPage && isElectronEnv"
+				v-if="!isAuthPage && isElectronEnv && (showDiagnostics || !offlineStore.isOnline)"
 				:content="
 					offlineStore.deadLetterCount > 0
 						? offlineStore.deadLetterCount + ' invoice(s) failed to sync. Click to review'
@@ -207,6 +207,7 @@ import SplashScreen from "@/components/SplashScreen.vue";
 import { useBranding } from "@/composables/useBranding";
 import { TooltipWrapper } from "@/components/ui/tooltip";
 import { AlertTriangle, Trash2 } from "lucide-vue-next";
+import { hasPermission } from "@/services/userRights";
 import { useOfflineStore } from "@/stores/offlineStore";
 import { initSyncListeners } from "@/services/syncIpcHandler";
 import { showError } from "@/services/api";
@@ -229,6 +230,8 @@ const paymentStore = usePaymentStore();
 const authStore = useAuthStore();
 const offlineStore = useOfflineStore();
 const syncStatus = useSyncStatus();
+// Sync/error badges are for managers; a cashier only sees when the till is offline.
+const showDiagnostics = computed(() => !isElectronEnv || hasPermission("view_expected_amount"));
 // Set when the server refuses this computer (POS Device pending or blocked).
 const deviceBlockedMessage = computed(() => {
 	const err = syncStatus?.lastError?.value || "";

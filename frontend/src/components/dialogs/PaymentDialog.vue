@@ -781,11 +781,13 @@
 				<div class="hidden sm:flex items-center gap-2 text-[10px] text-muted-foreground">
 					<kbd class="px-1.5 py-0.5 font-mono bg-muted rounded border border-border">Enter</kbd>
 					<span>{{ __("Save & Print") }}</span>
-					<span class="mx-1">|</span>
-					<kbd class="px-1.5 py-0.5 font-mono bg-muted rounded border border-border"
-						>Ctrl+Enter</kbd
-					>
-					<span>{{ __("Save Only") }}</span>
+					<template v-if="!alwaysPrint">
+						<span class="mx-1">|</span>
+						<kbd class="px-1.5 py-0.5 font-mono bg-muted rounded border border-border"
+							>Ctrl+Enter</kbd
+						>
+						<span>{{ __("Save Only") }}</span>
+					</template>
 					<span class="mx-1">|</span>
 					<kbd class="px-1.5 py-0.5 font-mono bg-muted rounded border border-border">Esc</kbd>
 					<span>{{ __("Cancel") }}</span>
@@ -793,6 +795,7 @@
 				<div class="flex items-center gap-2">
 					<Button variant="outline" @click="close" tabindex="-1">{{ __("Cancel") }}</Button>
 					<Button
+						v-if="!alwaysPrint"
 						variant="outline"
 						class="font-medium"
 						data-testid="save-payment"
@@ -845,6 +848,8 @@ import { usePrintInvoice } from "@/composables/usePrintInvoice";
 import { submitDurableInvoice } from "@/services/invoiceSubmission";
 import { useOfflineSale } from "@/composables/useOfflineSale";
 import { isElectron } from "@/services/electronBridge";
+// The desktop till always prints: receipt for the customer, ticket for the kitchen.
+const alwaysPrint = isElectron();
 import {
 	completeLocalFiscalization,
 	FiscalUncertainError,
@@ -1304,7 +1309,7 @@ function handleAmountInputSubmit(event: KeyboardEvent) {
 
 	if (isPaymentDialogSaveOnlyShortcut(event)) {
 		if (canSubmit.value) {
-			submitPayment(false);
+			submitPayment(alwaysPrint);
 		}
 		return;
 	}
@@ -1325,7 +1330,7 @@ function handleGlobalKeydown(e: KeyboardEvent) {
 	if (isPaymentDialogSaveOnlyShortcut(e) && canSubmit.value) {
 		e.preventDefault();
 		e.stopPropagation();
-		submitPayment(false);
+		submitPayment(alwaysPrint);
 		return;
 	}
 
