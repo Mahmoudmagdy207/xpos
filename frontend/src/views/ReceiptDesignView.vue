@@ -128,6 +128,7 @@ import { mediaUrl } from "@/services/electronBridge";
 import type { ReceiptContext, ReceiptSnapshot } from "@/types/pos.types";
 
 const posStore = usePosStore();
+const profileName = ref("");
 const loading = ref(true);
 const busy = ref(false);
 const canEdit = ref(false);
@@ -166,7 +167,11 @@ const previewHtml = computed(() => {
 
 onMounted(async () => {
 	try {
-		const profile = posStore.profileName;
+		// Opened straight from a link: fall back to the first POS profile.
+		const profile =
+			posStore.profileName ||
+			(await call<{ name: string }[]>("frappe.client.get_list", { doctype: "POS Profile", limit_page_length: 1 }))?.[0]?.name;
+		profileName.value = profile || "";
 		const [context, saved] = await Promise.all([
 			call<ReceiptContext>("xpos.api.print_formats.get_receipt_context", { pos_profile: profile }),
 			call<{ can_edit: boolean; design: Partial<ReceiptDesign> }>("xpos.api.restaurant.get_receipt_design", {
@@ -191,11 +196,11 @@ async function save() {
 	busy.value = true;
 	try {
 		await call("xpos.api.restaurant.save_receipt_design", {
-			pos_profile: posStore.profileName,
+			pos_profile: profileName.value,
 			design: JSON.stringify({ ...d }),
 		});
 		// Cache the new layout so receipts (also offline) use it right away.
-		await posStore.refreshReceiptContext(posStore.profileName);
+		await posStore.refreshReceiptContext(profileName.value);
 		showSuccess(__("Receipt saved"));
 	} catch (error) {
 		showError(error instanceof Error ? error.message : String(error));
@@ -208,7 +213,7 @@ async function testPrint() {
 	busy.value = true;
 	try {
 		const html = `<!doctype html><html dir="rtl"><head><meta charset="utf-8"></head><body style="margin:0">${previewHtml.value}</body></html>`;
-		const printer = canPrintToNetwork() ? await refreshReceiptPrinter(posStore.profileName) : null;
+		const printer = canPrintToNetwork() ? await refreshReceiptPrinter(profileName.value) : null;
 		if (printer) {
 			const ok = await printToNetwork(html, printer);
 			if (ok) showSuccess(__("Sent to the printer"));
