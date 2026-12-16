@@ -105,10 +105,11 @@
 			<section class="flex min-w-0 flex-1 justify-center overflow-auto p-6">
 				<div class="flex flex-col items-center gap-2">
 					<span class="text-xs font-semibold text-muted-foreground">{{ __("Preview") }} · {{ paper }}</span>
-					<div
-						class="rounded-md bg-white p-3 text-black shadow-lg ring-1 ring-black/5"
-						:style="{ width: paper === '58mm' ? '220px' : '300px' }"
-						v-html="previewHtml"
+					<!-- An iframe keeps the receipt's own CSS from touching this page. -->
+					<iframe
+						class="rounded-md bg-white shadow-lg ring-1 ring-black/5"
+						:style="{ width: paper === '58mm' ? '240px' : '320px', height: '75vh' }"
+						:srcdoc="previewDoc"
 					/>
 				</div>
 			</section>
@@ -165,6 +166,11 @@ const previewHtml = computed(() => {
 	return buildReceiptHtml(sample, c as ReceiptContext);
 });
 
+const previewDoc = computed(
+	() =>
+		`<!doctype html><html dir="rtl"><head><meta charset="utf-8"></head><body style="margin:0;padding:10px;background:#fff">${previewHtml.value}</body></html>`,
+);
+
 onMounted(async () => {
 	try {
 		// Opened straight from a link: fall back to the first POS profile.
@@ -212,7 +218,7 @@ async function save() {
 async function testPrint() {
 	busy.value = true;
 	try {
-		const html = `<!doctype html><html dir="rtl"><head><meta charset="utf-8"></head><body style="margin:0">${previewHtml.value}</body></html>`;
+		const html = previewDoc.value;
 		const printer = canPrintToNetwork() ? await refreshReceiptPrinter(profileName.value) : null;
 		if (printer) {
 			const ok = await printToNetwork(html, printer);
