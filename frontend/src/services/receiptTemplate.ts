@@ -1,3 +1,4 @@
+import { mediaUrl } from "@/services/electronBridge";
 import { formatFor, formatWithSymbol } from "@/composables/useCurrency";
 import type { IssuedGiftCard, ReceiptContext, ReceiptSnapshot } from "@/types/pos.types";
 import { __ } from "@/lib/translate";
@@ -111,8 +112,12 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 	const money = (amount: number) => fmtMoney(amount, currency);
 	const isReturn = snapshot.is_return;
 
-	const logo = d.show_logo && ctx.company_logo
-		? `<img class="store-logo-left" src="${esc(ctx.company_logo)}" alt="${esc(ctx.company_name)}" />`
+	// Receipts print from their own window: a site-relative logo must carry the server address.
+	const logoUrl = ctx.company_logo?.startsWith("/")
+		? mediaUrl(ctx.company_logo) || (typeof window !== "undefined" ? window.location.origin + ctx.company_logo : ctx.company_logo)
+		: ctx.company_logo;
+	const logo = d.show_logo && logoUrl
+		? `<img class="store-logo-left" src="${esc(logoUrl)}" alt="${esc(ctx.company_name)}" />`
 		: "";
 
 	const contactLine = [
