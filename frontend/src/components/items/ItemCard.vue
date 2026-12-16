@@ -12,7 +12,7 @@
 	>
 		<div class="relative aspect-[4/3] bg-muted overflow-hidden rounded-t-xl">
 			<img
-				v-if="item.image && !hideImages"
+				v-if="mediaUrl(item.image) && !hideImages"
 				:src="mediaUrl(item.image)"
 				:alt="item.item_name"
 				class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"

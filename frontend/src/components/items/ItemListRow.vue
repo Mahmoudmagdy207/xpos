@@ -12,7 +12,7 @@
 	>
 		<div class="w-14 h-14 shrink-0 rounded-lg bg-muted overflow-hidden relative">
 			<img
-				v-if="item.image && !hideImages"
+				v-if="mediaUrl(item.image) && !hideImages"
 				:src="mediaUrl(item.image)"
 				:alt="item.item_name"
 				class="w-full h-full object-cover"

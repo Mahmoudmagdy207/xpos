@@ -1,3 +1,4 @@
+import { ref } from "vue";
 export interface ElectronAPI {
 	isFirstRun: () => Promise<boolean>;
 	testErpNext: (config: {
@@ -377,8 +378,11 @@ export function getActingUser(): string {
 }
 
 /** Site-relative file URLs ("/files/x.png") point at the server in the desktop app. */
+const serverUrlRef = ref<string>("");
 export function mediaUrl(url?: string | null): string {
 	if (!url) return "";
 	if (!isElectron() || !url.startsWith("/")) return url;
-	return (_serverUrl || "").replace(/\/$/, "") + url;
+	// Reactive: cards drawn before the server URL is known re-render once it arrives.
+	if (!serverUrlRef.value) void getApiBaseUrl().then((u) => (serverUrlRef.value = u || ""));
+	return serverUrlRef.value ? serverUrlRef.value.replace(/\/$/, "") + url : "";
 }
