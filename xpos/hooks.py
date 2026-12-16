@@ -56,7 +56,10 @@ on_login = ["xpos.xpos_restaurant.home.on_login"]
 
 # Cashiers on profiles that require it: approved devices and opening hours only.
 before_request = ["xpos.xpos_restaurant.devices.enforce"]
-auth_hooks = ["xpos.xpos_restaurant.acting_user.apply"]
+auth_hooks = [
+	"xpos.xpos_restaurant.devices.enforce_desktop",
+	"xpos.xpos_restaurant.acting_user.apply",
+]
 
 page_renderer = ["xpos.pwa.ServiceWorkerPage"]
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}

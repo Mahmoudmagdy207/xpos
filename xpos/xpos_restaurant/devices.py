@@ -291,3 +291,46 @@ def approve_device_with_manager(
 	if frappe.db.get_value("POS Device", {"device_id": device_id}, "status") == "Blocked":
 		frappe.throw(_("This device is blocked. Unblock it from the Devices list first."))
 	return _upsert(device_id, device_name, "Approved", manager_user)
+
+
+# --------------------------------------------------------------------- desktop tills (API key)
+
+DESKTOP_ID_HEADER = "X-XPOS-Desktop-ID"
+DESKTOP_NAME_HEADER = "X-XPOS-Desktop-Name"
+
+
+def enforce_desktop():
+	"""auth hook: a desktop till (API key + machine fingerprint) works only while its POS Device
+	is Approved. A new machine registers itself as Pending; the owner approves or blocks it from
+	the Devices list on the web."""
+	raw = _header(DESKTOP_ID_HEADER)
+	if not raw or not _header("Authorization"):
+		return
+	path = getattr(frappe.request, "path", "") or ""
+	if path.startswith("/api/method/ping"):
+		return
+	device_id = _clean_id("desk-" + "".join(c for c in raw if c.isalnum())[:64])
+	device = _device(device_id)
+	if not device:
+		frappe.get_doc(
+			{
+				"doctype": "POS Device",
+				"device_id": device_id,
+				"device_name": (_header(DESKTOP_NAME_HEADER) or _("Desktop till"))[:140],
+				"status": "Pending",
+				"requested_by": frappe.session.user,
+				"requested_at": now_datetime(),
+				"hardware_id": raw[:140],
+				"user_agent": "X POS desktop",
+				"ip_address": getattr(frappe.local, "request_ip", None),
+			}
+		).insert(ignore_permissions=True)
+		frappe.db.commit()
+		raise XPosDeviceNotApproved(_("This computer is waiting for the owner to approve it (Devices list)."))
+	if device.get("status") != "Approved":
+		raise XPosDeviceNotApproved(
+			_("This computer is blocked. Ask the owner to approve it from the Devices list.")
+			if device.get("status") == "Blocked"
+			else _("This computer is waiting for the owner to approve it (Devices list).")
+		)
+	_touch(device, device_id, _header("X-XPOS-Acting-User") or frappe.session.user)

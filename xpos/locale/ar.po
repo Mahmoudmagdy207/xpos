@@ -9658,3 +9658,12 @@ msgstr "معرفتش أسجل المصروف."
 
 msgid "A new version is ready. It installs the next time you close the app."
 msgstr "فيه نسخة جديدة جاهزة، هتتسطب لما تقفل البرنامج المرة الجاية."
+
+msgid "This computer is waiting for the owner to approve it (Devices list)."
+msgstr "الجهاز ده مستني موافقة المدير (قائمة الأجهزة)."
+
+msgid "This computer is blocked. Ask the owner to approve it from the Devices list."
+msgstr "الجهاز ده موقوف. اطلب من المدير يوافق عليه من قائمة الأجهزة."
+
+msgid "Desktop till"
+msgstr "كاشير ديسكتوب"

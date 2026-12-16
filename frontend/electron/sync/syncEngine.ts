@@ -3,6 +3,8 @@ import { SYNC_TABLES, SYNC_DEFAULTS, getPrimaryKeyForTable, type SyncTableConfig
 import { query, queryOne, execute, upsertBatch, getMeta, setMeta, tableHasColumn } from "../database/dbService";
 import { createLogger } from "../logger";
 
+import { machineId, machineName } from "../machineId";
+
 const log = createLogger("SyncEngine");
 
 interface SyncState {
@@ -87,6 +89,9 @@ async function apiCall<T = unknown>(
 			request.setHeader("Authorization", `token ${syncContext!.apiKey}:${syncContext!.apiSecret}`);
 			// Run as the signed-in cashier so the server applies their rights, as on the web POS.
 			if (options.actingUser) request.setHeader("X-XPOS-Acting-User", options.actingUser);
+			// Identifies this computer: the owner approves or blocks it on the web (Devices).
+			request.setHeader("X-XPOS-Desktop-ID", machineId());
+			request.setHeader("X-XPOS-Desktop-Name", machineName());
 		} else {
 			if (syncContext!.csrfToken) {
 				request.setHeader("X-Frappe-CSRF-Token", syncContext!.csrfToken);
