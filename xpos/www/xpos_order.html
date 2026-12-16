@@ -65,7 +65,7 @@
 	async function api(method, args, post) {
 		const body = new URLSearchParams({ _lang: "ar" });
 		Object.entries(args || {}).forEach(([k, v]) => { if (v !== undefined && v !== null) body.append(k, typeof v === "string" ? v : JSON.stringify(v)); });
-		const res = await fetch("/api/method/" + method + (post ? "" : "?" + body.toString()), post ? { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" }, body } : { headers: { "Accept": "application/json" } });
+		const res = await fetch("/api/method/" + method + (post ? "" : "?" + body.toString()), post ? { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json", "X-Frappe-CSRF-Token": "{{ csrf_token }}" }, body } : { headers: { "Accept": "application/json" } });
 		const data = await res.json().catch(() => ({}));
 		if (!res.ok) {
 			let msg = "حدث خطأ، حاول مرة أخرى";

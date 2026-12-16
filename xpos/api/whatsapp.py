@@ -233,6 +233,8 @@ def _menu_items(profile) -> list[dict]:
 		"has_variants": 0,
 		"item_group": ["!=", MODIFIER_ITEM_GROUP],
 	}
+	if frappe.get_meta("Item").has_field("xpos_hide_in_pos"):
+		filters["xpos_hide_in_pos"] = 0  # option items (e.g. 6/9 wings) are picked inside the dish
 	groups = [row.item_group for row in (profile.get("item_groups") or [])]
 	if groups:
 		allowed = set()
