@@ -448,7 +448,7 @@ let stopSyncListener: (() => void) | undefined;
 
 async function triggerSync() {
 	if (!isElectron() || !window.electronAPI?.triggerSync || syncJob.value.active) return;
-	syncJob.value = { active: true, done: 0, total: 0, label: __("Receipt Design") };
+	syncJob.value = { active: true, done: 0, total: 0, label: "Receipt Design" };
 	try {
 		// First what the cashier asked for: the receipt layout, then prices and items (main process).
 		await posStore.refreshReceiptContext(posStore.profileName);

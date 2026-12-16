@@ -796,6 +796,8 @@ export function initSyncEngine(context: SyncContext): void {
 	});
 
 	ipcMain.handle("trigger-sync", async () => {
+		// A background cycle may be running: let it finish, then run the cashier's own (prioritised) one.
+		for (let i = 0; syncState.isSyncing && i < 600; i++) await new Promise((r) => setTimeout(r, 500));
 		if (syncState.isSyncing) return false;
 		await runSyncCycle(true);
 		return true;
