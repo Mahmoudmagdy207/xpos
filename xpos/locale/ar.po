@@ -9667,3 +9667,6 @@ msgstr "الجهاز ده موقوف. اطلب من المدير يوافق عل
 
 msgid "Desktop till"
 msgstr "كاشير ديسكتوب"
+
+msgid "Discard"
+msgstr "مسح"

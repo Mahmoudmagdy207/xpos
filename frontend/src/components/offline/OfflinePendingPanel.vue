@@ -268,6 +268,15 @@
 							<Trash2 class="w-3.5 h-3.5" />
 							{{ __("Delete") }}
 						</Button>
+						<Button
+							v-if="inv.status === 'dead_letter' && !posStore.allowDeleteOfflineInvoice && hasPermission('view_expected_amount')"
+							variant="ghost"
+							size="sm"
+							class="text-destructive gap-1 text-xs"
+							@click="inv.id && offlineStore.discardDeadLetter(inv.id)"
+						>
+							{{ __("Discard") }}
+						</Button>
 					</div>
 				</div>
 
