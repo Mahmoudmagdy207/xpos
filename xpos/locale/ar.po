@@ -2079,7 +2079,7 @@ msgstr ""
 #: frontend/src/components/dialogs/GiftCardIssuedDialog.vue:42
 #: frontend/src/components/ui/table/Table.vue:1158
 msgid "Done"
-msgstr "تمام"
+msgstr "خلص"
 
 #: frontend/src/components/dialogs/OpeningDialog.vue:64
 msgid "Downloading profiles from server…"
@@ -4966,7 +4966,7 @@ msgstr "ملف نقاط البيع والعميل والعناصر مطلوبة"
 #. Label of the profiles (Table) field in DocType 'Delivery Charges'
 #: xpos/x_pos/doctype/delivery_charges/delivery_charges.json
 msgid "POS Profiles"
-msgstr "ملفات نقاط البيع"
+msgstr "إعدادات الكاشير"
 
 #. Name of a DocType
 #: xpos/x_pos/doctype/pos_purchase_taxes/pos_purchase_taxes.json
@@ -6064,7 +6064,7 @@ msgstr "استرداد على كارت الهدية {0} (لحد {1})"
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:1072
 msgid "Remaining"
-msgstr "المتبقية"
+msgstr "فاضل"
 
 #: xpos/x_pos/api/payment_processing/reconciliation.py:446
 msgid "Remaining outstanding: {0} across {1} invoice(s)."
@@ -9633,7 +9633,7 @@ msgid "Syncing: {0}"
 msgstr "بيرفع: {0}"
 
 msgid "Sync Now"
-msgstr "مزامنة الأسعار والفاتورة"
+msgstr "مزامنة الآن"
 
 msgid "Paid out of the drawer"
 msgstr "اللي اتصرف من الدرج"
@@ -9787,3 +9787,18 @@ msgstr "جاري تحديث الأسعار والفاتورة..."
 
 msgid "Prices and receipt are up to date"
 msgstr "الأسعار والفاتورة اتحدثوا"
+
+msgid "A sync is already running"
+msgstr "فيه مزامنة شغالة دلوقتي"
+
+msgid "Sync finished"
+msgstr "المزامنة خلصت"
+
+msgid "Item Prices"
+msgstr "الأسعار"
+
+msgid "Customers"
+msgstr "العملاء"
+
+msgid "Pending Invoices"
+msgstr "الفواتير"

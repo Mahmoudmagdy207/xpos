@@ -134,6 +134,29 @@
 		<WebOrdersButton v-if="posStore.profileName" class="me-1 scale-90" />
 	</div>
 
+	<!-- "Sync now": how many jobs are done and which one is running. -->
+	<Transition name="menu-drop">
+		<div
+			v-if="syncJob.active"
+			class="fixed top-12 start-3 z-[300] w-72 rounded-xl border border-border bg-popover p-3 shadow-xl"
+		>
+			<div class="flex items-center justify-between text-sm font-bold">
+				<span class="flex items-center gap-2"><RefreshCw class="h-4 w-4 animate-spin text-primary" />{{ __("Sync Now") }}</span>
+				<span v-if="syncJob.total" class="text-xs text-muted-foreground">{{ syncJob.done }} / {{ syncJob.total }}</span>
+			</div>
+			<div class="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+				<div
+					class="h-full rounded-full bg-primary transition-all"
+					:style="{ width: (syncJob.total ? (syncJob.done / syncJob.total) * 100 : 5) + '%' }"
+				/>
+			</div>
+			<div class="mt-1.5 text-xs text-muted-foreground">
+				{{ __("Done") }}: {{ syncJob.done }} · {{ __("Remaining") }}: {{ Math.max(syncJob.total - syncJob.done, 0) }}
+				<span v-if="syncJob.label"> · {{ __(syncJob.label) }}</span>
+			</div>
+		</div>
+	</Transition>
+
 	<ManagerDrawerCountDialog v-if="showManagerCount" :open="showManagerCount" @close="showManagerCount = false" />
 	<AboutDialog :open="showAboutDialog" @close="showAboutDialog = false" />
 	<KeyboardShortcutsDialog :open="showShortcutsDialog" @close="showShortcutsDialog = false" />
@@ -420,15 +443,35 @@ async function toggleFullscreen() {
 	}
 }
 
+const syncJob = ref({ active: false, done: 0, total: 0, label: "" });
+let stopSyncListener: (() => void) | undefined;
+
 async function triggerSync() {
-	if (isElectron() && window.electronAPI?.triggerSync) {
-		showSuccess(__("Updating prices and receipt..."));
-		await window.electronAPI.triggerSync();
-		// The receipt layout is cached apart from the synced tables.
+	if (!isElectron() || !window.electronAPI?.triggerSync || syncJob.value.active) return;
+	syncJob.value = { active: true, done: 0, total: 0, label: __("Receipt Design") };
+	try {
+		// First what the cashier asked for: the receipt layout, then prices and items (main process).
 		await posStore.refreshReceiptContext(posStore.profileName);
-		showSuccess(__("Prices and receipt are up to date"));
+		const started = await window.electronAPI.triggerSync();
+		if (!started) showSuccess(__("A sync is already running"));
+		else showSuccess(__("Sync finished"));
+	} finally {
+		syncJob.value.active = false;
 	}
 }
+
+onMounted(() => {
+	stopSyncListener = (window.electronAPI as any)?.onSyncStatus?.(
+		(st: { phase: string; table?: string; done?: number; total?: number }) => {
+			if (st.phase === "job" && syncJob.value.active) {
+				syncJob.value.done = st.done || 0;
+				syncJob.value.total = st.total || 0;
+				syncJob.value.label = st.table || "";
+			}
+		},
+	);
+});
+onUnmounted(() => stopSyncListener?.());
 
 interface MenuItem {
 	id: string;

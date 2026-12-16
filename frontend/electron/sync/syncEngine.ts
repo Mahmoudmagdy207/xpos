@@ -630,7 +630,10 @@ async function getClosingEntryDetails(closingId: number): Promise<
 	return rows;
 }
 
-async function runSyncCycle(): Promise<void> {
+// "Sync now" from the till pulls these first: what the cashier asked for is ready soonest.
+const MANUAL_PRIORITY = ["POS Profile", "Item Price", "Item"];
+
+async function runSyncCycle(manual = false): Promise<void> {
 	if (syncState.isSyncing || !isOnline()) return;
 
 	syncState.isSyncing = true;
@@ -654,21 +657,32 @@ async function runSyncCycle(): Promise<void> {
 	}
 
 	try {
+		const rank = (doctype: string) => {
+			const i = MANUAL_PRIORITY.indexOf(doctype);
+			return manual && i >= 0 ? i - 100 : 0;
+		};
 		const pullTables = SYNC_TABLES.filter((t) => t.direction === "pull" || t.direction === "both").sort(
-			(a, b) => a.pullOrder - b.pullOrder,
+			(a, b) => rank(a.doctype) - rank(b.doctype) || a.pullOrder - b.pullOrder,
 		);
+		const pushCount = SYNC_TABLES.filter((t) => t.direction === "push" || t.direction === "both").length;
+		const totalJobs = pullTables.length + pushCount;
+		let doneJobs = 0;
+		const progress = (label: string) =>
+			emitToRenderer("sync-status", { phase: "job", table: label, done: ++doneJobs, total: totalJobs });
 
 		for (const table of pullTables) {
 			if (!isOnline()) break;
 			try {
 				const count = await pullTable(table);
 				totalPulled += count;
+				progress(table.label);
 			} catch (error) {
 				const errMsg = error instanceof Error ? error.message : String(error);
 				emitToRenderer("sync-error", {
 					message: `Pull failed for ${table.label}: ${errMsg}`,
 					table: table.label,
 				});
+				progress(table.label);
 			}
 		}
 
@@ -697,12 +711,14 @@ async function runSyncCycle(): Promise<void> {
 			try {
 				const { synced } = await pushTable(table);
 				totalPushed += synced;
+				progress(table.label);
 			} catch (error) {
 				const errMsg = error instanceof Error ? error.message : String(error);
 				emitToRenderer("sync-error", {
 					message: `Push failed for ${table.label}: ${errMsg}`,
 					table: table.label,
 				});
+				progress(table.label);
 			}
 		}
 
@@ -781,7 +797,7 @@ export function initSyncEngine(context: SyncContext): void {
 
 	ipcMain.handle("trigger-sync", async () => {
 		if (syncState.isSyncing) return false;
-		await runSyncCycle();
+		await runSyncCycle(true);
 		return true;
 	});
 
