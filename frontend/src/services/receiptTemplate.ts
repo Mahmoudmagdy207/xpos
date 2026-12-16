@@ -101,6 +101,7 @@ function designCss(d: ReceiptDesign): string {
 .receipt-container .thank-you{text-align:center;font-weight:800;font-size:${d.font_size + 2}px}
 .receipt-container .receipt-footer,.receipt-container .barcode-section{text-align:center}
 .receipt-container .powered-by{display:none}
+.receipt-container .invoice-barcode{font-size:${d.font_size}px!important;letter-spacing:1px;word-break:break-all}
 `;
 }
 
