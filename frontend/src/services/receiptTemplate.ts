@@ -35,18 +35,87 @@ function fmtTime(time: string): string {
 	return `${String(hour).padStart(2, "0")}:${minute} ${period}`;
 }
 
+/** What the manager can change from the Receipt Design screen. */
+export interface ReceiptDesign {
+	font: string;
+	font_size: number;
+	show_logo: boolean;
+	logo_size: number;
+	show_name: boolean;
+	name_size: number;
+	header_text: string;
+	show_address: boolean;
+	show_phone: boolean;
+	show_tax_id: boolean;
+	show_cashier: boolean;
+	show_customer: boolean;
+	show_item_code: boolean;
+	show_notes: boolean;
+	show_payments: boolean;
+	total_size: number;
+	thank_you: string;
+	footer_text: string;
+	show_invoice_code: boolean;
+	separator: string;
+}
+
+export const DEFAULT_RECEIPT_DESIGN: ReceiptDesign = {
+	font: "Tahoma",
+	font_size: 12,
+	show_logo: true,
+	logo_size: 70,
+	show_name: true,
+	name_size: 20,
+	header_text: "",
+	show_address: true,
+	show_phone: true,
+	show_tax_id: false,
+	show_cashier: true,
+	show_customer: true,
+	show_item_code: false,
+	show_notes: true,
+	show_payments: true,
+	total_size: 18,
+	thank_you: "",
+	footer_text: "",
+	show_invoice_code: true,
+	separator: "dashed",
+};
+
+function designCss(d: ReceiptDesign): string {
+	const font = `'${d.font.replace(/'/g, "")}', Tahoma, Arial, sans-serif`;
+	const line = d.separator === "solid" ? "solid" : d.separator === "dotted" ? "dotted" : "dashed";
+	return `
+.receipt-container{font-family:${font}!important;font-size:${d.font_size}px!important;direction:rtl;text-align:right;color:#000}
+.receipt-container *{font-family:inherit!important}
+.receipt-container .item-name,.receipt-container .meta-row,.receipt-container .payment-row,.receipt-container .total-row,.receipt-container .items-header{font-size:${d.font_size}px!important}
+.receipt-container .header-top{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.receipt-container .store-logo-left{width:${d.logo_size}px!important;height:auto!important;max-height:none!important;margin:0 auto}
+.receipt-container .store-name-right{font-size:${d.name_size}px!important;font-weight:800;text-align:center}
+.receipt-container .store-detail,.receipt-container .store-tax-id,.receipt-container .receipt-header-html{text-align:center}
+.receipt-container .total-row.highlight,.receipt-container .total-row.highlight *{font-size:${d.total_size}px!important;font-weight:800}
+.receipt-container hr.div-dashed,.receipt-container hr.div-solid{border:0;border-top:1px ${line} #000;margin:6px 0}
+.receipt-container hr.div-double{border:0;border-top:3px double #000;margin:6px 0}
+.receipt-container .item-detail-line,.receipt-container .items-header,.receipt-container .meta-row,.receipt-container .total-row,.receipt-container .payment-row{display:flex;justify-content:space-between;gap:4px}
+.receipt-container .col-desc{flex:1}
+.receipt-container .thank-you{text-align:center;font-weight:800;font-size:${d.font_size + 2}px}
+.receipt-container .receipt-footer,.receipt-container .barcode-section{text-align:center}
+.receipt-container .powered-by{display:none}
+`;
+}
+
 export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext): string {
+	const d: ReceiptDesign = { ...DEFAULT_RECEIPT_DESIGN, ...((ctx as { design?: Partial<ReceiptDesign> }).design || {}) };
 	const currency = ctx.currency;
 	const money = (amount: number) => fmtMoney(amount, currency);
 	const isReturn = snapshot.is_return;
 
-	const logo = ctx.company_logo
+	const logo = d.show_logo && ctx.company_logo
 		? `<img class="store-logo-left" src="${esc(ctx.company_logo)}" alt="${esc(ctx.company_name)}" />`
 		: "";
 
 	const contactLine = [
-		ctx.company_phone ? `Tel: ${esc(ctx.company_phone)}` : "",
-		ctx.company_email ? esc(ctx.company_email) : "",
+		d.show_phone && ctx.company_phone ? `${esc(__("Tel"))}: ${esc(ctx.company_phone)}` : "",
 	]
 		.filter(Boolean)
 		.join(" &bull; ");
@@ -54,7 +123,7 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 	const itemsHtml = snapshot.items
 		.map((item) => {
 			const codeLine =
-				item.item_code && item.item_code !== item.item_name
+				d.show_item_code && item.item_code && item.item_code !== item.item_name
 					? `<span style="font-size:9px;color:#333;font-weight:600;">${esc(item.item_code)}</span>`
 					: "";
 			const uomLine =
@@ -70,12 +139,12 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 			let discountLine = "";
 			if (item.discount_percentage && item.discount_percentage > 0) {
 				discountLine = ctx.print_discount_amount
-					? `<div class="item-discount">Discount: ${money(item.discount_amount || 0)}</div>`
-					: `<div class="item-discount">Discount: ${formatFloat(item.discount_percentage)}%</div>`;
+					? `<div class="item-discount">${esc(__("Discount"))}: ${money(item.discount_amount || 0)}</div>`
+					: `<div class="item-discount">${esc(__("Discount"))}: ${formatFloat(item.discount_percentage)}%</div>`;
 			} else if (item.discount_amount && item.discount_amount > 0) {
-				discountLine = `<div class="item-discount">Discount: ${money(item.discount_amount)}</div>`;
+				discountLine = `<div class="item-discount">${esc(__("Discount"))}: ${money(item.discount_amount)}</div>`;
 			}
-			const notesLine = item.pos_notes
+			const notesLine = d.show_notes && item.pos_notes
 				? `<div class="item-extras" style="font-style:italic;">&#9998; ${esc(item.pos_notes)}</div>`
 				: "";
 			return `
@@ -108,7 +177,7 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 		snapshot.total_discount > 0.001
 			? `
         <div class="total-row discount">
-            <span class="total-label">Total Discount</span>
+            <span class="total-label">${esc(__("Discount"))}</span>
             <span class="total-value">-${money(snapshot.total_discount)}</span>
         </div>`
 			: "";
@@ -117,7 +186,7 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 		Math.abs(snapshot.net_total - snapshot.subtotal) > 0.001
 			? `
         <div class="total-row">
-            <span class="total-label">Net Total</span>
+            <span class="total-label">${esc(__("Net Total"))}</span>
             <span class="total-value">${money(snapshot.net_total)}</span>
         </div>`
 			: "";
@@ -150,7 +219,7 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 				? `
         <hr class="div-dashed">
         <div class="total-row" style="font-size:9px;font-weight:700;text-transform:uppercase;color:#000;margin-bottom:2px;">
-            <span>Change</span>
+            <span>${esc(__("Change"))}</span>
         </div>
         ${changeLegs
 			.map(
@@ -166,23 +235,23 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 			)
 			.join("")}
         <div class="payment-row change-row" style="font-weight:700;">
-            <span>Total Change</span>
+            <span>${esc(__("Change"))}</span>
             <span>${money(snapshot.change)}</span>
         </div>`
 				: `
         <hr class="div-dashed">
         <div class="payment-row change-row">
-            <span>Change</span>
+            <span>${esc(__("Change"))}</span>
             <span>${money(snapshot.change)}</span>
         </div>`
 			: "";
 
-	const paymentsHtml = snapshot.payments.length
+	const paymentsHtml = d.show_payments && snapshot.payments.length
 		? `
     <hr class="div-dashed">
     <div class="payments-section">
         <div class="total-row" style="font-size:9px;font-weight:700;text-transform:uppercase;color:#000;margin-bottom:2px;">
-            <span>Payment Details</span>
+            <span>${esc(__("Payment"))}</span>
         </div>
         ${snapshot.payments.map(paymentRowHtml).join("")}
         ${changeHtml}
@@ -191,39 +260,43 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 
 	const totalItems = snapshot.items.length;
 
-	return `<style>${ctx.css}</style>
+	const header = d.header_text ? esc(d.header_text).replace(/\n/g, "<br>") : ctx.receipt_header;
+	const footer = d.footer_text ? esc(d.footer_text).replace(/\n/g, "<br>") : ctx.receipt_footer;
+	const thanks = d.thank_you || __("Thank you for your visit");
+	const L = (t: string) => esc(__(t));
+
+	return `<style>${ctx.css}${designCss(d)}</style>
 <div class="receipt-container">
     <div class="receipt-header">
         <div class="header-top">
             ${logo}
-            <div class="store-name-right">${esc(ctx.company_name)}</div>
+            ${d.show_name ? `<div class="store-name-right">${esc(ctx.company_name)}</div>` : ""}
         </div>
-        ${ctx.receipt_header ? `<div class="receipt-header-html">${ctx.receipt_header}</div>` : ""}
+        ${header ? `<div class="receipt-header-html">${header}</div>` : ""}
         <div class="store-detail">
-            ${ctx.company_address ? `${esc(ctx.company_address)}<br>` : ""}
+            ${d.show_address && ctx.company_address ? `${esc(ctx.company_address)}<br>` : ""}
             ${contactLine}
-            ${ctx.company_website ? `<br>${esc(ctx.company_website)}` : ""}
         </div>
-        ${ctx.company_tax_id ? `<div class="store-tax-id">Tax ID: ${esc(ctx.company_tax_id)}</div>` : ""}
+        ${d.show_tax_id && ctx.company_tax_id ? `<div class="store-tax-id">${L("Tax ID")}: ${esc(ctx.company_tax_id)}</div>` : ""}
     </div>
 
-    ${isReturn ? '<div class="return-banner">&#x21A9; RETURN / REFUND</div>' : ""}
+    ${isReturn ? `<div class="return-banner">${esc(__("Return"))}</div>` : ""}
 
     <hr class="div-dashed">
 
     <div class="invoice-meta">
         <div class="meta-row">
-            <span class="meta-label">Invoice:</span>
+            <span class="meta-label">${L("Invoice")}:</span>
             <span class="meta-value invoice-number">${esc(snapshot.name)}</span>
         </div>
         <div class="meta-row">
-            <span class="meta-label">Date:</span>
+            <span class="meta-label">${L("Date")}:</span>
             <span class="meta-value">${fmtDate(snapshot.posting_date)} ${fmtTime(snapshot.posting_time)}</span>
         </div>
         ${
-			snapshot.cashier
+			d.show_cashier && snapshot.cashier
 				? `<div class="meta-row">
-            <span class="meta-label">Cashier:</span>
+            <span class="meta-label">${L("Cashier")}:</span>
             <span class="meta-value">${esc(snapshot.cashier)}</span>
         </div>`
 				: ""
@@ -231,10 +304,10 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
     </div>
 
     ${
-		snapshot.customer_name
+		d.show_customer && snapshot.customer_name
 			? `<div class="customer-section">
         <div class="meta-row">
-            <span class="meta-label">Customer:</span>
+            <span class="meta-label">${L("Customer")}:</span>
             <span class="customer-name">${esc(snapshot.customer_name)}</span>
         </div>
     </div>`
@@ -244,10 +317,10 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
     <hr class="div-solid">
 
     <div class="items-header">
-        <span class="col-desc">Item</span>
-        <span class="col-qty">Qty</span>
-        <span class="col-rate">Price</span>
-        <span class="col-amt">Total</span>
+        <span class="col-desc">${L("Item")}</span>
+        <span class="col-qty">${L("Qty")}</span>
+        <span class="col-rate">${L("Price")}</span>
+        <span class="col-amt">${L("Total")}</span>
     </div>
     ${itemsHtml}
 
@@ -255,12 +328,10 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 
     <div class="totals-section">
         <div class="total-row" style="font-size:9px;color:#333;">
-            <span class="total-label">${totalItems} item${totalItems !== 1 ? "s" : ""} &bull; ${formatQty(
-				snapshot.total_qty,
-			)} unit${snapshot.total_qty !== 1 ? "s" : ""}</span>
+            <span class="total-label">${L("Items")}: ${totalItems} &bull; ${L("Qty")}: ${formatQty(snapshot.total_qty)}</span>
         </div>
         <div class="total-row">
-            <span class="total-label">Subtotal</span>
+            <span class="total-label">${L("Subtotal")}</span>
             <span class="total-value">${money(snapshot.subtotal)}</span>
         </div>
         ${discountRow}
@@ -268,7 +339,7 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
         ${taxesHtml}
         <hr class="div-solid">
         <div class="total-row highlight">
-            <span class="total-label">${isReturn ? "REFUND" : "TOTAL"}</span>
+            <span class="total-label">${isReturn ? L("Refund") : L("Total")}</span>
             <span class="total-value">${money(Math.abs(snapshot.grand_total))}</span>
         </div>
     </div>
@@ -278,21 +349,19 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
     ${
 		snapshot.notes
 			? `<hr class="div-dashed">
-    <div style="font-size:9px;color:#000;padding:2px 0;"><strong>Notes:</strong> ${esc(snapshot.notes)}</div>`
+    <div style="font-size:9px;color:#000;padding:2px 0;"><strong>${esc(__("Notes"))}:</strong> ${esc(snapshot.notes)}</div>`
 			: ""
 	}
 
-    <div class="barcode-section">
-        <span class="invoice-barcode">${esc(snapshot.name)}</span>
-    </div>
+    ${d.show_invoice_code ? `<div class="barcode-section"><span class="invoice-barcode">${esc(snapshot.name)}</span></div>` : ""}
 
     <div class="receipt-footer">
         ${
 			isReturn
-				? '<div class="thank-you">Refund Processed</div>'
-				: '<div class="thank-you">Thank You!</div>'
+				? `<div class="thank-you">${esc(__("Return"))}</div>`
+				: `<div class="thank-you">${esc(thanks)}</div>`
 		}
-        ${ctx.receipt_footer ? `<div class="receipt-footer-html">${ctx.receipt_footer}</div>` : ""}
+        ${footer ? `<div class="receipt-footer-html">${footer}</div>` : ""}
         <div class="powered-by">Powered by XPOS &bull; ${new Date().getFullYear()}</div>
     </div>
 </div>`;

@@ -497,6 +497,13 @@ const allMenus = computed<Menu[]>(() => [
 				action: () => router.push("/printers"),
 			},
 			{
+				id: "receipt-design",
+				label: "Receipt Design",
+				icon: Receipt,
+				hidden: () => !hasPermission("view_expected_amount"),
+				action: () => router.push("/receipt-design"),
+			},
+			{
 				id: "settings",
 				label: "Settings",
 				icon: Settings,

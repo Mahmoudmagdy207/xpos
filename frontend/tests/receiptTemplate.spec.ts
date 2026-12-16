@@ -78,13 +78,13 @@ describe("buildReceiptHtml", () => {
 		expect(html).toContain("<b>Welcome</b>"); // header HTML kept raw
 		expect(html).toContain("Cash");
 		expect(html).toContain("Change");
-		expect(html).toContain("Tax ID: TAX-99");
+		expect(html).not.toContain("Tax ID: TAX-99"); // hidden unless the receipt design shows it
 	});
 
 	it("shows RETURN banner and REFUND label for returns", () => {
 		const html = buildReceiptHtml({ ...snapshot, is_return: true, change: 0 }, context);
-		expect(html).toContain("RETURN / REFUND");
-		expect(html).toContain("REFUND");
+		expect(html).toContain("return-banner");
+		expect(html).toContain("Refund");
 		expect(html).not.toContain("Change");
 	});
 
@@ -163,9 +163,9 @@ describe("buildReceiptHtml - mixed-currency tender", () => {
 		// A leg already in the invoice currency prints with the Currency doctype symbol, the
 		// same way the server-side print format renders it through fmt_money.
 		expect(html).toContain("L£407,700");
-		expect(html).toContain("Total Change");
+		expect(html).toContain("payment-row change-row");
 		// The legs must still reconcile to the single figure ERPNext computed.
-		expect(html).toMatch(/Total Change<\/span>\s*<span>[^<]*3,107,700/);
+		expect(html).toMatch(/Change<\/span>\s*<span>[^<]*3,107,700/);
 	});
 
 	it("omits the rate line for a leg already in the invoice currency", () => {
@@ -180,7 +180,7 @@ describe("buildReceiptHtml - mixed-currency tender", () => {
 		);
 
 		expect(html).not.toContain("payment-rate-line");
-		expect(html).not.toContain("Total Change");
+		expect(html).not.toContain('change-row" style="font-weight:700;"');
 	});
 
 	it("leaves a legacy single-currency receipt byte for byte unchanged", () => {
@@ -188,7 +188,7 @@ describe("buildReceiptHtml - mixed-currency tender", () => {
 		const html = buildReceiptHtml(snapshot, context);
 
 		expect(html).toContain("<span>Change</span>");
-		expect(html).not.toContain("Total Change");
+		expect(html).not.toContain('change-row" style="font-weight:700;"');
 		expect(html).not.toContain("change-leg-row");
 		expect(html).not.toContain("payment-rate-line");
 	});

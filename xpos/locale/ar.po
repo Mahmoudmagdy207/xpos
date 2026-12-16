@@ -9682,3 +9682,102 @@ msgstr "المزامنة"
 
 msgid "Shift"
 msgstr "الشيفت"
+
+msgid "Receipt Design"
+msgstr "تصميم الفاتورة"
+
+msgid "Default"
+msgstr "الافتراضي"
+
+msgid "Only a manager can change the receipt."
+msgstr "المدير بس اللي يقدر يعدّل الفاتورة."
+
+msgid "Top of the receipt"
+msgstr "أول الفاتورة"
+
+msgid "Show logo"
+msgstr "إظهار اللوجو"
+
+msgid "Logo size"
+msgstr "حجم اللوجو"
+
+msgid "Show store name"
+msgstr "إظهار اسم المحل"
+
+msgid "Name size"
+msgstr "حجم الاسم"
+
+msgid "Text under the name"
+msgstr "كلام تحت الاسم"
+
+msgid "e.g. Delivery: 0100 000 0000"
+msgstr "مثلاً: دليفري 0100 000 0000"
+
+msgid "Phone"
+msgstr "التليفون"
+
+msgid "Order details"
+msgstr "تفاصيل الطلب"
+
+msgid "Item code"
+msgstr "كود الصنف"
+
+msgid "Item notes and options"
+msgstr "ملاحظات واختيارات الصنف"
+
+msgid "Payment details"
+msgstr "تفاصيل الدفع"
+
+msgid "Invoice number at the bottom"
+msgstr "رقم الفاتورة تحت"
+
+msgid "Look"
+msgstr "الشكل"
+
+msgid "Font"
+msgstr "الخط"
+
+msgid "Text size"
+msgstr "حجم الكلام"
+
+msgid "Total size"
+msgstr "حجم الإجمالي"
+
+msgid "Lines"
+msgstr "الخطوط الفاصلة"
+
+msgid "Bottom of the receipt"
+msgstr "آخر الفاتورة"
+
+msgid "Thank-you line"
+msgstr "جملة الشكر"
+
+msgid "Thank you for your visit"
+msgstr "شكراً لزيارتكم"
+
+msgid "Footer text"
+msgstr "كلام آخر الفاتورة"
+
+msgid "e.g. Follow us on Facebook: KAK"
+msgstr "مثلاً: تابعونا على فيسبوك KAK"
+
+msgid "Preview"
+msgstr "معاينة"
+
+msgid "Receipt saved"
+msgstr "اتحفظ تصميم الفاتورة"
+
+msgid "Sent to the printer"
+msgstr "اتبعتت للطابعة"
+
+msgid "Could not reach the printer"
+msgstr "الطابعة مش بترد"
+
+msgid "Tel"
+msgstr "ت"
+
+msgid "Invoice"
+msgstr "فاتورة"
+
+msgid "Notes"
+msgstr "ملاحظات"

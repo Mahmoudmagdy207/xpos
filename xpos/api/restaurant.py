@@ -642,3 +642,42 @@ def save_printer_settings(pos_profile: str, receipt=None, stations=None) -> dict
 			{"printer_ip": s["ip"], "printer_port": s["port"], "paper_width": s["paper_width"]},
 		)
 	return get_printer_settings(pos_profile)
+
+
+# ------------------------------------------------------------------ receipt design
+
+RECEIPT_DESIGN_KEYS = {
+	"font": str, "font_size": int, "show_logo": bool, "logo_size": int, "name_size": int,
+	"show_name": bool, "header_text": str, "show_address": bool, "show_phone": bool,
+	"show_tax_id": bool, "show_cashier": bool, "show_customer": bool, "show_item_code": bool,
+	"show_notes": bool, "show_payments": bool, "total_size": int, "thank_you": str,
+	"footer_text": str, "show_invoice_code": bool, "separator": str,
+}
+
+
+@frappe.whitelist()
+def get_receipt_design(pos_profile: str) -> dict:
+	raw = frappe.db.get_value("POS Profile", pos_profile, "xpos_receipt_design") or "{}"
+	return {"can_edit": _may_manage_printers(pos_profile), "design": frappe.parse_json(raw) or {}}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_receipt_design(pos_profile: str, design=None) -> dict:
+	"""Managers shape the receipt from the POS: what shows, sizes and texts."""
+	if not _may_manage_printers(pos_profile):
+		frappe.throw(_("Only a manager can change the receipt."), frappe.PermissionError)
+	design = frappe.parse_json(design) if isinstance(design, str) else (design or {})
+	clean = {}
+	for key, kind in RECEIPT_DESIGN_KEYS.items():
+		if key not in design:
+			continue
+		value = design[key]
+		if kind is bool:
+			clean[key] = bool(value)
+		elif kind is int:
+			clean[key] = max(6, min(int(value or 0), 200))
+		else:
+			clean[key] = str(value or "")[:500]
+	frappe.db.set_value("POS Profile", pos_profile, "xpos_receipt_design", frappe.as_json(clean))
+	frappe.clear_document_cache("POS Profile", pos_profile)
+	return {"design": clean}

@@ -152,6 +152,7 @@ def get_receipt_context(pos_profile: str, print_format: str | None = None) -> di
 		"print_discount_amount": cint(profile.get("print_discount_amount")),
 		"print_format": fmt,
 		"css": css,
+		"design": frappe.parse_json(profile.get("xpos_receipt_design") or "{}") or {},
 	}
 
 

@@ -142,6 +142,14 @@ def get_custom_fields() -> dict:
 				"default": "80mm",
 				"insert_after": "xpos_receipt_printer_port",
 			},
+			{
+				"fieldname": "xpos_receipt_design",
+				"fieldtype": "Long Text",
+				"label": "Receipt Design",
+				"description": "Set from the Receipt Design screen in the POS.",
+				"hidden": 1,
+				"insert_after": "xpos_receipt_paper_width",
+			},
 		]
 	}
 

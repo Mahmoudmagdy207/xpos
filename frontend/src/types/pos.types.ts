@@ -786,6 +786,7 @@ export interface ReceiptContext {
 	print_discount_amount: number;
 	print_format: string;
 	css: string;
+	design?: Record<string, unknown>;
 }
 
 export interface ReceiptSnapshotItem {
