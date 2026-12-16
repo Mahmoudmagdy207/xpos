@@ -160,9 +160,14 @@ const sample: ReceiptSnapshot = {
 	change: 0,
 };
 
+function absUrl(url?: string) {
+	if (!url || !url.startsWith("/")) return url || "";
+	return mediaUrl(url).startsWith("http") ? mediaUrl(url) : window.location.origin + url;
+}
+
 const previewHtml = computed(() => {
 	if (!ctx.value) return "";
-	const c = { ...ctx.value, company_logo: mediaUrl(ctx.value.company_logo) || ctx.value.company_logo, design: { ...d } };
+	const c = { ...ctx.value, company_logo: absUrl(ctx.value.company_logo), design: { ...d } };
 	return buildReceiptHtml(sample, c as ReceiptContext);
 });
 
