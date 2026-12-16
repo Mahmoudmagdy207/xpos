@@ -311,6 +311,7 @@ async function runMigrations(): Promise<void> {
 
 	const posProfileMigrations: [string, string][] = [
 		["xpos_enable_kitchen", "TINYINT(1) NOT NULL DEFAULT 0"],
+		["allow_delete_offline_invoice", "TINYINT(1) NOT NULL DEFAULT 0"],
 		["xpos_kot_on_payment", "TINYINT(1) NOT NULL DEFAULT 0"],
 		["xpos_kot_on_hold", "TINYINT(1) NOT NULL DEFAULT 0"],
 		["xpos_default_order_type", "VARCHAR(40) DEFAULT NULL"],

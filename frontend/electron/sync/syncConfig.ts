@@ -213,6 +213,7 @@ export const SYNC_TABLES: SyncTableConfig[] = [
 			"name",
 			// Restaurant settings (order type, kitchen, tables, receipt printer, shift rules).
 			"xpos_enable_kitchen",
+			"allow_delete_offline_invoice",
 			"xpos_kot_on_payment",
 			"xpos_kot_on_hold",
 			"xpos_default_order_type",
