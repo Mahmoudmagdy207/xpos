@@ -207,7 +207,6 @@ import SplashScreen from "@/components/SplashScreen.vue";
 import { useBranding } from "@/composables/useBranding";
 import { TooltipWrapper } from "@/components/ui/tooltip";
 import { AlertTriangle, Trash2 } from "lucide-vue-next";
-import { hasPermission } from "@/services/userRights";
 import { useOfflineStore } from "@/stores/offlineStore";
 import { initSyncListeners } from "@/services/syncIpcHandler";
 import { showError } from "@/services/api";
@@ -231,7 +230,7 @@ const authStore = useAuthStore();
 const offlineStore = useOfflineStore();
 const syncStatus = useSyncStatus();
 // Sync/error badges are for managers; a cashier only sees when the till is offline.
-const showDiagnostics = computed(() => !isElectronEnv || hasPermission("view_expected_amount"));
+const showDiagnostics = computed(() => !isElectronEnv); // desktop: inside the Menu dropdown
 // Set when the server refuses this computer (POS Device pending or blocked).
 const deviceBlockedMessage = computed(() => {
 	const err = syncStatus?.lastError?.value || "";
@@ -444,6 +443,7 @@ function handleSystemThemeChange(e: MediaQueryListEvent) {
 }
 
 onMounted(() => {
+	window.addEventListener("xpos:open-error-inspector", () => (showErrorInspector.value = true));
 	startKitchenQueue();
 	// Printer settings, cached for printing while offline.
 	refreshStationCache().catch(() => undefined);

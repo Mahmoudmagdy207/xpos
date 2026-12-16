@@ -9667,3 +9667,18 @@ msgstr "الجهاز ده موقوف. اطلب من المدير يوافق عل
 
 msgid "Desktop till"
 msgstr "كاشير ديسكتوب"
+
+msgid "Menu"
+msgstr "القائمة"
+
+msgid "Sync status"
+msgstr "حالة المزامنة"
+
+msgid "Errors"
+msgstr "الأخطاء"
+
+msgid "Sync"
+msgstr "المزامنة"
+
+msgid "Shift"
+msgstr "الشيفت"

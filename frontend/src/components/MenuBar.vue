@@ -4,6 +4,76 @@
 		class="h-10 flex items-center gap-1 bg-background shrink-0 z-50 px-3 select-none border-b border-border shadow-sm"
 		@click.self="closeAll"
 	>
+		<!-- Desktop: one clean menu button; everything drops down from it. -->
+		<div v-if="compact" class="relative">
+			<button
+				class="h-8 px-3 flex items-center gap-2 rounded-lg text-[14px] font-semibold transition-colors"
+				:class="activeMenu === 'all' ? 'bg-primary/10 text-primary' : 'text-foreground hover:bg-muted'"
+				@click.stop="activeMenu = activeMenu === 'all' ? null : 'all'"
+			>
+				<MenuIcon class="w-4 h-4" />
+				<span>{{ __("Menu") }}</span>
+				<ChevronDown class="w-3.5 h-3.5 transition-transform" :class="activeMenu === 'all' && 'rotate-180'" />
+				<span v-if="needsAttention" class="w-2 h-2 rounded-full bg-destructive" />
+			</button>
+			<Transition name="menu-drop">
+				<div
+					v-if="activeMenu === 'all'"
+					class="absolute top-full start-0 mt-1 w-[280px] max-h-[80vh] overflow-y-auto bg-popover text-popover-foreground border border-border rounded-xl shadow-xl py-2 z-[200]"
+				>
+					<template v-for="menu in menus" :key="menu.label">
+						<template v-if="visibleItems(menu).length">
+							<div class="px-4 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+								{{ __(menu.label) }}
+							</div>
+							<button
+								v-for="item in visibleItems(menu)"
+								:key="item.id"
+								class="w-[calc(100%-12px)] mx-1.5 rounded-lg flex items-center gap-2.5 px-3 py-2 text-[14px] text-start transition-colors"
+								:class="item.disabled?.() ? 'text-muted-foreground/50 cursor-default' : 'text-foreground hover:bg-muted'"
+								:disabled="item.disabled?.()"
+								@click.stop="!item.disabled?.() && run(item)"
+							>
+								<component :is="item.icon" v-if="item.icon" class="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+								<span>{{ __(item.label!) }}</span>
+							</button>
+						</template>
+					</template>
+					<template v-if="showDiagnostics">
+						<div class="h-px bg-border mx-3 my-2" />
+						<div class="px-4 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+							{{ __("Sync") }}
+						</div>
+						<button
+							class="w-[calc(100%-12px)] mx-1.5 rounded-lg flex items-center justify-between px-3 py-2 text-[14px] hover:bg-muted"
+							@click.stop="activeMenu = null; showOfflinePanel = true"
+						>
+							<span class="flex items-center gap-2.5">
+								<RefreshCw class="w-4 h-4 text-muted-foreground" />
+								{{ offlineStore.isOnline ? __("Sync status") : __("Offline") }}
+							</span>
+							<span
+								v-if="offlineStore.deadLetterCount > 0"
+								class="text-[11px] font-bold rounded-full bg-destructive text-destructive-foreground px-2"
+								>{{ offlineStore.deadLetterCount }}</span
+							>
+						</button>
+						<button
+							v-if="errorCount > 0"
+							class="w-[calc(100%-12px)] mx-1.5 rounded-lg flex items-center justify-between px-3 py-2 text-[14px] hover:bg-muted"
+							@click.stop="activeMenu = null; openErrors()"
+						>
+							<span class="flex items-center gap-2.5">
+								<Info class="w-4 h-4 text-muted-foreground" />
+								{{ __("Errors") }}
+							</span>
+							<span class="text-[11px] font-bold rounded-full bg-muted px-2">{{ errorCount }}</span>
+						</button>
+					</template>
+				</div>
+			</Transition>
+		</div>
+		<template v-else>
 		<div v-for="(menu, menuIndex) in menus" :key="menu.label" class="relative">
 			<button
 				class="px-3 h-8 flex items-center text-[14px] font-semibold rounded-lg transition-colors duration-75 outline-none"
@@ -58,6 +128,7 @@
 				</div>
 			</Transition>
 		</div>
+		</template>
 		<!-- Restaurant: WhatsApp orders waiting, as in the web POS header. -->
 		<div class="flex-1" @click.self="closeAll"></div>
 		<WebOrdersButton v-if="posStore.profileName" class="me-1 scale-90" />
@@ -119,7 +190,11 @@ import {
 	Info,
 	BarChart3,
 	ShieldCheck,
+	ChevronDown,
+	Menu as MenuIcon,
 } from "lucide-vue-next";
+import { useOfflineStore } from "@/stores/offlineStore";
+import { unseenCount as errorCount } from "@/services/errorLog";
 
 const router = useRouter();
 const posStore = usePosStore();
@@ -303,6 +378,19 @@ function focusMenuBar() {
 // The sync badge asks for the pending/failed sales panel (the Navbar has it on the web).
 const showOfflinePanel = ref(false);
 const showManagerCount = ref(false);
+const offlineStore = useOfflineStore();
+// Desktop: one dropdown instead of a menu bar; sync and errors only for managers.
+const compact = isElectron();
+const showDiagnostics = computed(() => hasPermission("view_expected_amount"));
+const needsAttention = computed(
+	() => showDiagnostics.value && (offlineStore.deadLetterCount > 0 || errorCount.value > 0 || !offlineStore.isOnline),
+);
+function visibleItems(menu: Menu) {
+	return menu.items.filter((item) => !item.separator && !item.hidden?.());
+}
+function openErrors() {
+	window.dispatchEvent(new CustomEvent("xpos:open-error-inspector"));
+}
 function openOfflinePanel() {
 	showOfflinePanel.value = true;
 }
@@ -448,6 +536,7 @@ const allMenus = computed<Menu[]>(() => [
 		items: [
 			{
 				id: "goto-pos",
+				hidden: () => isElectron(),
 				label: "Point of Sale",
 				icon: LayoutGrid,
 				shortcut: "Alt+1",
@@ -473,6 +562,7 @@ const allMenus = computed<Menu[]>(() => [
 			{ id: "sep-sales1", separator: true },
 			{
 				id: "process-payment",
+				hidden: () => isElectron(),
 				label: "Process Payment",
 				icon: CreditCard,
 				shortcut: "F4",
@@ -485,6 +575,7 @@ const allMenus = computed<Menu[]>(() => [
 			},
 			{
 				id: "select-customer",
+				hidden: () => isElectron(),
 				label: "Select Customer",
 				icon: Users,
 				shortcut: "F6",
@@ -682,6 +773,7 @@ const menus = computed<Menu[]>(() =>
 	isElectron()
 		? allMenus.value
 				.filter((m) => !DESKTOP_HIDDEN_MENUS.has(m.label))
+				.filter((m) => m.label !== "Reports" || hasPermission("view_expected_amount"))
 				.map((m) => ({ ...m, items: m.items.filter((i) => !DESKTOP_HIDDEN_ITEMS.has(i.label ?? "")) }))
 		: allMenus.value,
 );
