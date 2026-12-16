@@ -267,10 +267,10 @@ async function runMigrations(): Promise<void> {
 
 	// New synced columns (restaurant settings, hidden items): pull those tables again in full once.
 	try {
-		const [flag] = await db.execute<RowDataPacket[]>("SELECT `value` FROM `sync_meta` WHERE `key` = 'schema_restaurant_v1'");
+		const [flag] = await db.execute<RowDataPacket[]>("SELECT `value` FROM `sync_meta` WHERE `key` = 'schema_restaurant_v2'");
 		if ((flag as RowDataPacket[]).length === 0) {
 			await db.execute("DELETE FROM `sync_meta` WHERE `key` IN ('last_sync_pos_profiles', 'last_sync_items')");
-			await db.execute("INSERT INTO `sync_meta` (`key`, `value`) VALUES ('schema_restaurant_v1', '1')");
+			await db.execute("INSERT INTO `sync_meta` (`key`, `value`) VALUES ('schema_restaurant_v2', '1')");
 			log.info("Migration: full re-pull of POS profiles and items scheduled");
 		}
 	} catch (err) {
