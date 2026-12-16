@@ -1027,7 +1027,7 @@ msgstr "الإيداع النقدي معطل لهذا الملف التعريف�
 #: frontend/src/components/dialogs/KeyboardShortcutsDialog.vue:150
 #: frontend/src/components/items/CommandSearch.vue:478
 msgid "Cash Expense"
-msgstr ""
+msgstr "مصروف من الدرج"
 
 #. Label of the cash_mode_of_payment (Link) field in DocType 'POS Profile'
 #: xpos/x_pos/custom/pos_profile.json
@@ -1193,7 +1193,7 @@ msgstr ""
 #: frontend/src/components/dialogs/KeyboardShortcutsDialog.vue:148
 #: frontend/src/components/items/CommandSearch.vue:469
 msgid "Close Shift"
-msgstr "إغلاق النوبة"
+msgstr "قفل الشيفت"
 
 #: frontend/src/components/items/CommandSearch.vue:470
 msgid "Close the current POS shift"
@@ -3068,7 +3068,7 @@ msgstr ""
 
 #: frontend/src/components/items/CommandSearch.vue:460
 msgid "Held Invoices"
-msgstr ""
+msgstr "المسودات"
 
 #: frontend/src/components/items/CommandSearch.vue:64
 msgid "Help"
@@ -4021,7 +4021,7 @@ msgstr ""
 
 #: frontend/src/components/items/CommandSearch.vue:393
 msgid "New Sale"
-msgstr ""
+msgstr "بيع جديد"
 
 #: frontend/src/components/dialogs/KeyboardShortcutsDialog.vue:31
 msgid "New Sale / Clear Cart"
@@ -4631,7 +4631,7 @@ msgstr "الأوردر اتحفظ مسودة على الجهاز"
 #: frontend/src/components/items/CommandSearch.vue:310
 #: frontend/src/layouts/DefaultLayout.vue:39
 msgid "Orders"
-msgstr "أوامر"
+msgstr "الطلبات"
 
 #: xpos/api/invoices.py:1712
 msgid "Original invoice {0} not found"
@@ -5501,7 +5501,7 @@ msgstr "طباعة آخر فاتورة"
 #: frontend/src/components/dialogs/KeyboardShortcutsDialog.vue:95
 #: frontend/src/components/items/CommandSearch.vue:442
 msgid "Print Last Receipt"
-msgstr ""
+msgstr "طباعة آخر فاتورة"
 
 #: frontend/src/components/dialogs/ClosingDialog.vue:215
 msgid "Print Summary"
@@ -6117,7 +6117,7 @@ msgstr "تكرار"
 #: frontend/src/components/dialogs/RepeatInvoiceDialog.vue:14
 #: frontend/src/components/items/CommandSearch.vue:422
 msgid "Repeat Invoice"
-msgstr ""
+msgstr "تكرار فاتورة"
 
 #: frontend/src/components/Navbar.vue:86
 msgid "Repeat Invoice (Ctrl+G)"
