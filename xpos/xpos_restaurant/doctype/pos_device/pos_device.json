@@ -124,7 +124,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-11 12:00:00.000000",
+ "modified": "2026-12-16 21:55:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "POS Device",
@@ -146,6 +146,18 @@
    "export": 1,
    "print": 1,
    "share": 1
+  },
+  {
+   "role": "Restaurant Manager",
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 0,
+   "create": 0,
+   "delete": 0
   }
  ]
 }
