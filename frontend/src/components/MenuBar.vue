@@ -153,6 +153,7 @@ import { useCustomerStore } from "@/stores/customerStore";
 import { useAuthStore } from "@/stores/authStore";
 import { isElectron } from "@/services/electronBridge";
 import { hasPermission } from "@/services/userRights";
+import { showSuccess } from "@/services/api";
 import __ from "@/lib/translate";
 import { usePrintInvoice } from "@/composables/usePrintInvoice";
 import AboutDialog from "@/components/dialogs/AboutDialog.vue";
@@ -421,7 +422,11 @@ async function toggleFullscreen() {
 
 async function triggerSync() {
 	if (isElectron() && window.electronAPI?.triggerSync) {
+		showSuccess(__("Updating prices and receipt..."));
 		await window.electronAPI.triggerSync();
+		// The receipt layout is cached apart from the synced tables.
+		await posStore.refreshReceiptContext(posStore.profileName);
+		showSuccess(__("Prices and receipt are up to date"));
 	}
 }
 

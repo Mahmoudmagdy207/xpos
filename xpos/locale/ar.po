@@ -9633,7 +9633,7 @@ msgid "Syncing: {0}"
 msgstr "بيرفع: {0}"
 
 msgid "Sync Now"
-msgstr "رفع دلوقتي"
+msgstr "مزامنة الأسعار والفاتورة"
 
 msgid "Paid out of the drawer"
 msgstr "اللي اتصرف من الدرج"
@@ -9781,3 +9781,9 @@ msgstr "فاتورة"
 
 msgid "Notes"
 msgstr "ملاحظات"
+
+msgid "Updating prices and receipt..."
+msgstr "جاري تحديث الأسعار والفاتورة..."
+
+msgid "Prices and receipt are up to date"
+msgstr "الأسعار والفاتورة اتحدثوا"
