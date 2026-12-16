@@ -573,11 +573,6 @@ export const useOfflineStore = defineStore("offline", () => {
 		await consumePending(id);
 	}
 
-	/** A failed (dead-letter) sale a manager decides to drop. Fine for test or duplicate sales. */
-	async function discardDeadLetter(id: number): Promise<void> {
-		await consumePending(id);
-	}
-
 	async function clearAll(): Promise<void> {
 		if (!ensureDeleteAllowed()) return;
 
@@ -660,7 +655,6 @@ export const useOfflineStore = defineStore("offline", () => {
 		recheckFiscalSale,
 		consumePending,
 		deletePending,
-		discardDeadLetter,
 		clearAll,
 		startPeriodicSync,
 		stopPeriodicSync,
