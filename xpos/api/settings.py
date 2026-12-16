@@ -227,9 +227,11 @@ def get_desktop_boot():
 
 	from xpos.constants import RTL_LANGUAGES
 
+	# The till follows the shop's language (System Settings); a user's own desk language
+	# (often left at "en") must not flip the whole desktop app.
 	lang = (
-		frappe.db.get_value("User", frappe.session.user, "language")
-		or frappe.db.get_single_value("System Settings", "language")
+		frappe.db.get_single_value("System Settings", "language")
+		or frappe.db.get_value("User", frappe.session.user, "language")
 		or "en"
 	)
 	return {

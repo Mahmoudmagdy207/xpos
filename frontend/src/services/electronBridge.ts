@@ -375,3 +375,10 @@ export function setActingUser(user: string | null | undefined): void {
 export function getActingUser(): string {
 	return _actingUser;
 }
+
+/** Site-relative file URLs ("/files/x.png") point at the server in the desktop app. */
+export function mediaUrl(url?: string | null): string {
+	if (!url) return "";
+	if (!isElectron() || !url.startsWith("/")) return url;
+	return (_serverUrl || "").replace(/\/$/, "") + url;
+}
