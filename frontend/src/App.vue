@@ -100,6 +100,13 @@
 			</button>
 		</Transition>
 
+		<div
+			v-if="!isAuthPage && isElectronEnv && deviceBlockedMessage"
+			class="fixed top-0 inset-x-0 z-[60] bg-destructive text-destructive-foreground text-center text-sm font-semibold py-2 px-4 shadow"
+		>
+			{{ deviceBlockedMessage }}
+		</div>
+
 		<Transition name="fade">
 			<TooltipWrapper
 				v-if="!isAuthPage && isElectronEnv"
@@ -222,6 +229,13 @@ const paymentStore = usePaymentStore();
 const authStore = useAuthStore();
 const offlineStore = useOfflineStore();
 const syncStatus = useSyncStatus();
+// Set when the server refuses this computer (POS Device pending or blocked).
+const deviceBlockedMessage = computed(() => {
+	const err = syncStatus?.lastError?.value || "";
+	return /XPosDeviceNotApproved|Devices list|approve it|موافقة المدير|موقوف/.test(err)
+		? err.replace(/^.*?(This computer|الجهاز)/, "$1")
+		: "";
+});
 const isElectronEnv = isElectron();
 const showErrorInspector = ref(false);
 const errorCount = errorUnseenCount;
