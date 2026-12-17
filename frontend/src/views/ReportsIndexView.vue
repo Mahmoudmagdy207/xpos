@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
+import { Bike } from "lucide-vue-next";
+import DriverReportDialog from "@/components/delivery/DriverReportDialog.vue";
+import { hasPermission } from "@/services/userRights";
 import { Search, BarChart3, ArrowRight, Lock, Sparkles, Layers3, FolderOpen } from "lucide-vue-next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +19,8 @@ import {
 } from "@/services/reports";
 
 const router = useRouter();
+const showDrivers = ref(false);
+const canSeeDrivers = hasPermission("view_expected_amount");
 const searchTerm = ref("");
 
 const reportDefinitions = computed(() => getReportDefinitions());
@@ -155,6 +160,16 @@ function clearSearch() {
 			</div>
 
 			<div v-else class="space-y-8">
+				<!-- Restaurant: drivers report (also on the web and the phone). -->
+				<button
+					v-if="canSeeDrivers"
+					class="w-full rounded-xl border border-primary/40 bg-primary/5 p-4 text-start hover:bg-primary/10"
+					@click="showDrivers = true"
+				>
+					<div class="flex items-center gap-2 text-base font-bold"><Bike class="h-5 w-5 text-primary" />{{ __("Drivers report") }}</div>
+					<div class="mt-1 text-sm text-muted-foreground">{{ __("Orders, money and timing per driver.") }}</div>
+				</button>
+				<DriverReportDialog :open="showDrivers" @close="showDrivers = false" />
 				<section v-for="section in sectionReports" :key="section.category" class="space-y-3">
 					<div class="flex items-center justify-between gap-3">
 						<div>
