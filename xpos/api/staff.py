@@ -62,6 +62,9 @@ def save_employee(data) -> dict:
 				"status": "Active",
 			}
 		)
+	branch = (data.get("branch") or "").strip()
+	if branch and not frappe.db.exists("Branch", branch):
+		frappe.get_doc({"doctype": "Branch", "branch": branch}).insert(ignore_permissions=True)
 	for field in ("first_name", "cell_number", "branch", "attendance_device_id"):
 		if field in data:
 			doc.set(field, (data.get(field) or "").strip() or None)
