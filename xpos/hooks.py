@@ -60,6 +60,7 @@ before_request = ["xpos.xpos_restaurant.devices.enforce"]
 auth_hooks = [
 	"xpos.xpos_restaurant.devices.enforce_desktop",
 	"xpos.xpos_restaurant.device_key.guard",
+	"xpos.api.attendance.guard",
 	"xpos.xpos_restaurant.acting_user.apply",
 ]
 

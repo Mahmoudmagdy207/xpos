@@ -39,15 +39,19 @@ jobs:
       - name: Build the APK
         env:
           XPOS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: gradle -p android assembleRelease --no-daemon
+        run: gradle -p android assemblePosRelease assembleAttendanceRelease --no-daemon
 
       - name: Name it
-        run: cp android/app/build/outputs/apk/release/app-release.apk KAK-POS.apk
+        run: |
+          cp android/app/build/outputs/apk/pos/release/app-pos-release.apk KAK-POS.apk
+          cp android/app/build/outputs/apk/attendance/release/app-attendance-release.apk KAK-Attendance.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: KAK-POS-Android
-          path: KAK-POS.apk
+          path: |
+            KAK-POS.apk
+            KAK-Attendance.apk
 
       # A fixed download link for phones: .../releases/download/android-latest/KAK-POS.apk
       - name: Publish
@@ -57,7 +61,9 @@ jobs:
           name: KAK POS for Android (latest)
           prerelease: false
           make_latest: false
-          files: KAK-POS.apk
+          files: |
+            KAK-POS.apk
+            KAK-Attendance.apk
           body: |
-            Install on Android: open this link on the phone, download KAK-POS.apk, and allow installing from this source.
+            Install on Android: open this link on the phone, download KAK-POS.apk (cashier) or KAK-Attendance.apk (staff attendance), and allow installing from this source.
             Build ${{ github.run_number }} from ${{ github.sha }}.

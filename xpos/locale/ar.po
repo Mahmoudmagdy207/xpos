@@ -10378,3 +10378,84 @@ msgstr "مش شغال"
 
 msgid "Suspended"
 msgstr "موقوف"
+
+msgid "Staff overtime"
+msgstr "الأوفرتايم"
+
+msgid "Present"
+msgstr "موجود"
+
+msgid "Gone home"
+msgstr "مشي"
+
+msgid "Staff meals"
+msgstr "وجبات الموظفين"
+
+msgid "Staff who clocked in. Hand over the meal; it leaves stock."
+msgstr "الموظفين اللي بصموا. سلّم الوجبة وهتتخصم من المخزن."
+
+msgid "No meals waiting."
+msgstr "مفيش وجبات مستنية."
+
+msgid "Skip"
+msgstr "تخطي"
+
+msgid "Handed over"
+msgstr "اتسلمت"
+
+msgid "{0}'s meal handed over"
+msgstr "وجبة {0} اتسلمت"
+
+msgid "{0} clocked in: {1}"
+msgstr "{0} بصم: {1}"
+
+msgid "Daily meal"
+msgstr "الوجبة اليومية"
+
+msgid "No meal"
+msgstr "من غير وجبة"
+
+msgid "Meal qty"
+msgstr "عدد الوجبات"
+
+msgid "Fingerprints (iVMS)"
+msgstr "البصمات (iVMS)"
+
+msgid "No folder chosen"
+msgstr "لسه ما اخترتش مجلد"
+
+msgid "Choose the export folder"
+msgstr "اختار مجلد التصدير"
+
+msgid "Upload now"
+msgstr "ارفع دلوقتي"
+
+msgid "Last upload: {0} new, {1} already there, {2} without a fingerprint ID"
+msgstr "آخر رفع: {0} جديد، {1} موجود قبل كده، {2} من غير رقم بصمة"
+
+msgid "Choose the meal from the items list."
+msgstr "اختار الوجبة من قائمة الأصناف."
+
+msgid "Another employee has this PIN."
+msgstr "فيه موظف تاني بنفس الرقم السري."
+
+msgid "Wrong PIN."
+msgstr "الرقم السري غلط."
+
+msgid "Too many wrong PINs. Wait 5 minutes."
+msgstr "غلطت كتير. استنى ٥ دقايق."
+
+msgid "Link this phone to a branch again."
+msgstr "اربط الموبايل بالفرع تاني."
+
+msgid "Sign in with a manager account."
+msgstr "ادخل بحساب مدير."
+
+msgid "Choose the branch."
+msgstr "اختار الفرع."
+
+msgid "This key only clocks staff in and out."
+msgstr "المفتاح ده للحضور والانصراف بس."
+
+msgid "Staff meal: {0}"
+msgstr "وجبة موظف: {0}"

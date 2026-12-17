@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>حضور الموظفين</title>
+<style>
+	:root { --p: #ea580c; --bg: #0f172a; --card: #1e293b; --mut: #94a3b8; --ok: #16a34a; --err: #dc2626; }
+	* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+	html, body { height: 100%; }
+	body { margin: 0; font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif; background: var(--bg); color: #f8fafc; }
+	.screen { display: none; min-height: 100%; padding: 18px; flex-direction: column; align-items: center; gap: 14px; }
+	.screen.on { display: flex; }
+	h1 { margin: 6px 0 0; font-size: 22px; }
+	.mut { color: var(--mut); font-size: 14px; text-align: center; }
+	input, select { width: 100%; max-width: 360px; padding: 14px; border-radius: 12px; border: 1px solid #334155; background: #0b1222; color: #fff; font-size: 17px; }
+	button { font-family: inherit; }
+	.btn { width: 100%; max-width: 360px; padding: 15px; border: 0; border-radius: 12px; background: var(--p); color: #fff; font-size: 18px; font-weight: 700; }
+	.btn:disabled { opacity: .5; }
+	.err { color: #fca5a5; min-height: 20px; text-align: center; }
+	#clock { font-size: 52px; font-weight: 800; letter-spacing: 1px; direction: ltr; }
+	#date { color: var(--mut); margin-top: -10px; }
+	.cam { width: 150px; height: 150px; border-radius: 50%; overflow: hidden; background: #000; border: 3px solid #334155; }
+	.cam video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+	.dots { display: flex; gap: 12px; height: 22px; direction: ltr; }
+	.dots span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--mut); }
+	.dots span.f { background: #fff; border-color: #fff; }
+	.pad { display: grid; grid-template-columns: repeat(3, 84px); gap: 12px; direction: ltr; }
+	.pad button { height: 72px; border-radius: 18px; border: 0; background: var(--card); color: #fff; font-size: 30px; font-weight: 700; }
+	.pad button:active { background: #334155; }
+	.pad .go { background: var(--ok); font-size: 18px; }
+	#result { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 24px; }
+	#result.on { display: flex; }
+	#result.in { background: #14532d; } #result.out { background: #1e3a8a; } #result.bad { background: #7f1d1d; } #result.rep { background: #374151; }
+	#result .big { font-size: 34px; font-weight: 800; }
+	#result .mid { font-size: 22px; }
+	#result .meal { margin-top: 10px; background: rgba(255,255,255,.15); border-radius: 14px; padding: 10px 16px; font-size: 20px; }
+	#branch { font-size: 15px; color: var(--mut); }
+</style>
+</head>
+<body>
+
+<div id="setup" class="screen">
+	<h1>ربط موبايل الحضور</h1>
+	<div class="mut">المدير يدخل مرة واحدة بس، والموبايل يفضل مربوط بالفرع.<br>A manager signs in once to link this phone to a branch.</div>
+	<div id="step1" style="display:contents">
+		<input id="usr" type="email" placeholder="إيميل المدير" autocomplete="username">
+		<input id="pwd" type="password" placeholder="الباسورد" autocomplete="current-password">
+		<button class="btn" id="loginBtn">دخول</button>
+	</div>
+	<div id="step2" style="display:none; width:100%; flex-direction:column; align-items:center; gap:14px">
+		<select id="branchSel"></select>
+		<input id="branchNew" placeholder="أو اكتب اسم فرع جديد">
+		<button class="btn" id="linkBtn">اربط الموبايل بالفرع ده</button>
+	</div>
+	<div class="err" id="setupErr"></div>
+</div>
+
+<div id="kiosk" class="screen">
+	<div id="branch"></div>
+	<div id="clock">--:--</div>
+	<div id="date"></div>
+	<div class="cam"><video id="video" autoplay playsinline muted></video></div>
+	<div class="mut">اكتب رقمك السري · Type your PIN</div>
+	<div class="dots" id="dots"></div>
+	<div class="pad" id="pad"></div>
+	<div class="err" id="kioskErr"></div>
+</div>
+
+<div id="result"></div>
+<canvas id="snap" width="360" height="360" style="display:none"></canvas>
+
+<script>
+(function () {
+	var KEY = "xpos_att";
+	var cfg = null;
+	try { cfg = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+	var $ = function (id) { return document.getElementById(id); };
+	var pin = "";
+	var busy = false;
+
+	function show(id) {
+		["setup", "kiosk"].forEach(function (s) { $(s).classList.toggle("on", s === id); });
+	}
+	function msg(r) {
+		var m = r && (r._server_messages || r.exception || r.message);
+		if (r && r._server_messages) {
+			try { m = JSON.parse(JSON.parse(r._server_messages)[0]).message; } catch (e) {}
+		} else if (r && r.exception) {
+			m = String(r.exception).split(":").slice(1).join(":") || r.exception;
+		}
+		return (m || "حصلت مشكلة").toString().replace(/<[^>]+>/g, "");
+	}
+	function api(method, opts) {
+		opts = opts || {};
+		var headers = { "Accept": "application/json", "X-Frappe-Language": "ar" };
+		if (opts.body) headers["Content-Type"] = "application/json";
+		if (opts.token && cfg) headers["Authorization"] = "token " + cfg.api_key + ":" + cfg.api_secret;
+		var url = "/api/method/" + method + (opts.query ? "?" + new URLSearchParams(opts.query) : "");
+		return fetch(url, {
+			method: opts.body ? "POST" : "GET",
+			headers: headers,
+			body: opts.body ? JSON.stringify(opts.body) : undefined,
+			credentials: opts.token ? "omit" : "include",
+		}).then(function (res) {
+			return res.json().catch(function () { return {}; }).then(function (j) {
+				if (!res.ok) throw new Error(msg(j));
+				return j.message;
+			});
+		});
+	}
+
+	// ---------------- setup (manager, once)
+	$("loginBtn").onclick = function () {
+		$("setupErr").textContent = "";
+		var b = this; b.disabled = true;
+		fetch("/api/method/login", {
+			method: "POST", credentials: "include",
+			headers: { "Content-Type": "application/json", "Accept": "application/json" },
+			body: JSON.stringify({ usr: $("usr").value.trim(), pwd: $("pwd").value }),
+		}).then(function (r) {
+			if (!r.ok) throw new Error("الإيميل أو الباسورد غلط");
+			return api("xpos.api.attendance.get_branches");
+		}).then(function (branches) {
+			$("pwd").value = "";
+			var sel = $("branchSel"); sel.innerHTML = "";
+			(branches || []).forEach(function (b) { var o = document.createElement("option"); o.value = o.textContent = b; sel.appendChild(o); });
+			if (!branches || !branches.length) sel.style.display = "none";
+			$("step1").style.display = "none"; $("step2").style.display = "flex";
+		}).catch(function (e) { $("setupErr").textContent = e.message; }).finally(function () { b.disabled = false; });
+	};
+	$("linkBtn").onclick = function () {
+		var branch = $("branchNew").value.trim() || $("branchSel").value;
+		if (!branch) { $("setupErr").textContent = "اختار الفرع"; return; }
+		var b = this; b.disabled = true;
+		api("xpos.api.attendance.link_kiosk", { query: { branch: branch } }).then(function (r) {
+			cfg = r; localStorage.setItem(KEY, JSON.stringify(r));
+			return fetch("/api/method/logout", { credentials: "include" }).catch(function () {});
+		}).then(startKiosk).catch(function (e) { $("setupErr").textContent = e.message; }).finally(function () { b.disabled = false; });
+	};
+
+	// ---------------- kiosk
+	function tick() {
+		var d = new Date();
+		$("clock").textContent = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+		$("date").textContent = d.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "long" });
+	}
+	function drawDots() {
+		var h = ""; for (var i = 0; i < Math.max(4, pin.length); i++) h += '<span class="' + (i < pin.length ? "f" : "") + '"></span>';
+		$("dots").innerHTML = h;
+	}
+	function buildPad() {
+		var keys = ["1","2","3","4","5","6","7","8","9","⌫","0","✓"];
+		$("pad").innerHTML = "";
+		keys.forEach(function (k) {
+			var b = document.createElement("button"); b.textContent = k;
+			if (k === "✓") { b.className = "go"; b.textContent = "تسجيل"; }
+			b.onclick = function () {
+				if (busy) return;
+				$("kioskErr").textContent = "";
+				if (k === "⌫") pin = pin.slice(0, -1);
+				else if (k === "✓") submit();
+				else if (pin.length < 8) pin += k;
+				drawDots();
+			};
+			$("pad").appendChild(b);
+		});
+	}
+	function camera() {
+		if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+		navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: 480, height: 480 }, audio: false })
+			.then(function (s) { $("video").srcObject = s; }).catch(function () {});
+	}
+	function photo() {
+		var v = $("video");
+		if (!v.videoWidth) return null;
+		var c = $("snap"), side = Math.min(v.videoWidth, v.videoHeight);
+		c.getContext("2d").drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, 360, 360);
+		return c.toDataURL("image/jpeg", 0.7);
+	}
+	function result(cls, html, ms) {
+		var r = $("result"); r.className = "on " + cls; r.innerHTML = html;
+		setTimeout(function () { r.className = ""; }, ms || 4000);
+	}
+	function esc(s) { return String(s || "").replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+	function submit() {
+		if (pin.length < 4) { $("kioskErr").textContent = "الرقم السري ٤ أرقام على الأقل"; return; }
+		busy = true;
+		api("xpos.api.attendance.clock", { token: true, body: { pin: pin, photo: photo() } }).then(function (r) {
+			var t = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+			if (r.repeat) return result("rep", '<div class="big">' + esc(r.employee) + '</div><div class="mid">اتسجلت قبل كده ✓</div>');
+			if (r.log_type === "IN") {
+				result("in", '<div class="big">أهلاً ' + esc(r.employee) + '</div><div class="mid">دخول · ' + esc(r.shift) + ' · ' + t + '</div>' +
+					(r.meal ? '<div class="meal">🍽️ وجبتك: ' + esc(r.meal) + '<br><small>استلمها من الكاشير</small></div>' : ""), 5000);
+			} else {
+				result("out", '<div class="big">مع السلامة ' + esc(r.employee) + '</div><div class="mid">خروج · ' + t + '</div>');
+			}
+		}).catch(function (e) {
+			if (/link this phone|اربط|not allowed|token|Invalid|غير مسموح/i.test(e.message)) $("kioskErr").textContent = e.message;
+			result("bad", '<div class="big">✕</div><div class="mid">' + esc(e.message) + '</div>', 3000);
+		}).finally(function () { pin = ""; drawDots(); busy = false; });
+	}
+	function startKiosk() {
+		show("kiosk");
+		$("branch").textContent = "فرع " + (cfg.branch || "");
+		buildPad(); drawDots(); tick(); setInterval(tick, 10000); camera();
+		api("xpos.api.attendance.kiosk_info", { token: true }).then(function (r) { $("branch").textContent = "فرع " + r.branch; })
+			.catch(function (e) { $("kioskErr").textContent = e.message; });
+		// Unlink: hold the branch name for 5 seconds.
+		var timer;
+		$("branch").addEventListener("touchstart", function () { timer = setTimeout(function () {
+			if (confirm("فك ربط الموبايل من الفرع؟")) { localStorage.removeItem(KEY); location.reload(); }
+		}, 5000); });
+		$("branch").addEventListener("touchend", function () { clearTimeout(timer); });
+	}
+
+	if (cfg && cfg.api_key) startKiosk(); else show("setup");
+})();
+</script>
+</body>
+</html>

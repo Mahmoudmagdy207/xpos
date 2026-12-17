@@ -115,6 +115,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	},
 
 	triggerSync: (): Promise<boolean> => ipcRenderer.invoke("trigger-sync"),
+	punches: {
+		get: (): Promise<PunchStatus> => ipcRenderer.invoke("punches:get"),
+		chooseFolder: (): Promise<string | null> => ipcRenderer.invoke("punches:choose-folder"),
+		uploadNow: (): Promise<PunchStatus["last"]> => ipcRenderer.invoke("punches:upload-now"),
+	},
 	serverShiftName: (localShiftId: string): Promise<string | null> =>
 		ipcRenderer.invoke("sync:server-shift-name", localShiftId),
 	apiCall: (
@@ -498,3 +503,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		triggerTillSync: (): Promise<Record<string, unknown>> => ipcRenderer.invoke("node:trigger-till-sync"),
 	},
 });
+
+interface PunchStatus {
+	folder: string | null;
+	last?: { at: string; added: number; skipped: number; unknown: number; files: number; error?: string };
+}

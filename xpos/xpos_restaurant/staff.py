@@ -49,6 +49,15 @@ def custom_fields() -> dict:
 				"description": "The number the employee types on the attendance phone.",
 				"insert_after": "xpos_hourly_rate",
 			},
+			{
+				"fieldname": "xpos_meal_item",
+				"fieldtype": "Link",
+				"options": "Item",
+				"label": "Daily meal",
+				"description": "Shown to the cashier when the employee clocks in, then taken from stock.",
+				"insert_after": "xpos_pin",
+			},
+			{"fieldname": "xpos_meal_qty", "fieldtype": "Float", "label": "Meal qty", "default": "1", "insert_after": "xpos_meal_item"},
 		],
 		"Employee Checkin": [
 			{"fieldname": "xpos_branch", "fieldtype": "Link", "options": "Branch", "label": "Branch", "insert_after": "device_id"},

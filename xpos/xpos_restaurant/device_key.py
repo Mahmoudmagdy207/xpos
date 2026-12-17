@@ -55,6 +55,7 @@ KEY_ONLY_METHODS = {
 	"xpos.api.sync.get_child_table_data",
 	"frappe.auth.get_logged_user",
 	"frappe.ping",
+	"xpos.api.attendance.import_punches",
 }
 
 

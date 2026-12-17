@@ -52,7 +52,7 @@ function isOnline(): boolean {
 	return net.isOnline();
 }
 
-async function apiCall<T = unknown>(
+export async function apiCall<T = unknown>(
 	method: string,
 	args: Record<string, unknown> = {},
 	options: { httpMethod?: "GET" | "POST"; actingUser?: string; lang?: string } = {},

@@ -1,5 +1,15 @@
 import { ref } from "vue";
+export interface PunchStatus {
+	folder: string | null;
+	last?: { at: string; added: number; skipped: number; unknown: number; files: number; error?: string };
+}
+
 export interface ElectronAPI {
+	punches?: {
+		get: () => Promise<PunchStatus>;
+		chooseFolder: () => Promise<string | null>;
+		uploadNow: () => Promise<PunchStatus["last"]>;
+	};
 	isFirstRun: () => Promise<boolean>;
 	testErpNext: (config: {
 		url: string;

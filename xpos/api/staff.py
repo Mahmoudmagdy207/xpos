@@ -33,7 +33,7 @@ def get_employees() -> list[dict]:
 	_guard()
 	rows = frappe.get_all(
 		"Employee",
-		fields=["name", "employee_name", "first_name", "cell_number", "branch", "status", "xpos_hourly_rate", "attendance_device_id"],
+		fields=["name", "employee_name", "first_name", "cell_number", "branch", "status", "xpos_hourly_rate", "attendance_device_id", "xpos_meal_item", "xpos_meal_qty"],
 		order_by="employee_name asc",
 		ignore_permissions=True,
 	)
@@ -70,17 +70,42 @@ def save_employee(data) -> dict:
 			doc.set(field, (data.get(field) or "").strip() or None)
 	if "xpos_hourly_rate" in data:
 		doc.xpos_hourly_rate = flt(data.get("xpos_hourly_rate"))
+	if "xpos_meal_item" in data:
+		item = (data.get("xpos_meal_item") or "").strip() or None
+		if item and not frappe.db.exists("Item", item):
+			item = frappe.db.get_value("Item", {"item_name": item}, "name")
+			if not item:
+				frappe.throw(_("Choose the meal from the items list."))
+		doc.xpos_meal_item = item
+		doc.xpos_meal_qty = flt(data.get("xpos_meal_qty")) or 1
 	if "status" in data and data["status"] in ("Active", "Left", "Inactive", "Suspended"):
 		doc.status = data["status"]
 	if data.get("pin"):
 		pin = str(data["pin"]).strip()
 		if not pin.isdigit() or not 4 <= len(pin) <= 8:
 			frappe.throw(_("The PIN is 4 to 8 digits."))
+		from xpos.api.attendance import _find_by_pin
+
+		other = _find_by_pin(pin, doc.branch or "")
+		if other and other != doc.name:
+			frappe.throw(_("Another employee has this PIN."))
 		doc.xpos_pin = pin
 	doc.flags.ignore_permissions = True
 	doc.flags.ignore_mandatory = True
 	doc.save()
 	return {"name": doc.name}
+
+
+@frappe.whitelist()
+def get_meal_items() -> list[dict]:
+	_guard()
+	return frappe.get_all(
+		"Item",
+		filters={"disabled": 0, "is_sales_item": 1},
+		fields=["name", "item_name"],
+		order_by="item_name asc",
+		limit=1000,
+	)
 
 
 # ------------------------------------------------------------------ days and months

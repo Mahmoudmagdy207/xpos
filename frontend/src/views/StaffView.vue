@@ -18,7 +18,16 @@
 
 			<!-- Employees -->
 			<section v-if="tab === 'people'" class="mx-auto max-w-4xl space-y-3">
-				<button class="btn-primary" @click="edit = { first_name: '', branch: '', xpos_hourly_rate: 0, cell_number: '', pin: '', attendance_device_id: '' }">+ {{ __("New employee") }}</button>
+				<div v-if="punchApi" class="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 text-sm">
+					<b>🖐️ {{ __("Fingerprints (iVMS)") }}</b>
+					<span class="text-muted-foreground" dir="ltr">{{ punch.folder || __("No folder chosen") }}</span>
+					<button class="btn-ghost" @click="choosePunchFolder">{{ __("Choose the export folder") }}</button>
+					<button v-if="punch.folder" class="btn-ghost" :disabled="busy" @click="uploadPunches">{{ __("Upload now") }}</button>
+					<span v-if="punch.last" class="w-full text-xs" :class="punch.last.error ? 'text-destructive' : 'text-muted-foreground'">
+						{{ punch.last.error || __("Last upload: {0} new, {1} already there, {2} without a fingerprint ID", [punch.last.added, punch.last.skipped, punch.last.unknown]) }}
+					</span>
+				</div>
+				<button class="btn-primary" @click="edit = { first_name: '', branch: '', xpos_hourly_rate: 0, cell_number: '', pin: '', attendance_device_id: '', xpos_meal_item: null, xpos_meal_qty: 1 }">+ {{ __("New employee") }}</button>
 				<div v-if="edit" class="card grid gap-2 sm:grid-cols-3">
 					<label class="col">{{ __("Name") }}<input v-model.trim="edit.first_name" class="field" /></label>
 					<label class="col">{{ __("Phone") }}<input v-model.trim="edit.cell_number" dir="ltr" class="field" /></label>
@@ -26,6 +35,13 @@
 					<label class="col">{{ __("Hourly rate") }}<input v-model.number="edit.xpos_hourly_rate" type="number" min="0" class="field" /></label>
 					<label class="col">{{ __("Attendance PIN") }}<input v-model.trim="edit.pin" inputmode="numeric" dir="ltr" :placeholder="edit.name ? __('Leave empty to keep') : ''" class="field" /></label>
 					<label class="col">{{ __("Fingerprint ID") }}<input v-model.trim="edit.attendance_device_id" dir="ltr" class="field" /></label>
+					<label class="col">{{ __("Daily meal") }}
+						<select v-model="edit.xpos_meal_item" class="field">
+							<option :value="null">{{ __("No meal") }}</option>
+							<option v-for="it in mealItems" :key="it.name" :value="it.name">{{ it.item_name }}</option>
+						</select>
+					</label>
+					<label v-if="edit.xpos_meal_item" class="col">{{ __("Meal qty") }}<input v-model.number="edit.xpos_meal_qty" type="number" min="1" class="field" /></label>
 					<div class="flex gap-2 sm:col-span-3">
 						<button class="btn-primary" :disabled="busy" @click="saveEmployee">{{ __("Save") }}</button>
 						<button class="btn-ghost" @click="edit = null">{{ __("Cancel") }}</button>
@@ -33,13 +49,14 @@
 				</div>
 				<datalist id="branches"><option v-for="b in branches" :key="b" :value="b" /></datalist>
 				<table class="tbl">
-					<thead><tr><th>{{ __("Name") }}</th><th>{{ __("Branch") }}</th><th>{{ __("Hourly rate") }}</th><th>{{ __("PIN") }}</th><th>{{ __("Status") }}</th><th /></tr></thead>
+					<thead><tr><th>{{ __("Name") }}</th><th>{{ __("Branch") }}</th><th>{{ __("Hourly rate") }}</th><th>{{ __("PIN") }}</th><th>{{ __("Daily meal") }}</th><th>{{ __("Status") }}</th><th /></tr></thead>
 					<tbody>
 						<tr v-for="e in employees" :key="e.name">
 							<td><b>{{ e.employee_name }}</b><div class="text-xs text-muted-foreground" dir="ltr">{{ e.cell_number }}</div></td>
 							<td>{{ e.branch || "—" }}</td>
 							<td>{{ money(e.xpos_hourly_rate) }}</td>
 							<td>{{ e.has_pin ? "✓" : "—" }}</td>
+							<td>{{ mealItems.find((i) => i.name === e.xpos_meal_item)?.item_name || e.xpos_meal_item || "—" }}</td>
 							<td>{{ __(e.status) }}</td>
 							<td><button class="btn-ghost" @click="edit = { ...e, pin: '' }">{{ __("Edit") }}</button></td>
 						</tr>
@@ -51,7 +68,7 @@
 			<section v-if="tab === 'today'" class="mx-auto max-w-4xl space-y-3">
 				<input v-model="day" type="date" class="field w-44" @change="load" />
 				<table class="tbl">
-					<thead><tr><th>{{ __("Name") }}</th><th>{{ __("Shift") }}</th><th>{{ __("In") }}</th><th>{{ __("Out") }}</th><th>{{ __("Late") }}</th><th>{{ __("Hours") }}</th></tr></thead>
+					<thead><tr><th>{{ __("Name") }}</th><th>{{ __("Status") }}</th><th>{{ __("Shift") }}</th><th>{{ __("In") }}</th><th>{{ __("Out") }}</th><th>{{ __("Late") }}</th><th>{{ __("Hours") }}</th></tr></thead>
 					<tbody>
 						<tr v-for="(r, i) in dayRows" :key="i" :class="r.state === 'absent' ? 'text-muted-foreground' : ''">
 							<td>
@@ -59,7 +76,12 @@
 								<b>{{ r.employee_name }}</b>
 								<a v-if="r.photo" :href="mediaUrl(r.photo)" target="_blank" class="ms-1 text-xs text-primary">📷</a>
 							</td>
-							<td>{{ r.state === "absent" ? __("Absent") : r.shift }}</td>
+							<td>
+								<span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="r.state === 'in' ? 'bg-green-100 text-green-700' : r.state === 'out' ? 'bg-gray-100 text-gray-600' : 'bg-red-100 text-red-600'">
+									{{ r.state === "in" ? __("Present") : r.state === "out" ? __("Gone home") : __("Absent") }}
+								</span>
+							</td>
+							<td>{{ r.shift || "—" }}</td>
 							<td dir="ltr">{{ hhmm(r.time_in) }}</td>
 							<td dir="ltr">{{ hhmm(r.time_out) }}</td>
 							<td :class="r.late_minutes ? 'text-destructive font-semibold' : ''">{{ r.late_minutes ? `${r.late_minutes} ${__("min")}` : "—" }}</td>
@@ -98,7 +120,7 @@
 					<span v-if="payroll?.status === 'Approved'" class="rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-800">{{ __("Approved") }}</span>
 				</div>
 				<table class="tbl">
-					<thead><tr><th>{{ __("Name") }}</th><th>{{ __("Hours") }}</th><th>{{ __("Overtime") }}</th><th>{{ __("Hourly rate") }}</th><th>{{ __("Gross") }}</th><th>{{ __("Advances") }}</th><th>{{ __("Net") }}</th></tr></thead>
+					<thead><tr><th>{{ __("Name") }}</th><th>{{ __("Hours") }}</th><th>{{ __("Staff overtime") }}</th><th>{{ __("Hourly rate") }}</th><th>{{ __("Gross") }}</th><th>{{ __("Advances") }}</th><th>{{ __("Net") }}</th></tr></thead>
 					<tbody>
 						<tr v-for="r in monthRows" :key="r.employee">
 							<td><b>{{ r.employee_name }}</b></td>
@@ -127,7 +149,7 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { ArrowLeft, Users } from "lucide-vue-next";
 import { call, showSuccess } from "@/services/api";
 import { formatWithGivenSymbol } from "@/composables/useCurrency";
-import { mediaUrl } from "@/services/electronBridge";
+import { mediaUrl, type PunchStatus } from "@/services/electronBridge";
 import { usePosStore } from "@/stores/posStore";
 import { __ } from "@/lib/translate";
 
@@ -135,7 +157,7 @@ type Row = Record<string, any>;
 const posStore = usePosStore();
 const tabs = [
 	{ id: "today", label: "Today" },
-	{ id: "overtime", label: "Overtime" },
+	{ id: "overtime", label: "Staff overtime" },
 	{ id: "month", label: "Month & salaries" },
 	{ id: "people", label: "Employees" },
 ];
@@ -152,6 +174,20 @@ const month = ref(new Date().toISOString().slice(0, 7));
 const monthRows = ref<Row[]>([]);
 const payroll = ref<Row | null>(null);
 const advances = reactive<Record<string, number>>({});
+const mealItems = ref<Row[]>([]);
+const punchApi = window.electronAPI?.punches;
+const punch = ref<PunchStatus>({ folder: null });
+async function choosePunchFolder() {
+	if (!punchApi) return;
+	punch.value.folder = await punchApi.chooseFolder();
+	await uploadPunches();
+}
+async function uploadPunches() {
+	if (!punchApi) return;
+	busy.value = true;
+	punch.value.last = await punchApi.uploadNow();
+	busy.value = false;
+}
 
 const money = (v: number) => formatWithGivenSymbol(posStore.invoiceCurrency, Number(v || 0));
 const hhmm = (t?: string) => (t ? String(t).slice(11, 16) : "—");
@@ -174,7 +210,11 @@ async function load() {
 		const ot = await call<Row[]>("xpos.api.staff.get_overtime", { status: "Pending" });
 		overtime.value = ot || [];
 		pendingCount.value = overtime.value.length;
-		if (tab.value === "people") employees.value = (await call<Row[]>("xpos.api.staff.get_employees")) || [];
+		if (tab.value === "people") {
+			employees.value = (await call<Row[]>("xpos.api.staff.get_employees")) || [];
+			if (punchApi) punch.value = await punchApi.get();
+			if (!mealItems.value.length) mealItems.value = (await call<Row[]>("xpos.api.staff.get_meal_items")) || [];
+		}
 		if (tab.value === "today") dayRows.value = (await call<Row[]>("xpos.api.staff.get_day", { day: day.value })) || [];
 		if (tab.value === "month") {
 			const m = await call<{ rows: Row[]; payroll: Row | null }>("xpos.api.staff.get_month", { month: month.value });

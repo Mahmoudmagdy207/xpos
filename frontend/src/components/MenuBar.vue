@@ -4,6 +4,13 @@
 		class="h-10 flex items-center gap-1 bg-background shrink-0 z-50 px-3 select-none border-b border-border shadow-sm"
 		@click.self="closeAll"
 	>
+		<button
+			v-if="staffMeals.length"
+			class="order-last ms-auto h-8 px-3 flex items-center gap-1.5 rounded-lg bg-amber-100 text-amber-800 text-[13px] font-bold animate-pulse"
+			@click.stop="showStaffMeals = true"
+		>
+			🍽️ {{ __("Staff meals") }} ({{ staffMeals.length }})
+		</button>
 		<!-- Desktop: one clean menu button; everything drops down from it. -->
 		<div v-if="compact" class="relative">
 			<button
@@ -158,6 +165,7 @@
 	</Transition>
 
 	<DriverSettleDialog :open="showDriverSettle" @close="showDriverSettle = false" />
+	<StaffMealsDialog :open="showStaffMeals" :meals="staffMeals" @close="showStaffMeals = false" @changed="loadStaffMeals" />
 	<DriverReportDialog :open="showDriverReport" @close="showDriverReport = false" />
 
 	<ManagerDrawerCountDialog v-if="showManagerCount" :open="showManagerCount" @close="showManagerCount = false" />
@@ -179,7 +187,7 @@ import { useCustomerStore } from "@/stores/customerStore";
 import { useAuthStore } from "@/stores/authStore";
 import { isElectron } from "@/services/electronBridge";
 import { hasPermission } from "@/services/userRights";
-import { showSuccess } from "@/services/api";
+import { call, showSuccess } from "@/services/api";
 import __ from "@/lib/translate";
 import { usePrintInvoice } from "@/composables/usePrintInvoice";
 import AboutDialog from "@/components/dialogs/AboutDialog.vue";
@@ -222,9 +230,11 @@ import {
 	Bike,
 	KeyRound,
 	Menu as MenuIcon,
+	UtensilsCrossed,
 } from "lucide-vue-next";
 import { useOfflineStore } from "@/stores/offlineStore";
 import DriverSettleDialog from "@/components/delivery/DriverSettleDialog.vue";
+import StaffMealsDialog, { type StaffMeal } from "@/components/dialogs/StaffMealsDialog.vue";
 import DriverReportDialog from "@/components/delivery/DriverReportDialog.vue";
 import { unseenCount as errorCount } from "@/services/errorLog";
 
@@ -411,6 +421,28 @@ function focusMenuBar() {
 const showOfflinePanel = ref(false);
 const showManagerCount = ref(false);
 const showDriverSettle = ref(false);
+// Staff meals: who clocked in and has a meal waiting at the till (checked every minute).
+const showStaffMeals = ref(false);
+const staffMeals = ref<StaffMeal[]>([]);
+let mealsTimer: ReturnType<typeof setInterval> | undefined;
+let mealsLoaded = false;
+async function loadStaffMeals() {
+	if (!posStore.isShiftOpen || !offlineStore.isOnline) return;
+	try {
+		const before = new Set(staffMeals.value.map((m) => m.name));
+		staffMeals.value = (await call<StaffMeal[]>("xpos.api.staff_meals.get_waiting")) || [];
+		const fresh = staffMeals.value.filter((m) => !before.has(m.name));
+		setTimeout(() => (mealsLoaded = true));
+		if (mealsLoaded && fresh.length) showSuccess(__("{0} clocked in: {1}", [fresh[0].employee_name, fresh[0].item_name]));
+	} catch {
+		/* HR not installed or offline: no chip */
+	}
+}
+onMounted(() => {
+	loadStaffMeals();
+	mealsTimer = setInterval(loadStaffMeals, 60000);
+});
+onUnmounted(() => clearInterval(mealsTimer));
 const showDriverReport = ref(false);
 const offlineStore = useOfflineStore();
 // Desktop: one dropdown instead of a menu bar; sync and errors only for managers.
@@ -637,6 +669,16 @@ const allMenus = computed<Menu[]>(() => [
 				icon: LayoutGrid,
 				shortcut: "Alt+1",
 				action: () => router.push("/pos"),
+			},
+			{
+				id: "staff-meals",
+				label: "Staff meals",
+				icon: UtensilsCrossed,
+				disabled: () => !posStore.isShiftOpen,
+				action: () => {
+					loadStaffMeals();
+					showStaffMeals.value = true;
+				},
 			},
 			{
 				id: "driver-settle",

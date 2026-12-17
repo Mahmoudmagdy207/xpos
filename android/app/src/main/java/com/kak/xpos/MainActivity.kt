@@ -43,6 +43,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private lateinit var root: FrameLayout
     private var printing: WebView? = null
+    private var pendingCamera: PermissionRequest? = null
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        val req = pendingCamera ?: return
+        pendingCamera = null
+        if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) req.grant(req.resources) else req.deny()
+    }
     private val prefs by lazy { getSharedPreferences("xpos", Context.MODE_PRIVATE) }
 
     private val server: String
@@ -91,8 +99,15 @@ class MainActivity : AppCompatActivity() {
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
-                // Camera for the barcode scanner.
-                runOnUiThread { request.grant(request.resources) }
+                // Camera for the barcode scanner and the attendance photo.
+                runOnUiThread {
+                    if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        request.grant(request.resources)
+                    } else {
+                        pendingCamera = request
+                        requestPermissions(arrayOf(android.Manifest.permission.CAMERA), 7)
+                    }
+                }
             }
         }
 
@@ -102,7 +117,7 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        if (savedInstanceState == null) web.loadUrl("$server/xpos") else web.restoreState(savedInstanceState)
+        if (savedInstanceState == null) web.loadUrl("$server${BuildConfig.START_PATH}") else web.restoreState(savedInstanceState)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -134,7 +149,7 @@ class MainActivity : AppCompatActivity() {
                 if (value.startsWith("https://")) {
                     prefs.edit().putString("server", value).apply()
                     setHardwareCookie()
-                    web.loadUrl("$server/xpos")
+                    web.loadUrl("$server${BuildConfig.START_PATH}")
                 }
             }
             .setNegativeButton("إلغاء", null)

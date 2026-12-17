@@ -19,6 +19,21 @@ android {
     }
     // Signing key from the CI environment (a repository secret); never stored in the repo.
     val keystorePath = System.getenv("XPOS_KEYSTORE")
+    // Two apps from one code base: the cashier (POS) and the branch attendance phone.
+    flavorDimensions += "app"
+    productFlavors {
+        create("pos") {
+            dimension = "app"
+            buildConfigField("String", "START_PATH", "\"/xpos\"")
+            resValue("string", "app_name", "كاك POS")
+        }
+        create("attendance") {
+            dimension = "app"
+            applicationIdSuffix = ".attendance"
+            buildConfigField("String", "START_PATH", "\"/xpos_attendance\"")
+            resValue("string", "app_name", "كاك حضور")
+        }
+    }
     signingConfigs {
         create("release") {
             if (keystorePath != null) {

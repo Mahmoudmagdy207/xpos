@@ -8,6 +8,7 @@ import { initDatabase, closeDatabase } from "./database/dbService";
 import { registerDbHandlers } from "./database/ipcHandlers";
 import { initRealtimeStock, disconnectRealtime } from "./sync/realtimeStock";
 import { initSyncEngine, stopSyncEngine, updateSyncContext, runSyncCyclePublic } from "./sync/syncEngine";
+import { initPunchUploader } from "./attendance/punchUploader";
 import { initAutoUpdater, stopAutoUpdater } from "./autoUpdater";
 import { startHubServer, stopHubServer, getHubApiSecret } from "./hub/hubServer";
 import { initTillClient, runTillSync, pingHub } from "./hub/tillClient";
@@ -629,6 +630,7 @@ ipcMain.handle("fbr:fiscalize-local", async (_event, url: string, payload: Recor
 });
 
 app.whenReady().then(async () => {
+	initPunchUploader();
 	Menu.setApplicationMenu(null);
 
 	if (process.platform === "win32") {
