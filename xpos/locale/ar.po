@@ -10579,3 +10579,6 @@ msgstr "في إذن"
 
 msgid "Permission time"
 msgstr "إذن"
+
+msgid "Shifts"
+msgstr "الشيفتات"
