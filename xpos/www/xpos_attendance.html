@@ -267,24 +267,9 @@
 				return;
 			}
 			if (needPlace && !pos) { $("status").textContent = "مستني اللوكيشن… (شوف الرسالة تحت)"; return; }
-			var y = yaw(f);
-			if (!live) {
-				if (Math.abs(y) > 0.2) { $("status").textContent = "بص للكاميرا على طول"; return; }
-				live = { start: Date.now(), desc: Array.from(f.descriptor), photo: photo($("video")), min: y, max: y };
-				$("status").textContent = "↔ لف راسك شوية";
-				wait = 120;
-				return;
-			}
-			live.min = Math.min(live.min, y); live.max = Math.max(live.max, y);
-			if (live.max - live.min < 0.25) {
-				$("status").textContent = "↔ لف راسك شوية";
-				if (Date.now() - live.start > 10000) { live = null; $("status").textContent = "لف راسك شوية يمين أو شمال"; cooldownUntil = Date.now() + 1000; }
-				wait = 120;
-				return;
-			}
-			if (Math.abs(y) > 0.2) { $("status").textContent = "تمام، بص للكاميرا تاني"; wait = 120; if (Date.now() - live.start > 12000) live = null; return; }
-			var shot = live; live = null;
-			shot.desc2 = Array.from(f.descriptor);
+			// No head turn: the face as it is now (every clock-in keeps its photo for the manager).
+			var desc = Array.from(f.descriptor);
+			var shot = { desc: desc, desc2: desc, photo: photo($("video")) };
 			$("status").textContent = "بيتعرف عليك…";
 			return api("xpos.api.attendance.clock_face", { token: true, body: {
 				descriptor: shot.desc, descriptor2: shot.desc2, photo: shot.photo, action: picked,
