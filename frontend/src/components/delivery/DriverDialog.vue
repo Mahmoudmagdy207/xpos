@@ -116,7 +116,15 @@ export interface Driver {
 	driver_type: "Shop" | "External";
 }
 
-const props = defineProps<{ open: boolean; busy?: boolean; customer?: string; customerName?: string; posProfile?: string }>();
+const props = defineProps<{
+	open: boolean;
+	busy?: boolean;
+	customer?: string;
+	customerName?: string;
+	posProfile?: string;
+	/** From the order itself (web orders): wins over the customer's saved details. */
+	initial?: { phone?: string; address?: string; location?: string } | null;
+}>();
 const emit = defineEmits<{
 	(e: "close"): void;
 	(e: "choose", driver: Driver, contact: { phone: string; address: string; prepaid?: string; location?: string }): void;
@@ -169,8 +177,9 @@ watch(
 					: Promise.resolve({ phone: "", address: "" }),
 			]);
 			drivers.value = list || [];
-			phone.value = contact?.phone || "";
-			address.value = contact?.address || "";
+			phone.value = props.initial?.phone || contact?.phone || "";
+			address.value = props.initial?.address || contact?.address || "";
+			location.value = props.initial?.location || "";
 		} catch (error) {
 			showError(error instanceof Error ? error.message : String(error));
 		} finally {

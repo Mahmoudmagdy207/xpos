@@ -62,6 +62,7 @@ if (!isElectron() && import.meta.env.PROD) {
 	});
 	// Currency symbols arrive with the first sync; refresh them whenever a sync finishes.
 	window.electronAPI?.onSyncComplete?.(() => {
+		import("@/stores/posStore").then(({ usePosStore }) => usePosStore().reloadLocalProfile());
 		import("@/composables/useCurrency").then(({ resetCurrencyCache, primeCurrencyCache }) => {
 			resetCurrencyCache();
 			return primeCurrencyCache();

@@ -116,6 +116,8 @@ export const useCartStore = defineStore("cart", () => {
 	const currency = ref("");
 	const conversionRate = ref(1);
 	const selectedDeliveryCharge = ref<DeliveryCharge | null>(null);
+	/** A recalled delivery order (e.g. from the web): what the customer gave, kept for the driver. */
+	const deliveryContact = ref<{ phone?: string; address?: string; location?: string } | null>(null);
 	/** Restaurant: Takeaway / Delivery / Dine In, and the table of a dine-in tab. */
 	const xposOrderType = ref("");
 	const xposTable = ref("");
@@ -1596,6 +1598,7 @@ export const useCartStore = defineStore("cart", () => {
 		currency.value = "";
 		conversionRate.value = 1;
 		selectedDeliveryCharge.value = null;
+		deliveryContact.value = null;
 		giftCardTender.value = false;
 		returnGiftCards.value = [];
 		xposOrderType.value = "";
@@ -1750,6 +1753,14 @@ export const useCartStore = defineStore("cart", () => {
 			}
 			xposOrderType.value = result.xpos_order_type || "";
 			xposTable.value = result.xpos_table || "";
+			deliveryContact.value =
+				result.xpos_contact_phone || result.xpos_delivery_address || result.xpos_delivery_location
+					? {
+							phone: result.xpos_contact_phone || "",
+							address: result.xpos_delivery_address || "",
+							location: result.xpos_delivery_location || "",
+						}
+					: null;
 			currentDraftName.value = draftName;
 			currentDraftModified.value = result.modified || "";
 
@@ -1956,7 +1967,8 @@ export const useCartStore = defineStore("cart", () => {
 			}));
 		}
 
-		if (selectedDeliveryCharge.value && posStore.useDeliveryCharges && !isReturnMode.value) {
+		// A charge on the cart is sent even if the till's copy of the profile is behind (web orders).
+		if (selectedDeliveryCharge.value && !isReturnMode.value) {
 			data.pos_delivery_charges = selectedDeliveryCharge.value.name;
 			data.pos_delivery_charges_rate = selectedDeliveryCharge.value.rate;
 		}
@@ -2079,6 +2091,7 @@ export const useCartStore = defineStore("cart", () => {
 		currency,
 		conversionRate,
 		selectedDeliveryCharge,
+		deliveryContact,
 		applyDiscountOn,
 		isPricingCart,
 		pricingSource,

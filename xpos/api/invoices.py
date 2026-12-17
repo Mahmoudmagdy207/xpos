@@ -1817,6 +1817,9 @@ def get_invoice_details(invoice_name: str, doctype: str = ""):
 		"remarks": getattr(doc, "remarks", None),
 		**restaurant_invoice_details(doc),
 		"pos_delivery_charges": getattr(doc, "pos_delivery_charges", None),
+		"xpos_contact_phone": doc.get("xpos_contact_phone"),
+		"xpos_delivery_address": doc.get("xpos_delivery_address"),
+		"xpos_delivery_location": doc.get("xpos_delivery_location"),
 		"pos_delivery_charges_rate": getattr(doc, "pos_delivery_charges_rate", 0),
 		"pos_delivery_charges_label": (
 			frappe.get_cached_value("Delivery Charges", doc.pos_delivery_charges, "label")

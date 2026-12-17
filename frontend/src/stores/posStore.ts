@@ -583,7 +583,24 @@ export const usePosStore = defineStore("pos", () => {
 		}
 	}
 
+	/** Desktop: pick up profile changes made on the server (e.g. delivery fees switched on). */
+	async function reloadLocalProfile() {
+		if (!isElectron() || !posProfile.value?.name) return;
+		try {
+			const { getPosProfile } = await import("@/services/dbBridge");
+			const fresh = (await getPosProfile(posProfile.value.name)) as Record<string, unknown> | null;
+			if (!fresh) return;
+			const current = posProfile.value as unknown as Record<string, unknown>;
+			for (const [k, v] of Object.entries(fresh)) {
+				if (v !== undefined && v !== null && !Array.isArray(v)) current[k] = v;
+			}
+		} catch {
+			/* keep what we have */
+		}
+	}
+
 	return {
+		reloadLocalProfile,
 		refreshReceiptContext,
 		closingShiftName: serverShiftForClosing,
 		isLoading,

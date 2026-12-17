@@ -459,6 +459,7 @@
 		:customer="cartStore.customer?.name"
 		:customer-name="cartStore.customerName"
 		:pos-profile="posStore.profileName"
+		:initial="cartStore.deliveryContact"
 		@close="showDriverDialog = false"
 		@choose="dispatchWithDriver"
 	/>
@@ -801,7 +802,8 @@ async function syncAutoDeliveryCharge() {
 	if (!posStore.useDeliveryCharges) {
 		availableDeliveryCharges.value = [];
 		showDelivery.value = false;
-		if (cartStore.selectedDeliveryCharge) {
+		// A recalled order keeps the zone fee it came with (e.g. a web order).
+		if (cartStore.selectedDeliveryCharge && !cartStore.currentDraftName) {
 			cartStore.setDeliveryCharge(null);
 			showInfo(__("Delivery charges are disabled for this POS Profile; the charge was removed."));
 		}
