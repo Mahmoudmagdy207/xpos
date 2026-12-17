@@ -49,7 +49,41 @@
 		document.body.appendChild(btn);
 	}
 
+	// Wherever the desk takes you (an ERPNext list, a report, another app), one tap brings you back
+	// to the Restaurant screen. Hidden on the Restaurant screen itself and for cashiers.
+	function addHomeButton() {
+		if (!document.body || !frappe.user_roles) return;
+		const allowed = ["System Manager", "Restaurant Manager", "Restaurant Owner", "HR Manager"];
+		if (!frappe.user_roles.some((r) => allowed.includes(r))) return;
+		let btn = document.getElementById("xpos-home-btn");
+		if (!btn) {
+			const arabic = (document.documentElement.lang || "").startsWith("ar");
+			btn = document.createElement("a");
+			btn.id = "xpos-home-btn";
+			btn.href = "/desk/restaurant";
+			btn.textContent = arabic ? "🏠 المطعم" : "🏠 Restaurant";
+			btn.style.cssText =
+				"position:fixed;bottom:12px;inset-inline-end:60px;z-index:1050;height:38px;display:flex;" +
+				"align-items:center;padding:0 14px;border-radius:999px;background:#ea580c;color:#fff;" +
+				"font-weight:700;font-size:14px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.2)";
+			btn.addEventListener("click", (e) => {
+				if (frappe.set_route) {
+					e.preventDefault();
+					frappe.set_route("restaurant");
+				}
+			});
+			document.body.appendChild(btn);
+		}
+		const path = window.location.pathname.replace(/\/+$/, "");
+		const atHome = /\/desk\/restaurant$/.test(path) || path === "/desk";
+		btn.style.display = atHome ? "none" : "flex";
+	}
+
 	if (!sendHome()) $(document).on("startup", sendHome);
+	$(document).on("startup", () => {
+		addHomeButton();
+		frappe.router && frappe.router.on && frappe.router.on("change", () => setTimeout(addHomeButton, 50));
+	});
 	$(document).on("startup", addLanguageSwitch);
 	$(addLanguageSwitch);
 })();
