@@ -109,8 +109,8 @@ class MainActivity : AppCompatActivity() {
         }
         web.settings.setGeolocationEnabled(true)
         if (BuildConfig.START_PATH != "/xpos") {
-            // The attendance phone needs the camera and the location from the start.
-            val need = arrayOf(android.Manifest.permission.CAMERA, android.Manifest.permission.ACCESS_FINE_LOCATION)
+            // The attendance phone needs the camera from the start (location only if the owner turns that check on).
+            val need = arrayOf(android.Manifest.permission.CAMERA)
                 .filter { checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
             if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 8)
         }
