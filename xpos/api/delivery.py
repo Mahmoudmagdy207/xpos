@@ -68,6 +68,9 @@ def _summary(doc) -> dict:
 		"phone": doc.get("xpos_contact_phone"),
 		"address": doc.get("xpos_delivery_address"),
 		"location": doc.get("xpos_delivery_location"),
+		"zone": frappe.db.get_value("Delivery Charges", doc.get("pos_delivery_charges"), "label")
+		if doc.get("pos_delivery_charges")
+		else None,
 		"driver": doc.get("xpos_driver"),
 		"driver_name": frappe.db.get_value("Delivery Driver", doc.get("xpos_driver"), "driver_name")
 		if doc.get("xpos_driver")
@@ -149,7 +152,9 @@ def _save_contact(customer: str, phone: str | None, address: str | None) -> None
 
 
 @frappe.whitelist(methods=["POST"])
-def send_with_driver(data, driver: str, phone: str | None = None, address: str | None = None) -> dict:
+def send_with_driver(
+	data, driver: str, phone: str | None = None, address: str | None = None, location: str | None = None
+) -> dict:
 	"""Save the cart and send it out with the driver in one step: if anything fails (no phone,
 	no address, ...) nothing is saved, so no stray draft is left behind."""
 	from xpos.api.invoices import save_draft_invoice
@@ -167,6 +172,11 @@ def send_with_driver(data, driver: str, phone: str | None = None, address: str |
 	doc = frappe.get_doc(DOCTYPE, name)
 	doc.xpos_contact_phone = phone
 	doc.xpos_delivery_address = address
+	from xpos.api.zones import parse_location
+
+	loc = parse_location(location)
+	if loc:
+		doc.xpos_delivery_location = loc
 	doc.save()
 	_save_contact(doc.customer, phone, address)
 	return dispatch(name, driver)

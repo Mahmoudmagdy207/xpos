@@ -835,6 +835,7 @@ export interface ReceiptSnapshot {
 		phone?: string;
 		address?: string;
 		location?: string;
+		zone?: string;
 		driver?: string;
 		driver_fee?: number;
 		unpaid?: boolean;

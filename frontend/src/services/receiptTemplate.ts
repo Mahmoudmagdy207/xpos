@@ -1,3 +1,4 @@
+import qrcode from "qrcode-generator";
 import { mediaUrl } from "@/services/electronBridge";
 import { formatFor, formatWithSymbol } from "@/composables/useCurrency";
 import type { IssuedGiftCard, ReceiptContext, ReceiptSnapshot } from "@/types/pos.types";
@@ -104,6 +105,8 @@ function designCss(d: ReceiptDesign): string {
 .receipt-container .powered-by{display:none}
 .receipt-container .delivery-block{border:1px dashed #000;border-radius:4px;padding:4px 6px;margin:6px 0}
 .receipt-container .delivery-address{font-weight:700;margin:2px 0}
+.receipt-container .loc-qr{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:4px;font-size:${d.font_size - 1}px}
+.receipt-container .loc-qr svg{width:110px;height:110px}
 .receipt-container .collect-box{border:2px solid #000;border-radius:4px;padding:6px;margin:8px 0;text-align:center;font-size:${d.font_size + 2}px}
 .receipt-container .collect-note{font-size:${d.font_size - 1}px;font-weight:400}
 .receipt-container .invoice-barcode{font-size:${d.font_size}px!important;letter-spacing:1px;word-break:break-all}
@@ -272,11 +275,25 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 
 	const L = (t: string) => esc(__(t));
 	const dl = snapshot.delivery;
+	// Location QR: the driver scans it and Google Maps opens on the customer's door.
+	let qrHtml = "";
+	if (dl?.location && /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(dl.location)) {
+		try {
+			const qr = qrcode(0, "M");
+			qr.addData(`https://maps.google.com/?q=${dl.location}`);
+			qr.make();
+			qrHtml = `<div class="loc-qr">${qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true })}<div>${L("Scan for the location")}</div></div>`;
+		} catch {
+			qrHtml = "";
+		}
+	}
 	const deliveryHtml = dl
 		? `<div class="delivery-block">
         ${dl.phone ? `<div class="meta-row"><span class="meta-label">${L("Phone")}:</span><span class="meta-value" dir="ltr">${esc(dl.phone)}</span></div>` : ""}
         ${dl.address ? `<div class="delivery-address"><b>${L("Address")}:</b> ${esc(dl.address)}</div>` : ""}
+        ${dl.zone ? `<div class="meta-row"><span class="meta-label">${L("Zone")}:</span><span class="meta-value">${esc(dl.zone)}</span></div>` : ""}
         ${dl.driver ? `<div class="meta-row"><span class="meta-label">${L("Driver")}:</span><span class="meta-value">${esc(dl.driver)}</span></div>` : ""}
+        ${qrHtml}
     </div>`
 		: "";
 	const collect = dl?.unpaid

@@ -282,6 +282,7 @@ def get_menu(token: str | None = None) -> dict:
 		"store": company.company_name,
 		"currency": profile.currency or company.default_currency,
 		"phone": phone,
+		"store_phone": company.phone_no or "",
 		"needs_phone": not phone,
 		"order_type": settings.default_order_type or "Delivery",
 		"items": _menu_items(profile),
@@ -397,6 +398,8 @@ def place_order(
 	token: str | None = None,
 	phone: str | None = None,
 	order_type: str | None = None,
+	lat=None,
+	lng=None,
 ) -> dict:
 	settings = get_settings()
 	customer_phone = _resolve_customer_phone(token, phone)
@@ -411,6 +414,31 @@ def place_order(
 
 	profile = frappe.get_cached_doc("POS Profile", settings.pos_profile)
 	invoice_lines, kitchen_lines = _build_lines(cart, profile)
+
+	# Delivery zone: the pin must be inside a zone; the zone sets the fee and the minimum order.
+	zone_fields = {}
+	if order_type == "Delivery":
+		from xpos.api.zones import locate
+
+		where = locate(lat, lng) if lat not in (None, "") and lng not in (None, "") else None
+		if where is None:
+			from xpos.api.zones import _zones
+
+			if any(len(z["polygon"]) >= 3 for z in _zones()):
+				frappe.throw(_("Set your location on the map so we can check the delivery area."))
+		elif not where.get("in_zone"):
+			frappe.throw(_("Sorry, your address is outside our delivery area."))
+		if where and where.get("zone"):
+			subtotal = sum(flt(line.get("rate")) * flt(line.get("qty")) for line in invoice_lines)
+			if flt(where.get("min_order")) and subtotal < flt(where["min_order"]):
+				frappe.throw(
+					_("The minimum order for delivery to {0} is {1}.").format(
+						where["label"], fmt_money(where["min_order"], currency=profile.currency)
+					)
+				)
+			zone_fields = {"pos_delivery_charges": where["zone"], "pos_delivery_charges_rate": flt(where["fee"])}
+		if where is not None:
+			zone_fields["xpos_delivery_location"] = f"{float(lat):.6f},{float(lng):.6f}"
 
 	from xpos.api.invoices import save_draft_invoice
 	from xpos.api.kitchen import submit_kitchen_order
@@ -441,8 +469,13 @@ def place_order(
 				"xpos_source": "WhatsApp",
 				"xpos_contact_phone": "+" + customer_phone,
 				"xpos_delivery_address": address,
+				**zone_fields,
 			}
 		)
+		if zone_fields.get("xpos_delivery_location"):
+			frappe.db.set_value(
+				"Sales Invoice", draft["name"], "xpos_delivery_location", zone_fields["xpos_delivery_location"]
+			)
 		tickets = submit_kitchen_order(
 			{
 				"client_uuid": f"web-{draft['name']}",

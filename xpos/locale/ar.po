@@ -10036,3 +10036,72 @@ msgstr "{0} مش طريقة دفع في الكاشير ده."
 
 msgid "Cash"
 msgstr "كاش"
+
+msgid "Delivery zones"
+msgstr "مناطق التوصيل"
+
+msgid "New zone"
+msgstr "منطقة جديدة"
+
+msgid "Edit zone"
+msgstr "تعديل المنطقة"
+
+msgid "Stopped"
+msgstr "موقوفة"
+
+msgid "Delivery fee"
+msgstr "رسوم التوصيل"
+
+msgid "Minimum order"
+msgstr "الحد الأدنى للطلب"
+
+msgid "Zone name (e.g. Maadi)"
+msgstr "اسم المنطقة (مثلاً المعادي)"
+
+msgid "Colour"
+msgstr "اللون"
+
+msgid "Click on the map to add the corners of the zone, then press Finish."
+msgstr "دوس على الخريطة عند أركان المنطقة، وبعدين دوس إنهاء."
+
+msgid "Press Draw, then click the corners of the zone on the map."
+msgstr "دوس رسم، وبعدين دوس على أركان المنطقة على الخريطة."
+
+msgid "Corners"
+msgstr "الأركان"
+
+msgid "Finish"
+msgstr "إنهاء"
+
+msgid "Draw"
+msgstr "رسم"
+
+msgid "Zone saved"
+msgstr "المنطقة اتحفظت"
+
+msgid "Only a manager can change delivery zones."
+msgstr "المدير بس اللي يقدر يعدّل مناطق التوصيل."
+
+msgid "Write the zone name."
+msgstr "اكتب اسم المنطقة."
+
+msgid "Draw the zone on the map (at least 3 points)."
+msgstr "ارسم المنطقة على الخريطة (٣ أركان على الأقل)."
+
+msgid "Set your location on the map so we can check the delivery area."
+msgstr "حدد موقعك على الخريطة عشان نتأكد إنك في منطقة التوصيل."
+
+msgid "Sorry, your address is outside our delivery area."
+msgstr "للأسف عنوانك خارج منطقة التوصيل."
+
+msgid "The minimum order for delivery to {0} is {1}."
+msgstr "الحد الأدنى للتوصيل لـ{0} هو {1}."
+
+msgid "Location link from WhatsApp (optional)"
+msgstr "لينك اللوكيشن من الواتساب (اختياري)"
+
+msgid "Scan for the location"
+msgstr "صوّر الكود للوكيشن"
+
+msgid "Zone"
+msgstr "المنطقة"

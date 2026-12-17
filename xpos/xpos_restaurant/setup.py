@@ -296,6 +296,28 @@ def _invoice_item_fields() -> list[dict]:
 
 def get_restaurant_fields() -> dict:
 	fields = {
+		"Delivery Charges": [
+			{
+				"fieldname": "xpos_zone",
+				"fieldtype": "Long Text",
+				"label": "Zone (map polygon)",
+				"hidden": 1,
+				"insert_after": "label",
+			},
+			{
+				"fieldname": "xpos_min_order",
+				"fieldtype": "Currency",
+				"label": "Minimum order",
+				"insert_after": "xpos_zone",
+			},
+			{
+				"fieldname": "xpos_color",
+				"fieldtype": "Data",
+				"label": "Zone colour",
+				"hidden": 1,
+				"insert_after": "xpos_min_order",
+			},
+		],
 		"Item": _modifier_fields("description")
 		+ [
 			{

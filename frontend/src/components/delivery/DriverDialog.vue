@@ -29,6 +29,12 @@
 						class="w-full rounded-lg border bg-background px-3 py-2"
 						:class="address ? 'border-border' : 'border-destructive'"
 					/>
+					<input
+						v-model.trim="location"
+						dir="ltr"
+						:placeholder="__('Location link from WhatsApp (optional)')"
+						class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+					/>
 					<label class="flex items-center justify-between gap-2 text-sm">
 						<span>{{ __("Payment") }}</span>
 						<select v-model="prepaid" class="rounded-lg border border-border bg-background px-2 py-1.5 text-sm">
@@ -113,17 +119,23 @@ export interface Driver {
 const props = defineProps<{ open: boolean; busy?: boolean; customer?: string; customerName?: string; posProfile?: string }>();
 const emit = defineEmits<{
 	(e: "close"): void;
-	(e: "choose", driver: Driver, contact: { phone: string; address: string; prepaid?: string }): void;
+	(e: "choose", driver: Driver, contact: { phone: string; address: string; prepaid?: string; location?: string }): void;
 }>();
 
 const phone = ref("");
 const address = ref("");
 const prepaid = ref("");
+const location = ref("");
 const onlineMethods = ref<{ mode: string; type: string }[]>([]);
 const contactOk = computed(() => !!phone.value && !!address.value);
 function choose(d: Driver) {
 	if (!contactOk.value) return;
-	emit("choose", d, { phone: phone.value, address: address.value, prepaid: prepaid.value || undefined });
+	emit("choose", d, {
+		phone: phone.value,
+		address: address.value,
+		prepaid: prepaid.value || undefined,
+		location: location.value || undefined,
+	});
 }
 
 const drivers = ref<Driver[]>([]);
@@ -143,7 +155,7 @@ watch(
 	async (open) => {
 		if (!open) return;
 		loading.value = true;
-		phone.value = address.value = prepaid.value = "";
+		phone.value = address.value = prepaid.value = location.value = "";
 		if (props.posProfile) {
 			call<{ mode: string; type: string }[]>("xpos.api.delivery.get_payment_methods", { pos_profile: props.posProfile })
 				.then((ms) => (onlineMethods.value = (ms || []).filter((m) => m.type !== "Cash")))

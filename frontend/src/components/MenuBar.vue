@@ -217,6 +217,7 @@ import {
 	BarChart3,
 	ShieldCheck,
 	ChevronDown,
+	MapPinned,
 	Bike,
 	KeyRound,
 	Menu as MenuIcon,
@@ -559,6 +560,13 @@ const allMenus = computed<Menu[]>(() => [
 				label: "Printers",
 				icon: Printer,
 				action: () => router.push("/printers"),
+			},
+			{
+				id: "delivery-zones",
+				label: "Delivery zones",
+				icon: MapPinned,
+				hidden: () => !hasPermission("view_expected_amount"),
+				action: () => router.push("/delivery-zones"),
 			},
 			{
 				id: "server-key",

@@ -536,7 +536,10 @@ function openDriverDialog() {
 	showDriverDialog.value = true;
 }
 
-async function dispatchWithDriver(driver: Driver, contact: { phone: string; address: string; prepaid?: string }) {
+async function dispatchWithDriver(
+	driver: Driver,
+	contact: { phone: string; address: string; prepaid?: string; location?: string },
+) {
 	if (cartStore.isEmpty) return;
 	if (!offlineStore.isOnline) {
 		showError(__("Sending with a driver needs the internet."));
@@ -569,6 +572,7 @@ async function dispatchWithDriver(driver: Driver, contact: { phone: string; addr
 			driver: driver.name,
 			phone: contact.phone,
 			address: contact.address,
+			location: contact.location || "",
 		});
 		if (kotOnHold(posStore.posProfile)) await sendKitchenSilently();
 		// Paid online before leaving (InstaPay, Vodafone Cash, Visa): settle it now; the driver collects nothing.
@@ -599,6 +603,7 @@ interface DispatchSummary {
 	phone?: string;
 	address?: string;
 	location?: string;
+	zone?: string;
 	driver_name?: string;
 	driver_fee: number;
 	grand_total: number;
@@ -632,6 +637,7 @@ async function printDeliverySlip(out: DispatchSummary) {
 			phone: out.phone,
 			address: out.address,
 			location: out.location,
+			zone: out.zone,
 			driver: out.driver_name,
 			driver_fee: out.driver_fee,
 			unpaid: !out.prepaid,

@@ -50,6 +50,19 @@
 	.big { font-size: 56px; } .err { color: var(--err); }
 	.total { display: flex; justify-content: space-between; font-size: 18px; font-weight: 800; margin-top: 12px; }
 </style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+#mapbox{position:fixed;inset:0;z-index:60;background:#fff;display:none;flex-direction:column}
+#mapbox.on{display:flex}
+#map{flex:1}
+#mapbox .pin{position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);font-size:40px;z-index:500;pointer-events:none}
+#mapbox .bar{padding:12px;display:flex;flex-direction:column;gap:8px;background:#fff;box-shadow:0 -4px 16px rgba(0,0,0,.08);z-index:600}
+#mapbox .hint{position:absolute;top:12px;left:12px;right:12px;z-index:600;background:#fff;border-radius:12px;padding:10px 12px;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.12);text-align:center}
+.zone-ok{background:#ecfdf5;color:#065f46;border-radius:10px;padding:8px 10px;margin-top:6px;font-size:14px}
+.zone-bad{background:#fef2f2;color:#991b1b;border-radius:10px;padding:8px 10px;margin-top:6px;font-size:14px}
+.locbtn{width:100%;border:2px dashed #EB5C0D;color:#EB5C0D;background:#fff7f2;border-radius:12px;padding:12px;font-weight:700;font-size:15px;margin-top:4px}
+</style>
 </head>
 <body>
 <div id="app"><div class="center">جاري التحميل…</div></div>
@@ -143,11 +156,18 @@
 				const note = l.extras.map(o => o.label).join("، ");
 				html += `<div class="line"><div><div class="n">${esc(l.name)}</div>${note ? `<div class="note">${esc(note)}</div>` : ""}<div class="qtyctl"><button data-dec="${idx}">−</button><b>${l.qty}</b><button data-inc="${idx}">+</button></div></div><b>${money(lineTotal(l))}</b></div>`;
 			});
-			html += `<div class="total"><span>الإجمالي</span><span>${money(cartTotal())}</span></div>`;
+			const fee = f.type === "Delivery" && state.zone && state.zone.in_zone ? (state.zone.fee || 0) : 0;
+			if (fee) html += `<div class="total" style="font-size:14px;font-weight:500"><span>رسوم التوصيل</span><span>${money(fee)}</span></div>`;
+			html += `<div class="total"><span>الإجمالي</span><span>${money(cartTotal() + fee)}</span></div>`;
 			html += `<label class="f">نوع الطلب</label><div class="seg"><button data-type="Delivery" class="${f.type === "Delivery" ? "on" : ""}">🛵 توصيل</button><button data-type="Takeaway" class="${f.type === "Takeaway" ? "on" : ""}">🛍️ استلام من الفرع</button></div>`;
 			html += `<label class="f">الاسم</label><input id="fname" value="${esc(f.name)}" autocomplete="name">`;
 			if (m.needs_phone) html += `<label class="f">رقم الموبايل</label><input id="fphone" value="${esc(f.phone)}" inputmode="tel" autocomplete="tel" dir="ltr">`;
-			if (f.type === "Delivery") html += `<label class="f">العنوان بالتفصيل</label><textarea id="faddr">${esc(f.address)}</textarea>`;
+			if (f.type === "Delivery") {
+				html += `<label class="f">موقعك على الخريطة</label><button class="locbtn" id="pickloc">📍 ${f.lat ? "غيّر موقعك" : "حدد موقعك"}</button>`;
+				if (state.zone && state.zone.in_zone && state.zone.label) html += `<div class="zone-ok">✅ منطقة ${esc(state.zone.label)} · رسوم التوصيل ${money(state.zone.fee)}${state.zone.min_order ? ` · الحد الأدنى ${money(state.zone.min_order)}` : ""}</div>`;
+				else if (state.zone && !state.zone.in_zone) html += `<div class="zone-bad">😔 للأسف عنوانك خارج منطقة التوصيل.${state.menu.store_phone ? ` تقدر تطلب استلام من الفرع أو تكلمنا: <b dir="ltr">${esc(state.menu.store_phone)}</b>` : " تقدر تطلب استلام من الفرع."}</div>`;
+				html += `<label class="f">العنوان بالتفصيل (الشارع، العمارة، الدور، علامة مميزة)</label><textarea id="faddr">${esc(f.address)}</textarea>`;
+			}
 			html += `<label class="f">ملاحظات (اختياري)</label><textarea id="fnotes">${esc(f.notes)}</textarea>`;
 			html += `<div id="ferr" class="err"></div><button class="btn" id="submit" ${state.busy ? "disabled" : ""}>${state.busy ? "جاري الإرسال…" : "تأكيد الطلب"}</button><button class="btn ghost" id="back">رجوع للمنيو</button></div></div>`;
 		}
@@ -180,21 +200,63 @@
 		app.querySelectorAll("[data-dec]").forEach(b => b.onclick = () => { readForm(); const l = state.cart[+b.dataset.dec]; l.qty--; if (l.qty <= 0) state.cart.splice(+b.dataset.dec, 1); if (!state.cart.length) state.checkout = false; render(); });
 		app.querySelectorAll("[data-type]").forEach(b => b.onclick = () => { readForm(); state.form.type = b.dataset.type; render(); });
 		const back = document.getElementById("back"); if (back) back.onclick = () => { readForm(); state.checkout = false; render(); };
+		const pick = document.getElementById("pickloc"); if (pick) pick.onclick = () => { readForm(); openMap(); };
 		const submit = document.getElementById("submit");
 		if (submit) submit.onclick = async () => {
 			readForm();
 			const err = document.getElementById("ferr");
 			if (state.form.type === "Delivery" && !state.form.address.trim()) { err.textContent = "اكتب العنوان من فضلك"; return; }
+			if (state.form.type === "Delivery" && state.hasZones && !state.form.lat) { err.textContent = "حدد موقعك على الخريطة من فضلك"; return; }
+			if (state.form.type === "Delivery" && state.zone && !state.zone.in_zone) { err.textContent = "عنوانك خارج منطقة التوصيل"; return; }
+			if (state.form.type === "Delivery" && state.zone && state.zone.min_order && cartTotal() < state.zone.min_order) { err.textContent = `الحد الأدنى للتوصيل لمنطقتك ${money(state.zone.min_order)}`; return; }
 			if (state.menu.needs_phone && state.form.phone.replace(/\D/g, "").length < 10) { err.textContent = "اكتب رقم موبايل صحيح"; return; }
 			state.busy = true; render();
 			try {
 				const cart = state.cart.map(l => ({ item_code: l.item_code, qty: l.qty, options: l.extras.map(o => o.id) }));
-				state.done = await api("xpos.api.whatsapp.place_order", { cart, customer_name: state.form.name, address: state.form.address, notes: state.form.notes, token: TOKEN, phone: state.form.phone, order_type: state.form.type }, true);
+				state.done = await api("xpos.api.whatsapp.place_order", { cart, customer_name: state.form.name, address: state.form.address, notes: state.form.notes, token: TOKEN, phone: state.form.phone, order_type: state.form.type, lat: state.form.lat || "", lng: state.form.lng || "" }, true);
 				state.cart = []; state.checkout = false;
 			} catch (e) { state.busy = false; render(); document.getElementById("ferr").textContent = e.message; return; }
 			state.busy = false; render();
 		};
 	}
+
+	// ---- Location picker: move the map under the pin, or use the phone's GPS.
+	let map = null;
+	function openMap() {
+		let box = document.getElementById("mapbox");
+		if (!box) {
+			box = document.createElement("div");
+			box.id = "mapbox";
+			box.innerHTML = `<div class="hint">حرّك الخريطة لحد ما الدبوس 📍 يبقى على باب بيتك</div><div id="map"></div><div class="pin">📍</div><div class="bar"><button class="btn ghost" id="gps">📡 استخدم موقعي الحالي</button><button class="btn" id="okloc">تأكيد الموقع</button><button class="btn ghost" id="cancelloc">رجوع</button></div>`;
+			document.body.appendChild(box);
+			box.querySelector("#cancelloc").onclick = () => box.classList.remove("on");
+			box.querySelector("#gps").onclick = () => locateMe(true);
+			box.querySelector("#okloc").onclick = async () => {
+				const c = map.getCenter();
+				state.form.lat = c.lat.toFixed(6); state.form.lng = c.lng.toFixed(6);
+				box.classList.remove("on");
+				try { state.zone = await api("xpos.api.zones.locate", { lat: state.form.lat, lng: state.form.lng }); } catch (e) { state.zone = null; }
+				render();
+			};
+		}
+		box.classList.add("on");
+		if (!map) {
+			const start = state.form.lat ? [ +state.form.lat, +state.form.lng ] : [30.0444, 31.2357];
+			map = L.map("map", { zoomControl: true }).setView(start, state.form.lat ? 17 : 12);
+			L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+			if (!state.form.lat) locateMe(false);
+		}
+		setTimeout(() => map.invalidateSize(), 50);
+	}
+	function locateMe(loud) {
+		if (!navigator.geolocation) { if (loud) alert("الموبايل مش بيدعم تحديد الموقع"); return; }
+		navigator.geolocation.getCurrentPosition(
+			p => map && map.setView([p.coords.latitude, p.coords.longitude], 17),
+			() => { if (loud) alert("مقدرناش نحدد موقعك. اسمح للمتصفح بالموقع، أو حرّك الخريطة بإيدك."); },
+			{ enableHighAccuracy: true, timeout: 10000 }
+		);
+	}
+	api("xpos.api.zones.locate", { lat: 0, lng: 0 }).then(z => { state.hasZones = !(z && z.no_zones); }).catch(() => {});
 
 	api("xpos.api.whatsapp.get_menu", { token: TOKEN })
 		.then(menu => { state.menu = menu; state.form.type = menu.order_type || "Delivery"; render(); })
