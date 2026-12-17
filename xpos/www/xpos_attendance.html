@@ -26,6 +26,9 @@
 	.cam { position: relative; width: 260px; height: 260px; border-radius: 50%; overflow: hidden; background: #000; border: 4px solid #334155; transition: border-color .2s; }
 	.cam.seen { border-color: #f59e0b; }
 	.cam video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+	.acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 380px; }
+	.acts button { border: 0; border-radius: 14px; padding: 16px 8px; color: #fff; font-size: 18px; font-weight: 800; opacity: .55; font-family: inherit; }
+	.acts button.on { opacity: 1; outline: 4px solid #fff; }
 	#status { font-size: 18px; text-align: center; min-height: 26px; }
 	#place { font-size: 13px; color: var(--mut); }
 	#place.bad { color: #fca5a5; }
@@ -72,6 +75,12 @@
 	<div id="clock">--:--</div>
 	<div id="date"></div>
 	<div class="cam" id="cam"><video id="video" autoplay playsinline muted></video></div>
+	<div class="acts" id="acts">
+		<button data-a="in" style="background:#15803d">تسجيل دخول</button>
+		<button data-a="out" style="background:#1d4ed8">تسجيل خروج</button>
+		<button data-a="leave" style="background:#d97706">إذن خروج</button>
+		<button data-a="back" style="background:#0f766e">إذن دخول</button>
+	</div>
 	<div id="status">بيجهز…</div>
 	<div id="place"></div>
 </div>
@@ -89,7 +98,6 @@
 		<button class="btn" id="newBtn">موظف جديد: صوّر وشه</button>
 		<div class="mut">أو حدّث وش موظف موجود:</div>
 		<div class="list" id="staffList"></div>
-		<button class="btn ghost" id="placeBtn">📍 خلي مكان الفرع هو المكان ده</button>
 		<button class="btn ghost" id="unlinkBtn">فك ربط الموبايل</button>
 	</div>
 	<div id="mgrCapture" style="display:none; width:100%; flex-direction:column; align-items:center; gap:12px">
@@ -215,7 +223,7 @@
 		var r = $("result"); r.className = "on " + cls; r.innerHTML = html;
 		setTimeout(function () { r.className = ""; }, ms || 4000);
 	}
-	var needPlace = true;
+	var needPlace = false;
 	function watchPlace() {
 		if (!navigator.geolocation) { $("place").className = "bad"; $("place").textContent = "📍 اللوكيشن مش متاح على الموبايل ده"; return; }
 		var ok = function (p) {
@@ -241,8 +249,20 @@
 		return (n.x - mid) / w;
 	}
 	var live = null; // { start, desc, photo, min, max }
+	var picked = null, pickedAt = 0;
+	var PICK_NAMES = { in: "تسجيل دخول", out: "تسجيل خروج", leave: "إذن خروج", back: "إذن دخول" };
+	function pick(a) {
+		picked = a; pickedAt = Date.now(); live = null;
+		document.querySelectorAll("#acts button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-a") === a); });
+		$("status").textContent = a ? PICK_NAMES[a] + " · بص للكاميرا" : "اختار الأول: دخول، خروج أو إذن";
+	}
+	document.querySelectorAll("#acts button").forEach(function (b) {
+		b.onclick = function () { pick(b.getAttribute("data-a")); };
+	});
 	function loop() {
 		if (!ready || busy || paused || Date.now() < cooldownUntil || $("video").readyState < 2) return setTimeout(loop, 300);
+		if (picked && Date.now() - pickedAt > 25000) pick(null); // nobody came: start over
+		if (!picked) { if ($("status").textContent.indexOf("اختار") < 0) pick(null); return setTimeout(loop, 400); }
 		busy = true;
 		var wait = 450;
 		detect($("video")).then(function (f) {
@@ -272,13 +292,14 @@
 			shot.desc2 = Array.from(f.descriptor);
 			$("status").textContent = "بيتعرف عليك…";
 			return api("xpos.api.attendance.clock_face", { token: true, body: {
-				descriptor: shot.desc, descriptor2: shot.desc2, photo: shot.photo,
+				descriptor: shot.desc, descriptor2: shot.desc2, photo: shot.photo, action: picked,
 				lat: pos && pos.latitude, lng: pos && pos.longitude, accuracy: pos && pos.accuracy,
 			} }).then(function (r) {
 				var t = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 				if (r.unknown) { $("status").textContent = "مش متعرف عليك. اطلب من المدير يضيفك (⋮)"; cooldownUntil = Date.now() + 2500; return; }
 				cooldownUntil = Date.now() + 7000;
 				if (r.choose) { cooldownUntil = Date.now() + 60000; return choose(r, shot.photo); }
+				pick(null);
 				done(r);
 			});
 		}).catch(function (e) {
@@ -332,11 +353,10 @@
 		show("kiosk");
 		$("branch").textContent = "فرع " + (cfg.branch || "");
 		tick(); setInterval(tick, 10000);
-		watchPlace();
 		api("xpos.api.attendance.kiosk_info", { token: true }).then(function (r) {
 			$("branch").textContent = "فرع " + r.branch;
 			needPlace = !!r.has_location;
-			if (!needPlace && !pos) $("place").textContent = "📍 مكان الفرع لسه ما اتحددش (⋮ ← خلي مكان الفرع هنا)";
+			if (needPlace) watchPlace();
 		})
 			.catch(function (e) { $("status").textContent = e.message; });
 		camera().then(loadModels).then(function () {
@@ -374,15 +394,6 @@
 		var n = $("newName").value.trim();
 		if (!n) { $("mgrErr").textContent = "اكتب اسم الموظف"; return; }
 		capture({ name: n }, n);
-	};
-	$("placeBtn").onclick = function () {
-		var b = this; b.disabled = true;
-		locate(function (c) {
-			if (!c) { b.disabled = false; $("mgrErr").textContent = "شغّل اللوكيشن على الموبايل"; return; }
-			api("xpos.api.attendance.kiosk_set_place", { token: true, body: { token: mgrToken, lat: c.latitude, lng: c.longitude } })
-				.then(function () { $("mgrErr").style.color = "#86efac"; $("mgrErr").textContent = "مكان الفرع اتحفظ ✓"; })
-				.catch(function (e) { $("mgrErr").textContent = e.message; }).finally(function () { b.disabled = false; });
-		});
 	};
 	$("unlinkBtn").onclick = function () {
 		if (confirm("فك ربط الموبايل من الفرع؟")) { localStorage.removeItem(KEY); location.reload(); }

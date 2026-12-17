@@ -124,7 +124,12 @@ def _kiosk_branch() -> str:
 def kiosk_info() -> dict:
 	branch = _kiosk_branch()
 	b = frappe.db.get_value("Branch", branch, ["xpos_lat", "xpos_lng", "xpos_radius"], as_dict=True) or {}
-	return {"branch": branch, "now": str(now_datetime()), "has_location": bool(b.get("xpos_lat")), "radius": b.get("xpos_radius")}
+	return {
+		"branch": branch,
+		"now": str(now_datetime()),
+		"has_location": bool(b.get("xpos_lat")) and _place_checked(),
+		"radius": b.get("xpos_radius"),
+	}
 
 
 def _distance_m(lat1, lng1, lat2, lng2) -> float:
@@ -135,7 +140,13 @@ def _distance_m(lat1, lng1, lat2, lng2) -> float:
 	return 2 * 6371000 * asin(sqrt(a))
 
 
+def _place_checked() -> bool:
+	return bool(cint(frappe.db.get_single_value("Staff Settings", "check_phone_location") or 0))
+
+
 def _check_place(branch: str, lat, lng, accuracy=None) -> None:
+	if not _place_checked():
+		return  # the phone stays in the branch (Staff Settings)
 	b = frappe.db.get_value("Branch", branch, ["xpos_lat", "xpos_lng", "xpos_radius"], as_dict=True) or {}
 	if not b.get("xpos_lat"):
 		return  # no location saved for the branch yet
@@ -286,7 +297,9 @@ def _clock_employee(employee: str, branch: str | None, photo: str | None, action
 
 
 @frappe.whitelist(methods=["POST"])
-def clock_face(descriptor, descriptor2=None, photo: str | None = None, lat=None, lng=None, accuracy=None) -> dict:
+def clock_face(
+	descriptor, descriptor2=None, photo: str | None = None, lat=None, lng=None, accuracy=None, action: str | None = None
+) -> dict:
 	"""The attendance phone saw a face before and after a head turn (a photo can't turn): both
 	must be the same employee of this branch."""
 	if not _is_kiosk():
@@ -301,7 +314,10 @@ def clock_face(descriptor, descriptor2=None, photo: str | None = None, lat=None,
 	second, _gap2 = _match(_descriptor(descriptor2), branch)
 	if second != employee:
 		frappe.throw(_("Look at the camera yourself and turn your head."))
-	# The employee chooses: in, out, permission or back (the phone suggests one).
+	# The employee picked what to record before looking at the camera.
+	if action in S.ACTIONS:
+		return _clock_employee(employee, branch, photo, action)
+	# Older phones: choose after the face.
 	if _recent(employee, now_datetime()):
 		return {"employee": frappe.db.get_value("Employee", employee, "employee_name"), "repeat": True}
 	state, _last, _first = S.state_of(employee, now_datetime())

@@ -10642,3 +10642,12 @@ msgstr "شغّل اللوكيشن على الجهاز ده."
 
 msgid "{0} has no branch yet. The manager sets it in Staff."
 msgstr "{0} مالوش فرع لسه. المدير يحدده من شاشة الموظفين."
+
+msgid "Attendance phone"
+msgstr "موبايل الحضور"
+
+msgid "Check the phone's location when clocking"
+msgstr "اتأكد من مكان الموبايل وقت البصمة"
+
+msgid "Off: the attendance phone stays in the branch, so its GPS is not checked."
+msgstr "لو مقفولة: موبايل الحضور ثابت في الفرع، فمش بيتأكد من الـ GPS."
