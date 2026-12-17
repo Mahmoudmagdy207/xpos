@@ -21,7 +21,15 @@ from xpos.xpos_restaurant import staff as S
 
 ATT_ROLE = "XPOS Attendance"
 MANAGER_ROLES = {"System Manager", "Restaurant Manager", "HR Manager"}
-KIOSK_METHODS = {"xpos.api.attendance.kiosk_info", "xpos.api.attendance.clock"}
+KIOSK_METHODS = {
+	"xpos.api.attendance.kiosk_info",
+	"xpos.api.attendance.clock",
+	"xpos.api.attendance.clock_face",
+	"xpos.api.attendance.kiosk_manager",
+	"xpos.api.attendance.kiosk_save_face",
+	"xpos.api.attendance.kiosk_set_place",
+}
+FACE_MATCH = 0.5  # face-api.js descriptor distance: lower is closer
 REPEAT_MINUTES = 3
 
 
@@ -60,7 +68,7 @@ def get_branches() -> list[str]:
 
 
 @frappe.whitelist(methods=["GET"])
-def link_kiosk(branch: str) -> dict:
+def link_kiosk(branch: str, lat=None, lng=None) -> dict:
 	"""A manager signs in once on the attendance phone; the phone gets a key for its branch.
 	GET on purpose: the page holds a fresh session but no CSRF token."""
 	if not set(frappe.get_roles()) & MANAGER_ROLES:
@@ -96,6 +104,10 @@ def link_kiosk(branch: str) -> dict:
 	user.location = branch
 	user.enabled = 1
 	user.save(ignore_permissions=True)
+	if lat and lng:  # the branch is where the phone is being linked
+		frappe.db.set_value("Branch", branch, {"xpos_lat": flt(lat), "xpos_lng": flt(lng)})
+		if not frappe.db.get_value("Branch", branch, "xpos_radius"):
+			frappe.db.set_value("Branch", branch, "xpos_radius", 200)
 	frappe.db.commit()
 	return {"api_key": user.api_key, "api_secret": secret, "branch": branch}
 
@@ -109,7 +121,59 @@ def _kiosk_branch() -> str:
 
 @frappe.whitelist()
 def kiosk_info() -> dict:
-	return {"branch": _kiosk_branch(), "now": str(now_datetime())}
+	branch = _kiosk_branch()
+	b = frappe.db.get_value("Branch", branch, ["xpos_lat", "xpos_lng", "xpos_radius"], as_dict=True) or {}
+	return {"branch": branch, "now": str(now_datetime()), "has_location": bool(b.get("xpos_lat")), "radius": b.get("xpos_radius")}
+
+
+def _distance_m(lat1, lng1, lat2, lng2) -> float:
+	from math import asin, cos, radians, sin, sqrt
+
+	dlat, dlng = radians(lat2 - lat1), radians(lng2 - lng1)
+	a = sin(dlat / 2) ** 2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(dlng / 2) ** 2
+	return 2 * 6371000 * asin(sqrt(a))
+
+
+def _check_place(branch: str, lat, lng, accuracy=None) -> None:
+	b = frappe.db.get_value("Branch", branch, ["xpos_lat", "xpos_lng", "xpos_radius"], as_dict=True) or {}
+	if not b.get("xpos_lat"):
+		return  # no location saved for the branch yet
+	if lat in (None, "") or lng in (None, ""):
+		frappe.throw(_("Turn on the location on this phone."))
+	gap = _distance_m(flt(b.xpos_lat), flt(b.xpos_lng), flt(lat), flt(lng))
+	allowed = cint(b.xpos_radius or 200) + min(flt(accuracy or 0), 100)
+	if gap > allowed:
+		frappe.throw(_("You are {0} m away from the branch. Clock in at the branch.").format(int(gap)))
+
+
+def _descriptor(value) -> list[float]:
+	d = frappe.parse_json(value) if isinstance(value, str) else value
+	if not isinstance(d, list) or len(d) != 128:
+		frappe.throw(_("No face found. Look at the camera."))
+	return [flt(x) for x in d]
+
+
+def _faces(employee_faces: str | None) -> list[list[float]]:
+	try:
+		data = frappe.parse_json(employee_faces) if employee_faces else []
+		return [d for d in data if isinstance(d, list) and len(d) == 128]
+	except Exception:
+		return []
+
+
+def _match(desc: list[float], branch: str | None) -> tuple[str | None, float]:
+	from math import sqrt
+
+	best, best_gap = None, 9.0
+	filters = {"status": "Active", "xpos_face": ["is", "set"]}
+	for emp in frappe.get_all("Employee", filters=filters, fields=["name", "branch", "xpos_face"]):
+		if branch and emp.branch and emp.branch != branch:
+			continue
+		for f in _faces(emp.xpos_face):
+			gap = sqrt(sum((a - b) ** 2 for a, b in zip(desc, f)))
+			if gap < best_gap:
+				best, best_gap = emp.name, gap
+	return (best if best_gap <= FACE_MATCH else None), best_gap
 
 
 # ------------------------------------------------------------------ clocking
@@ -195,6 +259,10 @@ def clock(pin: str, photo: str | None = None) -> dict:
 		frappe.cache.set_value(tries_key, tries + 1, expires_in_sec=300)
 		frappe.throw(_("Wrong PIN."))
 	frappe.cache.delete_value(tries_key)
+	return _clock_employee(employee, branch, photo)
+
+
+def _clock_employee(employee: str, branch: str | None, photo: str | None) -> dict:
 	ts = now_datetime()
 	name = frappe.db.get_value("Employee", employee, "employee_name")
 	if _recent(employee, ts):
@@ -203,6 +271,158 @@ def clock(pin: str, photo: str | None = None) -> dict:
 	if result["log_type"] == "IN":
 		result["meal"] = queue_meal(employee, ts, branch)
 	return result
+
+
+@frappe.whitelist(methods=["POST"])
+def clock_face(descriptor, photo: str | None = None, lat=None, lng=None, accuracy=None) -> dict:
+	"""The attendance phone saw a face: find who it is (same branch) and clock them."""
+	if not _is_kiosk():
+		frappe.throw(_("Not allowed."), frappe.PermissionError)
+	branch = _kiosk_branch()
+	_check_place(branch, lat, lng, accuracy)
+	employee, gap = _match(_descriptor(descriptor), branch)
+	if not employee:
+		return {"unknown": True, "distance": round(gap, 3)}
+	return _clock_employee(employee, branch, photo)
+
+
+# ------------------------------------------------------------------ adding staff from the phone
+
+
+def _sign(text: str) -> str:
+	import hashlib
+	import hmac
+
+	from frappe.utils.password import get_encryption_key
+
+	return hmac.new(get_encryption_key().encode(), text.encode(), hashlib.sha256).hexdigest()
+
+
+def _manager_token(manager: str) -> str:
+	"""Signed, good for 10 minutes on this phone only (no server state to lose)."""
+	import time
+
+	body = f"{frappe.session.user}|{manager}|{int(time.time()) + 600}"
+	return base64.urlsafe_b64encode(body.encode()).decode() + "." + _sign(body)
+
+
+@frappe.whitelist(methods=["POST"])
+def kiosk_manager(usr: str, pwd: str) -> dict:
+	"""The ⋮ menu on the attendance phone: a manager signs in to add staff faces. Returns a token
+	good for 10 minutes on this phone, and the branch staff."""
+	if not _is_kiosk():
+		frappe.throw(_("Not allowed."), frappe.PermissionError)
+	tries_key = f"xpos_att_mgr_tries:{frappe.session.user}"
+	if cint(frappe.cache.get_value(tries_key)) >= 5:
+		frappe.throw(_("Too many tries. Wait 10 minutes."))
+	from frappe.utils.password import check_password
+
+	user = frappe.db.get_value("User", {"name": (usr or "").strip()}, "name") or frappe.db.get_value(
+		"User", {"username": (usr or "").strip()}, "name"
+	)
+	ok = False
+	if user and frappe.db.get_value("User", user, "enabled"):
+		try:
+			check_password(user, pwd)
+			ok = bool(set(frappe.get_roles(user)) & MANAGER_ROLES)
+		except Exception:
+			ok = False
+	if not ok:
+		frappe.cache.set_value(tries_key, cint(frappe.cache.get_value(tries_key)) + 1, expires_in_sec=600)
+		frappe.clear_messages()
+		frappe.throw(_("Wrong manager email or password."))
+	frappe.cache.delete_value(tries_key)
+	return {"token": _manager_token(user), "staff": _branch_staff(_kiosk_branch())}
+
+
+def _branch_staff(branch: str) -> list[dict]:
+	rows = frappe.get_all(
+		"Employee",
+		filters={"status": "Active"},
+		fields=["name", "employee_name", "branch", "xpos_face"],
+		order_by="employee_name asc",
+	)
+	return [
+		{"name": r.name, "employee_name": r.employee_name, "faces": len(_faces(r.xpos_face))}
+		for r in rows
+		if not r.branch or r.branch == branch
+	]
+
+
+def _manager_from(token: str) -> str:
+	import hmac
+	import time
+
+	try:
+		raw, sig = (token or "").rsplit(".", 1)
+		body = base64.urlsafe_b64decode(raw.encode()).decode()
+		kiosk, manager, expires = body.split("|")
+		valid = hmac.compare_digest(sig, _sign(body)) and kiosk == frappe.session.user and int(expires) > time.time()
+	except Exception:
+		valid = False
+	if not valid:
+		frappe.throw(_("Sign in as the manager again."))
+	return manager
+
+
+@frappe.whitelist(methods=["POST"])
+def kiosk_set_place(token: str, lat, lng) -> dict:
+	"""The manager stands in the branch: this is where staff clock in."""
+	if not _is_kiosk():
+		frappe.throw(_("Not allowed."), frappe.PermissionError)
+	_manager_from(token)
+	branch = _kiosk_branch()
+	frappe.db.set_value("Branch", branch, {"xpos_lat": flt(lat), "xpos_lng": flt(lng)})
+	if not frappe.db.get_value("Branch", branch, "xpos_radius"):
+		frappe.db.set_value("Branch", branch, "xpos_radius", 200)
+	return {"ok": True}
+
+
+@frappe.whitelist(methods=["POST"])
+def kiosk_save_face(token: str, descriptors, employee: str | None = None, name: str | None = None, photo: str | None = None) -> dict:
+	"""Save the face of a new or existing employee (manager token from kiosk_manager)."""
+	if not _is_kiosk():
+		frappe.throw(_("Not allowed."), frappe.PermissionError)
+	manager = _manager_from(token)
+	branch = _kiosk_branch()
+	faces = [_descriptor(d) for d in (frappe.parse_json(descriptors) if isinstance(descriptors, str) else descriptors or [])][:5]
+	if len(faces) < 2:
+		frappe.throw(_("No face found. Look at the camera."))
+	if employee:
+		doc = frappe.get_doc("Employee", employee)
+		if doc.branch and doc.branch != branch:
+			frappe.throw(_("{0} works at {1}, not here.").format(doc.employee_name, doc.branch))
+	else:
+		name = (name or "").strip()
+		if not name:
+			frappe.throw(_("Write the employee's name."))
+		from xpos.api.staff import _company
+
+		doc = frappe.new_doc("Employee")
+		doc.update(
+			{
+				"first_name": name,
+				"company": _company(),
+				"gender": frappe.db.get_value("Gender", {}, "name") or "Male",
+				"date_of_birth": "2000-01-01",
+				"date_of_joining": nowdate(),
+				"status": "Active",
+				"branch": branch,
+			}
+		)
+	# Someone else with this face already?
+	other, gap = _match(faces[0], branch)
+	if other and other != doc.name:
+		frappe.throw(_("This face is already saved for {0}.").format(frappe.db.get_value("Employee", other, "employee_name")))
+	doc.xpos_face = frappe.as_json(faces)
+	doc.flags.ignore_permissions = True
+	doc.flags.ignore_mandatory = True
+	doc.save()
+	url = _save_photo(photo, doc.name)
+	if url:
+		frappe.db.set_value("Employee", doc.name, "xpos_face_photo", url)
+	frappe.logger("xpos").info(f"Face saved for {doc.name} by {manager}")
+	return {"employee": doc.name, "employee_name": doc.employee_name, "staff": _branch_staff(branch)}
 
 
 # ------------------------------------------------------------------ fingerprint punches (iVMS)

@@ -10459,3 +10459,27 @@ msgstr "المفتاح ده للحضور والانصراف بس."
 
 msgid "Staff meal: {0}"
 msgstr "وجبة موظف: {0}"
+
+msgid "You are {0} m away from the branch. Clock in at the branch."
+msgstr "انت بعيد عن الفرع {0} متر. بصم من جوه الفرع."
+
+msgid "Turn on the location on this phone."
+msgstr "شغّل اللوكيشن على الموبايل."
+
+msgid "No face found. Look at the camera."
+msgstr "مفيش وش واضح. بص للكاميرا."
+
+msgid "Too many tries. Wait 10 minutes."
+msgstr "محاولات كتير. استنى ١٠ دقايق."
+
+msgid "Wrong manager email or password."
+msgstr "إيميل أو باسورد المدير غلط."
+
+msgid "Sign in as the manager again."
+msgstr "ادخل بحساب المدير تاني."
+
+msgid "This face is already saved for {0}."
+msgstr "الوش ده متسجل قبل كده باسم {0}."
+
+msgid "Not allowed."
+msgstr "غير مسموح."

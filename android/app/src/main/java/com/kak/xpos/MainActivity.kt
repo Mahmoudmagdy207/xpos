@@ -44,9 +44,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var root: FrameLayout
     private var printing: WebView? = null
     private var pendingCamera: PermissionRequest? = null
+    private var pendingGeo: Pair<String, android.webkit.GeolocationPermissions.Callback>? = null
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 9) {
+            pendingGeo?.let { (origin, cb) -> cb.invoke(origin, grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED, true) }
+            pendingGeo = null
+            return
+        }
+        if (requestCode == 8) {
+            web.reload() // camera/location now allowed
+            return
+        }
         val req = pendingCamera ?: return
         pendingCamera = null
         if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) req.grant(req.resources) else req.deny()
@@ -97,7 +107,23 @@ class MainActivity : AppCompatActivity() {
                 CookieManager.getInstance().flush()
             }
         }
+        web.settings.setGeolocationEnabled(true)
+        if (BuildConfig.START_PATH != "/xpos") {
+            // The attendance phone needs the camera and the location from the start.
+            val need = arrayOf(android.Manifest.permission.CAMERA, android.Manifest.permission.ACCESS_FINE_LOCATION)
+                .filter { checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
+            if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 8)
+        }
         web.webChromeClient = object : WebChromeClient() {
+            override fun onGeolocationPermissionsShowPrompt(origin: String, callback: android.webkit.GeolocationPermissions.Callback) {
+                if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    callback.invoke(origin, true, true)
+                } else {
+                    pendingGeo = origin to callback
+                    requestPermissions(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION), 9)
+                }
+            }
+
             override fun onPermissionRequest(request: PermissionRequest) {
                 // Camera for the barcode scanner and the attendance photo.
                 runOnUiThread {

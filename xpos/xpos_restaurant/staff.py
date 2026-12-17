@@ -58,6 +58,20 @@ def custom_fields() -> dict:
 				"insert_after": "xpos_pin",
 			},
 			{"fieldname": "xpos_meal_qty", "fieldtype": "Float", "label": "Meal qty", "default": "1", "insert_after": "xpos_meal_item"},
+			{"fieldname": "xpos_face", "fieldtype": "Long Text", "label": "Face", "hidden": 1, "insert_after": "xpos_meal_qty"},
+			{"fieldname": "xpos_face_photo", "fieldtype": "Attach Image", "label": "Face photo", "read_only": 1, "insert_after": "xpos_face"},
+		],
+		"Branch": [
+			{"fieldname": "xpos_lat", "fieldtype": "Float", "precision": "7", "label": "Latitude", "insert_after": "branch"},
+			{"fieldname": "xpos_lng", "fieldtype": "Float", "precision": "7", "label": "Longitude", "insert_after": "xpos_lat"},
+			{
+				"fieldname": "xpos_radius",
+				"fieldtype": "Int",
+				"label": "Attendance radius (m)",
+				"default": "200",
+				"description": "Staff can clock in only within this distance of the branch.",
+				"insert_after": "xpos_lng",
+			},
 		],
 		"Employee Checkin": [
 			{"fieldname": "xpos_branch", "fieldtype": "Link", "options": "Branch", "label": "Branch", "insert_after": "device_id"},
