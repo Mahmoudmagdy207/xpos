@@ -34,7 +34,7 @@
 	#branch { font-size: 15px; color: var(--mut); }
 	#result { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 24px; z-index: 10; }
 	#result.on { display: flex; }
-	#result.in { background: #14532d; } #result.out { background: #1e3a8a; } #result.bad { background: #7f1d1d; } #result.rep { background: #374151; }
+	#result.in { background: #14532d; } #result.out { background: #1e3a8a; } #result.leave { background: #92400e; } #result.bad { background: #7f1d1d; } #result.rep { background: #374151; }
 	#result .big { font-size: 34px; font-weight: 800; }
 	#result .mid { font-size: 22px; }
 	#result .meal { margin-top: 10px; background: rgba(255,255,255,.15); border-radius: 14px; padding: 10px 16px; font-size: 20px; }
@@ -278,12 +278,8 @@
 				var t = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 				if (r.unknown) { $("status").textContent = "مش متعرف عليك. اطلب من المدير يضيفك (⋮)"; cooldownUntil = Date.now() + 2500; return; }
 				cooldownUntil = Date.now() + 7000;
-				if (r.repeat) return result("rep", '<div class="big">' + esc(r.employee) + '</div><div class="mid">اتسجلت قبل كده ✓</div>');
-				if (r.log_type === "IN") {
-					result("in", '<div class="big">' + esc(r.employee) + '</div><div class="mid">✓ تسجيل دخول · ' + t + '</div>', 5000);
-				} else {
-					result("out", '<div class="big">' + esc(r.employee) + '</div><div class="mid">✓ تسجيل خروج · ' + t + '</div>');
-				}
+				if (r.choose) { cooldownUntil = Date.now() + 60000; return choose(r, shot.photo); }
+				done(r);
 			});
 		}).catch(function (e) {
 			live = null;
@@ -293,6 +289,34 @@
 			busy = false;
 			setTimeout(loop, wait);
 		});
+	}
+	var LABELS = { in: ["in", "✓ تسجيل دخول"], out: ["out", "✓ تسجيل خروج"], leave: ["leave", "⏸ إذن · خرج"], back: ["in", "✓ رجوع من الإذن"] };
+	function done(r) {
+		var t = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+		if (r.repeat) return result("rep", '<div class="big">' + esc(r.employee) + '</div><div class="mid">اتسجلت قبل كده ✓</div>');
+		var l = LABELS[r.action] || (r.log_type === "IN" ? LABELS.in : LABELS.out);
+		result(l[0], '<div class="big">' + esc(r.employee) + '</div><div class="mid">' + l[1] + ' · ' + t + '</div>', 5000);
+	}
+	// At work: clock out, or step out with permission (that time is not paid).
+	function choose(r, shot) {
+		var box = $("result");
+		box.className = "on rep";
+		box.innerHTML = '<div class="big">' + esc(r.employee) + '</div><div class="mid">عايز تعمل إيه؟</div>' +
+			'<button class="btn" id="cOut" style="background:#1d4ed8;max-width:320px">تسجيل خروج (آخر اليوم)</button>' +
+			'<button class="btn" id="cLeave" style="background:#d97706;max-width:320px">إذن (خارج وراجع)</button>' +
+			'<button class="btn ghost" id="cCancel" style="max-width:320px">رجوع</button>';
+		var timer = setTimeout(cancel, 20000);
+		function cancel() { clearTimeout(timer); box.className = ""; cooldownUntil = Date.now() + 2000; }
+		function act(action) {
+			clearTimeout(timer);
+			$("cOut").disabled = $("cLeave").disabled = true;
+			api("xpos.api.attendance.kiosk_action", { token: true, body: { ticket: r.ticket, action: action, photo: shot } })
+				.then(function (res) { box.className = ""; cooldownUntil = Date.now() + 7000; done(res); })
+				.catch(function (e) { box.className = ""; cooldownUntil = Date.now() + 3000; result("bad", '<div class="big">✕</div><div class="mid">' + esc(e.message) + '</div>', 3500); });
+		}
+		$("cOut").onclick = function () { act("out"); };
+		$("cLeave").onclick = function () { act("leave"); };
+		$("cCancel").onclick = cancel;
 	}
 	function startKiosk() {
 		show("kiosk");

@@ -89,15 +89,18 @@
 								<a v-if="r.photo" :href="mediaUrl(r.photo)" target="_blank" class="ms-1 text-xs text-primary">📷</a>
 							</td>
 							<td>
-								<span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="r.state === 'in' ? 'bg-green-100 text-green-700' : r.state === 'out' ? 'bg-gray-100 text-gray-600' : 'bg-red-100 text-red-600'">
-									{{ r.state === "in" ? __("Present") : r.state === "out" ? __("Gone home") : __("Absent") }}
+								<span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="r.state === 'in' ? 'bg-green-100 text-green-700' : r.state === 'leave' ? 'bg-amber-100 text-amber-700' : r.state === 'out' ? 'bg-gray-100 text-gray-600' : 'bg-red-100 text-red-600'">
+									{{ r.state === "in" ? __("Present") : r.state === "leave" ? __("On permission") : r.state === "out" ? __("Gone home") : __("Absent") }}
 								</span>
 							</td>
 							<td>{{ r.shift || "—" }}</td>
 							<td dir="ltr">{{ hhmm(r.time_in) }}</td>
 							<td dir="ltr">{{ hhmm(r.time_out) }}</td>
 							<td :class="r.late_minutes ? 'text-destructive font-semibold' : ''">{{ r.late_minutes ? `${r.late_minutes} ${__("min")}` : "—" }}</td>
-							<td>{{ r.minutes ? (r.minutes / 60).toFixed(1) : "—" }}</td>
+							<td>
+								{{ r.minutes ? (r.minutes / 60).toFixed(1) : "—" }}
+								<div v-if="r.leave_minutes" class="text-xs text-amber-700">{{ __("Permission time") }} {{ fmtMinutes(r.leave_minutes) }}</div>
+							</td>
 						</tr>
 					</tbody>
 				</table>

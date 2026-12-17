@@ -28,6 +28,7 @@ KIOSK_METHODS = {
 	"xpos.api.attendance.kiosk_manager",
 	"xpos.api.attendance.kiosk_save_face",
 	"xpos.api.attendance.kiosk_set_place",
+	"xpos.api.attendance.kiosk_action",
 }
 FACE_MATCH = 0.5  # face-api.js descriptor distance: lower is closer
 REPEAT_MINUTES = 3
@@ -273,12 +274,12 @@ def clock(pin: str, photo: str | None = None) -> dict:
 	return _clock_employee(employee, branch, photo)
 
 
-def _clock_employee(employee: str, branch: str | None, photo: str | None) -> dict:
+def _clock_employee(employee: str, branch: str | None, photo: str | None, action: str | None = None) -> dict:
 	ts = now_datetime()
 	name = frappe.db.get_value("Employee", employee, "employee_name")
 	if _recent(employee, ts):
 		return {"employee": name, "repeat": True}
-	result = S.record(employee, ts, branch, "Attendance phone", _save_photo(photo, employee))
+	result = S.record(employee, ts, branch, "Attendance phone", _save_photo(photo, employee), action)
 	if result["log_type"] == "IN":
 		result["meal"] = queue_meal(employee, ts, branch, result.get("shift"))
 	return result
@@ -300,7 +301,46 @@ def clock_face(descriptor, descriptor2=None, photo: str | None = None, lat=None,
 	second, _gap2 = _match(_descriptor(descriptor2), branch)
 	if second != employee:
 		frappe.throw(_("Look at the camera yourself and turn your head."))
+	# At work: the employee chooses "clock out" or "permission" on the phone.
+	state, _last, _first = S.state_of(employee, now_datetime())
+	if state == "in" and not _recent(employee, now_datetime()):
+		return {
+			"choose": True,
+			"employee": frappe.db.get_value("Employee", employee, "employee_name"),
+			"ticket": _ticket(employee),
+			"photo_needed": bool(photo),
+		}
 	return _clock_employee(employee, branch, photo)
+
+
+def _ticket(employee: str) -> str:
+	"""The face was just matched: good for 60 seconds on this phone to pick out / permission."""
+	import time
+
+	body = f"{frappe.session.user}|{employee}|{int(time.time()) + 60}"
+	return base64.urlsafe_b64encode(body.encode()).decode() + "." + _sign(body)
+
+
+@frappe.whitelist(methods=["POST"])
+def kiosk_action(ticket: str, action: str, photo: str | None = None) -> dict:
+	"""After clock_face asked: "out" (end of shift) or "leave" (step out with permission)."""
+	import hmac
+	import time
+
+	if not _is_kiosk():
+		frappe.throw(_("Not allowed."), frappe.PermissionError)
+	if action not in ("out", "leave"):
+		frappe.throw(_("Choose clock out or permission."))
+	try:
+		raw, sig = (ticket or "").rsplit(".", 1)
+		body = base64.urlsafe_b64decode(raw.encode()).decode()
+		kiosk, employee, expires = body.split("|")
+		valid = hmac.compare_digest(sig, _sign(body)) and kiosk == frappe.session.user and int(expires) > time.time()
+	except Exception:
+		valid = False
+	if not valid:
+		frappe.throw(_("Took too long. Look at the camera again."))
+	return _clock_employee(employee, _kiosk_branch(), photo, action)
 
 
 # ------------------------------------------------------------------ adding staff from the phone
@@ -468,20 +508,46 @@ def import_punches(rows) -> dict:
 		if emp and ts:
 			punches.append((ts, emp))
 	punches.sort()
-	added = skipped = 0
 	unknown = len(rows) - len(punches)
+	# The fingerprint keeps every touch: a shift is its first punch (in) and its last (out).
+	# Punches less than 16 hours after a shift's first punch belong to that shift.
+	groups: dict = {}
+	open_first: dict = {}
+	for ts, emp in punches:
+		start = open_first.get(emp)
+		if start is None or ts - start > timedelta(hours=16):
+			open_first[emp] = start = ts
+		groups.setdefault((emp, start), []).append(ts)
+	added = skipped = 0
 	errors = []
 	today = getdate(nowdate())
-	for ts, emp in punches:
-		if ts > now_datetime() + timedelta(minutes=5) or _recent(emp, ts):
-			skipped += 1
-			continue
+	for (emp, _start), times in sorted(groups.items(), key=lambda g: g[1][0]):
+		first, last = times[0], times[-1]
 		try:
-			result = S.record(emp, ts, None, "Fingerprint")
-			if result["log_type"] == "IN" and getdate(ts) >= today - timedelta(days=0):
-				queue_meal(emp, ts, None, result.get("shift"))
-			added += 1
+			if _recent(emp, first):
+				skipped += 1
+			else:
+				result = S.record(emp, first, None, "Fingerprint", None, "in")
+				if getdate(first) >= today:
+					queue_meal(emp, first, None, result.get("shift"))
+				added += 1
+			if len(times) > 1 and (last - first).total_seconds() > REPEAT_MINUTES * 60:
+				out = frappe.get_all(
+					"Employee Checkin",
+					filters={"employee": emp, "log_type": "OUT", "xpos_kind": ["!=", "Leave"], "time": ["between", [first, first + timedelta(hours=20)]]},
+					fields=["name", "time"],
+					order_by="time asc",
+					limit=1,
+				)
+				if out and get_datetime(out[0].time) >= last:
+					skipped += 1
+				elif out:  # a later punch in a newer export: the shift ended later
+					frappe.db.set_value("Employee Checkin", out[0].name, "time", last)
+					added += 1
+				else:
+					S.record(emp, last, None, "Fingerprint", None, "out")
+					added += 1
 		except Exception as e:
-			errors.append(f"{emp} {ts}: {frappe.utils.strip_html(str(e))[:120]}")
+			errors.append(f"{emp} {first}: {frappe.utils.strip_html(str(e))[:120]}")
 			frappe.clear_last_message()
 	return {"added": added, "skipped": skipped, "unknown": unknown, "errors": errors[:20]}

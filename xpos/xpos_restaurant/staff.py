@@ -76,6 +76,15 @@ def custom_fields() -> dict:
 		"Employee Checkin": [
 			{"fieldname": "xpos_branch", "fieldtype": "Link", "options": "Branch", "label": "Branch", "insert_after": "device_id"},
 			{"fieldname": "xpos_photo", "fieldtype": "Attach Image", "label": "Photo", "insert_after": "xpos_branch"},
+			{
+				"fieldname": "xpos_kind",
+				"fieldtype": "Select",
+				"options": "Shift\nLeave",
+				"default": "Shift",
+				"label": "Kind",
+				"description": "Leave: stepped out with permission (OUT) and came back (IN); that time is not paid.",
+				"insert_after": "xpos_photo",
+			},
 		],
 		"POS Device": [
 			{
@@ -196,8 +205,42 @@ def _ensure_assignment(employee: str, shift: str, day) -> None:
 # ------------------------------------------------------------------ clock in / out
 
 
-def record(employee: str, ts=None, branch: str | None = None, source: str = "App", photo: str | None = None) -> dict:
-	"""One clock event. IN if the person has no open shift, else OUT of that shift."""
+def state_of(employee: str, ts) -> tuple[str, dict | None, dict | None]:
+	"""("off" | "in" | "leave", last punch, first IN of the open shift)."""
+	rows = frappe.get_all(
+		"Employee Checkin",
+		filters={"employee": employee, "time": ["between", [ts - timedelta(hours=20), ts]]},
+		fields=["name", "log_type", "shift", "time", "xpos_kind"],
+		order_by="time desc",
+		limit=30,
+	)
+	if not rows:
+		return "off", None, None
+	last = rows[0]
+	if last.log_type == "OUT" and last.xpos_kind != "Leave":
+		return "off", last, None
+	first_in = next((r for r in rows if r.log_type == "IN" and r.xpos_kind != "Leave"), None)
+	if not first_in:
+		return "off", last, None
+	return ("leave" if last.log_type == "OUT" else "in"), last, first_in
+
+
+ACTIONS = ("in", "out", "leave", "back")
+
+
+def record(
+	employee: str,
+	ts=None,
+	branch: str | None = None,
+	source: str = "App",
+	photo: str | None = None,
+	action: str | None = None,
+) -> dict:
+	"""One clock event.
+
+	action: in (start of shift), out (end of shift), leave (step out with permission), back (back
+	from permission). Without an action: in when off, out when in, back when on leave.
+	"""
 	if not hr_installed():
 		frappe.throw(_("Install Frappe HR first."))
 	ts = get_datetime(ts) if ts else now_datetime()
@@ -207,25 +250,33 @@ def record(employee: str, ts=None, branch: str | None = None, source: str = "App
 	if branch and emp.branch and emp.branch != branch:
 		frappe.throw(_("{0} works at {1}, not here.").format(emp.employee_name, emp.branch))
 
-	last = frappe.get_all(
-		"Employee Checkin",
-		filters={"employee": employee, "time": ["between", [ts - timedelta(hours=20), ts]]},
-		fields=["name", "log_type", "shift", "time"],
-		order_by="time desc",
-		limit=1,
-	)
-	if last and last[0].log_type == "IN":
-		log_type, shift = "OUT", last[0].shift
-		if not shift:
-			found = detect_shift(get_datetime(last[0].time))
-			shift = found[0] if found else None
-	else:
+	state, _last, first_in = state_of(employee, ts)
+	if action not in ACTIONS:
+		action = {"off": "in", "in": "out", "leave": "back"}[state]
+	if action == "in" and state == "leave":
+		action = "back"
+	if action == "in" and state == "in":
+		frappe.throw(_("{0} is already clocked in.").format(emp.employee_name))
+	if action in ("out", "leave") and state == "off":
+		frappe.throw(_("{0} is not clocked in.").format(emp.employee_name))
+	if action == "leave" and state == "leave":
+		frappe.throw(_("{0} is already out on permission.").format(emp.employee_name))
+	if action == "back" and state != "leave":
+		frappe.throw(_("{0} is not out on permission.").format(emp.employee_name))
+
+	if action == "in":
 		found = detect_shift(ts)
 		if not found:
 			frappe.throw(_("No shift starts around this time."))
-		log_type, (shift, day) = "IN", found
+		shift, day = found
 		_ensure_assignment(employee, shift, day)
+	else:
+		shift = first_in.shift
+		if not shift:
+			found = detect_shift(get_datetime(first_in.time))
+			shift = found[0] if found else None
 
+	log_type = "IN" if action in ("in", "back") else "OUT"
 	checkin = frappe.get_doc(
 		{
 			"doctype": "Employee Checkin",
@@ -236,6 +287,7 @@ def record(employee: str, ts=None, branch: str | None = None, source: str = "App
 			"device_id": source,
 			"xpos_branch": branch or emp.branch,
 			"xpos_photo": photo,
+			"xpos_kind": "Leave" if action in ("leave", "back") else "Shift",
 		}
 	)
 	checkin.flags.ignore_permissions = True
@@ -243,9 +295,9 @@ def record(employee: str, ts=None, branch: str | None = None, source: str = "App
 	# HR may clear the shift when the clock-in is far from the shift start; keep ours.
 	if shift and checkin.shift != shift:
 		checkin.db_set("shift", shift, update_modified=False)
-	if log_type == "OUT":
-		_overtime_for(employee, shift, last[0].time, ts)
-	return {"employee": emp.employee_name, "log_type": log_type, "shift": shift, "time": str(ts)}
+	if action == "out":
+		_overtime_for(employee, shift, first_in.time, ts)
+	return {"employee": emp.employee_name, "log_type": log_type, "action": action, "shift": shift, "time": str(ts)}
 
 
 def _day_of(checkin) -> object:

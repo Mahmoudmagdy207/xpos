@@ -10555,3 +10555,27 @@ msgstr "الموظفين والتوصيل"
 
 msgid "Staff Meals"
 msgstr "وجبات الموظفين"
+
+msgid "{0} is already clocked in."
+msgstr "{0} مسجّل دخول بالفعل."
+
+msgid "{0} is not clocked in."
+msgstr "{0} مش مسجّل دخول."
+
+msgid "{0} is already out on permission."
+msgstr "{0} خارج بإذن بالفعل."
+
+msgid "{0} is not out on permission."
+msgstr "{0} مش خارج بإذن."
+
+msgid "Choose clock out or permission."
+msgstr "اختار خروج أو إذن."
+
+msgid "Took too long. Look at the camera again."
+msgstr "اتأخرت. بص للكاميرا تاني."
+
+msgid "On permission"
+msgstr "في إذن"
+
+msgid "Permission time"
+msgstr "إذن"

@@ -143,33 +143,58 @@ def get_meal_items() -> list[dict]:
 
 
 def _shifts_of(employee: str, start, end) -> list[dict]:
-	"""Clock events paired into shifts: [{day, shift, in, out, minutes}] for days start..end."""
+	"""Clock events grouped into shifts: [{day, shift, in, out, minutes, leave_minutes, on_leave}].
+	A shift runs from its first IN to its last OUT; time out on permission is not paid."""
 	checkins = frappe.get_all(
 		"Employee Checkin",
 		filters={"employee": employee, "time": ["between", [f"{start} 00:00:00", f"{end + timedelta(days=1)} 12:00:00"]]},
-		fields=["time", "log_type", "shift"],
+		fields=["time", "log_type", "shift", "xpos_kind"],
 		order_by="time asc",
 	)
-	out, open_in = [], None
+	out, cur = [], None
+
+	def close(at):
+		if cur and cur["_seg"]:
+			cur["minutes"] += S.worked_minutes(cur["_seg"], at, cur["shift"], cur["day"])
+		if cur:
+			cur["_seg"] = None
+
 	for c in checkins:
-		if c.log_type == "IN":
-			if open_in:
-				out.append(open_in)
+		leave = c.xpos_kind == "Leave"
+		if c.log_type == "IN" and not leave:
+			if cur:
+				out.append(cur)
 			found = S.detect_shift(get_datetime(c.time))
-			open_in = {
+			cur = {
 				"day": found[1] if found else getdate(c.time),
 				"shift": c.shift or (found[0] if found else None),
 				"in": c.time,
 				"out": None,
 				"minutes": 0,
+				"leave_minutes": 0,
+				"on_leave": False,
+				"_seg": c.time,
+				"_left": None,
 			}
-		elif c.log_type == "OUT" and open_in:
-			open_in["out"] = c.time
-			open_in["minutes"] = S.worked_minutes(open_in["in"], c.time, open_in["shift"], open_in["day"])
-			out.append(open_in)
-			open_in = None
-	if open_in:
-		out.append(open_in)
+		elif not cur:
+			continue
+		elif c.log_type == "OUT" and leave:
+			close(c.time)
+			cur["on_leave"], cur["_left"] = True, c.time
+		elif c.log_type == "IN" and leave:
+			if cur["_left"]:
+				cur["leave_minutes"] += int((get_datetime(c.time) - get_datetime(cur["_left"])).total_seconds() / 60)
+			cur["on_leave"], cur["_left"], cur["_seg"] = False, None, c.time
+		elif c.log_type == "OUT":
+			close(c.time)
+			cur["out"], cur["on_leave"] = c.time, False
+			out.append(cur)
+			cur = None
+	if cur:
+		out.append(cur)
+	for r in out:
+		r.pop("_seg", None)
+		r.pop("_left", None)
 	return [r for r in out if start <= getdate(r["day"]) <= end]
 
 
@@ -197,7 +222,8 @@ def get_day(day: str | None = None, branch: str | None = None) -> list[dict]:
 			result.append(
 				{
 					**emp,
-					"state": "out" if sh["out"] else "in",
+					"state": "out" if sh["out"] else "leave" if sh["on_leave"] else "in",
+					"leave_minutes": sh["leave_minutes"],
 					"shift": sh["shift"],
 					"time_in": str(sh["in"]),
 					"time_out": str(sh["out"] or ""),
