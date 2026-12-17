@@ -156,7 +156,13 @@ def _shifts_of(employee: str, start, end) -> list[dict]:
 			if open_in:
 				out.append(open_in)
 			found = S.detect_shift(get_datetime(c.time))
-			open_in = {"day": found[1] if found else getdate(c.time), "shift": c.shift, "in": c.time, "out": None, "minutes": 0}
+			open_in = {
+				"day": found[1] if found else getdate(c.time),
+				"shift": c.shift or (found[0] if found else None),
+				"in": c.time,
+				"out": None,
+				"minutes": 0,
+			}
 		elif c.log_type == "OUT" and open_in:
 			open_in["out"] = c.time
 			open_in["minutes"] = S.worked_minutes(open_in["in"], c.time, open_in["shift"], open_in["day"])

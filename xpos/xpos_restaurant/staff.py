@@ -216,6 +216,9 @@ def record(employee: str, ts=None, branch: str | None = None, source: str = "App
 	)
 	if last and last[0].log_type == "IN":
 		log_type, shift = "OUT", last[0].shift
+		if not shift:
+			found = detect_shift(get_datetime(last[0].time))
+			shift = found[0] if found else None
 	else:
 		found = detect_shift(ts)
 		if not found:
@@ -237,6 +240,9 @@ def record(employee: str, ts=None, branch: str | None = None, source: str = "App
 	)
 	checkin.flags.ignore_permissions = True
 	checkin.insert()
+	# HR may clear the shift when the clock-in is far from the shift start; keep ours.
+	if shift and checkin.shift != shift:
+		checkin.db_set("shift", shift, update_modified=False)
 	if log_type == "OUT":
 		_overtime_for(employee, shift, last[0].time, ts)
 	return {"employee": emp.employee_name, "log_type": log_type, "shift": shift, "time": str(ts)}
