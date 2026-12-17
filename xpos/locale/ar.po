@@ -10771,3 +10771,27 @@ msgstr "طلّعه"
 
 msgid "The branch this till works for: its online orders, drivers, staff meals and reports."
 msgstr "الفرع اللي الكاشير ده تبعه: أوردرات الأونلاين والطيارين ووجبات الموظفين والتقارير."
+
+msgid "{0} needs the owner. Ask the owner to do it."
+msgstr "{0} محتاج صاحب المحل. اطلب منه يعملها."
+
+msgid "Cancelling {0}"
+msgstr "إلغاء {0}"
+
+msgid "Changing stock quantities by hand (Stock Reconciliation)"
+msgstr "تعديل كميات المخزن يدوي (تسوية المخزون)"
+
+msgid "Paying a supplier"
+msgstr "الدفع لمورد"
+
+msgid "Changing selling prices"
+msgstr "تغيير أسعار البيع"
+
+msgid "Changing recipes"
+msgstr "تعديل الريسبي"
+
+msgid "Only the owner can do this."
+msgstr "صاحب المحل بس اللي يقدر يعمل كده."
+
+msgid "Restaurant Owner"
+msgstr "صاحب المحل"

@@ -190,8 +190,23 @@ doc_events = {
 		"before_insert": "xpos.api.customer_credit.read_latest_before_spend",
 		"before_validate": "xpos.api.customer_credit.read_latest_before_spend",
 		"before_update_after_submit": "xpos.api.customer_credit.read_latest_before_spend",
-		"before_submit": "xpos.api.customer_credit.lock_credit_note_spend",
+		"before_submit": [
+			"xpos.api.customer_credit.lock_credit_note_spend",
+			"xpos.xpos_restaurant.owner.payment_submit",
+		],
+		"before_cancel": "xpos.xpos_restaurant.owner.no_cancel",
 	},
+	# Owner vs manager (xpos/xpos_restaurant/owner.py): cancelling, stock by hand, prices, recipes.
+	"Purchase Invoice": {"before_cancel": "xpos.xpos_restaurant.owner.no_cancel"},
+	"Purchase Receipt": {"before_cancel": "xpos.xpos_restaurant.owner.no_cancel"},
+	"Purchase Order": {"before_cancel": "xpos.xpos_restaurant.owner.no_cancel"},
+	"Stock Entry": {"before_cancel": "xpos.xpos_restaurant.owner.no_cancel"},
+	"Stock Reconciliation": {
+		"before_submit": "xpos.xpos_restaurant.owner.reconciliation_submit",
+		"before_cancel": "xpos.xpos_restaurant.owner.no_cancel",
+	},
+	"Item Price": {"validate": "xpos.xpos_restaurant.owner.price_change", "on_trash": "xpos.xpos_restaurant.owner.price_change"},
+	"Product Bundle": {"validate": "xpos.xpos_restaurant.owner.recipe_change", "on_trash": "xpos.xpos_restaurant.owner.recipe_change"},
 	"Sales Invoice": {
 		"validate": "xpos.x_pos.api.invoice.validate",
 		"before_print": "xpos.api.print_formats.enforce_reprint_right",

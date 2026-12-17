@@ -386,6 +386,10 @@ def setup_restaurant():
 	setup_staff()
 	setup_branches()
 
+	from xpos.xpos_restaurant.owner import setup as setup_owner
+
+	setup_owner()
+
 	from xpos.xpos_restaurant.menu import mark_hidden_items
 
 	mark_hidden_items()

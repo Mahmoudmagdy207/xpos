@@ -14,10 +14,13 @@ MANAGER_ROLES = {"System Manager", "Restaurant Manager"}
 
 
 def _guard(general: bool = False) -> None:
+	"""general: the owner's (and admin's) decisions — new branches, managers' branches, profit."""
+	from xpos.xpos_restaurant.owner import is_owner
+
 	if not MANAGER_ROLES & set(frappe.get_roles()):
 		frappe.throw(_("Only a manager can see branches."), frappe.PermissionError)
-	if general and user_branches() is not None:
-		frappe.throw(_("Only the general manager can do this."), frappe.PermissionError)
+	if general and not is_owner():
+		frappe.throw(_("Only the owner can do this."), frappe.PermissionError)
 
 
 @frappe.whitelist()
@@ -66,13 +69,19 @@ def get_overview() -> dict:
 	unassigned = frappe.get_all("POS Profile", filters={"disabled": 0, "xpos_branch": ["is", "not set"]}, pluck="name")
 	return {
 		"branches": out,
-		"general": user_branches() is None,
+		"general": _is_owner(),
 		"profiles": frappe.get_all("POS Profile", filters={"disabled": 0}, pluck="name", order_by="creation asc"),
 		"unassigned": unassigned,
 		"currency": frappe.get_cached_value("Company", frappe.defaults.get_global_default("company"), "default_currency")
 		if frappe.defaults.get_global_default("company")
 		else "",
 	}
+
+
+def _is_owner() -> bool:
+	from xpos.xpos_restaurant.owner import is_owner
+
+	return is_owner()
 
 
 def _root(doctype: str, company: str) -> str:
@@ -192,6 +201,8 @@ def get_branch_managers() -> list[dict]:
 	for u in users:
 		if u in ("Administrator",) or not cint(frappe.db.get_value("User", u, "enabled")):
 			continue
+		if {"Restaurant Owner", "System Manager"} & set(frappe.get_roles(u)):
+			continue  # the owner and the admin see every branch
 		out.append(
 			{
 				"user": u,
