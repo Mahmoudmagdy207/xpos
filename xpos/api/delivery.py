@@ -121,6 +121,67 @@ def dispatch(invoice: str, driver: str) -> dict:
 	return _summary(doc)
 
 
+def _save_contact(customer: str, phone: str | None, address: str | None) -> None:
+	"""Keep what the cashier typed on the customer, so the next order is filled in."""
+	if not customer:
+		return
+	if phone and not frappe.db.get_value("Customer", customer, "mobile_no"):
+		frappe.db.set_value("Customer", customer, "mobile_no", phone)
+	if address:
+		has_address = frappe.db.get_value(
+			"Dynamic Link", {"link_doctype": "Customer", "link_name": customer, "parenttype": "Address"}, "parent"
+		)
+		if not has_address:
+			doc = frappe.get_doc(
+				{
+					"doctype": "Address",
+					"address_title": frappe.db.get_value("Customer", customer, "customer_name") or customer,
+					"address_type": "Shipping",
+					"address_line1": address[:140],
+					"city": "-",
+					"country": frappe.db.get_single_value("System Settings", "country") or "Egypt",
+					"phone": phone,
+					"links": [{"link_doctype": "Customer", "link_name": customer}],
+				}
+			)
+			doc.insert(ignore_permissions=True)
+			frappe.db.set_value("Customer", customer, "customer_primary_address", doc.name)
+
+
+@frappe.whitelist(methods=["POST"])
+def send_with_driver(data, driver: str, phone: str | None = None, address: str | None = None) -> dict:
+	"""Save the cart and send it out with the driver in one step: if anything fails (no phone,
+	no address, ...) nothing is saved, so no stray draft is left behind."""
+	from xpos.api.invoices import save_draft_invoice
+
+	data = frappe.parse_json(data) if isinstance(data, str) else data
+	phone = (phone or "").strip() or None
+	address = (address or "").strip() or None
+	if not phone or not address:
+		frappe.throw(_("A delivery order needs the customer's phone and address."))
+	data["xpos_order_type"] = "Delivery"
+	data["xpos_contact_phone"] = phone
+	data["xpos_delivery_address"] = address
+	saved = save_draft_invoice(data)
+	name = saved.get("name") if isinstance(saved, dict) else saved
+	doc = frappe.get_doc(DOCTYPE, name)
+	doc.xpos_contact_phone = phone
+	doc.xpos_delivery_address = address
+	doc.save()
+	_save_contact(doc.customer, phone, address)
+	return dispatch(name, driver)
+
+
+@frappe.whitelist()
+def get_customer_contact(customer: str) -> dict:
+	"""Phone and address shown (and editable) in the 'out with a driver' window."""
+	from xpos.api.restaurant import _fill_delivery_contact
+
+	probe = frappe._dict(customer=customer, xpos_contact_phone=None, xpos_delivery_address=None)
+	_fill_delivery_contact(probe)
+	return {"phone": probe.xpos_contact_phone or "", "address": probe.xpos_delivery_address or ""}
+
+
 @frappe.whitelist()
 def get_out_orders(pos_profile: str | None = None) -> list[dict]:
 	"""Orders still out with drivers (what each driver must hand in)."""

@@ -479,6 +479,16 @@ onMounted(() => {
 });
 onUnmounted(() => stopSyncListener?.());
 
+// Ctrl+D: settle drivers (from anywhere on the till).
+function onSettleShortcut(e: KeyboardEvent) {
+	if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "d" && posStore.isShiftOpen) {
+		e.preventDefault();
+		showDriverSettle.value = true;
+	}
+}
+onMounted(() => window.addEventListener("keydown", onSettleShortcut));
+onUnmounted(() => window.removeEventListener("keydown", onSettleShortcut));
+
 interface MenuItem {
 	id: string;
 	label?: string;

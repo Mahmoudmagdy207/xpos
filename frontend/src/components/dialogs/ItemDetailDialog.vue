@@ -23,9 +23,9 @@
 				<template v-else-if="detail">
 					<div v-if="detail.uoms && detail.uoms.length > 0">
 						<label class="text-sm font-semibold text-foreground mb-1.5 block"
-							>Unit of Measure
+							>{{ __("Unit of Measure") }}
 							<span class="text-[10px] font-normal text-muted-foreground ms-2"
-								>← → cycle &bull; 1–{{ detail.uoms.length }} select</span
+								>← → &bull; 1–{{ detail.uoms.length }}</span
 							>
 						</label>
 						<div
@@ -163,7 +163,7 @@
 					</div>
 
 					<div>
-						<label class="text-sm font-semibold text-foreground mb-1.5 block">Quantity</label>
+						<label class="text-sm font-semibold text-foreground mb-1.5 block">{{ __("Quantity") }}</label>
 						<NumberInput
 							ref="qtyInputRef"
 							v-model="selectedQty"
@@ -193,7 +193,7 @@
 			</div>
 
 			<DialogFooter class="shrink-0 border-t border-border px-5 py-4">
-				<Button variant="outline" class="flex-1" @click="close">Cancel</Button>
+				<Button variant="outline" class="flex-1" @click="close">{{ __("Cancel") }}</Button>
 				<Button class="flex-1 font-bold" :disabled="!canAdd" @click="addToCart">
 					<Plus class="w-4 h-4" />
 					{{ __("Add to Cart") }}

@@ -12,6 +12,27 @@
 			</DialogHeader>
 
 			<div class="p-4 space-y-3">
+				<!-- The driver needs these: filled from the customer, editable, required. -->
+				<div class="rounded-xl bg-muted/60 p-3 space-y-2">
+					<div class="text-sm font-bold">{{ customerName || __("Customer") }}</div>
+					<input
+						v-model.trim="phone"
+						dir="ltr"
+						:placeholder="__('Phone')"
+						class="w-full rounded-lg border bg-background px-3 py-2"
+						:class="phone ? 'border-border' : 'border-destructive'"
+					/>
+					<textarea
+						v-model.trim="address"
+						rows="2"
+						:placeholder="__('Address')"
+						class="w-full rounded-lg border bg-background px-3 py-2"
+						:class="address ? 'border-border' : 'border-destructive'"
+					/>
+					<p v-if="!contactOk" class="text-xs font-medium text-destructive">
+						{{ __("Write the phone and the address to send the order.") }}
+					</p>
+				</div>
 				<input
 					v-model="search"
 					:placeholder="__('Search drivers')"
@@ -23,8 +44,8 @@
 						v-for="d in filtered"
 						:key="d.name"
 						class="w-full flex items-center justify-between rounded-lg border border-border px-3 py-2.5 text-start hover:bg-muted disabled:opacity-50"
-						:disabled="busy"
-						@click="emit('choose', d)"
+						:disabled="busy || !contactOk"
+						@click="choose(d)"
 					>
 						<span>
 							<span class="font-semibold">{{ d.driver_name }}</span>
@@ -55,7 +76,7 @@
 					<p class="text-xs text-muted-foreground">
 						{{ newType === "External" ? __("The driver keeps the delivery fee.") : __("The delivery fee goes to the shop.") }}
 					</p>
-					<Button class="w-full" :disabled="busy || !newName" @click="addAndChoose">
+					<Button class="w-full" :disabled="busy || !newName || !contactOk" @click="addAndChoose">
 						<Loader2 v-if="busy" class="h-4 w-4 animate-spin" />
 						{{ __("Add and send") }}
 					</Button>
@@ -80,8 +101,19 @@ export interface Driver {
 	driver_type: "Shop" | "External";
 }
 
-const props = defineProps<{ open: boolean; busy?: boolean }>();
-const emit = defineEmits<{ (e: "close"): void; (e: "choose", driver: Driver): void }>();
+const props = defineProps<{ open: boolean; busy?: boolean; customer?: string; customerName?: string }>();
+const emit = defineEmits<{
+	(e: "close"): void;
+	(e: "choose", driver: Driver, contact: { phone: string; address: string }): void;
+}>();
+
+const phone = ref("");
+const address = ref("");
+const contactOk = computed(() => !!phone.value && !!address.value);
+function choose(d: Driver) {
+	if (!contactOk.value) return;
+	emit("choose", d, { phone: phone.value, address: address.value });
+}
 
 const drivers = ref<Driver[]>([]);
 const loading = ref(false);
@@ -100,8 +132,17 @@ watch(
 	async (open) => {
 		if (!open) return;
 		loading.value = true;
+		phone.value = address.value = "";
 		try {
-			drivers.value = (await call<Driver[]>("xpos.api.delivery.get_drivers")) || [];
+			const [list, contact] = await Promise.all([
+				call<Driver[]>("xpos.api.delivery.get_drivers"),
+				props.customer
+					? call<{ phone: string; address: string }>("xpos.api.delivery.get_customer_contact", { customer: props.customer })
+					: Promise.resolve({ phone: "", address: "" }),
+			]);
+			drivers.value = list || [];
+			phone.value = contact?.phone || "";
+			address.value = contact?.address || "";
 		} catch (error) {
 			showError(error instanceof Error ? error.message : String(error));
 		} finally {
@@ -119,7 +160,7 @@ async function addAndChoose() {
 			driver_type: newType.value,
 		});
 		newName.value = newPhone.value = "";
-		emit("choose", d);
+		choose(d);
 	} catch (error) {
 		showError(error instanceof Error ? error.message : String(error));
 	}

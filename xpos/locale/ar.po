@@ -1402,7 +1402,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/ItemDetailDialog.vue:190
 msgid "Could not load details for this item. Check your connection and try again."
-msgstr ""
+msgstr "مقدرناش نجيب تفاصيل الصنف. اتأكد من النت وجرب تاني."
 
 #: frontend/src/stores/offerStore.ts:9
 msgid "Could not reach the server to validate the coupon"
@@ -3469,7 +3469,7 @@ msgstr "موضع بداية رمز العنصر"
 
 #: frontend/src/components/dialogs/ItemDetailDialog.vue:184
 msgid "Item details unavailable"
-msgstr ""
+msgstr "تفاصيل الصنف مش متاحة"
 
 #: frontend/src/services/reports.ts:153
 msgid "Item movement and sales summary for a branch and warehouse window."
@@ -5811,7 +5811,7 @@ msgstr "المعاملة / العنصر المؤهل"
 #: xpos/x_pos/report/branch_item_summary/branch_item_summary.py:56
 #: xpos/x_pos/report/dead_stock_report/dead_stock_report.py:101
 msgid "Quantity"
-msgstr ""
+msgstr "الكمية"
 
 #. Label of the quantity_and_amount_section (Section Break) field in DocType
 #. 'POS Offer'
@@ -10012,3 +10012,9 @@ msgstr "الفواتير هتطبع على {0} على طول"
 
 msgid "The print window will ask each time"
 msgstr "شاشة الطباعة هتظهر كل مرة"
+
+msgid "Unit of Measure"
+msgstr "الوحدة"
+
+msgid "Write the phone and the address to send the order."
+msgstr "اكتب التليفون والعنوان عشان تبعت الأوردر."

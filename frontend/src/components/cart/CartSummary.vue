@@ -453,7 +453,14 @@
 			{{ payButtonLabel }}
 		</Button>
 	</div>
-	<DriverDialog :open="showDriverDialog" :busy="dispatching" @close="showDriverDialog = false" @choose="dispatchWithDriver" />
+	<DriverDialog
+		:open="showDriverDialog"
+		:busy="dispatching"
+		:customer="cartStore.customer?.name"
+		:customer-name="cartStore.customerName"
+		@close="showDriverDialog = false"
+		@choose="dispatchWithDriver"
+	/>
 	<DriverSettleDialog :open="showDriverSettle" @close="showDriverSettle = false" />
 </template>
 
@@ -515,7 +522,7 @@ const showDriverDialog = ref(false);
 const showDriverSettle = ref(false);
 const dispatching = ref(false);
 
-async function dispatchWithDriver(driver: Driver) {
+async function dispatchWithDriver(driver: Driver, contact: { phone: string; address: string }) {
 	if (cartStore.isEmpty) return;
 	if (!offlineStore.isOnline) {
 		showError(__("Sending with a driver needs the internet."));
@@ -542,17 +549,17 @@ async function dispatchWithDriver(driver: Driver) {
 			if (serverShift) serverData.pos_opening_shift = serverShift;
 			else delete serverData.pos_opening_shift;
 		}
-		if (kotOnHold(posStore.posProfile)) await sendKitchenSilently();
-		const saved = await call<{ name: string }>("xpos.api.invoices.save_draft_invoice", {
+		// One call: the order is saved and sent together, or nothing is saved.
+		const out = await call<DispatchSummary>("xpos.api.delivery.send_with_driver", {
 			data: JSON.stringify(serverData),
-		});
-		const out = await call<DispatchSummary>("xpos.api.delivery.dispatch", {
-			invoice: saved.name,
 			driver: driver.name,
+			phone: contact.phone,
+			address: contact.address,
 		});
+		if (kotOnHold(posStore.posProfile)) await sendKitchenSilently();
 		showDriverDialog.value = false;
 		cartStore.clearAll();
-		showSuccess(__("Out with {0}: {1}", [out.driver_name || driver.driver_name, saved.name]));
+		showSuccess(__("Out with {0}: {1}", [out.driver_name || driver.driver_name, out.name]));
 		await printDeliverySlip(out);
 	} catch (error: unknown) {
 		showError(extractErrorMessage(error));
