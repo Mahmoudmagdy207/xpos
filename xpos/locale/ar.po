@@ -9826,3 +9826,9 @@ msgstr "المفتاح مش شغال."
 
 msgid "Saved. The app restarts now."
 msgstr "اتحفظ، والبرنامج هيعيد التشغيل دلوقتي."
+
+msgid "Add Recipe"
+msgstr "إضافة ريسبي"
+
+msgid "Edit Recipe"
+msgstr "تعديل الريسبي"

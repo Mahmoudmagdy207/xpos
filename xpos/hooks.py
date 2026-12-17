@@ -46,6 +46,7 @@ doctype_js = {
 	"POS Profile": "x_pos/api/pos_profile.js",
 	"Sales Invoice": "x_pos/api/invoice.js",
 	"Company": "x_pos/api/company.js",
+	"Item": "xpos_restaurant/js/item.js",
 }
 
 extend_bootinfo = ["xpos.startup.boot.extend_bootinfo", "xpos.xpos_restaurant.home.extend_bootinfo"]
