@@ -125,7 +125,7 @@ msgstr "حسابات المستخدمين"
 #. Option for the 'Status' (Select) field in DocType 'Gift Card'
 #: xpos/x_pos/doctype/gift_card/gift_card.json
 msgid "Active"
-msgstr ""
+msgstr "شغال"
 
 #: xpos/x_pos/report/current_stock_summary/current_stock_summary.py:55
 #: xpos/x_pos/report/current_stock_with_levels/current_stock_with_levels.py:77
@@ -9874,3 +9874,126 @@ msgstr "إيميل الأدمن (Administrator)"
 
 msgid "Only the admin can link this computer."
 msgstr "الأدمن بس اللي يقدر يربط الجهاز."
+
+msgid "Out with a driver"
+msgstr "خرج مع طيار"
+
+msgid "The order stays unpaid until the driver comes back and you settle it."
+msgstr "الأوردر بيفضل مش مدفوع لحد ما الطيار يرجع وتعمل تسوية."
+
+msgid "Search drivers"
+msgstr "دوّر على طيار"
+
+msgid "External"
+msgstr "من برّه"
+
+msgid "Shop driver"
+msgstr "طيار المحل"
+
+msgid "No drivers yet. Add today's driver below."
+msgstr "مفيش طيارين لسه. ضيف طيار النهارده تحت."
+
+msgid "New driver"
+msgstr "طيار جديد"
+
+msgid "Name"
+msgstr "الاسم"
+
+msgid "The driver keeps the delivery fee."
+msgstr "رسوم التوصيل للطيار."
+
+msgid "The delivery fee goes to the shop."
+msgstr "رسوم التوصيل للمحل."
+
+msgid "Add and send"
+msgstr "إضافة وإرسال"
+
+msgid "Settle drivers"
+msgstr "تسوية الطيارين"
+
+msgid "When a driver comes back, take the money and settle: it goes into the drawer now."
+msgstr "لما الطيار يرجع، استلم الفلوس واعمل تسوية: الفلوس تدخل الدرج ساعتها."
+
+msgid "No orders are out with drivers."
+msgstr "مفيش أوردرات مع طيارين."
+
+msgid "To hand in"
+msgstr "المطلوب يسلّمه"
+
+msgid "Fee kept by driver"
+msgstr "رسوم للطيار"
+
+msgid "Money received – settle"
+msgstr "استلمت الفلوس – تسوية"
+
+msgid "No driver"
+msgstr "من غير طيار"
+
+msgid "Your shift has not reached the server yet. Try again in a minute."
+msgstr "الشيفت لسه ما وصلش السيرفر. جرب كمان دقيقة."
+
+msgid "{0}: {1} order(s) settled, {2} into the drawer"
+msgstr "{0}: اتسوّى {1} أوردر، و{2} دخلوا الدرج"
+
+msgid "Sending with a driver needs the internet."
+msgstr "إرسال الأوردر مع طيار محتاج نت."
+
+msgid "Choose the customer (with phone and address) for a delivery order."
+msgstr "اختار العميل (برقم تليفون وعنوان) لأوردر التوصيل."
+
+msgid "Out with {0}: {1}"
+msgstr "خرج مع {0}: {1}"
+
+msgid "Driver"
+msgstr "الطيار"
+
+msgid "Unpaid – the driver collects"
+msgstr "غير مدفوع – يحصّل الطيار"
+
+msgid "Includes delivery fee for the driver"
+msgstr "شامل رسوم توصيل للطيار"
+
+msgid "Only an unpaid order can go out with a driver."
+msgstr "الأوردر لازم يكون مش مدفوع عشان يخرج مع طيار."
+
+msgid "A delivery order needs the customer's phone and address."
+msgstr "أوردر التوصيل محتاج رقم تليفون العميل وعنوانه."
+
+msgid "Write the driver's name."
+msgstr "اكتب اسم الطيار."
+
+msgid "Driver not found."
+msgstr "الطيار مش موجود."
+
+msgid "Choose the orders to settle."
+msgstr "اختار الأوردرات اللي هتتسوّى."
+
+msgid "Open a shift first."
+msgstr "افتح شيفت الأول."
+
+msgid "{0} delivery order(s) are still out with drivers. Settle them before closing the shift."
+msgstr "فيه {0} أوردر لسه مع طيارين. اعمل تسوية الأول قبل قفل الشيفت."
+
+msgid "Settle the drivers first"
+msgstr "سوّي الطيارين الأول"
+
+msgid "Delivery Driver"
+msgstr "طيار"
+
+msgid "Driver Name"
+msgstr "اسم الطيار"
+
+msgid "Driver Type"
+msgstr "نوع الطيار"
+
+msgid "Shop"
+msgstr "طيار المحل"
+
+msgid "Delivery Status"
+msgstr "حالة التوصيل"
+
+msgid "Out"
+msgstr "مع الطيار"
+
+msgid "Settled"
+msgstr "اتسوّى"

@@ -228,6 +228,29 @@
 				</Button>
 			</TooltipWrapper>
 
+			<TooltipWrapper v-if="isDeliveryOrder" :content="__('Out with a driver')">
+				<Button
+					variant="outline"
+					size="lg"
+					class="flex-1 min-w-0 px-2 border-primary text-primary"
+					:disabled="cartStore.isEmpty || dispatching"
+					data-testid="dispatch-driver"
+					@click="showDriverDialog = true"
+				>
+					<Loader2 v-if="dispatching" class="w-4 h-4 animate-spin" />
+					<Bike v-else class="w-4 h-4" />
+				</Button>
+			</TooltipWrapper>
+			<TooltipWrapper v-if="!isElectronApp" :content="__('Settle drivers')">
+				<Button
+					variant="outline"
+					size="lg"
+					class="flex-1 min-w-0 px-2 dark:border-border dark:text-foreground"
+					@click="showDriverSettle = true"
+				>
+					<HandCoins class="w-4 h-4" />
+				</Button>
+			</TooltipWrapper>
 			<TooltipWrapper :content="__('Save as draft')">
 				<Button
 					variant="outline"
@@ -430,6 +453,8 @@
 			{{ payButtonLabel }}
 		</Button>
 	</div>
+	<DriverDialog :open="showDriverDialog" :busy="dispatching" @close="showDriverDialog = false" @choose="dispatchWithDriver" />
+	<DriverSettleDialog :open="showDriverSettle" @close="showDriverSettle = false" />
 </template>
 
 <script setup lang="ts">
@@ -465,7 +490,11 @@ import {
 	WifiOff,
 	X,
 	ChefHat,
+	Bike,
+	HandCoins,
 } from "lucide-vue-next";
+import DriverDialog, { type Driver } from "@/components/delivery/DriverDialog.vue";
+import DriverSettleDialog from "@/components/delivery/DriverSettleDialog.vue";
 import type { DeliveryCharge } from "@/types/pos.types";
 import { useMoney } from "@/composables/useMoney";
 import { formatTaxAmount } from "@/utils/numberFormat";
@@ -477,7 +506,111 @@ const cartStore = useCartStore();
 const authStore = useAuthStore();
 const offerStore = useOfferStore();
 const offlineStore = useOfflineStore();
-const { printInvoice, printInvoiceLocal } = usePrintInvoice();
+const { printInvoice, printInvoiceLocal, printReceiptOffline } = usePrintInvoice();
+
+// ---- Delivery: an order leaves unpaid with a driver; the cash comes in at settlement.
+const isElectronApp = isElectron();
+const isDeliveryOrder = computed(() => cartStore.effectiveOrderType === "Delivery");
+const showDriverDialog = ref(false);
+const showDriverSettle = ref(false);
+const dispatching = ref(false);
+
+async function dispatchWithDriver(driver: Driver) {
+	if (cartStore.isEmpty) return;
+	if (!offlineStore.isOnline) {
+		showError(__("Sending with a driver needs the internet."));
+		return;
+	}
+	const profileName = posStore.profileName;
+	const shiftName = posStore.posOpeningShift?.name || "";
+	if (!profileName || !shiftName) {
+		showError(__("No open shift found. Please open a shift first."));
+		return;
+	}
+	dispatching.value = true;
+	try {
+		const data = cartStore.getInvoiceData(profileName, shiftName);
+		if (!data.customer || data.customer === (posStore.posProfile as Record<string, unknown> | null)?.customer) {
+			showError(__("Choose the customer (with phone and address) for a delivery order."));
+			return;
+		}
+		const serverData = { ...data, xpos_order_type: "Delivery" } as Record<string, unknown>;
+		if (serverData.pos_opening_shift && /^\d+$/.test(String(serverData.pos_opening_shift))) {
+			const serverShift = isElectron()
+				? await window.electronAPI?.serverShiftName?.(String(serverData.pos_opening_shift))
+				: null;
+			if (serverShift) serverData.pos_opening_shift = serverShift;
+			else delete serverData.pos_opening_shift;
+		}
+		if (kotOnHold(posStore.posProfile)) await sendKitchenSilently();
+		const saved = await call<{ name: string }>("xpos.api.invoices.save_draft_invoice", {
+			data: JSON.stringify(serverData),
+		});
+		const out = await call<DispatchSummary>("xpos.api.delivery.dispatch", {
+			invoice: saved.name,
+			driver: driver.name,
+		});
+		showDriverDialog.value = false;
+		cartStore.clearAll();
+		showSuccess(__("Out with {0}: {1}", [out.driver_name || driver.driver_name, saved.name]));
+		await printDeliverySlip(out);
+	} catch (error: unknown) {
+		showError(extractErrorMessage(error));
+	} finally {
+		dispatching.value = false;
+	}
+}
+
+interface DispatchSummary {
+	name: string;
+	customer_name: string;
+	phone?: string;
+	address?: string;
+	location?: string;
+	driver_name?: string;
+	driver_fee: number;
+	grand_total: number;
+	posting_date: string;
+	posting_time: string;
+	items: { item_code: string; item_name: string; qty: number; rate: number; amount: number }[];
+	taxes: { description: string; amount: number }[];
+	net_total: number;
+	total_discount: number;
+}
+
+async function printDeliverySlip(out: DispatchSummary) {
+	const snapshot = {
+		name: out.name,
+		posting_date: out.posting_date,
+		posting_time: out.posting_time,
+		is_return: false,
+		cashier: String(authStoreUser() || ""),
+		customer_name: out.customer_name,
+		items: out.items,
+		taxes: out.taxes.map((t) => ({ description: t.description, rate: 0, amount: t.amount, included_in_print_rate: false })),
+		payments: [],
+		subtotal: out.net_total,
+		total_discount: out.total_discount,
+		net_total: out.net_total,
+		grand_total: out.grand_total,
+		total_qty: out.items.reduce((s, i) => s + i.qty, 0),
+		change: 0,
+		delivery: {
+			phone: out.phone,
+			address: out.address,
+			location: out.location,
+			driver: out.driver_name,
+			driver_fee: out.driver_fee,
+			unpaid: true,
+		},
+	} as unknown as Parameters<typeof printReceiptOffline>[0];
+	const printed = await printReceiptOffline(snapshot);
+	if (!printed && !isElectron()) await printInvoice(out.name);
+}
+
+function authStoreUser(): string {
+	return (window.xpos?.boot as Record<string, unknown> | undefined)?.full_name as string || "";
+}
 
 const showDiscount = ref(false);
 const showCoupon = ref(false);

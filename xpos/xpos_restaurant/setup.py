@@ -226,6 +226,48 @@ def _invoice_fields() -> list[dict]:
 			"label": "Delivery Address",
 			"insert_after": "xpos_contact_phone",
 		},
+		{
+			"fieldname": "xpos_driver",
+			"fieldtype": "Link",
+			"label": "Delivery Driver",
+			"options": "Delivery Driver",
+			"insert_after": "xpos_delivery_address",
+		},
+		{
+			"fieldname": "xpos_delivery_status",
+			"fieldtype": "Select",
+			"label": "Delivery Status",
+			"options": "\nOut\nSettled",
+			"insert_after": "xpos_driver",
+			"in_standard_filter": 1,
+		},
+		{
+			"fieldname": "xpos_driver_fee",
+			"fieldtype": "Currency",
+			"label": "Fee kept by driver",
+			"description": "External driver: the customer pays this to the driver; it is not shop income.",
+			"insert_after": "xpos_delivery_status",
+		},
+		{
+			"fieldname": "xpos_dispatched_at",
+			"fieldtype": "Datetime",
+			"label": "Out for delivery at",
+			"read_only": 1,
+			"insert_after": "xpos_driver_fee",
+		},
+		{
+			"fieldname": "xpos_settled_at",
+			"fieldtype": "Datetime",
+			"label": "Settled at",
+			"read_only": 1,
+			"insert_after": "xpos_dispatched_at",
+		},
+		{
+			"fieldname": "xpos_delivery_location",
+			"fieldtype": "Data",
+			"label": "Delivery Location (lat,lng)",
+			"insert_after": "xpos_settled_at",
+		},
 	]
 
 

@@ -102,6 +102,10 @@ function designCss(d: ReceiptDesign): string {
 .receipt-container .thank-you{text-align:center;font-weight:800;font-size:${d.font_size + 2}px}
 .receipt-container .receipt-footer,.receipt-container .barcode-section{text-align:center}
 .receipt-container .powered-by{display:none}
+.receipt-container .delivery-block{border:1px dashed #000;border-radius:4px;padding:4px 6px;margin:6px 0}
+.receipt-container .delivery-address{font-weight:700;margin:2px 0}
+.receipt-container .collect-box{border:2px solid #000;border-radius:4px;padding:6px;margin:8px 0;text-align:center;font-size:${d.font_size + 2}px}
+.receipt-container .collect-note{font-size:${d.font_size - 1}px;font-weight:400}
 .receipt-container .invoice-barcode{font-size:${d.font_size}px!important;letter-spacing:1px;word-break:break-all}
 `;
 }
@@ -266,10 +270,24 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 
 	const totalItems = snapshot.items.length;
 
+	const L = (t: string) => esc(__(t));
+	const dl = snapshot.delivery;
+	const deliveryHtml = dl
+		? `<div class="delivery-block">
+        ${dl.phone ? `<div class="meta-row"><span class="meta-label">${L("Phone")}:</span><span class="meta-value" dir="ltr">${esc(dl.phone)}</span></div>` : ""}
+        ${dl.address ? `<div class="delivery-address"><b>${L("Address")}:</b> ${esc(dl.address)}</div>` : ""}
+        ${dl.driver ? `<div class="meta-row"><span class="meta-label">${L("Driver")}:</span><span class="meta-value">${esc(dl.driver)}</span></div>` : ""}
+    </div>`
+		: "";
+	const collect = dl?.unpaid
+		? `<div class="collect-box">${L("Unpaid – the driver collects")}: <b>${fmtMoney(snapshot.grand_total + (dl.driver_fee || 0), currency)}</b>${
+				dl.driver_fee ? `<div class="collect-note">${L("Includes delivery fee for the driver")}: ${fmtMoney(dl.driver_fee, currency)}</div>` : ""
+			}</div>`
+		: "";
+
 	const header = d.header_text ? esc(d.header_text).replace(/\n/g, "<br>") : ctx.receipt_header;
 	const footer = d.footer_text ? esc(d.footer_text).replace(/\n/g, "<br>") : ctx.receipt_footer;
 	const thanks = d.thank_you || __("Thank you for your visit");
-	const L = (t: string) => esc(__(t));
 
 	return `<style>${ctx.css}${designCss(d)}</style>
 <div class="receipt-container">
@@ -319,6 +337,8 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
     </div>`
 			: ""
 	}
+    ${deliveryHtml}${"" /* delivery */
+	}
 
     <hr class="div-solid">
 
@@ -351,6 +371,7 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
     </div>
 
     ${paymentsHtml}
+    ${collect}
 
     ${
 		snapshot.notes

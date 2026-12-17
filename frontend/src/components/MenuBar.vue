@@ -157,6 +157,8 @@
 		</div>
 	</Transition>
 
+	<DriverSettleDialog :open="showDriverSettle" @close="showDriverSettle = false" />
+
 	<ManagerDrawerCountDialog v-if="showManagerCount" :open="showManagerCount" @close="showManagerCount = false" />
 	<AboutDialog :open="showAboutDialog" @close="showAboutDialog = false" />
 	<KeyboardShortcutsDialog :open="showShortcutsDialog" @close="showShortcutsDialog = false" />
@@ -215,10 +217,12 @@ import {
 	BarChart3,
 	ShieldCheck,
 	ChevronDown,
+	Bike,
 	KeyRound,
 	Menu as MenuIcon,
 } from "lucide-vue-next";
 import { useOfflineStore } from "@/stores/offlineStore";
+import DriverSettleDialog from "@/components/delivery/DriverSettleDialog.vue";
 import { unseenCount as errorCount } from "@/services/errorLog";
 
 const router = useRouter();
@@ -403,6 +407,7 @@ function focusMenuBar() {
 // The sync badge asks for the pending/failed sales panel (the Navbar has it on the web).
 const showOfflinePanel = ref(false);
 const showManagerCount = ref(false);
+const showDriverSettle = ref(false);
 const offlineStore = useOfflineStore();
 // Desktop: one dropdown instead of a menu bar; sync and errors only for managers.
 const compact = isElectron();
@@ -604,6 +609,14 @@ const allMenus = computed<Menu[]>(() => [
 				icon: LayoutGrid,
 				shortcut: "Alt+1",
 				action: () => router.push("/pos"),
+			},
+			{
+				id: "driver-settle",
+				label: "Settle drivers",
+				icon: Bike,
+				shortcut: "Ctrl+D",
+				disabled: () => !posStore.isShiftOpen,
+				action: () => (showDriverSettle.value = true),
 			},
 			{
 				id: "goto-tables",

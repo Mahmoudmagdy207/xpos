@@ -830,6 +830,15 @@ export interface ReceiptSnapshot {
 	items: ReceiptSnapshotItem[];
 	taxes: ReceiptSnapshotTax[];
 	payments: ReceiptSnapshotPayment[];
+	/** Delivery orders: what the driver needs, and (out with a driver) what to collect. */
+	delivery?: {
+		phone?: string;
+		address?: string;
+		location?: string;
+		driver?: string;
+		driver_fee?: number;
+		unpaid?: boolean;
+	};
 	subtotal: number;
 	total_discount: number;
 	net_total: number;

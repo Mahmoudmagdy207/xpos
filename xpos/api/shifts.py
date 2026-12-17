@@ -432,6 +432,10 @@ def close_shift(opening_shift: str, closing_details: str | list[dict] | None):
 	if not user_may_use_profile(opening.pos_profile) or not can_close_shift(pos_profile=opening.pos_profile):
 		frappe.throw(_("Only a Supervisor can close a shift."), frappe.PermissionError)
 
+	from xpos.api.delivery import assert_no_out_orders
+
+	assert_no_out_orders(opening.pos_profile)
+
 	closing_details = json.loads(closing_details) if isinstance(closing_details, str) else closing_details
 	doctype = get_invoice_type()
 
@@ -838,6 +842,9 @@ def create_closing_shift(data: str | dict, local_id: str | None = None) -> dict:
 
 	try:
 		opening = frappe.get_doc("POS Opening Shift", opening_shift)
+		from xpos.api.delivery import assert_no_out_orders
+
+		assert_no_out_orders(opening.pos_profile)
 	except frappe.DoesNotExistError:
 		frappe.throw(_("POS Opening Shift {0} not found").format(opening_shift))
 	if not user_may_use_profile(opening.pos_profile) or not can_close_shift(pos_profile=opening.pos_profile):

@@ -1,0 +1,203 @@
+# Copyright (c) 2026, Ali Raza and contributors
+# For license information, please see license.txt
+
+"""Delivery drivers: an order leaves with a driver unpaid, and its cash enters the drawer only
+when the driver comes back and the cashier settles it.
+
+* Shop driver: the delivery fee is shop income, so the driver hands in the whole bill.
+* External driver: the customer pays the fee to the driver; it is taken off the bill (kept on the
+  invoice only as ``xpos_driver_fee`` for the receipt), so the driver hands in the food total.
+* A shift cannot close while orders are still out with a driver.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import cint, flt, now_datetime
+
+from xpos.api.invoices import _get_default_pos_payment_mode, _mark_xpos_delivery_charges_managed
+
+DOCTYPE = "Sales Invoice"
+
+
+def _driver(name: str) -> dict:
+	row = frappe.db.get_value(
+		"Delivery Driver", name, ["name", "driver_name", "phone", "driver_type", "active"], as_dict=True
+	)
+	if not row:
+		frappe.throw(_("Driver not found."))
+	return row
+
+
+@frappe.whitelist()
+def get_drivers() -> list[dict]:
+	"""Active drivers, most used first (today's drivers are usually at the top)."""
+	return frappe.get_all(
+		"Delivery Driver",
+		filters={"active": 1},
+		fields=["name", "driver_name", "phone", "driver_type"],
+		order_by="modified desc",
+		limit_page_length=200,
+		ignore_permissions=True,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def add_driver(driver_name: str, phone: str | None = None, driver_type: str = "Shop") -> dict:
+	"""The cashier adds today's driver on the spot (names change day to day)."""
+	driver_name = (driver_name or "").strip()
+	if not driver_name:
+		frappe.throw(_("Write the driver's name."))
+	if driver_type not in ("Shop", "External"):
+		driver_type = "Shop"
+	phone = (phone or "").strip() or None
+	existing = frappe.db.get_value("Delivery Driver", {"driver_name": driver_name, "phone": phone}, "name")
+	if existing:
+		frappe.db.set_value("Delivery Driver", existing, {"active": 1, "driver_type": driver_type})
+		return _driver(existing)
+	doc = frappe.get_doc(
+		{"doctype": "Delivery Driver", "driver_name": driver_name, "phone": phone, "driver_type": driver_type, "active": 1}
+	).insert(ignore_permissions=True)
+	return _driver(doc.name)
+
+
+def _summary(doc) -> dict:
+	return {
+		"name": doc.name,
+		"customer": doc.customer,
+		"customer_name": doc.customer_name,
+		"phone": doc.get("xpos_contact_phone"),
+		"address": doc.get("xpos_delivery_address"),
+		"location": doc.get("xpos_delivery_location"),
+		"driver": doc.get("xpos_driver"),
+		"driver_name": frappe.db.get_value("Delivery Driver", doc.get("xpos_driver"), "driver_name")
+		if doc.get("xpos_driver")
+		else None,
+		"driver_fee": flt(doc.get("xpos_driver_fee")),
+		"grand_total": flt(doc.rounded_total or doc.grand_total),
+		"dispatched_at": str(doc.get("xpos_dispatched_at") or ""),
+		"posting_date": str(doc.posting_date),
+		"posting_time": str(doc.posting_time or ""),
+		"items": [
+			{"item_code": i.item_code, "item_name": i.item_name, "qty": flt(i.qty), "rate": flt(i.rate), "amount": flt(i.amount)}
+			for i in doc.items
+		],
+		"taxes": [{"description": t.description, "amount": flt(t.tax_amount)} for t in (doc.get("taxes") or [])],
+		"net_total": flt(doc.net_total),
+		"total_discount": flt(doc.discount_amount),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def dispatch(invoice: str, driver: str) -> dict:
+	"""A saved delivery draft leaves with a driver: it stays unpaid until the driver settles."""
+	doc = frappe.get_doc(DOCTYPE, invoice)
+	if doc.docstatus != 0:
+		frappe.throw(_("Only an unpaid order can go out with a driver."))
+	if not frappe.has_permission(DOCTYPE, "write", doc):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	drv = _driver(driver)
+
+	from xpos.api.restaurant import _fill_delivery_contact
+
+	_fill_delivery_contact(doc)
+	if not doc.get("xpos_contact_phone") or not doc.get("xpos_delivery_address"):
+		frappe.throw(_("A delivery order needs the customer's phone and address."))
+
+	doc.xpos_order_type = "Delivery"
+	doc.xpos_driver = drv.name
+	doc.xpos_delivery_status = "Out"
+	doc.xpos_dispatched_at = now_datetime()
+	_mark_xpos_delivery_charges_managed(doc)
+	if drv.driver_type == "External":
+		# The customer pays the fee to the driver: not shop income, not in the drawer.
+		fee = flt(doc.get("pos_delivery_charges_rate")) or flt(doc.get("xpos_driver_fee"))
+		doc.xpos_driver_fee = fee
+		if doc.get("pos_delivery_charges"):
+			doc.pos_delivery_charges = None
+			doc.pos_delivery_charges_rate = 0
+	else:
+		doc.xpos_driver_fee = 0
+	doc.save()
+	return _summary(doc)
+
+
+@frappe.whitelist()
+def get_out_orders(pos_profile: str | None = None) -> list[dict]:
+	"""Orders still out with drivers (what each driver must hand in)."""
+	filters = {"docstatus": 0, "xpos_delivery_status": "Out"}
+	if pos_profile:
+		filters["pos_profile"] = pos_profile
+	names = frappe.get_all(DOCTYPE, filters=filters, pluck="name", order_by="xpos_dispatched_at asc")
+	return [_summary(frappe.get_doc(DOCTYPE, n)) for n in names]
+
+
+@frappe.whitelist(methods=["POST"])
+def settle(invoices, pos_opening_shift: str) -> dict:
+	"""The driver is back: each order is paid in cash now, into this cashier's shift and drawer."""
+	invoices = frappe.parse_json(invoices) if isinstance(invoices, str) else (invoices or [])
+	if not invoices:
+		frappe.throw(_("Choose the orders to settle."))
+	shift = frappe.db.get_value(
+		"POS Opening Shift", pos_opening_shift, ["name", "status", "pos_profile", "user", "docstatus"], as_dict=True
+	)
+	if not shift or shift.status != "Open" or cint(shift.docstatus) != 1:
+		frappe.throw(_("Open a shift first."))
+	profile = frappe.get_cached_doc("POS Profile", shift.pos_profile)
+	cash_mode = next(
+		(p.mode_of_payment for p in profile.payments if frappe.db.get_value("Mode of Payment", p.mode_of_payment, "type") == "Cash"),
+		None,
+	) or _get_default_pos_payment_mode(profile)
+
+	settled, total = [], 0.0
+	for name in invoices:
+		doc = frappe.get_doc(DOCTYPE, name)
+		if doc.docstatus != 0 or doc.get("xpos_delivery_status") != "Out":
+			continue
+		if not frappe.has_permission(DOCTYPE, "submit", doc):
+			frappe.throw(_("Not permitted"), frappe.PermissionError)
+		doc.is_pos = 1
+		doc.pos_profile = shift.pos_profile
+		if doc.meta.has_field("pos_opening_shift"):
+			doc.pos_opening_shift = shift.name
+		doc.set_posting_time = 1
+		doc.posting_date = frappe.utils.today()
+		doc.posting_time = frappe.utils.nowtime()
+		_mark_xpos_delivery_charges_managed(doc)
+		doc.calculate_taxes_and_totals()
+		amount = flt(doc.rounded_total or doc.grand_total)
+		doc.set("payments", [])
+		doc.append("payments", {"mode_of_payment": cash_mode, "amount": amount})
+		doc.xpos_delivery_status = "Settled"
+		doc.xpos_settled_at = now_datetime()
+		doc.calculate_taxes_and_totals()
+		doc.save()
+		doc.submit()
+		settled.append(doc.name)
+		total += amount
+	return {"settled": settled, "total": total}
+
+
+def assert_no_out_orders(pos_profile: str | None) -> None:
+	"""Called before a shift closes: every driver must be settled first."""
+	if not pos_profile:
+		return
+	rows = frappe.get_all(
+		DOCTYPE,
+		filters={"docstatus": 0, "xpos_delivery_status": "Out", "pos_profile": pos_profile},
+		fields=["name", "xpos_driver", "grand_total"],
+	)
+	if not rows:
+		return
+	by_driver: dict[str, list] = {}
+	for r in rows:
+		name = frappe.db.get_value("Delivery Driver", r.xpos_driver, "driver_name") or _("No driver")
+		by_driver.setdefault(name, []).append(r)
+	lines = "<br>".join(
+		f"{d}: {len(v)} — {sum(flt(x.grand_total) for x in v):.2f}" for d, v in by_driver.items()
+	)
+	frappe.throw(
+		_("{0} delivery order(s) are still out with drivers. Settle them before closing the shift.").format(len(rows))
+		+ "<br>"
+		+ lines,
+		title=_("Settle the drivers first"),
+	)
