@@ -398,6 +398,21 @@ def setup_manager_role():
 				"roles": [{"role": r} for r in MANAGER_PROFILE_ROLES if frappe.db.exists("Role", r)],
 			}
 		).insert(ignore_permissions=True)
+
+
+def _dashboard_currency():
+	"""Money cards in the company's currency (EGP), not the site default (₹ showed up)."""
+	company = frappe.defaults.get_global_default("company") or (frappe.get_all("Company", pluck="name") or [None])[0]
+	currency = company and frappe.get_cached_value("Company", company, "default_currency")
+	if not currency:
+		return
+	for name in ("Sales Today", "Purchases This Month"):
+		if frappe.db.exists("Number Card", name) and frappe.get_meta("Number Card").has_field("currency"):
+			frappe.db.set_value("Number Card", name, "currency", currency)
+	if frappe.db.exists("Dashboard Chart", "Sales Last 7 Days") and frappe.get_meta("Dashboard Chart").has_field("currency"):
+		frappe.db.set_value("Dashboard Chart", "Sales Last 7 Days", "currency", currency)
+	if frappe.db.get_single_value("System Settings", "currency") != currency and frappe.get_meta("System Settings").has_field("currency"):
+		frappe.db.set_single_value("System Settings", "currency", currency)
 	else:
 		profile = frappe.get_doc("Role Profile", MANAGER_ROLE)
 		have = {row.role for row in profile.roles}
@@ -530,3 +545,4 @@ def setup_dashboard():
 				"filters_json": frappe.as_json([["Sales Invoice", "docstatus", "=", 1]]),
 			}
 		).insert(ignore_permissions=True)
+	_dashboard_currency()
