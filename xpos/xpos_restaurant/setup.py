@@ -150,6 +150,14 @@ def get_custom_fields() -> dict:
 				"hidden": 1,
 				"insert_after": "xpos_receipt_paper_width",
 			},
+			{
+				"fieldname": "xpos_branch",
+				"fieldtype": "Link",
+				"options": "Branch",
+				"label": "Branch",
+				"description": "The branch this till works for: its online orders, drivers, staff meals and reports.",
+				"insert_after": "company",
+			},
 		]
 	}
 
@@ -268,6 +276,14 @@ def _invoice_fields() -> list[dict]:
 			"label": "Delivery Location (lat,lng)",
 			"insert_after": "xpos_settled_at",
 		},
+		{
+			"fieldname": "xpos_dispatched_by",
+			"fieldtype": "Link",
+			"options": "User",
+			"label": "Sent out by",
+			"read_only": 1,
+			"insert_after": "xpos_delivery_location",
+		},
 	]
 
 
@@ -317,6 +333,13 @@ def get_restaurant_fields() -> dict:
 				"hidden": 1,
 				"insert_after": "xpos_min_order",
 			},
+			{
+				"fieldname": "xpos_branch",
+				"fieldtype": "Link",
+				"options": "Branch",
+				"label": "Delivered by branch",
+				"insert_after": "xpos_color",
+			},
 		],
 		"Item": _modifier_fields("description")
 		+ [
@@ -358,8 +381,10 @@ def setup_restaurant():
 	setup_payment_methods()
 
 	from xpos.xpos_restaurant.staff import setup as setup_staff
+	from xpos.xpos_restaurant.branches import setup_branches
 
 	setup_staff()
+	setup_branches()
 
 	from xpos.xpos_restaurant.menu import mark_hidden_items
 

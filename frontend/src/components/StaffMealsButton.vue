@@ -28,7 +28,7 @@ async function load() {
 	if (!posStore.isShiftOpen || !navigator.onLine) return;
 	try {
 		const before = new Set(meals.value.map((m) => m.name));
-		meals.value = (await call<StaffMeal[]>("xpos.api.staff_meals.get_waiting")) || [];
+		meals.value = (await call<StaffMeal[]>("xpos.api.staff_meals.get_waiting", { pos_profile: posStore.profileName })) || [];
 		const fresh = meals.value.filter((m) => !before.has(m.name));
 		if (loaded && fresh.length) showSuccess(__("{0} clocked in: {1}", [fresh[0].employee_name, fresh[0].item_name]));
 		loaded = true;

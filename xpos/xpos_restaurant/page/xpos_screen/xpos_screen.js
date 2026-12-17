@@ -7,6 +7,7 @@ const XPOS_SCREENS = {
 	"drivers-report": __("Drivers report"),
 	"drawer-count": __("Count the Drawer"),
 	"attendance-place": __("Attendance place"),
+	branches: __("Branches"),
 };
 
 frappe.pages["xpos-screen"].on_page_load = function (wrapper) {

@@ -50,7 +50,7 @@ def _zones(include_disabled: bool = False) -> list[dict]:
 	rows = frappe.get_all(
 		ZONE_DOCTYPE,
 		filters=filters,
-		fields=["name", "label", "default_rate", "disabled", "xpos_zone", "xpos_min_order", "xpos_color", "company"],
+		fields=["name", "label", "default_rate", "disabled", "xpos_zone", "xpos_min_order", "xpos_color", "company", "xpos_branch"],
 		ignore_permissions=True,
 	)
 	out = []
@@ -66,6 +66,7 @@ def _zones(include_disabled: bool = False) -> list[dict]:
 				"color": r.xpos_color or "#EB5C0D",
 				"polygon": poly,
 				"company": r.company,
+				"branch": r.xpos_branch,
 			}
 		)
 	return out
@@ -85,10 +86,26 @@ def locate(lat, lng) -> dict:
 		return {"in_zone": False}
 	for z in _zones():
 		if len(z["polygon"]) >= 3 and _inside(lat, lng, z["polygon"]):
-			return {"in_zone": True, "zone": z["name"], "label": z["label"], "fee": z["fee"], "min_order": z["min_order"]}
+			return {
+				"in_zone": True,
+				"zone": z["name"],
+				"label": z["label"],
+				"fee": z["fee"],
+				"min_order": z["min_order"],
+				"branch": z["branch"],
+			}
 	has_zones = any(len(z["polygon"]) >= 3 for z in _zones())
 	# No zones drawn yet: do not block delivery orders.
-	return {"in_zone": not has_zones, "zone": None, "label": None, "fee": 0, "min_order": 0, "no_zones": not has_zones}
+	branches = sorted({z["branch"] for z in _zones() if z["branch"]})
+	return {
+		"in_zone": not has_zones,
+		"zone": None,
+		"label": None,
+		"fee": 0,
+		"min_order": 0,
+		"no_zones": not has_zones,
+		"branches": branches,
+	}
 
 
 def _fee_account(company: str) -> str:
@@ -130,6 +147,11 @@ def save_zone(zone) -> dict:
 	doc.xpos_zone = json.dumps(polygon)
 	doc.xpos_min_order = flt(zone.get("min_order"))
 	doc.xpos_color = zone.get("color") or "#EB5C0D"
+	if "branch" in zone:
+		branch = zone.get("branch") or None
+		if branch and not frappe.db.exists("Branch", branch):
+			frappe.throw(_("Choose the branch."))
+		doc.xpos_branch = branch
 	doc.flags.ignore_permissions = True
 	doc.save()
 	if doc.label != label:

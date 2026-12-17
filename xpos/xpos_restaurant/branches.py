@@ -1,0 +1,66 @@
+# Copyright (c) 2026, Ali Raza and contributors
+# For license information, please see license.txt
+
+"""Branches: each till (POS Profile) belongs to a branch; online orders, drivers, staff meals and
+the manager screens follow it. A branch manager is limited to their branch(es) by a User
+Permission on Branch; the owner and the general manager (no such permission) see every branch."""
+
+import frappe
+from frappe import _
+
+OWNER_ROLES = {"System Manager"}
+
+
+def profile_branch(pos_profile: str | None) -> str | None:
+	if not pos_profile:
+		return None
+	return frappe.get_cached_value("POS Profile", pos_profile, "xpos_branch") or None
+
+
+def branch_profiles(branch: str) -> list[str]:
+	return frappe.get_all("POS Profile", filters={"xpos_branch": branch, "disabled": 0}, pluck="name", order_by="creation asc")
+
+
+def online_profile(branch: str | None, default: str | None = None) -> str | None:
+	"""The till that takes a branch's online orders: the default one if it is in that branch."""
+	if not branch:
+		return default
+	if default and profile_branch(default) == branch:
+		return default
+	profiles = branch_profiles(branch)
+	return profiles[0] if profiles else default
+
+
+def user_branches(user: str | None = None) -> list[str] | None:
+	"""Branches a user may manage; None means every branch (owner, general manager)."""
+	user = user or frappe.session.user
+	if user == "Administrator" or OWNER_ROLES & set(frappe.get_roles(user)):
+		return None
+	allowed = frappe.get_all(
+		"User Permission", filters={"user": user, "allow": "Branch"}, pluck="for_value", ignore_permissions=True
+	)
+	return sorted(set(allowed)) or None
+
+
+def check_branch(branch: str | None, user: str | None = None) -> None:
+	allowed = user_branches(user)
+	if allowed is not None and branch and branch not in allowed:
+		frappe.throw(_("You manage {0} only.").format(", ".join(allowed)), frappe.PermissionError)
+
+
+def visible_branches(user: str | None = None) -> list[str]:
+	allowed = user_branches(user)
+	every = frappe.get_all("Branch", pluck="name", order_by="name asc")
+	return every if allowed is None else [b for b in every if b in allowed]
+
+
+def setup_branches() -> None:
+	"""One branch so far: its tills, zones and drivers belong to it."""
+	if not frappe.get_meta("POS Profile").has_field("xpos_branch"):
+		return
+	branches = frappe.get_all("Branch", pluck="name")
+	if len(branches) != 1:
+		return
+	only = branches[0]
+	for name in frappe.get_all("POS Profile", filters={"xpos_branch": ["is", "not set"]}, pluck="name"):
+		frappe.db.set_value("POS Profile", name, "xpos_branch", only, update_modified=False)

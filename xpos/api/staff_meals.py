@@ -17,7 +17,8 @@ def _require_pos_user():
 
 
 @frappe.whitelist()
-def get_waiting() -> list[dict]:
+def get_waiting(pos_profile: str | None = None) -> list[dict]:
+	"""Meals waiting at this till's branch (all branches when no till is given)."""
 	_require_pos_user()
 	# Meals not handed over by the time the manager set are removed (Staff Settings).
 	frappe.db.sql(
@@ -28,10 +29,14 @@ def get_waiting() -> list[dict]:
 	rows = frappe.get_all(
 		"Staff Meal",
 		filters={"status": "Waiting"},
-		fields=["name", "employee", "employee_name", "item", "qty", "meal_date", "creation"],
+		fields=["name", "employee", "employee_name", "item", "qty", "meal_date", "creation", "branch"],
 		order_by="creation asc",
 		ignore_permissions=True,
 	)
+	from xpos.xpos_restaurant.branches import profile_branch
+
+	branch = profile_branch(pos_profile)
+	rows = [r for r in rows if not branch or not r.branch or r.branch == branch]
 	for r in rows:
 		r.item_name = frappe.db.get_value("Item", r.item, "item_name") or r.item
 	return rows

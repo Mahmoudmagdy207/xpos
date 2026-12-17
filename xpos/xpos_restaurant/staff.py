@@ -26,6 +26,16 @@ DEFAULT_SHIFTS = [
 ]
 
 
+def works_at(employee: str, branch: str | None) -> bool:
+	"""The employee's own branch, or one of the other branches the manager allowed."""
+	if not branch:
+		return True
+	main = frappe.db.get_value("Employee", employee, "branch")
+	if main == branch:
+		return True
+	return bool(frappe.db.exists("Staff Branch", {"parent": employee, "parenttype": "Employee", "branch": branch}))
+
+
 def hr_installed() -> bool:
 	return bool(frappe.db.exists("DocType", "Shift Type") and frappe.db.exists("DocType", "Employee Checkin"))
 
@@ -59,6 +69,14 @@ def custom_fields() -> dict:
 			},
 			{"fieldname": "xpos_meal_qty", "fieldtype": "Float", "label": "Meal qty", "default": "1", "insert_after": "xpos_meal_item"},
 			{"fieldname": "xpos_face", "fieldtype": "Long Text", "label": "Face", "hidden": 1, "insert_after": "xpos_meal_qty"},
+			{
+				"fieldname": "xpos_other_branches",
+				"fieldtype": "Table MultiSelect",
+				"options": "Staff Branch",
+				"label": "Also works at",
+				"description": "Other branches where this employee may clock in.",
+				"insert_after": "branch",
+			},
 			{"fieldname": "xpos_face_photo", "fieldtype": "Attach Image", "label": "Face photo", "read_only": 1, "insert_after": "xpos_face"},
 		],
 		"Shift Type": [
@@ -293,7 +311,7 @@ def record(
 		frappe.throw(_("Employee not found or not active."))
 	if branch and not emp.branch:
 		frappe.throw(_("{0} has no branch yet. The manager sets it in Staff.").format(emp.employee_name))
-	if branch and emp.branch != branch:
+	if branch and not works_at(employee, branch):
 		frappe.throw(_("{0} works at {1}, not here.").format(emp.employee_name, emp.branch))
 
 	state, _last, first = state_of(employee, ts)

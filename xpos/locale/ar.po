@@ -10657,3 +10657,117 @@ msgstr "ما تتأكدش من مكان الموبايل"
 
 msgid "Leave off: staff clock in only inside the circle set on the map (Attendance place)."
 msgstr "سيبها مقفولة: الموظفين يبصموا من جوه الدايرة اللي على الخريطة بس (مكان البصمة)."
+
+msgid "New branch"
+msgstr "فرع جديد"
+
+msgid "Creates the branch, its own warehouse, its own cost center (profit per branch) and a till copied from an existing one. Add its cashiers after."
+msgstr "بيعمل الفرع ومخزنه ومركز تكلفته (عشان أرباح كل فرع لوحدها) وكاشير منسوخ من كاشير موجود. ضيف الكاشيرين بعدها."
+
+msgid "Branch name"
+msgstr "اسم الفرع"
+
+msgid "Copy the till"
+msgstr "انسخ الكاشير"
+
+msgid "Tills without a branch:"
+msgstr "كاشيرات من غير فرع:"
+
+msgid "Sales today"
+msgstr "مبيعات النهارده"
+
+msgid "staff"
+msgstr "موظف"
+
+msgid "open shifts"
+msgstr "شيفت مفتوح"
+
+msgid "drivers"
+msgstr "طيار"
+
+msgid "zones"
+msgstr "منطقة"
+
+msgid "Cashiers & settings"
+msgstr "الكاشيرين والإعدادات"
+
+msgid "Cost center"
+msgstr "مركز التكلفة"
+
+msgid "Give it its own profit"
+msgstr "اعمله أرباح لوحده"
+
+msgid "No till in this branch yet."
+msgstr "مفيش كاشير في الفرع ده لسه."
+
+msgid "Between branches"
+msgstr "بين الفروع"
+
+msgid "Move stock to another branch"
+msgstr "تحويل مخزن لفرع تاني"
+
+msgid "Offer for one branch"
+msgstr "عرض لفرع معيّن"
+
+msgid "Profit per branch"
+msgstr "أرباح كل فرع"
+
+msgid "Offer: in the pricing rule pick the branch's till under 'POS Profile'. Profit: filter the report by the branch's cost center."
+msgstr "العرض: في قاعدة التسعير اختار كاشير الفرع في 'POS Profile'. الأرباح: فلتر التقرير بمركز تكلفة الفرع."
+
+msgid "Managers"
+msgstr "المديرين"
+
+msgid "No branch ticked = general manager (every branch)."
+msgstr "لو ما علّمتش على فرع = مدير عام (كل الفروع)."
+
+msgid "Branch created. Till: {0}"
+msgstr "الفرع اتعمل. الكاشير: {0}"
+
+msgid "Also works at"
+msgstr "بيشتغل كمان في"
+
+msgid "Delivered by branch"
+msgstr "بيوصّل منه فرع"
+
+msgid "Any branch"
+msgstr "أي فرع"
+
+msgid "You manage {0} only."
+msgstr "انت مدير {0} بس."
+
+msgid "Only the general manager can do this."
+msgstr "المدير العام بس اللي يقدر يعمل كده."
+
+msgid "Only a manager can see branches."
+msgstr "المدير بس اللي يشوف الفروع."
+
+msgid "Write the branch name."
+msgstr "اكتب اسم الفرع."
+
+msgid "Choose the till to copy."
+msgstr "اختار الكاشير اللي هتنسخه."
+
+msgid "A till for {0} already exists."
+msgstr "فيه كاشير لـ {0} بالفعل."
+
+msgid "Choose the till's branch first."
+msgstr "اختار فرع الكاشير الأول."
+
+msgid "{0} is not a manager."
+msgstr "{0} مش مدير."
+
+msgid "Choose the branch first."
+msgstr "اختار الفرع الأول."
+
+msgid "Order {0} was sent out by {1}; only they can settle it."
+msgstr "الأوردر {0} طلّعه {1}، وهو بس اللي يسوّيه."
+
+msgid "Other branches where this employee may clock in."
+msgstr "فروع تانية الموظف يقدر يبصم فيها."
+
+msgid "Sent out by"
+msgstr "طلّعه"
+
+msgid "The branch this till works for: its online orders, drivers, staff meals and reports."
+msgstr "الفرع اللي الكاشير ده تبعه: أوردرات الأونلاين والطيارين ووجبات الموظفين والتقارير."

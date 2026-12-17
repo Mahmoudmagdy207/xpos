@@ -1,0 +1,163 @@
+<template>
+	<div class="flex h-dvh flex-col overflow-hidden bg-muted/40 text-foreground">
+		<header class="flex flex-none flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-3">
+			<b class="text-lg">🏪 {{ __("Branches") }}</b>
+			<div class="flex-1" />
+			<button v-if="data.general" class="btn" @click="showNew = !showNew">+ {{ __("New branch") }}</button>
+		</header>
+
+		<main class="flex-1 space-y-4 overflow-y-auto p-4">
+			<p v-if="error" class="rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
+
+			<!-- New branch: one step -->
+			<section v-if="showNew" class="card space-y-3">
+				<b>{{ __("New branch") }}</b>
+				<p class="text-sm text-muted-foreground">
+					{{ __("Creates the branch, its own warehouse, its own cost center (profit per branch) and a till copied from an existing one. Add its cashiers after.") }}
+				</p>
+				<div class="flex flex-wrap items-end gap-3">
+					<label class="col">{{ __("Branch name") }}<input v-model.trim="form.branch" class="field" /></label>
+					<label class="col">{{ __("Copy the till") }}
+						<select v-model="form.copy_from" class="field">
+							<option v-for="p in data.profiles" :key="p" :value="p">{{ p }}</option>
+						</select>
+					</label>
+					<button class="btn" :disabled="busy || !form.branch || !form.copy_from" @click="create">{{ __("Create") }}</button>
+				</div>
+			</section>
+
+			<p v-if="data.unassigned.length" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+				{{ __("Tills without a branch:") }} {{ data.unassigned.join("، ") }}
+			</p>
+
+			<!-- Every branch at a glance -->
+			<div class="grid gap-3 md:grid-cols-2">
+				<section v-for="b in data.branches" :key="b.branch" class="card space-y-2">
+					<div class="flex items-center justify-between">
+						<b class="text-base">{{ b.branch }}</b>
+						<span class="text-sm">{{ __("Sales today") }}: <b>{{ money(b.sales_today) }}</b></span>
+					</div>
+					<div class="flex flex-wrap gap-2 text-xs">
+						<span class="chip">👥 {{ b.staff }} {{ __("staff") }}</span>
+						<span class="chip">🟢 {{ b.open_shifts }} {{ __("open shifts") }}</span>
+						<span class="chip">🛵 {{ b.drivers }} {{ __("drivers") }}</span>
+						<span class="chip">📍 {{ b.zones }} {{ __("zones") }}</span>
+						<span class="chip" :class="b.has_place ? '' : 'bad'">{{ b.has_place ? "✓" : "✕" }} {{ __("Attendance place") }}</span>
+					</div>
+					<div v-for="t in b.tills" :key="t.name" class="rounded-lg border p-2 text-sm">
+						<div class="flex items-center justify-between">
+							<b>💻 {{ t.name }}</b>
+							<a class="link" :href="`/app/pos-profile/${encodeURIComponent(t.name)}`" target="_top">{{ __("Cashiers & settings") }} ({{ t.cashiers }})</a>
+						</div>
+						<div class="text-xs text-muted-foreground">
+							{{ __("Warehouse") }}: {{ t.warehouse || "—" }} · {{ __("Cost center") }}: {{ t.cost_center || "—" }}
+							<button v-if="data.general && !String(t.cost_center || '').startsWith(b.branch)" class="link" @click="split(t.name)">{{ __("Give it its own profit") }}</button>
+						</div>
+					</div>
+					<p v-if="!b.tills.length" class="text-sm text-amber-700">{{ __("No till in this branch yet.") }}</p>
+				</section>
+			</div>
+
+			<!-- General manager tools -->
+			<section v-if="data.general" class="card space-y-3">
+				<b>{{ __("Between branches") }}</b>
+				<div class="flex flex-wrap gap-2 text-sm">
+					<a class="btn-ghost" href="/app/stock-entry/new?stock_entry_type=Material%20Transfer" target="_top">🔁 {{ __("Move stock to another branch") }}</a>
+					<a class="btn-ghost" href="/app/pricing-rule/new" target="_top">🏷️ {{ __("Offer for one branch") }}</a>
+					<a class="btn-ghost" href="/app/query-report/Profit%20and%20Loss%20Statement" target="_top">📈 {{ __("Profit per branch") }}</a>
+				</div>
+				<p class="text-xs text-muted-foreground">{{ __("Offer: in the pricing rule pick the branch's till under 'POS Profile'. Profit: filter the report by the branch's cost center.") }}</p>
+			</section>
+
+			<!-- Which manager runs which branch -->
+			<section v-if="data.general" class="card space-y-2">
+				<b>{{ __("Managers") }}</b>
+				<p class="text-xs text-muted-foreground">{{ __("No branch ticked = general manager (every branch).") }}</p>
+				<div v-for="m in managers" :key="m.user" class="flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm">
+					<b class="min-w-32">{{ m.full_name }}</b>
+					<label v-for="b in data.branches" :key="b.branch" class="flex items-center gap-1 rounded-lg border px-2 py-1 text-xs">
+						<input v-model="m.branches" type="checkbox" :value="b.branch" /> {{ b.branch }}
+					</label>
+					<button class="btn-ghost" :disabled="busy" @click="saveManager(m)">{{ __("Save") }}</button>
+				</div>
+			</section>
+		</main>
+	</div>
+</template>
+
+<script setup lang="ts">
+// Branches (desk screen): every branch at a glance, a new branch in one step, managers per branch.
+import { onMounted, reactive, ref } from "vue";
+import { call, showSuccess } from "@/services/api";
+import { formatWithGivenSymbol } from "@/composables/useCurrency";
+import { __ } from "@/lib/translate";
+
+interface Till { name: string; warehouse: string; cost_center: string; cashiers: number }
+interface Branch { branch: string; tills: Till[]; sales_today: number; open_shifts: number; staff: number; zones: number; drivers: number; has_place: boolean }
+interface Overview { branches: Branch[]; general: boolean; profiles: string[]; unassigned: string[]; currency: string }
+interface Manager { user: string; full_name: string; branches: string[] }
+
+const data = ref<Overview>({ branches: [], general: false, profiles: [], unassigned: [], currency: "" });
+const managers = ref<Manager[]>([]);
+const showNew = ref(false);
+const busy = ref(false);
+const error = ref("");
+const form = reactive({ branch: "", copy_from: "" });
+const money = (v: number) => formatWithGivenSymbol(data.value.currency, v || 0);
+
+async function run(fn: () => Promise<void>) {
+	busy.value = true;
+	error.value = "";
+	try {
+		await fn();
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	} finally {
+		busy.value = false;
+	}
+}
+
+async function load() {
+	await run(async () => {
+		data.value = (await call<Overview>("xpos.api.branches.get_overview")) || data.value;
+		if (!form.copy_from) form.copy_from = data.value.profiles[0] || "";
+		if (data.value.general) managers.value = (await call<Manager[]>("xpos.api.branches.get_branch_managers")) || [];
+	});
+}
+
+const create = () =>
+	run(async () => {
+		const r = await call<{ till: string }>("xpos.api.branches.create_branch", { branch: form.branch, copy_from: form.copy_from });
+		showSuccess(__("Branch created. Till: {0}", [r.till]));
+		form.branch = "";
+		showNew.value = false;
+		await load();
+	});
+
+const split = (till: string) =>
+	run(async () => {
+		await call("xpos.api.branches.split_profit", { pos_profile: till });
+		showSuccess(__("Saved"));
+		await load();
+	});
+
+const saveManager = (m: Manager) =>
+	run(async () => {
+		await call("xpos.api.branches.set_manager_branches", { user: m.user, branches: JSON.stringify(m.branches) });
+		showSuccess(__("Saved"));
+	});
+
+onMounted(load);
+</script>
+
+<style scoped>
+.card { border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--card)); padding: 14px; }
+.field { border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--background)); padding: 6px 10px; }
+.col { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.btn { border-radius: 10px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); padding: 7px 14px; font-weight: 600; }
+.btn:disabled { opacity: .5; }
+.btn-ghost { border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 6px 12px; text-decoration: none; color: inherit; }
+.chip { border-radius: 999px; background: hsl(var(--muted)); padding: 2px 8px; }
+.chip.bad { background: #fee2e2; color: #b91c1c; }
+.link { color: hsl(var(--primary)); text-decoration: none; margin-inline-start: 6px; }
+</style>

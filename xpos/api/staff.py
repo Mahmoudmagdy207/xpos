@@ -21,6 +21,19 @@ def _guard():
 		frappe.throw(_("Only a manager can see staff."), frappe.PermissionError)
 
 
+def _scope(branch: str | None):
+	"""Branch filter for this manager: the branch asked for (if theirs), else their branches."""
+	from xpos.xpos_restaurant.branches import check_branch, user_branches
+
+	if branch:
+		check_branch(branch)
+		return branch
+	allowed = user_branches()
+	if allowed is None:
+		return None
+	return allowed[0] if len(allowed) == 1 else ["in", allowed]
+
+
 def _company() -> str:
 	return frappe.defaults.get_user_default("company") or frappe.get_all("Company", pluck="name")[0]
 
@@ -31,9 +44,10 @@ def _company() -> str:
 @frappe.whitelist()
 def get_employees(branch: str | None = None) -> list[dict]:
 	_guard()
+	scope = _scope(branch)
 	rows = frappe.get_all(
 		"Employee",
-		filters={"branch": branch} if branch else {},
+		filters={"branch": scope} if scope else {},
 		fields=["name", "employee_name", "first_name", "cell_number", "branch", "status", "xpos_hourly_rate", "attendance_device_id", "xpos_meal_item", "xpos_meal_qty"],
 		order_by="employee_name asc",
 		ignore_permissions=True,
@@ -42,6 +56,9 @@ def get_employees(branch: str | None = None) -> list[dict]:
 
 	for r in rows:
 		r["has_pin"] = bool(get_decrypted_password("Employee", r.name, "xpos_pin", raise_exception=False))
+		r["other_branches"] = frappe.get_all(
+			"Staff Branch", filters={"parent": r.name, "parenttype": "Employee"}, pluck="branch", order_by="idx asc"
+		)
 	return rows
 
 
@@ -64,6 +81,11 @@ def save_employee(data) -> dict:
 			}
 		)
 	branch = (data.get("branch") or "").strip()
+	from xpos.xpos_restaurant.branches import check_branch
+
+	check_branch(branch or None)
+	if data.get("name"):
+		check_branch(frappe.db.get_value("Employee", data.get("name"), "branch"))
 	if branch and not frappe.db.exists("Branch", branch):
 		frappe.get_doc({"doctype": "Branch", "branch": branch}).insert(ignore_permissions=True)
 	for field in ("first_name", "cell_number", "branch", "attendance_device_id"):
@@ -91,6 +113,13 @@ def save_employee(data) -> dict:
 		if other and other != doc.name:
 			frappe.throw(_("Another employee has this PIN."))
 		doc.xpos_pin = pin
+	if "other_branches" in data:
+		others = data.get("other_branches") or []
+		others = frappe.parse_json(others) if isinstance(others, str) else others
+		doc.set("xpos_other_branches", [])
+		for b in others:
+			if b and b != doc.branch and frappe.db.exists("Branch", b):
+				doc.append("xpos_other_branches", {"branch": b})
 	doc.flags.ignore_permissions = True
 	doc.flags.ignore_mandatory = True
 	doc.save()
@@ -100,19 +129,29 @@ def save_employee(data) -> dict:
 @frappe.whitelist()
 def get_branches() -> list[str]:
 	_guard()
-	return frappe.get_all("Branch", pluck="name", order_by="name asc")
+	from xpos.xpos_restaurant.branches import visible_branches
+
+	return visible_branches()
 
 
 @frappe.whitelist()
 def get_branch_places() -> list[dict]:
 	_guard()
-	return frappe.get_all("Branch", fields=["name", "xpos_lat", "xpos_lng", "xpos_radius"], order_by="name asc")
+	from xpos.xpos_restaurant.branches import visible_branches
+
+	return frappe.get_all(
+		"Branch",
+		filters={"name": ["in", visible_branches() or [""]]},
+		fields=["name", "xpos_lat", "xpos_lng", "xpos_radius"],
+		order_by="name asc",
+	)
 
 
 @frappe.whitelist(methods=["POST"])
 def save_branch_place(branch: str, lat, lng, radius=200) -> dict:
 	"""Where the branch staff may clock in (set on the map)."""
 	_guard()
+	_scope(branch)
 	if not frappe.db.exists("Branch", branch):
 		frappe.throw(_("Choose the branch."))
 	radius = max(min(cint(radius) or 200, 2000), 20)
@@ -213,8 +252,9 @@ def get_day(day: str | None = None, branch: str | None = None) -> list[dict]:
 	_guard()
 	day = getdate(day or nowdate())
 	filters = {"status": "Active"}
-	if branch:
-		filters["branch"] = branch
+	scope = _scope(branch)
+	if scope:
+		filters["branch"] = scope
 	result = []
 	for emp in frappe.get_all("Employee", filters=filters, fields=["name", "employee_name", "branch"]):
 		shifts = _shifts_of(emp.name, day, day)
@@ -248,8 +288,9 @@ def get_day(day: str | None = None, branch: str | None = None) -> list[dict]:
 def get_overtime(status: str = "Pending", branch: str | None = None) -> list[dict]:
 	_guard()
 	filters = {"status": status} if status else {}
-	if branch:
-		filters["employee"] = ["in", frappe.get_all("Employee", filters={"branch": branch}, pluck="name") or [""]]
+	scope = _scope(branch)
+	if scope:
+		filters["employee"] = ["in", frappe.get_all("Employee", filters={"branch": scope}, pluck="name") or [""]]
 	return frappe.get_all(
 		"Staff Overtime",
 		filters=filters,
@@ -265,6 +306,9 @@ def decide_overtime(name: str, status: str, approved_minutes=None, multiplier=No
 	if status not in ("Approved", "Rejected"):
 		frappe.throw(_("Choose approve or reject."))
 	doc = frappe.get_doc("Staff Overtime", name)
+	from xpos.xpos_restaurant.branches import check_branch
+
+	check_branch(frappe.db.get_value("Employee", doc.employee, "branch"))
 	doc.status = status
 	if approved_minutes is not None:
 		doc.approved_minutes = max(cint(approved_minutes), 0)
@@ -288,8 +332,9 @@ def get_month(month: str | None = None, branch: str | None = None) -> dict:
 	month = month or nowdate()[:7]
 	start, end = _month_bounds(month)
 	filters = {"status": ["in", ["Active", "Left"]]}
-	if branch:
-		filters["branch"] = branch
+	scope = _scope(branch)
+	if scope:
+		filters["branch"] = scope
 	rows = []
 	advance_account = _advance_account(_company(), create=False)
 	for emp in frappe.get_all("Employee", filters=filters, fields=["name", "employee_name", "branch", "xpos_hourly_rate"]):
@@ -350,6 +395,9 @@ def approve_payroll(month: str, branch: str | None = None, advances=None) -> dic
 	"""Lock the month: salaries become an expense owed to the staff (Payroll Payable); advances the
 	manager typed are taken off (credited back to the advances account)."""
 	_guard()
+	if isinstance(_scope(branch), list):
+		frappe.throw(_("Choose the branch first."))
+	branch = branch or (_scope(branch) or None)
 	data = get_month(month, branch)
 	typed = frappe.parse_json(advances) if isinstance(advances, str) else (advances or {})
 	for r in data["rows"]:

@@ -287,7 +287,17 @@ def get_menu(token: str | None = None) -> dict:
 		"order_type": settings.default_order_type or "Delivery",
 		"items": _menu_items(profile),
 		"modifiers": get_modifier_config(settings.pos_profile),
+		"branches": _open_branches(),
 	}
+
+
+def _open_branches() -> list[dict]:
+	"""Branches that take online orders (each has a till), for the customer to see or pick."""
+	out = []
+	for b in frappe.get_all("Branch", pluck="name", order_by="name asc"):
+		if frappe.db.exists("POS Profile", {"xpos_branch": b, "disabled": 0}):
+			out.append({"name": b})
+	return out
 
 
 def _build_lines(cart: list, profile) -> tuple[list[dict], list[dict]]:
@@ -400,6 +410,7 @@ def place_order(
 	order_type: str | None = None,
 	lat=None,
 	lng=None,
+	branch: str | None = None,
 ) -> dict:
 	settings = get_settings()
 	customer_phone = _resolve_customer_phone(token, phone)
@@ -412,7 +423,18 @@ def place_order(
 	if order_type == "Delivery" and not address:
 		frappe.throw(_("Please enter the delivery address"))
 
-	profile = frappe.get_cached_doc("POS Profile", settings.pos_profile)
+	# Branch: a delivery goes to the branch of its zone; a takeaway to the branch the customer picked.
+	from xpos.xpos_restaurant.branches import online_profile
+
+	where_first = None
+	if order_type == "Delivery" and lat not in (None, "") and lng not in (None, ""):
+		from xpos.api.zones import locate as _locate
+
+		where_first = _locate(lat, lng)
+	pick = (where_first or {}).get("branch") if order_type == "Delivery" else (branch or None)
+	if pick and not frappe.db.exists("Branch", pick):
+		pick = None
+	profile = frappe.get_cached_doc("POS Profile", online_profile(pick, settings.pos_profile))
 	invoice_lines, kitchen_lines = _build_lines(cart, profile)
 
 	# Delivery zone: the pin must be inside a zone; the zone sets the fee and the minimum order.

@@ -39,6 +39,7 @@
 					<div class="mt-1 text-sm text-muted-foreground">
 						{{ __("Delivery fee") }}: {{ money(z.fee) }}
 						<span v-if="z.min_order"> · {{ __("Minimum order") }}: {{ money(z.min_order) }}</span>
+						<span v-if="z.branch"> · 🏪 {{ z.branch }}</span>
 					</div>
 				</div>
 
@@ -47,6 +48,12 @@
 					<input v-model.trim="edit.label" :placeholder="__('Zone name (e.g. Maadi)')" class="field" />
 					<label class="row">{{ __("Delivery fee") }}<input v-model.number="edit.fee" type="number" min="0" class="field w-28" /></label>
 					<label class="row">{{ __("Minimum order") }}<input v-model.number="edit.min_order" type="number" min="0" class="field w-28" /></label>
+					<label v-if="branches.length > 1" class="row">{{ __("Delivered by branch") }}
+						<select v-model="edit.branch" class="field w-40">
+							<option :value="null">{{ __("Any branch") }}</option>
+							<option v-for="b in branches" :key="b" :value="b">{{ b }}</option>
+						</select>
+					</label>
 					<label class="row">{{ __("Colour") }}<input v-model="edit.color" type="color" class="h-8 w-14" /></label>
 					<label class="row">{{ __("Active") }}<input v-model="edit.active" type="checkbox" class="h-4 w-4" /></label>
 					<div class="rounded-lg bg-muted p-2 text-xs text-muted-foreground">
@@ -88,6 +95,7 @@ interface Zone {
 	label: string;
 	fee: number;
 	min_order: number;
+	branch?: string | null;
 	active: boolean;
 	color: string;
 	polygon: [number, number][];
@@ -97,6 +105,8 @@ const posStore = usePosStore();
 const mapEl = ref<HTMLElement | null>(null);
 const zones = ref<Zone[]>([]);
 const edit = ref<Zone | null>(null);
+const branches = ref<string[]>([]);
+call<string[]>("xpos.api.staff.get_branches").then((b) => (branches.value = b || [])).catch(() => undefined);
 const drawing = ref(false);
 const busy = ref(false);
 const canEdit = hasPermission("view_expected_amount");
@@ -138,7 +148,7 @@ async function load() {
 }
 
 function newZone() {
-	edit.value = { label: "", fee: 20, min_order: 0, active: true, color: "#EB5C0D", polygon: [] };
+	edit.value = { label: "", fee: 20, min_order: 0, active: true, color: "#EB5C0D", polygon: [], branch: branches.value.length === 1 ? branches.value[0] : null };
 	drawing.value = true;
 	drawAll();
 }

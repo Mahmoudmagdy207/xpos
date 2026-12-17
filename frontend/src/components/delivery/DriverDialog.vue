@@ -171,7 +171,7 @@ watch(
 		}
 		try {
 			const [list, contact] = await Promise.all([
-				call<Driver[]>("xpos.api.delivery.get_drivers"),
+				call<Driver[]>("xpos.api.delivery.get_drivers", { pos_profile: props.posProfile }),
 				props.customer
 					? call<{ phone: string; address: string }>("xpos.api.delivery.get_customer_contact", { customer: props.customer })
 					: Promise.resolve({ phone: "", address: "" }),
@@ -195,6 +195,7 @@ async function addAndChoose() {
 			driver_name: newName.value,
 			phone: newPhone.value,
 			driver_type: newType.value,
+			pos_profile: props.posProfile,
 		});
 		newName.value = newPhone.value = "";
 		choose(d);

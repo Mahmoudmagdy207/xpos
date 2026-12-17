@@ -39,11 +39,19 @@
 						{{ punch.last.error || __("Last upload: {0} new, {1} already there, {2} without a fingerprint ID", [punch.last.added, punch.last.skipped, punch.last.unknown]) }}
 					</span>
 				</div>
-				<button class="btn-primary" @click="edit = { first_name: '', branch: '', xpos_hourly_rate: 0, cell_number: '', pin: '', attendance_device_id: '', xpos_meal_item: null, xpos_meal_qty: 1 }">+ {{ __("New employee") }}</button>
+				<button class="btn-primary" @click="edit = { first_name: '', branch: branch || '', other_branches: [], xpos_hourly_rate: 0, cell_number: '', pin: '', attendance_device_id: '', xpos_meal_item: null, xpos_meal_qty: 1 }">+ {{ __("New employee") }}</button>
 				<div v-if="edit" class="card grid gap-2 sm:grid-cols-3">
 					<label class="col">{{ __("Name") }}<input v-model.trim="edit.first_name" class="field" /></label>
 					<label class="col">{{ __("Phone") }}<input v-model.trim="edit.cell_number" dir="ltr" class="field" /></label>
 					<label class="col">{{ __("Branch") }}<input v-model.trim="edit.branch" list="branches" class="field" /></label>
+					<div v-if="branchList.length > 1" class="col">
+						{{ __("Also works at") }}
+						<div class="flex flex-wrap gap-2 pt-1">
+							<label v-for="b in branchList.filter((x) => x !== edit!.branch)" :key="b" class="flex items-center gap-1 rounded-lg border px-2 py-1 text-xs">
+								<input v-model="edit.other_branches" type="checkbox" :value="b" /> {{ b }}
+							</label>
+						</div>
+					</div>
 					<label class="col">{{ __("Hourly rate") }}<input v-model.number="edit.xpos_hourly_rate" type="number" min="0" class="field" /></label>
 					<label class="col">{{ __("Attendance PIN") }}<input v-model.trim="edit.pin" inputmode="numeric" dir="ltr" :placeholder="edit.name ? __('Leave empty to keep') : ''" class="field" /></label>
 					<label class="col">{{ __("Fingerprint ID") }}<input v-model.trim="edit.attendance_device_id" dir="ltr" class="field" /></label>
@@ -70,7 +78,7 @@
 							<td>{{ e.has_pin ? "✓" : "—" }}</td>
 							<td>{{ mealItems.find((i) => i.name === e.xpos_meal_item)?.item_name || e.xpos_meal_item || "—" }}</td>
 							<td>{{ __(e.status) }}</td>
-							<td><button class="btn-ghost" @click="edit = { ...e, pin: '' }">{{ __("Edit") }}</button></td>
+							<td><button class="btn-ghost" @click="edit = { ...e, pin: '', other_branches: [...(e.other_branches || [])] }">{{ __("Edit") }}</button></td>
 						</tr>
 					</tbody>
 				</table>

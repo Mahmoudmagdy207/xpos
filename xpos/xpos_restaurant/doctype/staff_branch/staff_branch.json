@@ -1,0 +1,27 @@
+{
+ "doctype": "DocType",
+ "name": "Staff Branch",
+ "module": "XPOS Restaurant",
+ "istable": 1,
+ "editable_grid": 1,
+ "custom": 0,
+ "engine": "InnoDB",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "creation": "2026-12-17 23:30:00.000000",
+ "modified": "2026-12-17 23:30:00.000000",
+ "field_order": [
+  "branch"
+ ],
+ "fields": [
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "options": "Branch",
+   "label": "Branch",
+   "reqd": 1,
+   "in_list_view": 1
+  }
+ ],
+ "permissions": []
+}

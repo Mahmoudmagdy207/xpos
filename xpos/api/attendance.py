@@ -175,7 +175,7 @@ def _match(desc: list[float], branch: str | None) -> tuple[str | None, float]:
 	best, best_gap = None, 9.0
 	filters = {"status": "Active", "xpos_face": ["is", "set"]}
 	for emp in frappe.get_all("Employee", filters=filters, fields=["name", "branch", "xpos_face"]):
-		if branch and emp.branch != branch:
+		if branch and emp.branch != branch and not S.works_at(emp.name, branch):
 			continue
 		for f in _faces(emp.xpos_face):
 			gap = sqrt(sum((a - b) ** 2 for a, b in zip(desc, f)))
@@ -191,7 +191,7 @@ def _find_by_pin(pin: str, branch: str) -> str | None:
 	from frappe.utils.password import get_decrypted_password
 
 	for emp in frappe.get_all("Employee", filters={"status": "Active"}, fields=["name", "branch"]):
-		if branch and emp.branch != branch:
+		if branch and emp.branch != branch and not S.works_at(emp.name, branch):
 			continue
 		if get_decrypted_password("Employee", emp.name, "xpos_pin", raise_exception=False) == pin:
 			return emp.name
@@ -416,7 +416,7 @@ def _branch_staff(branch: str) -> list[dict]:
 	return [
 		{"name": r.name, "employee_name": r.employee_name, "faces": len(_faces(r.xpos_face))}
 		for r in rows
-		if not r.branch or r.branch == branch
+		if not r.branch or r.branch == branch or S.works_at(r.name, branch)
 	]
 
 
@@ -448,9 +448,9 @@ def kiosk_save_face(token: str, descriptors, employee: str | None = None, name: 
 		frappe.throw(_("No face found. Look at the camera."))
 	if employee:
 		doc = frappe.get_doc("Employee", employee)
-		if doc.branch and doc.branch != branch:
+		if doc.branch and not S.works_at(doc.name, branch):
 			frappe.throw(_("{0} works at {1}, not here.").format(doc.employee_name, doc.branch))
-		doc.branch = branch  # no branch yet: this phone's branch
+		doc.branch = doc.branch or branch  # no branch yet: this phone's branch
 	else:
 		name = (name or "").strip()
 		if not name:

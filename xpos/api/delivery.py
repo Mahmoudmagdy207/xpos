@@ -29,21 +29,27 @@ def _driver(name: str) -> dict:
 
 
 @frappe.whitelist()
-def get_drivers() -> list[dict]:
-	"""Active drivers, most used first (today's drivers are usually at the top)."""
-	return frappe.get_all(
+def get_drivers(pos_profile: str | None = None) -> list[dict]:
+	"""Active drivers of this till's branch (and drivers for every branch), most used first."""
+	from xpos.xpos_restaurant.branches import profile_branch
+
+	rows = frappe.get_all(
 		"Delivery Driver",
 		filters={"active": 1},
-		fields=["name", "driver_name", "phone", "driver_type"],
+		fields=["name", "driver_name", "phone", "driver_type", "branch"],
 		order_by="modified desc",
 		limit_page_length=200,
 		ignore_permissions=True,
 	)
+	branch = profile_branch(pos_profile)
+	return [r for r in rows if not branch or not r.branch or r.branch == branch]
 
 
 @frappe.whitelist(methods=["POST"])
-def add_driver(driver_name: str, phone: str | None = None, driver_type: str = "Shop") -> dict:
+def add_driver(driver_name: str, phone: str | None = None, driver_type: str = "Shop", pos_profile: str | None = None) -> dict:
 	"""The cashier adds today's driver on the spot (names change day to day)."""
+	from xpos.xpos_restaurant.branches import profile_branch
+
 	driver_name = (driver_name or "").strip()
 	if not driver_name:
 		frappe.throw(_("Write the driver's name."))
@@ -55,7 +61,14 @@ def add_driver(driver_name: str, phone: str | None = None, driver_type: str = "S
 		frappe.db.set_value("Delivery Driver", existing, {"active": 1, "driver_type": driver_type})
 		return _driver(existing)
 	doc = frappe.get_doc(
-		{"doctype": "Delivery Driver", "driver_name": driver_name, "phone": phone, "driver_type": driver_type, "active": 1}
+		{
+			"doctype": "Delivery Driver",
+			"driver_name": driver_name,
+			"phone": phone,
+			"driver_type": driver_type,
+			"active": 1,
+			"branch": profile_branch(pos_profile),
+		}
 	).insert(ignore_permissions=True)
 	return _driver(doc.name)
 
@@ -110,6 +123,7 @@ def dispatch(invoice: str, driver: str) -> dict:
 	doc.xpos_driver = drv.name
 	doc.xpos_delivery_status = "Out"
 	doc.xpos_dispatched_at = now_datetime()
+	doc.xpos_dispatched_by = frappe.session.user
 	_mark_xpos_delivery_charges_managed(doc)
 	if drv.driver_type == "External":
 		# The customer pays the fee to the driver: not shop income, not in the drawer.
@@ -194,11 +208,14 @@ def get_customer_contact(customer: str) -> dict:
 
 @frappe.whitelist()
 def get_out_orders(pos_profile: str | None = None) -> list[dict]:
-	"""Orders still out with drivers (what each driver must hand in)."""
+	"""Orders still out with drivers (what each driver must hand in). A cashier sees the orders
+	they sent out; a manager sees all of the till's."""
 	filters = {"docstatus": 0, "xpos_delivery_status": "Out"}
 	if pos_profile:
 		filters["pos_profile"] = pos_profile
-	names = frappe.get_all(DOCTYPE, filters=filters, pluck="name", order_by="xpos_dispatched_at asc")
+	rows = frappe.get_all(DOCTYPE, filters=filters, fields=["name", "xpos_dispatched_by"], order_by="xpos_dispatched_at asc")
+	mine = _is_manager()
+	names = [r.name for r in rows if mine or (r.xpos_dispatched_by or frappe.session.user) == frappe.session.user]
 	return [_summary(frappe.get_doc(DOCTYPE, n)) for n in names]
 
 
@@ -244,6 +261,13 @@ def settle(invoices, pos_opening_shift: str) -> dict:
 	settled, total, cash_total = [], 0.0, 0.0
 	for name in invoices:
 		doc = frappe.get_doc(DOCTYPE, name)
+		by = doc.get("xpos_dispatched_by")
+		if by and by != shift.user and not _is_manager():
+			frappe.throw(
+				_("Order {0} was sent out by {1}; only they can settle it.").format(
+					name, frappe.db.get_value("User", by, "full_name") or by
+				)
+			)
 		if doc.docstatus != 0 or doc.get("xpos_delivery_status") != "Out":
 			continue
 		if not frappe.has_permission(DOCTYPE, "submit", doc):
@@ -275,15 +299,23 @@ def settle(invoices, pos_opening_shift: str) -> dict:
 	return {"settled": settled, "total": total, "cash": cash_total}
 
 
-def assert_no_out_orders(pos_profile: str | None) -> None:
-	"""Called before a shift closes: every driver must be settled first."""
+def _is_manager() -> bool:
+	return bool({"System Manager", "Restaurant Manager"} & set(frappe.get_roles()))
+
+
+def assert_no_out_orders(pos_profile: str | None, user: str | None = None) -> None:
+	"""Called before a shift closes: every order this cashier sent out must be settled first
+	(another cashier's drivers don't block this shift)."""
 	if not pos_profile:
 		return
+	filters = {"docstatus": 0, "xpos_delivery_status": "Out", "pos_profile": pos_profile}
 	rows = frappe.get_all(
 		DOCTYPE,
-		filters={"docstatus": 0, "xpos_delivery_status": "Out", "pos_profile": pos_profile},
-		fields=["name", "xpos_driver", "grand_total"],
+		filters=filters,
+		fields=["name", "xpos_driver", "grand_total", "xpos_dispatched_by"],
 	)
+	if user:
+		rows = [r for r in rows if (r.xpos_dispatched_by or user) == user]
 	if not rows:
 		return
 	by_driver: dict[str, list] = {}
