@@ -238,6 +238,7 @@
 				<div
 					v-if="closeError"
 					class="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive whitespace-pre-line"
+					ref="closeErrorBox"
 					data-testid="close-shift-error"
 				>
 					{{ closeError }}
@@ -278,7 +279,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, nextTick } from "vue";
 import { usePosStore } from "@/stores/posStore";
 import { useMoney } from "@/composables/useMoney";
 import { showSuccess, showError } from "@/services/api";
@@ -440,6 +441,7 @@ function calculateDifference(index: number) {
 }
 
 const closeError = ref("");
+const closeErrorBox = ref<HTMLElement | null>(null);
 
 async function handleCloseShift() {
 	if (isClosing.value) return;
@@ -460,6 +462,8 @@ async function handleCloseShift() {
 			.replace(/<br\s*\/?>/gi, "\n")
 			.replace(/<[^>]+>/g, "");
 		closeError.value = text;
+		await nextTick();
+		closeErrorBox.value?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 		showError(__("The shift was not closed"));
 	} finally {
 		isClosing.value = false;

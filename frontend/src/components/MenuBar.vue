@@ -481,7 +481,7 @@ onUnmounted(() => stopSyncListener?.());
 
 // Ctrl+D: settle drivers (from anywhere on the till).
 function onSettleShortcut(e: KeyboardEvent) {
-	if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "d" && posStore.isShiftOpen) {
+	if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.code === "KeyD" || e.key.toLowerCase() === "d") && posStore.isShiftOpen) {
 		e.preventDefault();
 		showDriverSettle.value = true;
 	}

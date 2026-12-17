@@ -36,5 +36,9 @@ def apply():
 	form_dict = frappe.local.form_dict
 	frappe.set_user(acting)
 	frappe.local.form_dict = form_dict
+	# Messages to the till in the shop's language, whatever the cashier's own desk language is.
+	shop_lang = frappe.db.get_single_value("System Settings", "language")
+	if shop_lang:
+		frappe.local.lang = shop_lang
 	# The till's own key user: sales it created before acting as the cashier still match retries.
 	frappe.flags.xpos_till_caller = caller
