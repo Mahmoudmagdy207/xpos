@@ -40,6 +40,7 @@ def guard():
 	"""auth hook: the attendance key can clock people in, nothing else."""
 	if not _is_kiosk():
 		return
+	frappe.local.lang = "ar"  # the attendance phone speaks Arabic
 	path = (getattr(frappe.request, "path", "") or "").rstrip("/")
 	if path.startswith("/api/method/") and path[len("/api/method/") :] in KIOSK_METHODS:
 		return
