@@ -29,7 +29,7 @@ KIOSK_METHODS = {
 	"xpos.api.attendance.kiosk_save_face",
 	"xpos.api.attendance.kiosk_action",
 }
-FACE_MATCH = 0.5  # face-api.js descriptor distance: lower is closer
+FACE_MATCH = 0.55  # face-api.js descriptor distance: lower is closer
 REPEAT_MINUTES = 3
 
 
@@ -308,7 +308,7 @@ def clock_face(
 	if not employee:
 		return {"unknown": True, "distance": round(gap, 3)}
 	second, _gap2 = _match(_descriptor(descriptor2), branch)
-	if second != employee:
+	if second and second != employee:
 		frappe.throw(_("Look at the camera yourself and turn your head."))
 	# The employee picked what to record before looking at the camera.
 	if action in S.ACTIONS:
@@ -443,7 +443,7 @@ def kiosk_save_face(token: str, descriptors, employee: str | None = None, name: 
 		frappe.throw(_("Not allowed."), frappe.PermissionError)
 	manager = _manager_from(token)
 	branch = _kiosk_branch()
-	faces = [_descriptor(d) for d in (frappe.parse_json(descriptors) if isinstance(descriptors, str) else descriptors or [])][:5]
+	faces = [_descriptor(d) for d in (frappe.parse_json(descriptors) if isinstance(descriptors, str) else descriptors or [])][:8]
 	if len(faces) < 2:
 		frappe.throw(_("No face found. Look at the camera."))
 	if employee:

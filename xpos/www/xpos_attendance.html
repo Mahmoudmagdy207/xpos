@@ -197,7 +197,7 @@
 			.then(function (s) { stream = s; $("video").srcObject = s; $("video2").srcObject = s; });
 	}
 	function detect(video) {
-		return faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.6 }))
+		return faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 }))
 			.withFaceLandmarks(true).withFaceDescriptor();
 	}
 	function photo(video) {
@@ -261,7 +261,7 @@
 		var wait = 450;
 		detect($("video")).then(function (f) {
 			$("cam").classList.toggle("seen", !!f);
-			if (!f || f.detection.box.width < 90) {
+			if (!f || f.detection.box.width < 60) {
 				if (live && Date.now() - live.start > 1500) live = null;
 				if (!live) $("status").textContent = "بص للكاميرا · Look at the camera";
 				return;
@@ -269,19 +269,20 @@
 			if (needPlace && !pos) { $("status").textContent = "مستني اللوكيشن… (شوف الرسالة تحت)"; return; }
 			var y = yaw(f);
 			if (!live) {
-				if (Math.abs(y) > 0.12) { $("status").textContent = "بص للكاميرا على طول"; return; }
+				if (Math.abs(y) > 0.2) { $("status").textContent = "بص للكاميرا على طول"; return; }
 				live = { start: Date.now(), desc: Array.from(f.descriptor), photo: photo($("video")), min: y, max: y };
-				$("status").textContent = "↔ لف راسك يمين وشمال";
+				$("status").textContent = "↔ لف راسك شوية";
 				wait = 120;
 				return;
 			}
 			live.min = Math.min(live.min, y); live.max = Math.max(live.max, y);
-			if (live.max - live.min < 0.45 || live.min > -0.18 || live.max < 0.18) {
-				if (Date.now() - live.start > 6000) { live = null; $("status").textContent = "لف راسك يمين وشمال عشان تتسجل"; cooldownUntil = Date.now() + 1500; }
+			if (live.max - live.min < 0.25) {
+				$("status").textContent = "↔ لف راسك شوية";
+				if (Date.now() - live.start > 10000) { live = null; $("status").textContent = "لف راسك شوية يمين أو شمال"; cooldownUntil = Date.now() + 1000; }
 				wait = 120;
 				return;
 			}
-			if (Math.abs(y) > 0.12) { $("status").textContent = "تمام، بص للكاميرا تاني"; wait = 120; if (Date.now() - live.start > 8000) live = null; return; }
+			if (Math.abs(y) > 0.2) { $("status").textContent = "تمام، بص للكاميرا تاني"; wait = 120; if (Date.now() - live.start > 12000) live = null; return; }
 			var shot = live; live = null;
 			shot.desc2 = Array.from(f.descriptor);
 			$("status").textContent = "بيتعرف عليك…";
@@ -401,11 +402,11 @@
 			if (++tries > 60) { $("mgrErr").textContent = "مش شايف وش واضح. قرّب من الكاميرا ونوّر المكان"; return mgrView("mgrStaff"); }
 			detect($("video2")).then(function (f) {
 				$("cam2").classList.toggle("seen", !!f);
-				if (f && f.detection.box.width >= 100) {
+				if (f && f.detection.box.width >= 70) {
 					samples.push(Array.from(f.descriptor)); if (!shot) shot = photo($("video2"));
-					$("capBar").style.width = (samples.length / 4 * 100) + "%";
+					$("capBar").style.width = (samples.length / 6 * 100) + "%";
 				}
-				if (samples.length < 4) return setTimeout(step, 450);
+				if (samples.length < 6) return setTimeout(step, 350);
 				$("capMsg").textContent = "بيحفظ…";
 				var body = { token: mgrToken, descriptors: samples, photo: shot };
 				if (who.employee) body.employee = who.employee; else body.name = who.name;
