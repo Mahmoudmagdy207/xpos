@@ -1,0 +1,236 @@
+# Copyright (c) 2026, Ali Raza and contributors
+# For license information, please see license.txt
+
+"""Staff time for the restaurant (on top of Frappe HR).
+
+* Shifts are not assigned in advance: a clock-in picks the shift whose start is nearest (within
+  the window in Staff Settings), so the same person can do the day shift today and the night shift
+  tomorrow. A night shift that ends after midnight belongs to the day it started.
+* Each clock-in/out is an HR "Employee Checkin" (with the shift), and the day gets a one-day
+  "Shift Assignment", so Frappe HR's own attendance keeps working.
+* Pay is by the hour: only time inside the shift counts. Time before the start or after the end
+  becomes a "Staff Overtime" request (when at least the minimum) for the manager to approve.
+* A person clocks in only at their own branch.
+"""
+
+from datetime import datetime, timedelta
+
+import frappe
+from frappe import _
+from frappe.utils import cint, flt, get_datetime, getdate, now_datetime
+
+DEFAULT_SHIFTS = [
+	# (name, start, end)
+	("الشيفت الأول", "12:00:00", "22:00:00"),
+	("الشيفت التاني", "19:00:00", "05:00:00"),
+]
+
+
+def hr_installed() -> bool:
+	return bool(frappe.db.exists("DocType", "Shift Type") and frappe.db.exists("DocType", "Employee Checkin"))
+
+
+# ------------------------------------------------------------------ setup
+
+
+def custom_fields() -> dict:
+	return {
+		"Employee": [
+			{
+				"fieldname": "xpos_hourly_rate",
+				"fieldtype": "Currency",
+				"label": "Hourly rate",
+				"insert_after": "branch",
+			},
+			{
+				"fieldname": "xpos_pin",
+				"fieldtype": "Password",
+				"label": "Attendance PIN",
+				"description": "The number the employee types on the attendance phone.",
+				"insert_after": "xpos_hourly_rate",
+			},
+		],
+		"Employee Checkin": [
+			{"fieldname": "xpos_branch", "fieldtype": "Link", "options": "Branch", "label": "Branch", "insert_after": "device_id"},
+			{"fieldname": "xpos_photo", "fieldtype": "Attach Image", "label": "Photo", "insert_after": "xpos_branch"},
+		],
+		"POS Device": [
+			{
+				"fieldname": "xpos_device_kind",
+				"fieldtype": "Select",
+				"options": "Till\nAttendance",
+				"default": "Till",
+				"label": "Kind",
+				"insert_after": "device_name",
+			},
+			{"fieldname": "xpos_branch", "fieldtype": "Link", "options": "Branch", "label": "Branch", "insert_after": "xpos_device_kind"},
+		],
+	}
+
+
+def setup() -> None:
+	"""Runs after migrate once Frappe HR is installed."""
+	if not hr_installed():
+		return
+	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+	create_custom_fields(custom_fields(), ignore_validate=True, update=True)
+	if not frappe.get_all("Shift Type", limit=1):
+		for name, start, end in DEFAULT_SHIFTS:
+			frappe.get_doc(
+				{"doctype": "Shift Type", "__newname": name, "name": name, "start_time": start, "end_time": end}
+			).insert(ignore_permissions=True, set_name=name)
+
+
+# ------------------------------------------------------------------ shift detection
+
+
+def _settings():
+	s = frappe.get_cached_doc("Staff Settings")
+	return frappe._dict(
+		min_ot=cint(s.min_overtime_minutes or 30),
+		multiplier=flt(s.overtime_multiplier or 1) or 1,
+		window=flt(s.shift_window_hours or 3) or 3,
+	)
+
+
+def _shift_bounds(shift: dict, day) -> tuple[datetime, datetime]:
+	start = get_datetime(f"{day} {shift['start_time']}")
+	end = get_datetime(f"{day} {shift['end_time']}")
+	if end <= start:  # ends after midnight
+		end += timedelta(days=1)
+	return start, end
+
+
+def detect_shift(ts: datetime) -> tuple[str, object] | None:
+	"""Shift whose start is nearest to a clock-in time; returns (shift name, shift day)."""
+	window = timedelta(hours=_settings().window)
+	best = None
+	for st in frappe.get_all("Shift Type", fields=["name", "start_time", "end_time"]):
+		for day in (ts.date() - timedelta(days=1), ts.date(), ts.date() + timedelta(days=1)):
+			start, _end = _shift_bounds(st, day)
+			gap = abs(ts - start)
+			if gap <= window and (best is None or gap < best[0]):
+				best = (gap, st.name, day)
+	return (best[1], best[2]) if best else None
+
+
+def _ensure_assignment(employee: str, shift: str, day) -> None:
+	if frappe.db.exists(
+		"Shift Assignment",
+		{"employee": employee, "shift_type": shift, "start_date": day, "docstatus": 1},
+	):
+		return
+	company = frappe.db.get_value("Employee", employee, "company")
+	doc = frappe.get_doc(
+		{
+			"doctype": "Shift Assignment",
+			"employee": employee,
+			"shift_type": shift,
+			"company": company,
+			"start_date": day,
+			"end_date": day,
+			"status": "Active",
+		}
+	)
+	doc.flags.ignore_permissions = True
+	try:
+		doc.insert()
+		doc.submit()
+	except frappe.ValidationError:
+		# Overlapping assignment (e.g. a double shift): the check-in still records the shift.
+		frappe.clear_last_message()
+
+
+# ------------------------------------------------------------------ clock in / out
+
+
+def record(employee: str, ts=None, branch: str | None = None, source: str = "App", photo: str | None = None) -> dict:
+	"""One clock event. IN if the person has no open shift, else OUT of that shift."""
+	if not hr_installed():
+		frappe.throw(_("Install Frappe HR first."))
+	ts = get_datetime(ts) if ts else now_datetime()
+	emp = frappe.db.get_value("Employee", employee, ["name", "employee_name", "branch", "status"], as_dict=True)
+	if not emp or emp.status != "Active":
+		frappe.throw(_("Employee not found or not active."))
+	if branch and emp.branch and emp.branch != branch:
+		frappe.throw(_("{0} works at {1}, not here.").format(emp.employee_name, emp.branch))
+
+	last = frappe.get_all(
+		"Employee Checkin",
+		filters={"employee": employee, "time": ["between", [ts - timedelta(hours=20), ts]]},
+		fields=["name", "log_type", "shift", "time"],
+		order_by="time desc",
+		limit=1,
+	)
+	if last and last[0].log_type == "IN":
+		log_type, shift = "OUT", last[0].shift
+	else:
+		found = detect_shift(ts)
+		if not found:
+			frappe.throw(_("No shift starts around this time."))
+		log_type, (shift, day) = "IN", found
+		_ensure_assignment(employee, shift, day)
+
+	checkin = frappe.get_doc(
+		{
+			"doctype": "Employee Checkin",
+			"employee": employee,
+			"time": ts,
+			"log_type": log_type,
+			"shift": shift,
+			"device_id": source,
+			"xpos_branch": branch or emp.branch,
+			"xpos_photo": photo,
+		}
+	)
+	checkin.flags.ignore_permissions = True
+	checkin.insert()
+	if log_type == "OUT":
+		_overtime_for(employee, shift, last[0].time, ts)
+	return {"employee": emp.employee_name, "log_type": log_type, "shift": shift, "time": str(ts)}
+
+
+def _day_of(checkin) -> object:
+	"""The shift day of a check-in (a 02:00 clock-in of a night shift belongs to yesterday)."""
+	found = detect_shift(get_datetime(checkin.time))
+	return found[1] if found else getdate(checkin.time)
+
+
+def _overtime_for(employee: str, shift: str, time_in, time_out) -> None:
+	s = _settings()
+	time_in, time_out = get_datetime(time_in), get_datetime(time_out)
+	found = detect_shift(time_in)
+	day = found[1] if found else time_in.date()
+	st = frappe.db.get_value("Shift Type", shift, ["start_time", "end_time"], as_dict=True)
+	if not st:
+		return
+	start, end = _shift_bounds(st, day)
+	for kind, minutes in (
+		("Before shift", (start - time_in).total_seconds() / 60),
+		("After shift", (time_out - end).total_seconds() / 60),
+	):
+		if minutes >= s.min_ot:
+			frappe.get_doc(
+				{
+					"doctype": "Staff Overtime",
+					"employee": employee,
+					"attendance_date": day,
+					"shift_type": shift,
+					"kind": kind,
+					"minutes": int(minutes),
+					"approved_minutes": int(minutes),
+					"multiplier": s.multiplier,
+					"status": "Pending",
+				}
+			).insert(ignore_permissions=True)
+
+
+def worked_minutes(time_in, time_out, shift: str, day) -> int:
+	"""Paid minutes: only the part inside the shift."""
+	st = frappe.db.get_value("Shift Type", shift, ["start_time", "end_time"], as_dict=True)
+	if not st or not time_in or not time_out:
+		return 0
+	start, end = _shift_bounds(st, day)
+	a, b = max(get_datetime(time_in), start), min(get_datetime(time_out), end)
+	return max(int((b - a).total_seconds() / 60), 0)

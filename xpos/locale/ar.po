@@ -9478,11 +9478,11 @@ msgstr "لحد"
 
 #: xpos/xpos_restaurant
 msgid "Pending"
-msgstr "مستني"
+msgstr "مستني موافقة"
 
 #: xpos/xpos_restaurant
 msgid "Approved"
-msgstr "معتمد"
+msgstr "موافق عليه"
 
 #: xpos/xpos_restaurant
 msgid "Blocked"
@@ -10138,3 +10138,45 @@ msgstr "دقيقة"
 
 msgid "Only a manager can see the drivers report."
 msgstr "المدير بس اللي يشوف تقرير الطيارين."
+
+msgid "Install Frappe HR first."
+msgstr "لازم Frappe HR يتركب الأول."
+
+msgid "Employee not found or not active."
+msgstr "الموظف مش موجود أو مش شغال."
+
+msgid "{0} works at {1}, not here."
+msgstr "{0} شغال في {1}، مش هنا."
+
+msgid "No shift starts around this time."
+msgstr "مفيش شيفت بيبدأ في الوقت ده."
+
+msgid "Staff Overtime"
+msgstr "أوفرتايم الموظفين"
+
+msgid "Staff Settings"
+msgstr "إعدادات الموظفين"
+
+msgid "Rejected"
+msgstr "مرفوض"
+
+msgid "After shift"
+msgstr "بعد الشيفت"
+
+msgid "Before shift"
+msgstr "قبل الشيفت"
+
+msgid "Extra minutes"
+msgstr "الدقايق الزيادة"
+
+msgid "Approved minutes"
+msgstr "الدقايق المتوافق عليها"
+
+msgid "Counts as"
+msgstr "بيتحسب كـ"
+
+msgid "Hourly rate"
+msgstr "سعر الساعة"
+
+msgid "Attendance PIN"
+msgstr "الرقم السري للحضور"

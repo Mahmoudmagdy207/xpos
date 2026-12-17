@@ -357,6 +357,10 @@ def setup_restaurant():
 
 	setup_payment_methods()
 
+	from xpos.xpos_restaurant.staff import setup as setup_staff
+
+	setup_staff()
+
 	from xpos.xpos_restaurant.menu import mark_hidden_items
 
 	mark_hidden_items()

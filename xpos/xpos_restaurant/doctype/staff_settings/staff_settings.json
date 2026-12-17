@@ -1,0 +1,63 @@
+{
+ "doctype": "DocType",
+ "name": "Staff Settings",
+ "module": "XPOS Restaurant",
+ "custom": 0,
+ "engine": "InnoDB",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "creation": "2026-12-17 13:30:00.000000",
+ "modified": "2026-12-17 13:30:00.000000",
+ "field_order": [
+  "min_overtime_minutes",
+  "overtime_multiplier",
+  "shift_window_hours"
+ ],
+ "fields": [
+  {
+   "fieldname": "min_overtime_minutes",
+   "fieldtype": "Int",
+   "label": "Minimum overtime (minutes)",
+   "default": "30"
+  },
+  {
+   "fieldname": "overtime_multiplier",
+   "fieldtype": "Float",
+   "label": "Overtime hour counts as",
+   "default": "1",
+   "description": "1 = a normal hour, 1.5 = hour and a half"
+  },
+  {
+   "fieldname": "shift_window_hours",
+   "fieldtype": "Float",
+   "label": "Clock-in window around a shift start (hours)",
+   "default": "3"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Restaurant Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1,
+ "issingle": 1
+}
