@@ -365,3 +365,8 @@ def set_role_permission(role: str, permission: str, enabled: bool | int | str) -
 def is_system_manager() -> bool:
 	"""The desktop asks before showing owner-only items (linking a computer)."""
 	return "System Manager" in frappe.get_roles()
+
+
+def can_open_control_panel() -> bool:
+	"""Apps screen tile: the owner and managers."""
+	return bool({"System Manager", "Restaurant Manager", "HR Manager"} & set(frappe.get_roles()))

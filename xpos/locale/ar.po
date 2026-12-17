@@ -10507,3 +10507,42 @@ msgstr "امسح الوجبات اللي ما اتسلمتش"
 
 msgid "Remove them at"
 msgstr "امسحها الساعة"
+
+msgid "Control panel"
+msgstr "لوحة التحكم"
+
+msgid "All branches"
+msgstr "كل الفروع"
+
+msgid "Open the POS"
+msgstr "افتح الكاشير"
+
+msgid "Only a manager can open the control panel."
+msgstr "المدير بس اللي يفتح لوحة التحكم."
+
+msgid "Sales, items, shifts and more."
+msgstr "المبيعات والأصناف والشيفتات وغيرها."
+
+msgid "Count the cash in any open shift."
+msgstr "عدّ الفلوس في أي شيفت مفتوح."
+
+msgid "Where you deliver, the fee and the minimum order."
+msgstr "أماكن التوصيل والرسوم والحد الأدنى للأوردر."
+
+msgid "Logo, text and what the receipt shows."
+msgstr "اللوجو والكلام وإيه اللي يظهر في الفاتورة."
+
+msgid "Menu items"
+msgstr "أصناف المنيو"
+
+msgid "Items, prices, photos and recipes."
+msgstr "الأصناف والأسعار والصور والريسبي."
+
+msgid "Branches"
+msgstr "الفروع"
+
+msgid "Branches and the attendance location."
+msgstr "الفروع ومكان البصمة."
+
+msgid "Approve or block tills and phones."
+msgstr "وافق على أجهزة الكاشير والموبايلات أو اقفلها."

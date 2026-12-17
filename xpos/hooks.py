@@ -17,7 +17,14 @@ add_to_apps_screen = [
 		"logo": "/assets/xpos/images/xpos-logo-light.svg",
 		"title": "X POS",
 		"route": "/xpos",
-	}
+	},
+	{
+		"name": "xpos_admin",
+		"logo": "/assets/xpos/images/kak-admin.svg",
+		"title": "لوحة التحكم",
+		"route": "/xpos/admin",
+		"has_permission": "xpos.api.auth.can_open_control_panel",
+	},
 ]
 
 # Includes in <head>

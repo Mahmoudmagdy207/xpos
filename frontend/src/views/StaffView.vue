@@ -1,10 +1,14 @@
 <template>
 	<div class="flex h-dvh flex-col overflow-hidden bg-muted/40 text-foreground">
 		<header class="flex flex-none flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2">
-			<router-link to="/pos" class="flex items-center gap-2 rounded-lg px-2 py-1 text-sm text-muted-foreground no-underline hover:bg-muted">
-				<ArrowLeft class="h-4 w-4 rtl:rotate-180" /> {{ __("POS") }}
+			<router-link :to="backTo" class="flex items-center gap-2 rounded-lg px-2 py-1 text-sm text-muted-foreground no-underline hover:bg-muted">
+				<ArrowLeft class="h-4 w-4 rtl:rotate-180" /> {{ backTo === "/admin" ? __("Control panel") : __("POS") }}
 			</router-link>
 			<div class="flex items-center gap-2 text-lg font-extrabold"><Users class="h-6 w-6 text-primary" /> {{ __("Staff") }}</div>
+			<select v-if="branchList.length > 1" v-model="branch" class="field w-auto text-sm" @change="onBranch">
+				<option value="">{{ __("All branches") }}</option>
+				<option v-for="b in branchList" :key="b" :value="b">{{ b }}</option>
+			</select>
 			<div class="flex-1" />
 			<nav class="flex gap-1 rounded-xl bg-muted p-1 text-sm">
 				<button v-for="t in tabs" :key="t.id" class="rounded-lg px-3 py-1.5 font-semibold" :class="tab === t.id ? 'bg-card shadow text-primary' : 'text-muted-foreground'" @click="tab = t.id; load()">
@@ -183,6 +187,15 @@ const monthRows = ref<Row[]>([]);
 const payroll = ref<Row | null>(null);
 const advances = reactive<Record<string, number>>({});
 const mealItems = ref<Row[]>([]);
+// Several branches: the admin picks one (or all); remembered with the control panel.
+const BRANCH_KEY = "xpos_admin_branch";
+const branch = ref(localStorage.getItem(BRANCH_KEY) || "");
+const branchList = ref<string[]>([]);
+const backTo = history.state?.back === "/admin" ? "/admin" : "/pos";
+function onBranch() {
+	localStorage.setItem(BRANCH_KEY, branch.value);
+	load();
+}
 const punchApi = window.electronAPI?.punches;
 const mealSettings = ref<{ meal_expiry_enabled: number; meal_expiry_time: string }>({ meal_expiry_enabled: 0, meal_expiry_time: "07:00" });
 async function saveMealSettings() {
@@ -222,18 +235,18 @@ async function run<T>(fn: () => Promise<T>): Promise<T | undefined> {
 
 async function load() {
 	await run(async () => {
-		const ot = await call<Row[]>("xpos.api.staff.get_overtime", { status: "Pending" });
+		const ot = await call<Row[]>("xpos.api.staff.get_overtime", { status: "Pending", branch: branch.value });
 		overtime.value = ot || [];
 		pendingCount.value = overtime.value.length;
 		if (tab.value === "people") {
-			employees.value = (await call<Row[]>("xpos.api.staff.get_employees")) || [];
+			employees.value = (await call<Row[]>("xpos.api.staff.get_employees", { branch: branch.value })) || [];
 			if (punchApi) punch.value = await punchApi.get();
 			mealSettings.value = (await call("xpos.api.staff.get_settings")) || mealSettings.value;
 			if (!mealItems.value.length) mealItems.value = (await call<Row[]>("xpos.api.staff.get_meal_items")) || [];
 		}
-		if (tab.value === "today") dayRows.value = (await call<Row[]>("xpos.api.staff.get_day", { day: day.value })) || [];
+		if (tab.value === "today") dayRows.value = (await call<Row[]>("xpos.api.staff.get_day", { day: day.value, branch: branch.value })) || [];
 		if (tab.value === "month") {
-			const m = await call<{ rows: Row[]; payroll: Row | null }>("xpos.api.staff.get_month", { month: month.value });
+			const m = await call<{ rows: Row[]; payroll: Row | null }>("xpos.api.staff.get_month", { month: month.value, branch: branch.value });
 			monthRows.value = m?.rows || [];
 			payroll.value = m?.payroll || null;
 		}
@@ -247,7 +260,7 @@ async function saveEmployee() {
 		await call("xpos.api.staff.save_employee", { data: JSON.stringify(edit.value) });
 		showSuccess(__("Saved"));
 		edit.value = null;
-		employees.value = (await call<Row[]>("xpos.api.staff.get_employees")) || [];
+		employees.value = (await call<Row[]>("xpos.api.staff.get_employees", { branch: branch.value })) || [];
 	});
 	busy.value = false;
 }
@@ -264,14 +277,22 @@ async function decide(o: Row, status: string) {
 async function approveMonth() {
 	busy.value = true;
 	await run(async () => {
-		const r = await call<{ total_net: number }>("xpos.api.staff.approve_payroll", { month: month.value, advances: JSON.stringify(advances) });
+		const r = await call<{ total_net: number }>("xpos.api.staff.approve_payroll", { month: month.value, branch: branch.value, advances: JSON.stringify(advances) });
 		showSuccess(__("Salaries approved: {0}", [money(r.total_net)]));
 		await load();
 	});
 	busy.value = false;
 }
 
-onMounted(load);
+onMounted(async () => {
+	try {
+		branchList.value = (await call<string[]>("xpos.api.staff.get_branches")) || [];
+	} catch {
+		branchList.value = [];
+	}
+	if (branch.value && !branchList.value.includes(branch.value)) branch.value = "";
+	load();
+});
 </script>
 
 <style scoped>

@@ -161,6 +161,12 @@ const routes: RouteRecordRaw[] = [
 		meta: { title: "Printers", requiresAuth: true, fullScreen: true },
 	},
 	{
+		path: "/admin",
+		name: "admin",
+		component: () => import("@/views/AdminHomeView.vue"),
+		meta: { title: "Control panel", requiresAuth: true, fullScreen: true },
+	},
+	{
 		path: "/staff",
 		name: "staff",
 		component: () => import("@/views/StaffView.vue"),

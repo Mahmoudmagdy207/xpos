@@ -29,10 +29,11 @@ def _company() -> str:
 
 
 @frappe.whitelist()
-def get_employees() -> list[dict]:
+def get_employees(branch: str | None = None) -> list[dict]:
 	_guard()
 	rows = frappe.get_all(
 		"Employee",
+		filters={"branch": branch} if branch else {},
 		fields=["name", "employee_name", "first_name", "cell_number", "branch", "status", "xpos_hourly_rate", "attendance_device_id", "xpos_meal_item", "xpos_meal_qty"],
 		order_by="employee_name asc",
 		ignore_permissions=True,
@@ -94,6 +95,12 @@ def save_employee(data) -> dict:
 	doc.flags.ignore_mandatory = True
 	doc.save()
 	return {"name": doc.name}
+
+
+@frappe.whitelist()
+def get_branches() -> list[str]:
+	_guard()
+	return frappe.get_all("Branch", pluck="name", order_by="name asc")
 
 
 @frappe.whitelist()
@@ -197,11 +204,14 @@ def get_day(day: str | None = None, branch: str | None = None) -> list[dict]:
 
 
 @frappe.whitelist()
-def get_overtime(status: str = "Pending") -> list[dict]:
+def get_overtime(status: str = "Pending", branch: str | None = None) -> list[dict]:
 	_guard()
+	filters = {"status": status} if status else {}
+	if branch:
+		filters["employee"] = ["in", frappe.get_all("Employee", filters={"branch": branch}, pluck="name") or [""]]
 	return frappe.get_all(
 		"Staff Overtime",
-		filters={"status": status} if status else {},
+		filters=filters,
 		fields=["name", "employee", "employee_name", "attendance_date", "shift_type", "kind", "minutes", "approved_minutes", "multiplier", "status"],
 		order_by="attendance_date desc",
 		limit_page_length=500,
