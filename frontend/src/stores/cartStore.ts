@@ -1967,8 +1967,8 @@ export const useCartStore = defineStore("cart", () => {
 			}));
 		}
 
-		// A charge on the cart is sent even if the till's copy of the profile is behind (web orders).
-		if (selectedDeliveryCharge.value && !isReturnMode.value) {
+		// A recalled order (e.g. from the web) keeps its zone fee even if the till's profile copy is behind.
+		if (selectedDeliveryCharge.value && (posStore.useDeliveryCharges || currentDraftName.value) && !isReturnMode.value) {
 			data.pos_delivery_charges = selectedDeliveryCharge.value.name;
 			data.pos_delivery_charges_rate = selectedDeliveryCharge.value.rate;
 		}
