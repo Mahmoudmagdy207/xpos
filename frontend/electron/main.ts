@@ -542,7 +542,7 @@ ipcMain.handle("print:list-printers", async () => {
 	const win = BrowserWindow.getAllWindows()[0];
 	if (!win) return [];
 	const list = await win.webContents.getPrintersAsync();
-	return list.map((p) => ({ name: p.name, displayName: p.displayName || p.name, isDefault: !!p.isDefault }));
+	return list.map((p) => ({ name: p.name, displayName: p.displayName || p.name, isDefault: !!(p as unknown as { isDefault?: boolean }).isDefault }));
 });
 
 ipcMain.handle(
