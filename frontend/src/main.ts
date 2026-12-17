@@ -27,7 +27,9 @@ if (!isElectron() && import.meta.env.PROD) {
 					if (!installing) return;
 					installing.addEventListener("statechange", () => {
 						if (installing.state === "installed" && navigator.serviceWorker.controller) {
-							if (confirm("A new version of X POS is available. Reload to update?")) {
+							// Inside the desk (manager screens) update quietly; the POS asks first.
+							const embedded = window.self !== window.top;
+							if (embedded || confirm("A new version of X POS is available. Reload to update?")) {
 								installing.postMessage({ type: "SKIP_WAITING" });
 								window.location.reload();
 							}
