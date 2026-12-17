@@ -158,6 +158,7 @@
 	</Transition>
 
 	<DriverSettleDialog :open="showDriverSettle" @close="showDriverSettle = false" />
+	<DriverReportDialog :open="showDriverReport" @close="showDriverReport = false" />
 
 	<ManagerDrawerCountDialog v-if="showManagerCount" :open="showManagerCount" @close="showManagerCount = false" />
 	<AboutDialog :open="showAboutDialog" @close="showAboutDialog = false" />
@@ -224,6 +225,7 @@ import {
 } from "lucide-vue-next";
 import { useOfflineStore } from "@/stores/offlineStore";
 import DriverSettleDialog from "@/components/delivery/DriverSettleDialog.vue";
+import DriverReportDialog from "@/components/delivery/DriverReportDialog.vue";
 import { unseenCount as errorCount } from "@/services/errorLog";
 
 const router = useRouter();
@@ -409,6 +411,7 @@ function focusMenuBar() {
 const showOfflinePanel = ref(false);
 const showManagerCount = ref(false);
 const showDriverSettle = ref(false);
+const showDriverReport = ref(false);
 const offlineStore = useOfflineStore();
 // Desktop: one dropdown instead of a menu bar; sync and errors only for managers.
 const compact = isElectron();
@@ -691,6 +694,12 @@ const allMenus = computed<Menu[]>(() => [
 	{
 		label: "Reports",
 		items: [
+			{
+				id: "driver-report",
+				label: "Drivers report",
+				icon: Bike,
+				action: () => (showDriverReport.value = true),
+			},
 			{
 				id: "goto-reports",
 				label: "Report Catalog",

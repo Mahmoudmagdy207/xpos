@@ -2736,7 +2736,7 @@ msgstr "مجاني"
 
 #: frontend/src/views/PurchaseOrderView.vue:434
 msgid "From"
-msgstr ""
+msgstr "من"
 
 #: frontend/src/views/PurchaseOrderView.vue:430
 #: xpos/x_pos/report/branch_item_summary/branch_item_summary.js:34
@@ -4631,7 +4631,7 @@ msgstr "الأوردر اتحفظ مسودة على الجهاز"
 #: frontend/src/components/items/CommandSearch.vue:310
 #: frontend/src/layouts/DefaultLayout.vue:39
 msgid "Orders"
-msgstr "الطلبات"
+msgstr "الأوردرات"
 
 #: xpos/api/invoices.py:1712
 msgid "Original invoice {0} not found"
@@ -7541,7 +7541,7 @@ msgstr "اللقب"
 
 #: frontend/src/views/PurchaseOrderView.vue:443
 msgid "To"
-msgstr ""
+msgstr "إلى"
 
 #: frontend/src/views/PurchaseOrderView.vue:439
 #: xpos/x_pos/report/branch_item_summary/branch_item_summary.js:41
@@ -10105,3 +10105,36 @@ msgstr "صوّر الكود للوكيشن"
 
 msgid "Zone"
 msgstr "المنطقة"
+
+msgid "Drivers report"
+msgstr "تقرير الطيارين"
+
+msgid "Orders, money and timing per driver."
+msgstr "الأوردرات والفلوس والوقت لكل طيار."
+
+msgid "Show"
+msgstr "عرض"
+
+msgid "No delivery orders in this period."
+msgstr "مفيش أوردرات توصيل في الفترة دي."
+
+msgid "Still with drivers"
+msgstr "لسه مع الطيارين"
+
+msgid "Fees kept by drivers"
+msgstr "رسوم للطيارين"
+
+msgid "Still out"
+msgstr "لسه برّه"
+
+msgid "Fees kept"
+msgstr "رسوم للطيار"
+
+msgid "Avg. time"
+msgstr "متوسط الوقت"
+
+msgid "min"
+msgstr "دقيقة"
+
+msgid "Only a manager can see the drivers report."
+msgstr "المدير بس اللي يشوف تقرير الطيارين."

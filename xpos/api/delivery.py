@@ -299,3 +299,93 @@ def assert_no_out_orders(pos_profile: str | None) -> None:
 		+ lines,
 		title=_("Settle the drivers first"),
 	)
+
+
+@frappe.whitelist()
+def driver_report(from_date: str | None = None, to_date: str | None = None, pos_profile: str | None = None) -> dict:
+	"""Per driver for a period: orders, money by payment method, what is still out, fees kept by
+	external drivers and the average time from leaving to settling."""
+	from frappe.utils import getdate, time_diff_in_seconds, today
+
+	roles = set(frappe.get_roles())
+	if not roles & {"System Manager", "Restaurant Manager", "Accounts Manager", "Sales Manager"}:
+		frappe.throw(_("Only a manager can see the drivers report."), frappe.PermissionError)
+	from_date = getdate(from_date or today())
+	to_date = getdate(to_date or from_date)
+	filters = {
+		"xpos_driver": ["is", "set"],
+		"docstatus": ["<", 2],
+		"xpos_dispatched_at": ["between", [f"{from_date} 00:00:00", f"{to_date} 23:59:59"]],
+	}
+	if pos_profile:
+		filters["pos_profile"] = pos_profile
+	invoices = frappe.get_all(
+		DOCTYPE,
+		filters=filters,
+		fields=[
+			"name", "xpos_driver", "docstatus", "xpos_delivery_status", "grand_total", "rounded_total",
+			"xpos_driver_fee", "xpos_dispatched_at", "xpos_settled_at", "customer_name", "pos_delivery_charges_rate",
+		],
+		order_by="xpos_dispatched_at asc",
+	)
+	payments = {}
+	settled_names = [i.name for i in invoices if i.docstatus == 1]
+	if settled_names:
+		for p in frappe.get_all(
+			"Sales Invoice Payment",
+			filters={"parent": ["in", settled_names], "parenttype": DOCTYPE},
+			fields=["parent", "mode_of_payment", "amount"],
+		):
+			payments.setdefault(p.parent, []).append(p)
+
+	drivers: dict[str, dict] = {}
+	for inv in invoices:
+		d = drivers.get(inv.xpos_driver)
+		if not d:
+			info = frappe.db.get_value(
+				"Delivery Driver", inv.xpos_driver, ["driver_name", "phone", "driver_type"], as_dict=True
+			) or {}
+			d = drivers[inv.xpos_driver] = {
+				"driver": inv.xpos_driver,
+				"driver_name": info.get("driver_name") or inv.xpos_driver,
+				"phone": info.get("phone"),
+				"driver_type": info.get("driver_type") or "Shop",
+				"orders": 0,
+				"total": 0.0,
+				"by_method": {},
+				"out_count": 0,
+				"out_amount": 0.0,
+				"driver_fees": 0.0,
+				"shop_fees": 0.0,
+				"_minutes": [],
+			}
+		amount = flt(inv.rounded_total or inv.grand_total)
+		d["orders"] += 1
+		d["total"] += amount
+		d["driver_fees"] += flt(inv.xpos_driver_fee)
+		d["shop_fees"] += flt(inv.pos_delivery_charges_rate)
+		if inv.docstatus == 0 and inv.xpos_delivery_status == "Out":
+			d["out_count"] += 1
+			d["out_amount"] += amount
+		for p in payments.get(inv.name, []):
+			d["by_method"][p.mode_of_payment] = d["by_method"].get(p.mode_of_payment, 0.0) + flt(p.amount)
+		if inv.xpos_dispatched_at and inv.xpos_settled_at:
+			d["_minutes"].append(time_diff_in_seconds(inv.xpos_settled_at, inv.xpos_dispatched_at) / 60)
+
+	rows = []
+	for d in drivers.values():
+		mins = d.pop("_minutes")
+		d["avg_minutes"] = round(sum(mins) / len(mins)) if mins else None
+		rows.append(d)
+	rows.sort(key=lambda r: -r["total"])
+	totals = {
+		"orders": sum(r["orders"] for r in rows),
+		"total": sum(r["total"] for r in rows),
+		"out_amount": sum(r["out_amount"] for r in rows),
+		"driver_fees": sum(r["driver_fees"] for r in rows),
+		"by_method": {},
+	}
+	for r in rows:
+		for m, v in r["by_method"].items():
+			totals["by_method"][m] = totals["by_method"].get(m, 0.0) + v
+	return {"from_date": str(from_date), "to_date": str(to_date), "drivers": rows, "totals": totals}
