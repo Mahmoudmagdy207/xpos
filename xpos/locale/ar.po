@@ -10624,3 +10624,18 @@ msgstr "من يوم"
 
 msgid "Leave empty for a normal shift. Set dates for a special shift (Ramadan, holidays): on those days only the special shifts are used."
 msgstr "سيبها فاضية للشيفت العادي. حط تاريخ للشيفت الاستثنائي (رمضان، الأعياد): في الأيام دي بتشتغل الشيفتات الاستثنائية بس."
+
+msgid "Attendance place"
+msgstr "مكان البصمة"
+
+msgid "Radius"
+msgstr "المسافة"
+
+msgid "Use my location"
+msgstr "مكاني دلوقتي"
+
+msgid "Tap the restaurant on the map. Staff can clock in only inside the circle."
+msgstr "دوس على مكان المطعم في الخريطة. الموظفين يبصموا من جوه الدايرة بس."
+
+msgid "Turn on the location on this device."
+msgstr "شغّل اللوكيشن على الجهاز ده."

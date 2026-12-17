@@ -3,7 +3,7 @@
  * Embedded, the app shows only that screen and never the POS.
  */
 const KEY = "xpos_embed";
-export const EMBED_ROUTES = new Set(["staff", "delivery-zones", "receipt-design", "drivers-report", "drawer-count"]);
+export const EMBED_ROUTES = new Set(["staff", "delivery-zones", "receipt-design", "drivers-report", "drawer-count", "attendance-place"]);
 
 export function initEmbed(): void {
 	try {

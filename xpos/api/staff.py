@@ -104,6 +104,23 @@ def get_branches() -> list[str]:
 
 
 @frappe.whitelist()
+def get_branch_places() -> list[dict]:
+	_guard()
+	return frappe.get_all("Branch", fields=["name", "xpos_lat", "xpos_lng", "xpos_radius"], order_by="name asc")
+
+
+@frappe.whitelist(methods=["POST"])
+def save_branch_place(branch: str, lat, lng, radius=200) -> dict:
+	"""Where the branch staff may clock in (set on the map)."""
+	_guard()
+	if not frappe.db.exists("Branch", branch):
+		frappe.throw(_("Choose the branch."))
+	radius = max(min(cint(radius) or 200, 2000), 20)
+	frappe.db.set_value("Branch", branch, {"xpos_lat": flt(lat), "xpos_lng": flt(lng), "xpos_radius": radius})
+	return {"ok": True}
+
+
+@frappe.whitelist()
 def get_settings() -> dict:
 	_guard()
 	s = frappe.get_single("Staff Settings")
