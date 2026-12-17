@@ -35,6 +35,8 @@ git fetch -q "$REPO" "$BRANCH"
 git reset -q --hard FETCH_HEAD
 cd "$BENCH"
 "$BENCH/env/bin/pip" install -q -e apps/xpos || true
+# The owner can ask for it now (nobody on the till): commit scripts/install-apps-now.
+[ -f apps/xpos/scripts/install-apps-now ] && night=1
 if [ "$night" = 1 ] && [ -f apps/xpos/scripts/extra-apps.txt ]; then
 	for entry in $(grep -v '^#' apps/xpos/scripts/extra-apps.txt); do
 		app="${entry%%@*}"; branch="${entry#*@}"
