@@ -280,10 +280,9 @@
 				cooldownUntil = Date.now() + 7000;
 				if (r.repeat) return result("rep", '<div class="big">' + esc(r.employee) + '</div><div class="mid">اتسجلت قبل كده ✓</div>');
 				if (r.log_type === "IN") {
-					result("in", '<div class="big">أهلاً ' + esc(r.employee) + '</div><div class="mid">دخول · ' + esc(r.shift) + ' · ' + t + '</div>' +
-						(r.meal ? '<div class="meal">🍽️ وجبتك: ' + esc(r.meal) + '<br><small>استلمها من الكاشير</small></div>' : ""), 5000);
+					result("in", '<div class="big">' + esc(r.employee) + '</div><div class="mid">✓ تسجيل دخول · ' + t + '</div>', 5000);
 				} else {
-					result("out", '<div class="big">مع السلامة ' + esc(r.employee) + '</div><div class="mid">خروج · ' + t + '</div>');
+					result("out", '<div class="big">' + esc(r.employee) + '</div><div class="mid">✓ تسجيل خروج · ' + t + '</div>');
 				}
 			});
 		}).catch(function (e) {
