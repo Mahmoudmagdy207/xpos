@@ -9997,3 +9997,18 @@ msgstr "مع الطيار"
 
 msgid "Settled"
 msgstr "اتسوّى"
+
+msgid "Windows printer (this computer)"
+msgstr "طابعة ويندوز (الجهاز ده)"
+
+msgid "Used when no IP printer is set: receipts print straight to it, without the print window."
+msgstr "بتستخدم لو مفيش طابعة IP: الفاتورة بتطبع عليها على طول من غير شاشة الطباعة."
+
+msgid "Ask every time"
+msgstr "اسأل كل مرة"
+
+msgid "Receipts print straight to {0}"
+msgstr "الفواتير هتطبع على {0} على طول"
+
+msgid "The print window will ask each time"
+msgstr "شاشة الطباعة هتظهر كل مرة"

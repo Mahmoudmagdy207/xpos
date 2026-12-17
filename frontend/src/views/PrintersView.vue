@@ -33,6 +33,22 @@
 						{{ __("Test printing works in the Android app and the desktop app.") }}
 					</p>
 
+					<!-- This computer only: a Windows printer that prints without the dialog. -->
+					<section v-if="windowsPrinters.length" class="rounded-xl border border-border bg-card p-4">
+						<h2 class="mb-1 flex items-center gap-2 text-base font-bold">
+							<Printer class="h-5 w-5 text-primary" /> {{ __("Windows printer (this computer)") }}
+						</h2>
+						<p class="mb-3 text-sm text-muted-foreground">
+							{{ __("Used when no IP printer is set: receipts print straight to it, without the print window.") }}
+						</p>
+						<select v-model="windowsPrinter" class="w-full rounded-lg border border-border bg-background px-3 py-2" @change="saveWindowsPrinter">
+							<option value="">{{ __("Ask every time") }}</option>
+							<option v-for="p in windowsPrinters" :key="p.name" :value="p.name">
+								{{ p.displayName }}{{ p.isDefault ? " ★" : "" }}
+							</option>
+						</select>
+					</section>
+
 					<section
 						v-for="row in rows"
 						:key="row.key"
@@ -120,6 +136,21 @@ import { __ } from "@/lib/translate";
 import { usePosStore } from "@/stores/posStore";
 import { canPrintToNetwork, printToNetwork, refreshReceiptPrinter } from "@/services/networkPrinter";
 import { refreshStationCache } from "@/services/kitchen";
+import { getWindowsReceiptPrinter, setWindowsReceiptPrinter } from "@/services/electronBridge";
+
+const windowsPrinters = ref<{ name: string; displayName: string; isDefault: boolean }[]>([]);
+const windowsPrinter = ref(getWindowsReceiptPrinter());
+onMounted(async () => {
+	try {
+		windowsPrinters.value = (await window.electronAPI?.print?.listPrinters?.()) || [];
+	} catch {
+		windowsPrinters.value = [];
+	}
+});
+function saveWindowsPrinter() {
+	setWindowsReceiptPrinter(windowsPrinter.value);
+	showSuccess(windowsPrinter.value ? __("Receipts print straight to {0}", [windowsPrinter.value]) : __("The print window will ask each time"));
+}
 
 interface PrinterRow {
 	key: string;

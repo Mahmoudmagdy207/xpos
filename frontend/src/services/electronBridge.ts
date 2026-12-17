@@ -88,11 +88,13 @@ export interface ElectronPrintAPI {
 		letterHead: string;
 		companyName: string;
 	}) => Promise<{ success: boolean; error?: string }>;
+	listPrinters?: () => Promise<{ name: string; displayName: string; isDefault: boolean }[]>;
 	printReport: (
 		html: string,
 		options?: {
 			landscape?: boolean;
 			margins?: Record<string, number>;
+			deviceName?: string;
 		},
 	) => Promise<{ success: boolean; error?: string }>;
 }
@@ -385,4 +387,23 @@ export function mediaUrl(url?: string | null): string {
 	// Reactive: cards drawn before the server URL is known re-render once it arrives.
 	if (!serverUrlRef.value) void getApiBaseUrl().then((u) => (serverUrlRef.value = u || ""));
 	return serverUrlRef.value ? serverUrlRef.value.replace(/\/$/, "") + url : "";
+}
+
+
+/** The Windows printer this computer prints receipts to without a dialog ("" = ask each time). */
+const WINDOWS_PRINTER_KEY = "xpos_windows_receipt_printer";
+export function getWindowsReceiptPrinter(): string {
+	try {
+		return localStorage.getItem(WINDOWS_PRINTER_KEY) || "";
+	} catch {
+		return "";
+	}
+}
+export function setWindowsReceiptPrinter(name: string): void {
+	try {
+		if (name) localStorage.setItem(WINDOWS_PRINTER_KEY, name);
+		else localStorage.removeItem(WINDOWS_PRINTER_KEY);
+	} catch {
+		/* storage unavailable */
+	}
 }

@@ -537,6 +537,14 @@ ipcMain.handle(
 	},
 );
 
+// Windows printers on this computer (for "print without the dialog").
+ipcMain.handle("print:list-printers", async () => {
+	const win = BrowserWindow.getAllWindows()[0];
+	if (!win) return [];
+	const list = await win.webContents.getPrintersAsync();
+	return list.map((p) => ({ name: p.name, displayName: p.displayName || p.name, isDefault: !!p.isDefault }));
+});
+
 ipcMain.handle(
 	"print:report",
 	async (
@@ -545,6 +553,8 @@ ipcMain.handle(
 		options?: {
 			landscape?: boolean;
 			margins?: Record<string, number>;
+			/** A Windows printer chosen in Printers: print straight to it, no dialog. */
+			deviceName?: string;
 		},
 	) => {
 		try {
@@ -558,7 +568,8 @@ ipcMain.handle(
 			return new Promise((resolve) => {
 				printWin.webContents.print(
 					{
-						silent: false,
+						silent: !!options?.deviceName,
+						deviceName: options?.deviceName || undefined,
 						printBackground: true,
 						landscape: options?.landscape ?? false,
 						margins: options?.margins

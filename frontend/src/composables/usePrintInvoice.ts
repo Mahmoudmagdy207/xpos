@@ -1,3 +1,4 @@
+import { getWindowsReceiptPrinter } from "@/services/electronBridge";
 import { usePosStore } from "@/stores/posStore";
 import { call, showError } from "@/services/api";
 import { getCachedReceiptContext } from "@/services/dbBridge";
@@ -13,10 +14,16 @@ function insideAndroidApp(): boolean {
 
 /** A receipt goes to the network receipt printer when there is one (Android app), else the dialog. */
 export async function printReceiptHtml(html: string): Promise<void> {
+	// 1) the network (IP) printer, 2) the Windows printer chosen for this computer, 3) the dialog.
 	const printer = cachedReceiptPrinter();
 	if (printer && canPrintToNetwork()) {
 		if (await printToNetwork(html, printer)) return;
 		showError(__("Receipt printer {0} did not answer; printing here instead", [printer.ip]));
+	}
+	const windowsPrinter = getWindowsReceiptPrinter();
+	if (windowsPrinter && window.electronAPI?.print?.printReport) {
+		const result = await window.electronAPI.print.printReport(html, { deviceName: windowsPrinter });
+		if (result?.success) return;
 	}
 	printHtml(html);
 }
@@ -179,7 +186,11 @@ export function usePrintInvoice() {
 			if (snapshot && context) {
 				if (!snapshot.name) snapshot.name = `LOCAL-${localId}`;
 				const html = buildReceiptHtml(snapshot, context);
-				const result = await window.electronAPI.print.printReport(html);
+				const printer = cachedReceiptPrinter();
+				if (printer && canPrintToNetwork() && (await printToNetwork(html, printer))) return;
+				const result = await window.electronAPI.print.printReport(html, {
+					deviceName: getWindowsReceiptPrinter() || undefined,
+				});
 				if (!result?.success) {
 					showError(__("Failed to print invoice locally"));
 				}
