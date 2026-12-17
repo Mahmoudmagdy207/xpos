@@ -274,15 +274,21 @@ def _clock_employee(employee: str, branch: str | None, photo: str | None) -> dic
 
 
 @frappe.whitelist(methods=["POST"])
-def clock_face(descriptor, photo: str | None = None, lat=None, lng=None, accuracy=None) -> dict:
-	"""The attendance phone saw a face: find who it is (same branch) and clock them."""
+def clock_face(descriptor, descriptor2=None, photo: str | None = None, lat=None, lng=None, accuracy=None) -> dict:
+	"""The attendance phone saw a face before and after a head turn (a photo can't turn): both
+	must be the same employee of this branch."""
 	if not _is_kiosk():
 		frappe.throw(_("Not allowed."), frappe.PermissionError)
 	branch = _kiosk_branch()
 	_check_place(branch, lat, lng, accuracy)
+	if not descriptor2:
+		frappe.throw(_("Update the attendance app."))
 	employee, gap = _match(_descriptor(descriptor), branch)
 	if not employee:
 		return {"unknown": True, "distance": round(gap, 3)}
+	second, _gap2 = _match(_descriptor(descriptor2), branch)
+	if second != employee:
+		frappe.throw(_("Look at the camera yourself and turn your head."))
 	return _clock_employee(employee, branch, photo)
 
 

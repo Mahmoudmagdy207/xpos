@@ -10483,3 +10483,9 @@ msgstr "الوش ده متسجل قبل كده باسم {0}."
 
 msgid "Not allowed."
 msgstr "غير مسموح."
+
+msgid "Update the attendance app."
+msgstr "حدّث أبلكيشن الحضور."
+
+msgid "Look at the camera yourself and turn your head."
+msgstr "بص للكاميرا بنفسك ولف راسك."

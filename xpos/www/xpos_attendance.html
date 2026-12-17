@@ -223,16 +223,45 @@
 			pos = null; $("place").className = "bad"; $("place").textContent = "📍 شغّل اللوكيشن على الموبايل";
 		}, { enableHighAccuracy: true, maximumAge: 20000, timeout: 30000 });
 	}
+	// Liveness: a photo can't turn its head. The person turns right and left before we send.
+	function yaw(f) {
+		var p = f.landmarks.positions, l = p[36], r = p[45], n = p[30];
+		var mid = (l.x + r.x) / 2, w = Math.abs(r.x - l.x) || 1;
+		return (n.x - mid) / w;
+	}
+	var live = null; // { start, desc, photo, min, max }
 	function loop() {
-		if (!ready || busy || paused || Date.now() < cooldownUntil || $("video").readyState < 2) return setTimeout(loop, 400);
+		if (!ready || busy || paused || Date.now() < cooldownUntil || $("video").readyState < 2) return setTimeout(loop, 300);
 		busy = true;
+		var wait = 450;
 		detect($("video")).then(function (f) {
 			$("cam").classList.toggle("seen", !!f);
-			if (!f || f.detection.box.width < 90) { $("status").textContent = "بص للكاميرا · Look at the camera"; return; }
+			if (!f || f.detection.box.width < 90) {
+				if (live && Date.now() - live.start > 1500) live = null;
+				if (!live) $("status").textContent = "بص للكاميرا · Look at the camera";
+				return;
+			}
 			if (!pos) { $("status").textContent = "مستني اللوكيشن…"; return; }
+			var y = yaw(f);
+			if (!live) {
+				if (Math.abs(y) > 0.12) { $("status").textContent = "بص للكاميرا على طول"; return; }
+				live = { start: Date.now(), desc: Array.from(f.descriptor), photo: photo($("video")), min: y, max: y };
+				$("status").textContent = "↔ لف راسك يمين وشمال";
+				wait = 120;
+				return;
+			}
+			live.min = Math.min(live.min, y); live.max = Math.max(live.max, y);
+			if (live.max - live.min < 0.45 || live.min > -0.18 || live.max < 0.18) {
+				if (Date.now() - live.start > 6000) { live = null; $("status").textContent = "لف راسك يمين وشمال عشان تتسجل"; cooldownUntil = Date.now() + 1500; }
+				wait = 120;
+				return;
+			}
+			if (Math.abs(y) > 0.12) { $("status").textContent = "تمام، بص للكاميرا تاني"; wait = 120; if (Date.now() - live.start > 8000) live = null; return; }
+			var shot = live; live = null;
+			shot.desc2 = Array.from(f.descriptor);
 			$("status").textContent = "بيتعرف عليك…";
 			return api("xpos.api.attendance.clock_face", { token: true, body: {
-				descriptor: Array.from(f.descriptor), photo: photo($("video")),
+				descriptor: shot.desc, descriptor2: shot.desc2, photo: shot.photo,
 				lat: pos.latitude, lng: pos.longitude, accuracy: pos.accuracy,
 			} }).then(function (r) {
 				var t = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -247,12 +276,12 @@
 				}
 			});
 		}).catch(function (e) {
+			live = null;
 			cooldownUntil = Date.now() + 4000;
 			result("bad", '<div class="big">✕</div><div class="mid">' + esc(e.message) + '</div>', 3500);
 		}).finally(function () {
 			busy = false;
-			if (!paused && Date.now() >= cooldownUntil) $("status").textContent = "بص للكاميرا · Look at the camera";
-			setTimeout(loop, 500);
+			setTimeout(loop, wait);
 		});
 	}
 	function startKiosk() {
