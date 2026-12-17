@@ -221,8 +221,20 @@ def _save_photo(photo: str | None, employee: str) -> str | None:
 	return f.file_url
 
 
-def queue_meal(employee: str, ts, branch: str | None = None) -> str | None:
-	"""The employee's daily meal waits for the cashier (once per day)."""
+def _shift_end(shift: str | None, ts):
+	"""End of the shift this clock-in belongs to (the meal waits until then)."""
+	st = frappe.db.get_value("Shift Type", shift, ["name", "start_time", "end_time"], as_dict=True) if shift else None
+	if not st:
+		return ts + timedelta(hours=12)
+	ends = []
+	for day in (ts.date() - timedelta(days=1), ts.date(), ts.date() + timedelta(days=1)):
+		start, end = S._shift_bounds(st, day)
+		ends.append((abs(ts - start), end))
+	return min(ends)[1]
+
+
+def queue_meal(employee: str, ts, branch: str | None = None, shift: str | None = None) -> str | None:
+	"""The employee's daily meal waits for the cashier until the shift ends (once per day)."""
 	item, qty, emp_branch = frappe.db.get_value("Employee", employee, ["xpos_meal_item", "xpos_meal_qty", "branch"]) or (None, 0, None)
 	if not item:
 		return None
@@ -238,6 +250,7 @@ def queue_meal(employee: str, ts, branch: str | None = None) -> str | None:
 			"item": item,
 			"qty": flt(qty) or 1,
 			"status": "Waiting",
+			"expires_at": _shift_end(shift, ts),
 		}
 	).insert(ignore_permissions=True)
 	return frappe.db.get_value("Item", item, "item_name") or item
@@ -269,7 +282,7 @@ def _clock_employee(employee: str, branch: str | None, photo: str | None) -> dic
 		return {"employee": name, "repeat": True}
 	result = S.record(employee, ts, branch, "Attendance phone", _save_photo(photo, employee))
 	if result["log_type"] == "IN":
-		result["meal"] = queue_meal(employee, ts, branch)
+		result["meal"] = queue_meal(employee, ts, branch, result.get("shift"))
 	return result
 
 
@@ -468,7 +481,7 @@ def import_punches(rows) -> dict:
 		try:
 			result = S.record(emp, ts, None, "Fingerprint")
 			if result["log_type"] == "IN" and getdate(ts) >= today - timedelta(days=0):
-				queue_meal(emp, ts)
+				queue_meal(emp, ts, None, result.get("shift"))
 			added += 1
 		except Exception as e:
 			errors.append(f"{emp} {ts}: {frappe.utils.strip_html(str(e))[:120]}")

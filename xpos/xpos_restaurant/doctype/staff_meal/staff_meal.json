@@ -7,12 +7,13 @@
  "owner": "Administrator",
  "modified_by": "Administrator",
  "creation": "2026-12-17 15:00:00.000000",
- "modified": "2026-12-17 15:00:00.000000",
+ "modified": "2026-12-17 16:10:00.000000",
  "field_order": [
   "employee",
   "employee_name",
   "branch",
   "meal_date",
+  "expires_at",
   "item",
   "qty",
   "status",
@@ -51,6 +52,12 @@
    "in_standard_filter": 1
   },
   {
+   "fieldname": "expires_at",
+   "fieldtype": "Datetime",
+   "label": "Until (shift end)",
+   "read_only": 1
+  },
+  {
    "fieldname": "item",
    "fieldtype": "Link",
    "options": "Item",
@@ -67,7 +74,7 @@
   {
    "fieldname": "status",
    "fieldtype": "Select",
-   "options": "Waiting\nGiven\nSkipped",
+   "options": "Waiting\nGiven\nSkipped\nExpired",
    "default": "Waiting",
    "label": "Status",
    "in_list_view": 1,

@@ -3,7 +3,7 @@
 		<DialogScrollContent class="max-w-lg">
 			<DialogHeader>
 				<DialogTitle class="flex items-center gap-2"><UtensilsCrossed class="h-5 w-5" /> {{ __("Staff meals") }}</DialogTitle>
-				<DialogDescription>{{ __("Staff who clocked in. Hand over the meal; it leaves stock.") }}</DialogDescription>
+				<DialogDescription>{{ __("Staff who clocked in. Hand over the meal; it leaves stock. Not taken by the end of the shift, it is gone.") }}</DialogDescription>
 			</DialogHeader>
 			<div v-if="!meals.length" class="rounded-lg bg-muted p-4 text-center text-sm text-muted-foreground">
 				{{ __("No meals waiting.") }}
@@ -14,7 +14,6 @@
 					<div class="text-sm text-muted-foreground">🍽️ {{ m.item_name }} <span v-if="m.qty > 1">× {{ m.qty }}</span></div>
 				</div>
 				<div class="flex gap-2">
-					<Button size="sm" variant="outline" :disabled="busy === m.name" @click="give(m, 1)">{{ __("Skip") }}</Button>
 					<Button size="sm" :disabled="busy === m.name" @click="give(m, 0)">
 						<Loader2 v-if="busy === m.name" class="h-4 w-4 animate-spin" />
 						{{ __("Handed over") }}

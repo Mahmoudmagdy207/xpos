@@ -10489,3 +10489,9 @@ msgstr "حدّث أبلكيشن الحضور."
 
 msgid "Look at the camera yourself and turn your head."
 msgstr "بص للكاميرا بنفسك ولف راسك."
+
+msgid "Staff who clocked in. Hand over the meal; it leaves stock. Not taken by the end of the shift, it is gone."
+msgstr "الموظفين اللي بصموا. سلّم الوجبة وهتتخصم من المخزن، ولو ما اتسلمتش لحد آخر الشيفت بتروح."
+
+msgid "The shift ended; this meal is gone."
+msgstr "الشيفت خلص والوجبة دي راحت."
