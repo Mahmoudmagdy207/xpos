@@ -19,11 +19,11 @@ def _require_pos_user():
 @frappe.whitelist()
 def get_waiting() -> list[dict]:
 	_require_pos_user()
-	# A meal not taken by the end of the shift is gone.
+	# Meals not handed over by the time the manager set are removed (Staff Settings).
 	frappe.db.sql(
 		"""update `tabStaff Meal` set status='Expired'
-		where status='Waiting' and (expires_at < %(now)s or (expires_at is null and meal_date < %(yday)s))""",
-		{"now": now_datetime(), "yday": add_days(nowdate(), -1)},
+		where status='Waiting' and expires_at < %(now)s""",
+		{"now": now_datetime()},
 	)
 	rows = frappe.get_all(
 		"Staff Meal",
@@ -70,7 +70,7 @@ def give(name: str, pos_profile: str, skip: int = 0) -> dict:
 		return {"status": meal.status}
 	if meal.expires_at and meal.expires_at < now_datetime():
 		meal.db_set("status", "Expired")
-		frappe.throw(_("The shift ended; this meal is gone."))
+		frappe.throw(_("This meal was removed (not handed over in time)."))
 	if int(skip or 0):
 		meal.db_set({"status": "Skipped", "given_by": frappe.session.user, "given_at": now_datetime()})
 		return {"status": "Skipped"}

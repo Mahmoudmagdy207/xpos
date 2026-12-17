@@ -221,20 +221,18 @@ def _save_photo(photo: str | None, employee: str) -> str | None:
 	return f.file_url
 
 
-def _shift_end(shift: str | None, ts):
-	"""End of the shift this clock-in belongs to (the meal waits until then)."""
-	st = frappe.db.get_value("Shift Type", shift, ["name", "start_time", "end_time"], as_dict=True) if shift else None
-	if not st:
-		return ts + timedelta(hours=12)
-	ends = []
-	for day in (ts.date() - timedelta(days=1), ts.date(), ts.date() + timedelta(days=1)):
-		start, end = S._shift_bounds(st, day)
-		ends.append((abs(ts - start), end))
-	return min(ends)[1]
+def _meal_expiry(ts):
+	"""When a meal not handed over is removed: the next time set by the manager (Staff Settings),
+	or never when that option is off."""
+	settings = frappe.get_cached_doc("Staff Settings")
+	if not cint(settings.get("meal_expiry_enabled")):
+		return None
+	at = get_datetime(f"{ts.date()} {settings.get('meal_expiry_time') or '07:00:00'}")
+	return at if at > ts else at + timedelta(days=1)
 
 
 def queue_meal(employee: str, ts, branch: str | None = None, shift: str | None = None) -> str | None:
-	"""The employee's daily meal waits for the cashier until the shift ends (once per day)."""
+	"""The employee's daily meal waits for the cashier (once per day)."""
 	item, qty, emp_branch = frappe.db.get_value("Employee", employee, ["xpos_meal_item", "xpos_meal_qty", "branch"]) or (None, 0, None)
 	if not item:
 		return None
@@ -250,7 +248,7 @@ def queue_meal(employee: str, ts, branch: str | None = None, shift: str | None =
 			"item": item,
 			"qty": flt(qty) or 1,
 			"status": "Waiting",
-			"expires_at": _shift_end(shift, ts),
+			"expires_at": _meal_expiry(ts),
 		}
 	).insert(ignore_permissions=True)
 	return frappe.db.get_value("Item", item, "item_name") or item

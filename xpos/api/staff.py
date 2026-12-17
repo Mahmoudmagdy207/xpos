@@ -97,6 +97,30 @@ def save_employee(data) -> dict:
 
 
 @frappe.whitelist()
+def get_settings() -> dict:
+	_guard()
+	s = frappe.get_single("Staff Settings")
+	return {"meal_expiry_enabled": cint(s.meal_expiry_enabled), "meal_expiry_time": str(s.meal_expiry_time or "07:00:00")[:5]}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_settings(meal_expiry_enabled=0, meal_expiry_time: str | None = None) -> dict:
+	_guard()
+	s = frappe.get_single("Staff Settings")
+	s.meal_expiry_enabled = cint(meal_expiry_enabled)
+	if meal_expiry_time:
+		s.meal_expiry_time = meal_expiry_time if len(meal_expiry_time) > 5 else meal_expiry_time + ":00"
+	s.flags.ignore_permissions = True
+	s.save()
+	# Meals already waiting follow the new rule.
+	from xpos.api.attendance import _meal_expiry
+
+	for m in frappe.get_all("Staff Meal", filters={"status": "Waiting"}, fields=["name", "creation"]):
+		frappe.db.set_value("Staff Meal", m.name, "expires_at", _meal_expiry(get_datetime(m.creation)))
+	return get_settings()
+
+
+@frappe.whitelist()
 def get_meal_items() -> list[dict]:
 	_guard()
 	return frappe.get_all(

@@ -7,11 +7,14 @@
  "owner": "Administrator",
  "modified_by": "Administrator",
  "creation": "2026-12-17 13:30:00.000000",
- "modified": "2026-12-17 13:30:00.000000",
+ "modified": "2026-12-17 16:15:00.000000",
  "field_order": [
   "min_overtime_minutes",
   "overtime_multiplier",
-  "shift_window_hours"
+  "shift_window_hours",
+  "meals_section",
+  "meal_expiry_enabled",
+  "meal_expiry_time"
  ],
  "fields": [
   {
@@ -32,6 +35,24 @@
    "fieldtype": "Float",
    "label": "Clock-in window around a shift start (hours)",
    "default": "3"
+  },
+  {
+   "fieldname": "meals_section",
+   "fieldtype": "Section Break",
+   "label": "Staff meals"
+  },
+  {
+   "fieldname": "meal_expiry_enabled",
+   "fieldtype": "Check",
+   "label": "Remove meals not handed over",
+   "default": "0"
+  },
+  {
+   "fieldname": "meal_expiry_time",
+   "fieldtype": "Time",
+   "label": "Remove them at",
+   "default": "07:00:00",
+   "depends_on": "meal_expiry_enabled"
   }
  ],
  "permissions": [

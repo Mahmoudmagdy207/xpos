@@ -10495,3 +10495,15 @@ msgstr "الموظفين اللي بصموا. سلّم الوجبة وهتتخص
 
 msgid "The shift ended; this meal is gone."
 msgstr "الشيفت خلص والوجبة دي راحت."
+
+msgid "Remove meals not handed over at"
+msgstr "امسح الوجبات اللي ما اتسلمتش الساعة"
+
+msgid "This meal was removed (not handed over in time)."
+msgstr "الوجبة دي اتمسحت (ما اتسلمتش في معادها)."
+
+msgid "Remove meals not handed over"
+msgstr "امسح الوجبات اللي ما اتسلمتش"
+
+msgid "Remove them at"
+msgstr "امسحها الساعة"

@@ -18,6 +18,14 @@
 
 			<!-- Employees -->
 			<section v-if="tab === 'people'" class="mx-auto max-w-4xl space-y-3">
+				<div class="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 text-sm">
+					<b>🍽️ {{ __("Staff meals") }}</b>
+					<label class="flex items-center gap-2">
+						<input v-model="mealSettings.meal_expiry_enabled" type="checkbox" :true-value="1" :false-value="0" @change="saveMealSettings" />
+						{{ __("Remove meals not handed over at") }}
+					</label>
+					<input v-model="mealSettings.meal_expiry_time" type="time" dir="ltr" class="field w-32" :disabled="!mealSettings.meal_expiry_enabled" @change="saveMealSettings" />
+				</div>
 				<div v-if="punchApi" class="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 text-sm">
 					<b>🖐️ {{ __("Fingerprints (iVMS)") }}</b>
 					<span class="text-muted-foreground" dir="ltr">{{ punch.folder || __("No folder chosen") }}</span>
@@ -176,6 +184,13 @@ const payroll = ref<Row | null>(null);
 const advances = reactive<Record<string, number>>({});
 const mealItems = ref<Row[]>([]);
 const punchApi = window.electronAPI?.punches;
+const mealSettings = ref<{ meal_expiry_enabled: number; meal_expiry_time: string }>({ meal_expiry_enabled: 0, meal_expiry_time: "07:00" });
+async function saveMealSettings() {
+	await run(async () => {
+		mealSettings.value = (await call("xpos.api.staff.save_settings", { ...mealSettings.value })) || mealSettings.value;
+		showSuccess(__("Saved"));
+	});
+}
 const punch = ref<PunchStatus>({ folder: null });
 async function choosePunchFolder() {
 	if (!punchApi) return;
@@ -213,6 +228,7 @@ async function load() {
 		if (tab.value === "people") {
 			employees.value = (await call<Row[]>("xpos.api.staff.get_employees")) || [];
 			if (punchApi) punch.value = await punchApi.get();
+			mealSettings.value = (await call("xpos.api.staff.get_settings")) || mealSettings.value;
 			if (!mealItems.value.length) mealItems.value = (await call<Row[]>("xpos.api.staff.get_meal_items")) || [];
 		}
 		if (tab.value === "today") dayRows.value = (await call<Row[]>("xpos.api.staff.get_day", { day: day.value })) || [];

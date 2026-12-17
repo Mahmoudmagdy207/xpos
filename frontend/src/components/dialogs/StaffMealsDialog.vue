@@ -3,7 +3,7 @@
 		<DialogScrollContent class="max-w-lg">
 			<DialogHeader>
 				<DialogTitle class="flex items-center gap-2"><UtensilsCrossed class="h-5 w-5" /> {{ __("Staff meals") }}</DialogTitle>
-				<DialogDescription>{{ __("Staff who clocked in. Hand over the meal; it leaves stock. Not taken by the end of the shift, it is gone.") }}</DialogDescription>
+				<DialogDescription>{{ __("Staff who clocked in. Hand over the meal; it leaves stock.") }}</DialogDescription>
 			</DialogHeader>
 			<div v-if="!meals.length" class="rounded-lg bg-muted p-4 text-center text-sm text-muted-foreground">
 				{{ __("No meals waiting.") }}
