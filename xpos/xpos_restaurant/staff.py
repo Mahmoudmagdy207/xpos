@@ -61,6 +61,22 @@ def custom_fields() -> dict:
 			{"fieldname": "xpos_face", "fieldtype": "Long Text", "label": "Face", "hidden": 1, "insert_after": "xpos_meal_qty"},
 			{"fieldname": "xpos_face_photo", "fieldtype": "Attach Image", "label": "Face photo", "read_only": 1, "insert_after": "xpos_face"},
 		],
+		"Shift Type": [
+			{
+				"fieldname": "xpos_special_section",
+				"fieldtype": "Section Break",
+				"label": "Special days",
+				"insert_after": "end_time",
+			},
+			{
+				"fieldname": "xpos_from_date",
+				"fieldtype": "Date",
+				"label": "Only from",
+				"description": "Leave empty for a normal shift. Set dates for a special shift (Ramadan, holidays): on those days only the special shifts are used.",
+				"insert_after": "xpos_special_section",
+			},
+			{"fieldname": "xpos_to_date", "fieldtype": "Date", "label": "Until", "insert_after": "xpos_from_date"},
+		],
 		"Branch": [
 			{"fieldname": "xpos_lat", "fieldtype": "Float", "precision": "7", "label": "Latitude", "insert_after": "branch"},
 			{"fieldname": "xpos_lng", "fieldtype": "Float", "precision": "7", "label": "Longitude", "insert_after": "xpos_lat"},
@@ -150,23 +166,40 @@ def _shift_bounds(shift: dict, day) -> tuple[datetime, datetime]:
 	return start, end
 
 
+def shifts_on(day) -> list:
+	"""Shifts in use on a day: the special shifts covering that day, else the normal ones."""
+	fields = ["name", "start_time", "end_time"]
+	has_dates = frappe.get_meta("Shift Type").has_field("xpos_from_date")
+	if not has_dates:
+		return frappe.get_all("Shift Type", fields=fields)
+	rows = frappe.get_all("Shift Type", fields=[*fields, "xpos_from_date", "xpos_to_date"])
+	special = [
+		r for r in rows
+		if r.xpos_from_date and getdate(r.xpos_from_date) <= getdate(day) <= getdate(r.xpos_to_date or r.xpos_from_date)
+	]
+	return special or [r for r in rows if not r.xpos_from_date]
+
+
+def _shifts_around(ts) -> list:
+	return [(st, day) for day in (ts.date() - timedelta(days=1), ts.date(), ts.date() + timedelta(days=1)) for st in shifts_on(day)]
+
+
 def detect_shift(ts: datetime) -> tuple[str, object] | None:
 	"""Shift whose start is nearest to a clock-in time; returns (shift name, shift day)."""
 	window = timedelta(hours=_settings().window)
 	best = None
 	inside = None
 	nearest = None
-	for st in frappe.get_all("Shift Type", fields=["name", "start_time", "end_time"]):
-		for day in (ts.date() - timedelta(days=1), ts.date(), ts.date() + timedelta(days=1)):
-			start, end = _shift_bounds(st, day)
-			gap = abs(ts - start)
-			if nearest is None or gap < nearest[0]:
-				nearest = (gap, st.name, day)
-			if gap <= window and (best is None or gap < best[0]):
-				best = (gap, st.name, day)
-			# Very late: still inside a shift (the late minutes show on the Today screen).
-			if start <= ts < end and (inside is None or start > inside[0]):
-				inside = (start, st.name, day)
+	for st, day in _shifts_around(ts):
+		start, end = _shift_bounds(st, day)
+		gap = abs(ts - start)
+		if nearest is None or gap < nearest[0]:
+			nearest = (gap, st.name, day)
+		if gap <= window and (best is None or gap < best[0]):
+			best = (gap, st.name, day)
+		# Very late: still inside a shift (the late minutes show on the Today screen).
+		if start <= ts < end and (inside is None or start > inside[0]):
+			inside = (start, st.name, day)
 	if best:
 		return best[1], best[2]
 	if inside:
@@ -205,24 +238,37 @@ def _ensure_assignment(employee: str, shift: str, day) -> None:
 # ------------------------------------------------------------------ clock in / out
 
 
-def state_of(employee: str, ts) -> tuple[str, dict | None, dict | None]:
-	"""("off" | "in" | "leave", last punch, first IN of the open shift)."""
+SESSION_HOURS = 16  # punches within 16 hours of a shift's first punch belong to that shift
+
+
+def session_of(employee: str, ts) -> list:
+	"""Punches of the shift that is open at ts (oldest first), or [] when none."""
 	rows = frappe.get_all(
 		"Employee Checkin",
-		filters={"employee": employee, "time": ["between", [ts - timedelta(hours=20), ts]]},
+		filters={"employee": employee, "time": ["between", [ts - timedelta(hours=SESSION_HOURS * 2), ts]]},
 		fields=["name", "log_type", "shift", "time", "xpos_kind"],
-		order_by="time desc",
-		limit=30,
+		order_by="time asc",
 	)
-	if not rows:
+	session = []
+	for r in rows:
+		if not session or get_datetime(r.time) - get_datetime(session[0].time) > timedelta(hours=SESSION_HOURS):
+			session = [r]
+		else:
+			session.append(r)
+	if session and ts - get_datetime(session[0].time) > timedelta(hours=SESSION_HOURS):
+		return []
+	return session
+
+
+def state_of(employee: str, ts) -> tuple[str, dict | None, dict | None]:
+	"""("off" | "in" | "leave" | "out", last punch, first punch of the open shift)."""
+	session = session_of(employee, ts)
+	if not session:
 		return "off", None, None
-	last = rows[0]
-	if last.log_type == "OUT" and last.xpos_kind != "Leave":
-		return "off", last, None
-	first_in = next((r for r in rows if r.log_type == "IN" and r.xpos_kind != "Leave"), None)
-	if not first_in:
-		return "off", last, None
-	return ("leave" if last.log_type == "OUT" else "in"), last, first_in
+	last = session[-1]
+	if last.log_type == "OUT":
+		return ("leave" if last.xpos_kind == "Leave" else "out"), last, session[0]
+	return "in", last, session[0]
 
 
 ACTIONS = ("in", "out", "leave", "back")
@@ -236,11 +282,9 @@ def record(
 	photo: str | None = None,
 	action: str | None = None,
 ) -> dict:
-	"""One clock event.
-
-	action: in (start of shift), out (end of shift), leave (step out with permission), back (back
-	from permission). Without an action: in when off, out when in, back when on leave.
-	"""
+	"""One clock event the employee chose: in, out (end of day), leave (step out with permission),
+	back (back from permission). Without an action (PIN, old phones): in when off, back when on
+	permission, else out. The shift always runs from its first punch to its last."""
 	if not hr_installed():
 		frappe.throw(_("Install Frappe HR first."))
 	ts = get_datetime(ts) if ts else now_datetime()
@@ -250,31 +294,23 @@ def record(
 	if branch and emp.branch and emp.branch != branch:
 		frappe.throw(_("{0} works at {1}, not here.").format(emp.employee_name, emp.branch))
 
-	state, _last, first_in = state_of(employee, ts)
+	state, _last, first = state_of(employee, ts)
 	if action not in ACTIONS:
-		action = {"off": "in", "in": "out", "leave": "back"}[state]
-	if action == "in" and state == "leave":
-		action = "back"
-	if action == "in" and state == "in":
-		frappe.throw(_("{0} is already clocked in.").format(emp.employee_name))
-	if action in ("out", "leave") and state == "off":
-		frappe.throw(_("{0} is not clocked in.").format(emp.employee_name))
-	if action == "leave" and state == "leave":
-		frappe.throw(_("{0} is already out on permission.").format(emp.employee_name))
-	if action == "back" and state != "leave":
-		frappe.throw(_("{0} is not out on permission.").format(emp.employee_name))
+		action = {"off": "in", "in": "out", "leave": "back", "out": "in"}[state]
+	if state == "off" and action != "in":
+		action = "in"  # the first punch of a shift is its start, whatever was pressed
 
-	if action == "in":
+	if first:
+		shift = first.shift
+		if not shift:
+			found = detect_shift(get_datetime(first.time))
+			shift = found[0] if found else None
+	else:
 		found = detect_shift(ts)
 		if not found:
 			frappe.throw(_("No shift starts around this time."))
 		shift, day = found
 		_ensure_assignment(employee, shift, day)
-	else:
-		shift = first_in.shift
-		if not shift:
-			found = detect_shift(get_datetime(first_in.time))
-			shift = found[0] if found else None
 
 	log_type = "IN" if action in ("in", "back") else "OUT"
 	checkin = frappe.get_doc(
@@ -295,8 +331,8 @@ def record(
 	# HR may clear the shift when the clock-in is far from the shift start; keep ours.
 	if shift and checkin.shift != shift:
 		checkin.db_set("shift", shift, update_modified=False)
-	if action == "out":
-		_overtime_for(employee, shift, first_in.time, ts)
+	if action == "out" and first:
+		_overtime_for(employee, shift, first.time, ts)
 	return {"employee": emp.employee_name, "log_type": log_type, "action": action, "shift": shift, "time": str(ts)}
 
 
@@ -315,11 +351,21 @@ def _overtime_for(employee: str, shift: str, time_in, time_out) -> None:
 	if not st:
 		return
 	start, end = _shift_bounds(st, day)
+	frappe.db.delete(
+		"Staff Overtime", {"employee": employee, "attendance_date": day, "shift_type": shift, "status": "Pending"}
+	)
+	decided = set(
+		frappe.get_all(
+			"Staff Overtime",
+			filters={"employee": employee, "attendance_date": day, "shift_type": shift, "status": ["!=", "Pending"]},
+			pluck="kind",
+		)
+	)
 	for kind, minutes in (
 		("Before shift", (start - time_in).total_seconds() / 60),
 		("After shift", (time_out - end).total_seconds() / 60),
 	):
-		if minutes >= s.min_ot:
+		if minutes >= s.min_ot and kind not in decided:
 			frappe.get_doc(
 				{
 					"doctype": "Staff Overtime",

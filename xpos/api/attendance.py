@@ -301,15 +301,17 @@ def clock_face(descriptor, descriptor2=None, photo: str | None = None, lat=None,
 	second, _gap2 = _match(_descriptor(descriptor2), branch)
 	if second != employee:
 		frappe.throw(_("Look at the camera yourself and turn your head."))
-	# At work: the employee chooses "clock out" or "permission" on the phone.
+	# The employee chooses: in, out, permission or back (the phone suggests one).
+	if _recent(employee, now_datetime()):
+		return {"employee": frappe.db.get_value("Employee", employee, "employee_name"), "repeat": True}
 	state, _last, _first = S.state_of(employee, now_datetime())
-	if state == "in" and not _recent(employee, now_datetime()):
-		return {
-			"choose": True,
-			"employee": frappe.db.get_value("Employee", employee, "employee_name"),
-			"ticket": _ticket(employee),
-			"photo_needed": bool(photo),
-		}
+	return {
+		"choose": True,
+		"employee": frappe.db.get_value("Employee", employee, "employee_name"),
+		"ticket": _ticket(employee),
+		"state": state,
+		"suggest": {"off": "in", "in": "out", "leave": "back", "out": "in"}[state],
+	}
 	return _clock_employee(employee, branch, photo)
 
 
@@ -329,8 +331,8 @@ def kiosk_action(ticket: str, action: str, photo: str | None = None) -> dict:
 
 	if not _is_kiosk():
 		frappe.throw(_("Not allowed."), frappe.PermissionError)
-	if action not in ("out", "leave"):
-		frappe.throw(_("Choose clock out or permission."))
+	if action not in S.ACTIONS:
+		frappe.throw(_("Choose clock in, clock out or permission."))
 	try:
 		raw, sig = (ticket or "").rsplit(".", 1)
 		body = base64.urlsafe_b64decode(raw.encode()).decode()

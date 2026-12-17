@@ -10612,3 +10612,15 @@ msgstr "وقت التسليم"
 
 msgid "Staff Payroll"
 msgstr "مرتبات الموظفين"
+
+msgid "Choose clock in, clock out or permission."
+msgstr "اختار دخول أو خروج أو إذن."
+
+msgid "Special days"
+msgstr "أيام خاصة"
+
+msgid "Only from"
+msgstr "من يوم"
+
+msgid "Leave empty for a normal shift. Set dates for a special shift (Ramadan, holidays): on those days only the special shifts are used."
+msgstr "سيبها فاضية للشيفت العادي. حط تاريخ للشيفت الاستثنائي (رمضان، الأعياد): في الأيام دي بتشتغل الشيفتات الاستثنائية بس."

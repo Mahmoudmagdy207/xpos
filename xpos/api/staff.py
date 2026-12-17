@@ -144,57 +144,49 @@ def get_meal_items() -> list[dict]:
 
 def _shifts_of(employee: str, start, end) -> list[dict]:
 	"""Clock events grouped into shifts: [{day, shift, in, out, minutes, leave_minutes, on_leave}].
-	A shift runs from its first IN to its last OUT; time out on permission is not paid."""
+	A shift is its first punch to its last clock-out; time out on permission is not paid."""
 	checkins = frappe.get_all(
 		"Employee Checkin",
-		filters={"employee": employee, "time": ["between", [f"{start} 00:00:00", f"{end + timedelta(days=1)} 12:00:00"]]},
+		filters={"employee": employee, "time": ["between", [f"{start} 00:00:00", f"{end + timedelta(days=1)} 23:59:59"]]},
 		fields=["time", "log_type", "shift", "xpos_kind"],
 		order_by="time asc",
 	)
-	out, cur = [], None
-
-	def close(at):
-		if cur and cur["_seg"]:
-			cur["minutes"] += S.worked_minutes(cur["_seg"], at, cur["shift"], cur["day"])
-		if cur:
-			cur["_seg"] = None
-
+	sessions: list[list] = []
 	for c in checkins:
-		leave = c.xpos_kind == "Leave"
-		if c.log_type == "IN" and not leave:
-			if cur:
-				out.append(cur)
-			found = S.detect_shift(get_datetime(c.time))
-			cur = {
-				"day": found[1] if found else getdate(c.time),
-				"shift": c.shift or (found[0] if found else None),
-				"in": c.time,
-				"out": None,
-				"minutes": 0,
-				"leave_minutes": 0,
-				"on_leave": False,
-				"_seg": c.time,
-				"_left": None,
+		if not sessions or get_datetime(c.time) - get_datetime(sessions[-1][0].time) > timedelta(hours=S.SESSION_HOURS):
+			sessions.append([c])
+		else:
+			sessions[-1].append(c)
+
+	out = []
+	for punches in sessions:
+		first, last = punches[0], punches[-1]
+		found = S.detect_shift(get_datetime(first.time))
+		day = found[1] if found else getdate(first.time)
+		shift = first.shift or (found[0] if found else None)
+		on_leave = last.log_type == "OUT" and last.xpos_kind == "Leave"
+		ended = last.log_type == "OUT" and last.xpos_kind != "Leave" and len(punches) > 1
+		until = last.time if (ended or on_leave) else None
+		minutes = S.worked_minutes(first.time, until, shift, day) if until else 0
+		leave_minutes = 0
+		for i, p in enumerate(punches):
+			if p.log_type == "OUT" and p.xpos_kind == "Leave":
+				back = next((q for q in punches[i + 1 :] if q.log_type == "IN"), None)
+				if back:
+					leave_minutes += int((get_datetime(back.time) - get_datetime(p.time)).total_seconds() / 60)
+					if until:
+						minutes -= S.worked_minutes(p.time, min(get_datetime(back.time), get_datetime(until)), shift, day)
+		out.append(
+			{
+				"day": day,
+				"shift": shift,
+				"in": first.time,
+				"out": last.time if ended else None,
+				"minutes": max(minutes, 0),
+				"leave_minutes": leave_minutes,
+				"on_leave": on_leave,
 			}
-		elif not cur:
-			continue
-		elif c.log_type == "OUT" and leave:
-			close(c.time)
-			cur["on_leave"], cur["_left"] = True, c.time
-		elif c.log_type == "IN" and leave:
-			if cur["_left"]:
-				cur["leave_minutes"] += int((get_datetime(c.time) - get_datetime(cur["_left"])).total_seconds() / 60)
-			cur["on_leave"], cur["_left"], cur["_seg"] = False, None, c.time
-		elif c.log_type == "OUT":
-			close(c.time)
-			cur["out"], cur["on_leave"] = c.time, False
-			out.append(cur)
-			cur = None
-	if cur:
-		out.append(cur)
-	for r in out:
-		r.pop("_seg", None)
-		r.pop("_left", None)
+		)
 	return [r for r in out if start <= getdate(r["day"]) <= end]
 
 
