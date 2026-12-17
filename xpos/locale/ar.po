@@ -10651,3 +10651,9 @@ msgstr "اتأكد من مكان الموبايل وقت البصمة"
 
 msgid "Off: the attendance phone stays in the branch, so its GPS is not checked."
 msgstr "لو مقفولة: موبايل الحضور ثابت في الفرع، فمش بيتأكد من الـ GPS."
+
+msgid "Don't check the phone's location"
+msgstr "ما تتأكدش من مكان الموبايل"
+
+msgid "Leave off: staff clock in only inside the circle set on the map (Attendance place)."
+msgstr "سيبها مقفولة: الموظفين يبصموا من جوه الدايرة اللي على الخريطة بس (مكان البصمة)."

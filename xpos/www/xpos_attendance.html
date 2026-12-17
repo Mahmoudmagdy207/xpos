@@ -55,7 +55,7 @@
 
 <div id="setup" class="screen">
 	<h1>ربط موبايل الحضور</h1>
-	<div class="mut">المدير يدخل مرة واحدة من جوه الفرع، والموبايل يتربط بالفرع ومكانه.<br>A manager signs in once, inside the branch.</div>
+	<div class="mut">المدير يدخل مرة واحدة، والموبايل يتربط بالفرع.<br>A manager signs in once to link this phone to a branch.</div>
 	<div id="step1" style="display:contents">
 		<input id="usr" type="email" placeholder="إيميل المدير" autocomplete="username">
 		<input id="pwd" type="password" placeholder="الباسورد" autocomplete="current-password">
@@ -64,7 +64,6 @@
 	<div id="step2" style="display:none; width:100%; flex-direction:column; align-items:center; gap:14px">
 		<select id="branchSel"></select>
 		<input id="branchNew" placeholder="أو اكتب اسم فرع جديد">
-		<div class="mut" id="linkPlace">بيحدد مكان الفرع…</div>
 		<button class="btn" id="linkBtn">اربط الموبايل بالفرع ده</button>
 	</div>
 	<div class="err" id="setupErr"></div>
@@ -171,18 +170,13 @@
 			(branches || []).forEach(function (b) { var o = document.createElement("option"); o.value = o.textContent = b; sel.appendChild(o); });
 			if (!branches || !branches.length) sel.style.display = "none";
 			$("step1").style.display = "none"; $("step2").style.display = "flex";
-			locate(function (c) {
-				linkCoords = c;
-				$("linkPlace").textContent = c ? "مكان الفرع اتحدد ✓ (±" + Math.round(c.accuracy) + " م)" : "مش قادر يحدد المكان: شغّل اللوكيشن على الموبايل";
-			});
 		}).catch(function (e) { $("setupErr").textContent = e.message; }).finally(function () { b.disabled = false; });
 	};
 	$("linkBtn").onclick = function () {
 		var branch = $("branchNew").value.trim() || $("branchSel").value;
 		if (!branch) { $("setupErr").textContent = "اختار الفرع"; return; }
-		if (!linkCoords) { $("setupErr").textContent = "شغّل اللوكيشن على الموبايل الأول"; return; }
 		var b = this; b.disabled = true;
-		api("xpos.api.attendance.link_kiosk", { query: { branch: branch, lat: linkCoords.latitude, lng: linkCoords.longitude } }).then(function (r) {
+		api("xpos.api.attendance.link_kiosk", { query: { branch: branch } }).then(function (r) {
 			cfg = r; localStorage.setItem(KEY, JSON.stringify(r));
 			return fetch("/api/method/logout", { credentials: "include" }).catch(function () {});
 		}).then(startKiosk).catch(function (e) { $("setupErr").textContent = e.message; }).finally(function () { b.disabled = false; });
@@ -357,6 +351,7 @@
 			$("branch").textContent = "فرع " + r.branch;
 			needPlace = !!r.has_location;
 			if (needPlace) watchPlace();
+			else $("place").textContent = "📍 مكان الفرع لسه ما اتحددش من الويب (شاشة المطعم ← مكان البصمة)";
 		})
 			.catch(function (e) { $("status").textContent = e.message; });
 		camera().then(loadModels).then(function () {

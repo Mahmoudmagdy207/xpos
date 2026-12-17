@@ -27,7 +27,6 @@ KIOSK_METHODS = {
 	"xpos.api.attendance.clock_face",
 	"xpos.api.attendance.kiosk_manager",
 	"xpos.api.attendance.kiosk_save_face",
-	"xpos.api.attendance.kiosk_set_place",
 	"xpos.api.attendance.kiosk_action",
 }
 FACE_MATCH = 0.5  # face-api.js descriptor distance: lower is closer
@@ -105,10 +104,7 @@ def link_kiosk(branch: str, lat=None, lng=None) -> dict:
 	user.location = branch
 	user.enabled = 1
 	user.save(ignore_permissions=True)
-	if lat and lng:  # the branch is where the phone is being linked
-		frappe.db.set_value("Branch", branch, {"xpos_lat": flt(lat), "xpos_lng": flt(lng)})
-		if not frappe.db.get_value("Branch", branch, "xpos_radius"):
-			frappe.db.set_value("Branch", branch, "xpos_radius", 200)
+	# The branch place is set only on the web map (Attendance place), never from the phone.
 	frappe.db.commit()
 	return {"api_key": user.api_key, "api_secret": secret, "branch": branch}
 
@@ -141,7 +137,7 @@ def _distance_m(lat1, lng1, lat2, lng2) -> float:
 
 
 def _place_checked() -> bool:
-	return bool(cint(frappe.db.get_single_value("Staff Settings", "check_phone_location") or 0))
+	return not cint(frappe.db.get_single_value("Staff Settings", "skip_phone_location") or 0)
 
 
 def _check_place(branch: str, lat, lng, accuracy=None) -> None:
@@ -438,19 +434,6 @@ def _manager_from(token: str) -> str:
 	if not valid:
 		frappe.throw(_("Sign in as the manager again."))
 	return manager
-
-
-@frappe.whitelist(methods=["POST"])
-def kiosk_set_place(token: str, lat, lng) -> dict:
-	"""The manager stands in the branch: this is where staff clock in."""
-	if not _is_kiosk():
-		frappe.throw(_("Not allowed."), frappe.PermissionError)
-	_manager_from(token)
-	branch = _kiosk_branch()
-	frappe.db.set_value("Branch", branch, {"xpos_lat": flt(lat), "xpos_lng": flt(lng)})
-	if not frappe.db.get_value("Branch", branch, "xpos_radius"):
-		frappe.db.set_value("Branch", branch, "xpos_radius", 200)
-	return {"ok": True}
 
 
 @frappe.whitelist(methods=["POST"])
