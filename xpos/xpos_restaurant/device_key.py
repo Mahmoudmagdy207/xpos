@@ -119,7 +119,8 @@ def guard():
 
 # ------------------------------------------------------------------ linking a till
 
-MANAGER_ROLES = {"System Manager", "Restaurant Manager"}
+# Linking a computer is an owner decision: System Manager (Administrator) only.
+MANAGER_ROLES = {"System Manager"}
 
 
 @frappe.whitelist(methods=["GET"])
@@ -133,7 +134,7 @@ def provision_desktop_key():
 	from xpos.xpos_restaurant.devices import DESKTOP_ID_HEADER, _clean_id, _device
 
 	if not (MANAGER_ROLES & set(frappe.get_roles())):
-		frappe.throw(_("Only a manager can link this computer."), frappe.PermissionError)
+		frappe.throw(_("Only the admin can link this computer."), frappe.PermissionError)
 	raw = (frappe.get_request_header(DESKTOP_ID_HEADER) or "").strip()
 	if not raw:
 		frappe.throw(_("Open this from the X POS desktop app."), frappe.PermissionError)

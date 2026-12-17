@@ -9836,8 +9836,8 @@ msgstr "تعديل الريسبي"
 msgid "Link this computer"
 msgstr "ربط الجهاز بالسيرفر"
 
-msgid "A manager signs in once. The server gives this computer its own safe key: it only reads the menu and prices, and sales run as the signed-in cashier."
-msgstr "المدير يدخل مرة واحدة، والسيرفر يدي الجهاز ده مفتاح آمن خاص بيه: بيقرا المنيو والأسعار بس، والبيع بيتسجل باسم الكاشير اللي داخل."
+msgid "The admin signs in once. The server gives this computer its own safe key: it only reads the menu and prices, and sales run as the signed-in cashier."
+msgstr "الأدمن يدخل مرة واحدة، والسيرفر يدي الجهاز ده مفتاح آمن خاص بيه: بيقرا المنيو والأسعار بس، والبيع بيتسجل باسم الكاشير اللي داخل."
 
 msgid "Manager email"
 msgstr "إيميل المدير"
@@ -9868,3 +9868,9 @@ msgstr "المدير بس اللي يقدر يربط الجهاز."
 
 msgid "Open this from the X POS desktop app."
 msgstr "افتحها من برنامج الديسكتوب."
+
+msgid "Admin email"
+msgstr "إيميل الأدمن (Administrator)"
+
+msgid "Only the admin can link this computer."
+msgstr "الأدمن بس اللي يقدر يربط الجهاز."

@@ -15,10 +15,10 @@
 		<main class="mx-auto mt-8 w-full max-w-md rounded-xl border border-border bg-card p-5">
 			<h2 class="mb-1 text-base font-extrabold">{{ __("Link this computer") }}</h2>
 			<p class="mb-4 text-sm text-muted-foreground">
-				{{ __("A manager signs in once. The server gives this computer its own safe key: it only reads the menu and prices, and sales run as the signed-in cashier.") }}
+				{{ __("The admin signs in once. The server gives this computer its own safe key: it only reads the menu and prices, and sales run as the signed-in cashier.") }}
 			</p>
 			<p class="mb-3 text-xs text-muted-foreground">{{ __("Server") }}: <span dir="ltr">{{ serverUrl }}</span></p>
-			<label class="mb-1 block text-sm font-medium">{{ __("Manager email") }}</label>
+			<label class="mb-1 block text-sm font-medium">{{ __("Admin email") }}</label>
 			<input v-model.trim="usr" dir="ltr" autocomplete="off" class="field" />
 			<label class="mb-1 mt-3 block text-sm font-medium">{{ __("Password") }}</label>
 			<input v-model="pwd" dir="ltr" type="password" autocomplete="new-password" class="field" @keyup.enter="link" />
