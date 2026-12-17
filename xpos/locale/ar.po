@@ -10549,3 +10549,9 @@ msgstr "وافق على أجهزة الكاشير والموبايلات أو ا
 
 msgid "Staff total"
 msgstr "الإجمالي"
+
+msgid "Staff & delivery"
+msgstr "الموظفين والتوصيل"
+
+msgid "Staff Meals"
+msgstr "وجبات الموظفين"

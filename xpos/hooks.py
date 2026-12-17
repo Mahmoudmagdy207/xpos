@@ -21,8 +21,8 @@ add_to_apps_screen = [
 	{
 		"name": "xpos_admin",
 		"logo": "/assets/xpos/images/kak-admin.svg",
-		"title": "لوحة التحكم",
-		"route": "/xpos/admin",
+		"title": "المطعم",
+		"route": "/desk/restaurant",
 		"has_permission": "xpos.api.auth.can_open_control_panel",
 	},
 ]

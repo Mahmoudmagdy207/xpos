@@ -1,7 +1,7 @@
 <template>
 	<div class="flex h-dvh flex-col overflow-hidden bg-muted/40 text-foreground">
 		<header class="flex flex-none flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2">
-			<router-link :to="backTo" class="flex items-center gap-2 rounded-lg px-2 py-1 text-sm text-muted-foreground no-underline hover:bg-muted">
+			<router-link v-if="!isEmbedded()" :to="backTo" class="flex items-center gap-2 rounded-lg px-2 py-1 text-sm text-muted-foreground no-underline hover:bg-muted">
 				<ArrowLeft class="h-4 w-4 rtl:rotate-180" /> {{ backTo === "/admin" ? __("Control panel") : __("POS") }}
 			</router-link>
 			<div class="flex items-center gap-2 text-lg font-extrabold"><Users class="h-6 w-6 text-primary" /> {{ __("Staff") }}</div>
@@ -157,6 +157,7 @@
 </template>
 
 <script setup lang="ts">
+import { isEmbedded } from "@/services/embed";
 import { computed, onMounted, reactive, ref } from "vue";
 import { ArrowLeft, Users } from "lucide-vue-next";
 import { call, showSuccess } from "@/services/api";

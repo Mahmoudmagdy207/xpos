@@ -1,0 +1,26 @@
+// The manager screens (staff, delivery zones, receipt design, drivers report, drawer count)
+// inside the desk: /desk/xpos-screen/staff ... They open alone, without the POS.
+const XPOS_SCREENS = {
+	staff: __("Staff"),
+	"delivery-zones": __("Delivery zones"),
+	"receipt-design": __("Receipt Design"),
+	"drivers-report": __("Drivers report"),
+	"drawer-count": __("Count the Drawer"),
+};
+
+frappe.pages["xpos-screen"].on_page_load = function (wrapper) {
+	const page = frappe.ui.make_app_page({ parent: wrapper, title: "KAK", single_column: true });
+	wrapper.xpos_page = page;
+	wrapper.xpos_body = $('<div style="margin:-15px -15px 0"></div>').appendTo(page.main);
+};
+
+frappe.pages["xpos-screen"].on_page_show = function (wrapper) {
+	let screen = frappe.get_route()[1];
+	if (!XPOS_SCREENS[screen]) screen = "staff";
+	if (wrapper.xpos_shown === screen) return;
+	wrapper.xpos_shown = screen;
+	wrapper.xpos_page.set_title(XPOS_SCREENS[screen]);
+	wrapper.xpos_body.html(
+		`<iframe src="/xpos/${screen}?embed=1" style="width:100%;height:calc(100vh - 140px);border:0;border-radius:8px;background:#fff"></iframe>`
+	);
+};

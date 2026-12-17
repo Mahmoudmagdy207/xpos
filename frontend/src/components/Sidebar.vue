@@ -149,9 +149,6 @@ import {
 	BarChart3,
 	Banknote,
 	ScanBarcode,
-	Users,
-	MapPinned,
-	LayoutDashboard,
 } from "lucide-vue-next";
 
 import { useBranding } from "@/composables/useBranding";
@@ -186,10 +183,6 @@ const mainNavItems = computed(() => [
 		show: posStore.enableCashierSettlement && posStore.isCashier,
 	},
 	{ route: "/reports", label: __("Reports"), icon: BarChart3, show: true },
-	{ route: "/admin", label: __("Control panel"), icon: LayoutDashboard, show: hasPermission("view_expected_amount") },
-	{ route: "/staff", label: __("Staff"), icon: Users, show: hasPermission("view_expected_amount") },
-	{ route: "/delivery-zones", label: __("Delivery zones"), icon: MapPinned, show: hasPermission("view_expected_amount") },
-	{ route: "/receipt-design", label: __("Receipt Design"), icon: Receipt, show: hasPermission("view_expected_amount") },
 ]);
 
 const purchaseNavItems = [

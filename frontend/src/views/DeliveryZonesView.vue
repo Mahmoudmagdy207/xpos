@@ -2,6 +2,7 @@
 	<div class="flex h-dvh flex-col overflow-hidden bg-muted/40 text-foreground">
 		<header class="flex flex-none items-center gap-2 border-b border-border bg-card px-4 py-2">
 			<router-link
+				v-if="!isEmbedded()"
 				to="/pos"
 				class="flex items-center gap-2 rounded-lg px-2 py-1 text-sm text-muted-foreground no-underline hover:bg-muted"
 			>
@@ -71,6 +72,7 @@
 </template>
 
 <script setup lang="ts">
+import { isEmbedded } from "@/services/embed";
 import { onBeforeUnmount, onMounted, ref, nextTick } from "vue";
 import { ArrowLeft, MapPinned } from "lucide-vue-next";
 import L from "leaflet";

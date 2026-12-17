@@ -2,6 +2,7 @@
 	<div class="flex h-dvh flex-col overflow-hidden bg-muted/40 text-foreground antialiased">
 		<header class="flex flex-none items-center gap-2 border-b border-border bg-card px-3 py-2 sm:px-5">
 			<router-link
+				v-if="!isEmbedded()"
 				to="/pos"
 				class="flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium text-muted-foreground hover:bg-muted no-underline"
 			>
@@ -118,6 +119,7 @@
 </template>
 
 <script setup lang="ts">
+import { isEmbedded } from "@/services/embed";
 import { computed, onMounted, reactive, ref } from "vue";
 import { ArrowLeft, Printer, Receipt } from "lucide-vue-next";
 import { call, showError, showSuccess } from "@/services/api";

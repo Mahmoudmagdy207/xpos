@@ -1,3 +1,5 @@
+import { EMBED_ROUTES, initEmbed, isEmbedded } from "@/services/embed";
+initEmbed();
 import {
 	createRouter,
 	createWebHistory,
@@ -89,6 +91,12 @@ router.beforeEach(async (to, _from, next) => {
 			next({ name: "pos" });
 			return;
 		}
+	}
+
+	// Inside the ERPNext desk: only the manager screen that was opened, never the POS.
+	if (isEmbedded() && !EMBED_ROUTES.has(String(to.name))) {
+		next(false);
+		return;
 	}
 
 	if (to.name === "settings" && !isElectron()) {
