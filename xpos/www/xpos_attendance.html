@@ -215,13 +215,24 @@
 		var r = $("result"); r.className = "on " + cls; r.innerHTML = html;
 		setTimeout(function () { r.className = ""; }, ms || 4000);
 	}
+	var needPlace = true;
 	function watchPlace() {
-		if (!navigator.geolocation) { $("place").textContent = "اللوكيشن مش متاح"; return; }
-		navigator.geolocation.watchPosition(function (p) {
-			pos = p.coords; $("place").className = ""; $("place").textContent = "📍 اللوكيشن شغال";
-		}, function () {
-			pos = null; $("place").className = "bad"; $("place").textContent = "📍 شغّل اللوكيشن على الموبايل";
-		}, { enableHighAccuracy: true, maximumAge: 20000, timeout: 30000 });
+		if (!navigator.geolocation) { $("place").className = "bad"; $("place").textContent = "📍 اللوكيشن مش متاح على الموبايل ده"; return; }
+		var ok = function (p) {
+			if (pos && pos.accuracy < p.coords.accuracy && Date.now() - pos.at < 60000) return;
+			pos = { latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy, at: Date.now() };
+			$("place").className = ""; $("place").textContent = "📍 اللوكيشن شغال (±" + Math.round(p.coords.accuracy) + " م)";
+		};
+		var bad = function (e) {
+			if (pos) return;
+			$("place").className = "bad";
+			$("place").textContent = e && e.code === 1 ? "📍 اسمح للأبلكيشن بالوصول للوكيشن من إعدادات الموبايل"
+				: e && e.code === 3 ? "📍 لسه بيدور على المكان… قرّب من الشباك أو شغّل الواي فاي"
+				: "📍 شغّل اللوكيشن (GPS) على الموبايل";
+		};
+		// Network location answers fast indoors; GPS refines it.
+		navigator.geolocation.watchPosition(ok, bad, { enableHighAccuracy: false, maximumAge: 60000, timeout: 15000 });
+		navigator.geolocation.watchPosition(ok, bad, { enableHighAccuracy: true, maximumAge: 30000, timeout: 30000 });
 	}
 	// Liveness: a photo can't turn its head. The person turns right and left before we send.
 	function yaw(f) {
@@ -241,7 +252,7 @@
 				if (!live) $("status").textContent = "بص للكاميرا · Look at the camera";
 				return;
 			}
-			if (!pos) { $("status").textContent = "مستني اللوكيشن…"; return; }
+			if (needPlace && !pos) { $("status").textContent = "مستني اللوكيشن… (شوف الرسالة تحت)"; return; }
 			var y = yaw(f);
 			if (!live) {
 				if (Math.abs(y) > 0.12) { $("status").textContent = "بص للكاميرا على طول"; return; }
@@ -262,7 +273,7 @@
 			$("status").textContent = "بيتعرف عليك…";
 			return api("xpos.api.attendance.clock_face", { token: true, body: {
 				descriptor: shot.desc, descriptor2: shot.desc2, photo: shot.photo,
-				lat: pos.latitude, lng: pos.longitude, accuracy: pos.accuracy,
+				lat: pos && pos.latitude, lng: pos && pos.longitude, accuracy: pos && pos.accuracy,
 			} }).then(function (r) {
 				var t = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 				if (r.unknown) { $("status").textContent = "مش متعرف عليك. اطلب من المدير يضيفك (⋮)"; cooldownUntil = Date.now() + 2500; return; }
@@ -289,7 +300,11 @@
 		$("branch").textContent = "فرع " + (cfg.branch || "");
 		tick(); setInterval(tick, 10000);
 		watchPlace();
-		api("xpos.api.attendance.kiosk_info", { token: true }).then(function (r) { $("branch").textContent = "فرع " + r.branch; })
+		api("xpos.api.attendance.kiosk_info", { token: true }).then(function (r) {
+			$("branch").textContent = "فرع " + r.branch;
+			needPlace = !!r.has_location;
+			if (!needPlace && !pos) $("place").textContent = "📍 مكان الفرع لسه ما اتحددش (⋮ ← خلي مكان الفرع هنا)";
+		})
 			.catch(function (e) { $("status").textContent = e.message; });
 		camera().then(loadModels).then(function () {
 			ready = true; $("status").textContent = "بص للكاميرا · Look at the camera"; loop();
