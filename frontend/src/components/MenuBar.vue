@@ -426,6 +426,14 @@ const showStaffMeals = ref(false);
 const staffMeals = ref<StaffMeal[]>([]);
 let mealsTimer: ReturnType<typeof setInterval> | undefined;
 let mealsLoaded = false;
+const isOwner = ref(false);
+onMounted(async () => {
+	try {
+		isOwner.value = Boolean(await call<boolean>("xpos.api.auth.is_system_manager"));
+	} catch {
+		isOwner.value = false;
+	}
+});
 async function loadStaffMeals() {
 	if (!posStore.isShiftOpen || !offlineStore.isOnline) return;
 	try {
@@ -614,7 +622,8 @@ const allMenus = computed<Menu[]>(() => [
 				id: "server-key",
 				label: "Link this computer",
 				icon: KeyRound,
-				hidden: () => !isElectron() || !hasPermission("view_expected_amount"),
+				// Only the owner (System Manager) can link a computer, so only they see it.
+				hidden: () => !isElectron() || !isOwner.value,
 				action: () => router.push("/server-key"),
 			},
 			{

@@ -359,3 +359,9 @@ def set_role_permission(role: str, permission: str, enabled: bool | int | str) -
 	clear_role_permission_cache(role)
 
 	return {"role": role, "permission": permission, "enabled": enabled}
+
+
+@frappe.whitelist()
+def is_system_manager() -> bool:
+	"""The desktop asks before showing owner-only items (linking a computer)."""
+	return "System Manager" in frappe.get_roles()

@@ -108,6 +108,7 @@
 		</nav>
 
 		<div class="flex-1"></div>
+		<StaffMealsButton />
 
 		<WebOrdersButton v-if="posStore.profileName" class="me-1" />
 
@@ -327,6 +328,7 @@ import {
 import { kitchenScreenEnabled } from "@/services/kitchen";
 import WebOrdersButton from "@/components/WebOrdersButton.vue";
 import ManagerDrawerCountDialog from "@/components/dialogs/ManagerDrawerCountDialog.vue";
+import StaffMealsButton from "@/components/StaffMealsButton.vue";
 import OfflinePendingPanel from "@/components/offline/OfflinePendingPanel.vue";
 import AboutDialog from "@/components/dialogs/AboutDialog.vue";
 import KeyboardShortcutsDialog from "@/components/dialogs/KeyboardShortcutsDialog.vue";
