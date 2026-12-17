@@ -1263,7 +1263,7 @@ msgstr ""
 #. Label of the companies (Table) field in DocType 'Gift Card Settings'
 #: xpos/x_pos/doctype/gift_card_settings/gift_card_settings.json
 msgid "Companies"
-msgstr ""
+msgstr "الشركات"
 
 #. Label of the company (Link) field in DocType 'Delivery Charges'
 #. Label of the company (Link) field in DocType 'Gift Card'
@@ -7985,7 +7985,7 @@ msgstr ""
 
 #: xpos/x_pos/report/stock_audit_report/stock_audit_report.js:16
 msgid "Warehouses"
-msgstr ""
+msgstr "المخازن"
 
 #: frontend/src/components/dialogs/AboutDialog.vue:60
 msgid "Web Browser"
@@ -10180,3 +10180,93 @@ msgstr "سعر الساعة"
 
 msgid "Attendance PIN"
 msgstr "الرقم السري للحضور"
+
+msgid "Accounts"
+msgstr "الحسابات"
+
+msgid "Brands"
+msgstr "الماركات"
+
+msgid "Cost Centers"
+msgstr "مراكز التكلفة"
+
+msgid "Countries"
+msgstr "الدول"
+
+msgid "Currencies"
+msgstr "العملات"
+
+msgid "Exchange Rates"
+msgstr "أسعار الصرف"
+
+msgid "Industries"
+msgstr "الأنشطة"
+
+msgid "Item Barcodes"
+msgstr "باركود الأصناف"
+
+msgid "Item Groups"
+msgstr "مجموعات الأصناف"
+
+msgid "Item Reorder Levels"
+msgstr "حدود إعادة الطلب"
+
+msgid "Item Tax Template Details"
+msgstr "تفاصيل ضرايب الأصناف"
+
+msgid "Item Tax Templates"
+msgstr "قوالب ضرايب الأصناف"
+
+msgid "Item Taxes"
+msgstr "ضرايب الأصناف"
+
+msgid "Item Vendors"
+msgstr "موردين الأصناف"
+
+msgid "Mode of Payment Accounts"
+msgstr "حسابات طرق الدفع"
+
+msgid "POS Closing Shifts"
+msgstr "قفلات الشيفتات"
+
+msgid "POS Invoices"
+msgstr "الفواتير"
+
+msgid "POS Opening Shifts"
+msgstr "فتح الشيفتات"
+
+msgid "POS Payment Methods"
+msgstr "طرق دفع الكاشير"
+
+msgid "POS Users"
+msgstr "مستخدمين الكاشير"
+
+msgid "Price Lists"
+msgstr "قوائم الأسعار"
+
+msgid "Pricing Rule Brands"
+msgstr "عروض الماركات"
+
+msgid "Pricing Rule Groups"
+msgstr "عروض المجموعات"
+
+msgid "Pricing Rule Items"
+msgstr "عروض الأصناف"
+
+msgid "Pricing Rules"
+msgstr "العروض"
+
+msgid "Sales Tax Charges"
+msgstr "رسوم الضرايب"
+
+msgid "Sales Tax Templates"
+msgstr "قوالب الضرايب"
+
+msgid "Stock Bins"
+msgstr "أرصدة المخزن"
+
+msgid "UOM Conversions"
+msgstr "تحويلات الوحدات"
+
+msgid "Units of Measure"
+msgstr "الوحدات"
