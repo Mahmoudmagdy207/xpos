@@ -145,7 +145,7 @@
 						</tr>
 					</tbody>
 					<tfoot v-if="monthRows.length">
-						<tr class="font-bold"><td colspan="4">{{ __("Total") }}</td><td>{{ money(sum('gross')) }}</td><td>{{ money(totalAdvances) }}</td><td>{{ money(sum('gross') - totalAdvances) }}</td></tr>
+						<tr class="font-bold"><td colspan="4">{{ __("Staff total") }}</td><td>{{ money(sum('gross')) }}</td><td>{{ money(totalAdvances) }}</td><td>{{ money(sum('gross') - totalAdvances) }}</td></tr>
 					</tfoot>
 				</table>
 				<button v-if="monthRows.length && payroll?.status !== 'Approved'" class="btn-primary" :disabled="busy" @click="approveMonth">

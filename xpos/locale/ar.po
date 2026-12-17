@@ -10546,3 +10546,6 @@ msgstr "الفروع ومكان البصمة."
 
 msgid "Approve or block tills and phones."
 msgstr "وافق على أجهزة الكاشير والموبايلات أو اقفلها."
+
+msgid "Staff total"
+msgstr "الإجمالي"
