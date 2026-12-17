@@ -133,7 +133,13 @@ export async function refreshCsrfToken(): Promise<string | null> {
 async function fetchCall<T = unknown>(method: string, args: Record<string, unknown> = {}): Promise<T> {
 	// Desktop app: let the main process call the server with the stored API key.
 	if (isElectron() && window.electronAPI?.apiCall && isOnline()) {
-		const res = await window.electronAPI.apiCall(method, JSON.parse(JSON.stringify(args)), getActingUser());
+		const res = await window.electronAPI.apiCall(
+			method,
+			JSON.parse(JSON.stringify(args)),
+			getActingUser(),
+			// Server messages in the language the till is showing.
+			document.documentElement.lang || undefined,
+		);
 		if (res.ok) return res.message as T;
 		if (res.error !== "Sync context not initialized") {
 			if (/ECONN|ENOTFOUND|ETIMEDOUT|net::/i.test(res.error || "")) throw new Error("__offline__");

@@ -48,6 +48,7 @@ export interface ElectronAPI {
 		method: string,
 		args: unknown,
 		actingUser?: string,
+		lang?: string,
 	) => Promise<{ ok: boolean; message?: unknown; error?: string }>;
 	startSyncEngine: (opts?: {
 		csrfToken?: string;
