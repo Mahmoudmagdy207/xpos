@@ -20,7 +20,10 @@
 					<div class="mb-2 flex items-center justify-between">
 						<div class="font-bold">{{ g.driver_name }}</div>
 						<div class="text-sm">
-							{{ __("To hand in") }}: <b class="text-primary">{{ money(g.selectedTotal) }}</b>
+							{{ __("Cash to hand in") }}: <b class="text-primary">{{ money(g.cashTotal) }}</b>
+							<span v-if="g.otherTotal" class="ms-2 text-xs text-muted-foreground">
+								+ {{ money(g.otherTotal) }} {{ __("other methods") }}
+							</span>
 						</div>
 					</div>
 					<label
@@ -37,7 +40,16 @@
 								{{ __("Fee kept by driver") }}: {{ money(o.driver_fee) }}
 							</span>
 						</span>
-						<span class="font-semibold">{{ money(o.grand_total) }}</span>
+						<span class="flex flex-col items-end gap-1">
+							<span class="font-semibold">{{ money(o.grand_total) }}</span>
+							<select
+								v-model="modeOf[o.name]"
+								class="rounded-md border border-border bg-background px-1.5 py-0.5 text-xs"
+								@click.stop
+							>
+								<option v-for="m in methods" :key="m.mode" :value="m.mode">{{ __(m.mode) }}</option>
+							</select>
+						</span>
 					</label>
 					<Button class="mt-2 w-full" :disabled="busy || !g.selectedCount" @click="settle(g)">
 						<Loader2 v-if="busy" class="h-4 w-4 animate-spin" />
@@ -76,6 +88,9 @@ const emit = defineEmits<{ (e: "close"): void; (e: "settled"): void }>();
 const posStore = usePosStore();
 
 const orders = ref<OutOrder[]>([]);
+const methods = ref<{ mode: string; type: string }[]>([]);
+const modeOf = ref<Record<string, string>>({});
+const cashMode = computed(() => methods.value.find((m) => m.type === "Cash")?.mode || methods.value[0]?.mode || "Cash");
 const selected = ref<string[]>([]);
 const loading = ref(false);
 const busy = ref(false);
@@ -91,15 +106,27 @@ const groups = computed(() => {
 	}
 	return [...map.values()].map((g) => {
 		const chosen = g.orders.filter((o) => selected.value.includes(o.name));
-		return { ...g, selectedCount: chosen.length, selectedTotal: chosen.reduce((s, o) => s + o.grand_total, 0) };
+		const isCash = (o: OutOrder) => (modeOf.value[o.name] || cashMode.value) === cashMode.value;
+		return {
+			...g,
+			selectedCount: chosen.length,
+			cashTotal: chosen.filter(isCash).reduce((s, o) => s + o.grand_total, 0),
+			otherTotal: chosen.filter((o) => !isCash(o)).reduce((s, o) => s + o.grand_total, 0),
+		};
 	});
 });
 
 async function load() {
 	loading.value = true;
 	try {
-		orders.value = (await call<OutOrder[]>("xpos.api.delivery.get_out_orders", { pos_profile: posStore.profileName })) || [];
+		const [list, ms] = await Promise.all([
+			call<OutOrder[]>("xpos.api.delivery.get_out_orders", { pos_profile: posStore.profileName }),
+			call<{ mode: string; type: string }[]>("xpos.api.delivery.get_payment_methods", { pos_profile: posStore.profileName }),
+		]);
+		orders.value = list || [];
+		methods.value = ms || [];
 		selected.value = orders.value.map((o) => o.name);
+		modeOf.value = Object.fromEntries(orders.value.map((o) => [o.name, cashMode.value]));
 	} catch (error) {
 		showError(error instanceof Error ? error.message : String(error));
 	} finally {
@@ -131,11 +158,11 @@ async function settle(g: { orders: OutOrder[]; driver_name: string }) {
 			showError(__("Your shift has not reached the server yet. Try again in a minute."));
 			return;
 		}
-		const res = await call<{ settled: string[]; total: number }>("xpos.api.delivery.settle", {
-			invoices: JSON.stringify(names),
+		const res = await call<{ settled: string[]; total: number; cash: number }>("xpos.api.delivery.settle", {
+			invoices: JSON.stringify(names.map((name) => ({ name, mode: modeOf.value[name] || cashMode.value }))),
 			pos_opening_shift: shift,
 		});
-		showSuccess(__("{0}: {1} order(s) settled, {2} into the drawer", [g.driver_name, res.settled.length, money(res.total)]));
+		showSuccess(__("{0}: {1} order(s) settled, {2} into the drawer", [g.driver_name, res.settled.length, money(res.cash)]));
 		emit("settled");
 		await load();
 	} catch (error) {

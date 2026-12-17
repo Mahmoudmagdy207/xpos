@@ -234,6 +234,14 @@
 
 					<DrawerPayouts @changed="reloadSummary" />
 				</template>
+				<!-- Why the shift did not close (e.g. orders still out with drivers): stays on screen. -->
+				<div
+					v-if="closeError"
+					class="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive whitespace-pre-line"
+					data-testid="close-shift-error"
+				>
+					{{ closeError }}
+				</div>
 			</div>
 
 			<DialogFooter class="shrink-0 border-t border-border px-5 py-4">
@@ -431,6 +439,8 @@ function calculateDifference(index: number) {
 	detail.difference = roundFor(detail.currency, (detail.closing_amount || 0) - detail.expected_amount);
 }
 
+const closeError = ref("");
+
 async function handleCloseShift() {
 	if (isClosing.value) return;
 	if (!hasPermission("close_shift")) {
@@ -438,6 +448,7 @@ async function handleCloseShift() {
 		return;
 	}
 	isClosing.value = true;
+	closeError.value = "";
 
 	try {
 		const result = (await posStore.closeShift(closingDetails.value)) as { name?: string } | undefined;
@@ -445,7 +456,11 @@ async function handleCloseShift() {
 		shiftClosed.value = true;
 		showSuccess(__("Shift closed successfully!"));
 	} catch (error: unknown) {
-		showError("Failed to close shift: " + ((error as Error)?.message || error));
+		const text = String((error as Error)?.message || error)
+			.replace(/<br\s*\/?>/gi, "\n")
+			.replace(/<[^>]+>/g, "");
+		closeError.value = text;
+		showError(__("The shift was not closed"));
 	} finally {
 		isClosing.value = false;
 	}

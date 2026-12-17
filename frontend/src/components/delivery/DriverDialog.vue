@@ -29,6 +29,15 @@
 						class="w-full rounded-lg border bg-background px-3 py-2"
 						:class="address ? 'border-border' : 'border-destructive'"
 					/>
+					<label class="flex items-center justify-between gap-2 text-sm">
+						<span>{{ __("Payment") }}</span>
+						<select v-model="prepaid" class="rounded-lg border border-border bg-background px-2 py-1.5 text-sm">
+							<option value="">{{ __("Unpaid – the driver collects") }}</option>
+							<option v-for="m in onlineMethods" :key="m.mode" :value="m.mode">
+								{{ __("Paid before leaving") }}: {{ __(m.mode) }}
+							</option>
+						</select>
+					</label>
 					<p v-if="!contactOk" class="text-xs font-medium text-destructive">
 						{{ __("Write the phone and the address to send the order.") }}
 					</p>
@@ -101,18 +110,20 @@ export interface Driver {
 	driver_type: "Shop" | "External";
 }
 
-const props = defineProps<{ open: boolean; busy?: boolean; customer?: string; customerName?: string }>();
+const props = defineProps<{ open: boolean; busy?: boolean; customer?: string; customerName?: string; posProfile?: string }>();
 const emit = defineEmits<{
 	(e: "close"): void;
-	(e: "choose", driver: Driver, contact: { phone: string; address: string }): void;
+	(e: "choose", driver: Driver, contact: { phone: string; address: string; prepaid?: string }): void;
 }>();
 
 const phone = ref("");
 const address = ref("");
+const prepaid = ref("");
+const onlineMethods = ref<{ mode: string; type: string }[]>([]);
 const contactOk = computed(() => !!phone.value && !!address.value);
 function choose(d: Driver) {
 	if (!contactOk.value) return;
-	emit("choose", d, { phone: phone.value, address: address.value });
+	emit("choose", d, { phone: phone.value, address: address.value, prepaid: prepaid.value || undefined });
 }
 
 const drivers = ref<Driver[]>([]);
@@ -132,7 +143,12 @@ watch(
 	async (open) => {
 		if (!open) return;
 		loading.value = true;
-		phone.value = address.value = "";
+		phone.value = address.value = prepaid.value = "";
+		if (props.posProfile) {
+			call<{ mode: string; type: string }[]>("xpos.api.delivery.get_payment_methods", { pos_profile: props.posProfile })
+				.then((ms) => (onlineMethods.value = (ms || []).filter((m) => m.type !== "Cash")))
+				.catch(() => (onlineMethods.value = []));
+		}
 		try {
 			const [list, contact] = await Promise.all([
 				call<Driver[]>("xpos.api.delivery.get_drivers"),

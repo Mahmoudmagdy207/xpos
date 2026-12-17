@@ -235,7 +235,7 @@
 					class="flex-1 min-w-0 px-2 border-primary text-primary"
 					:disabled="cartStore.isEmpty || dispatching"
 					data-testid="dispatch-driver"
-					@click="showDriverDialog = true"
+					@click="openDriverDialog"
 				>
 					<Loader2 v-if="dispatching" class="w-4 h-4 animate-spin" />
 					<Bike v-else class="w-4 h-4" />
@@ -458,6 +458,7 @@
 		:busy="dispatching"
 		:customer="cartStore.customer?.name"
 		:customer-name="cartStore.customerName"
+		:pos-profile="posStore.profileName"
 		@close="showDriverDialog = false"
 		@choose="dispatchWithDriver"
 	/>
@@ -522,7 +523,20 @@ const showDriverDialog = ref(false);
 const showDriverSettle = ref(false);
 const dispatching = ref(false);
 
-async function dispatchWithDriver(driver: Driver, contact: { phone: string; address: string }) {
+function isWalkInCustomer(): boolean {
+	const c = cartStore.customer?.name;
+	return !c || c === (posStore.posProfile as Record<string, unknown> | null)?.customer;
+}
+
+function openDriverDialog() {
+	if (isWalkInCustomer()) {
+		showError(__("Choose the customer (with phone and address) for a delivery order."));
+		return;
+	}
+	showDriverDialog.value = true;
+}
+
+async function dispatchWithDriver(driver: Driver, contact: { phone: string; address: string; prepaid?: string }) {
 	if (cartStore.isEmpty) return;
 	if (!offlineStore.isOnline) {
 		showError(__("Sending with a driver needs the internet."));
@@ -557,6 +571,17 @@ async function dispatchWithDriver(driver: Driver, contact: { phone: string; addr
 			address: contact.address,
 		});
 		if (kotOnHold(posStore.posProfile)) await sendKitchenSilently();
+		// Paid online before leaving (InstaPay, Vodafone Cash, Visa): settle it now; the driver collects nothing.
+		if (contact.prepaid) {
+			const shift = String(serverData.pos_opening_shift || "");
+			if (shift) {
+				await call("xpos.api.delivery.settle", {
+					invoices: JSON.stringify([{ name: out.name, mode: contact.prepaid }]),
+					pos_opening_shift: shift,
+				});
+				out.prepaid = contact.prepaid;
+			}
+		}
 		showDriverDialog.value = false;
 		cartStore.clearAll();
 		showSuccess(__("Out with {0}: {1}", [out.driver_name || driver.driver_name, out.name]));
@@ -577,6 +602,7 @@ interface DispatchSummary {
 	driver_name?: string;
 	driver_fee: number;
 	grand_total: number;
+	prepaid?: string;
 	posting_date: string;
 	posting_time: string;
 	items: { item_code: string; item_name: string; qty: number; rate: number; amount: number }[];
@@ -595,7 +621,7 @@ async function printDeliverySlip(out: DispatchSummary) {
 		customer_name: out.customer_name,
 		items: out.items,
 		taxes: out.taxes.map((t) => ({ description: t.description, rate: 0, amount: t.amount, included_in_print_rate: false })),
-		payments: [],
+		payments: out.prepaid ? [{ mode_of_payment: __(out.prepaid), amount: out.grand_total }] : [],
 		subtotal: out.net_total,
 		total_discount: out.total_discount,
 		net_total: out.net_total,
@@ -608,7 +634,7 @@ async function printDeliverySlip(out: DispatchSummary) {
 			location: out.location,
 			driver: out.driver_name,
 			driver_fee: out.driver_fee,
-			unpaid: true,
+			unpaid: !out.prepaid,
 		},
 	} as unknown as Parameters<typeof printReceiptOffline>[0];
 	const printed = await printReceiptOffline(snapshot);

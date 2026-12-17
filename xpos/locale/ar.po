@@ -5060,7 +5060,7 @@ msgstr "ادفع {0}"
 #: frontend/src/components/dialogs/PaymentDialog.vue:22
 #: frontend/src/views/PurchaseInvoiceView.vue:1229
 msgid "Payment"
-msgstr "دفع"
+msgstr "الدفع"
 
 #. Label of the payment_entry (Link) field in DocType 'POS Payment Entry
 #. Reference'
@@ -10018,3 +10018,21 @@ msgstr "الوحدة"
 
 msgid "Write the phone and the address to send the order."
 msgstr "اكتب التليفون والعنوان عشان تبعت الأوردر."
+
+msgid "Cash to hand in"
+msgstr "كاش يسلّمه"
+
+msgid "other methods"
+msgstr "بطرق تانية"
+
+msgid "Paid before leaving"
+msgstr "اتدفع قبل الخروج"
+
+msgid "The shift was not closed"
+msgstr "الشيفت ما اتقفلش"
+
+msgid "{0} is not a payment method of this till."
+msgstr "{0} مش طريقة دفع في الكاشير ده."
+
+msgid "Cash"
+msgstr "كاش"

@@ -192,12 +192,34 @@ def get_out_orders(pos_profile: str | None = None) -> list[dict]:
 	return [_summary(frappe.get_doc(DOCTYPE, n)) for n in names]
 
 
+@frappe.whitelist()
+def get_payment_methods(pos_profile: str) -> list[dict]:
+	"""The methods a delivery can be paid with on this till (cash first)."""
+	profile = frappe.get_cached_doc("POS Profile", pos_profile)
+	rows = [
+		{"mode": p.mode_of_payment, "type": frappe.db.get_value("Mode of Payment", p.mode_of_payment, "type") or ""}
+		for p in profile.payments
+	]
+	return sorted(rows, key=lambda r: r["type"] != "Cash")
+
+
 @frappe.whitelist(methods=["POST"])
 def settle(invoices, pos_opening_shift: str) -> dict:
-	"""The driver is back: each order is paid in cash now, into this cashier's shift and drawer."""
+	"""The driver is back (or the customer paid online): each order is paid now, into this cashier's
+	shift. ``invoices`` is a list of names (cash) or of ``{"name", "mode"}`` (InstaPay, Visa, ...)."""
 	invoices = frappe.parse_json(invoices) if isinstance(invoices, str) else (invoices or [])
 	if not invoices:
 		frappe.throw(_("Choose the orders to settle."))
+	modes = {}
+	names = []
+	for row in invoices:
+		if isinstance(row, dict):
+			names.append(row.get("name"))
+			if row.get("mode"):
+				modes[row.get("name")] = row.get("mode")
+		else:
+			names.append(row)
+	invoices = [n for n in names if n]
 	shift = frappe.db.get_value(
 		"POS Opening Shift", pos_opening_shift, ["name", "status", "pos_profile", "user", "docstatus"], as_dict=True
 	)
@@ -209,7 +231,7 @@ def settle(invoices, pos_opening_shift: str) -> dict:
 		None,
 	) or _get_default_pos_payment_mode(profile)
 
-	settled, total = [], 0.0
+	settled, total, cash_total = [], 0.0, 0.0
 	for name in invoices:
 		doc = frappe.get_doc(DOCTYPE, name)
 		if doc.docstatus != 0 or doc.get("xpos_delivery_status") != "Out":
@@ -226,8 +248,11 @@ def settle(invoices, pos_opening_shift: str) -> dict:
 		_mark_xpos_delivery_charges_managed(doc)
 		doc.calculate_taxes_and_totals()
 		amount = flt(doc.rounded_total or doc.grand_total)
+		mode = modes.get(name) or cash_mode
+		if mode not in {p.mode_of_payment for p in profile.payments}:
+			frappe.throw(_("{0} is not a payment method of this till.").format(mode))
 		doc.set("payments", [])
-		doc.append("payments", {"mode_of_payment": cash_mode, "amount": amount})
+		doc.append("payments", {"mode_of_payment": mode, "amount": amount})
 		doc.xpos_delivery_status = "Settled"
 		doc.xpos_settled_at = now_datetime()
 		doc.calculate_taxes_and_totals()
@@ -235,7 +260,9 @@ def settle(invoices, pos_opening_shift: str) -> dict:
 		doc.submit()
 		settled.append(doc.name)
 		total += amount
-	return {"settled": settled, "total": total}
+		if mode == cash_mode:
+			cash_total += amount
+	return {"settled": settled, "total": total, "cash": cash_total}
 
 
 def assert_no_out_orders(pos_profile: str | None) -> None:

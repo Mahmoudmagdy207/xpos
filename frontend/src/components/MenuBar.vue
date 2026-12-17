@@ -486,8 +486,8 @@ function onSettleShortcut(e: KeyboardEvent) {
 		showDriverSettle.value = true;
 	}
 }
-onMounted(() => window.addEventListener("keydown", onSettleShortcut));
-onUnmounted(() => window.removeEventListener("keydown", onSettleShortcut));
+onMounted(() => window.addEventListener("keydown", onSettleShortcut, true));
+onUnmounted(() => window.removeEventListener("keydown", onSettleShortcut, true));
 
 interface MenuItem {
 	id: string;

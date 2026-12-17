@@ -331,6 +331,10 @@ def setup_restaurant():
 
 	setup_device_key()
 
+	from xpos.xpos_restaurant.payment_methods import setup as setup_payment_methods
+
+	setup_payment_methods()
+
 	from xpos.xpos_restaurant.menu import mark_hidden_items
 
 	mark_hidden_items()
