@@ -11,19 +11,13 @@ app_license = "mit"
 required_apps = ["erpnext"]
 
 # Each item in the list will be shown as an app in the apps page
+# Frappe shows one tile per app: the easy control screen (the cashier screen opens from inside it).
 add_to_apps_screen = [
 	{
 		"name": "xpos",
 		"logo": "/assets/xpos/images/xpos-logo-light.svg",
-		"title": "X POS",
-		"route": "/xpos",
-	},
-	{
-		"name": "xpos_admin",
-		"logo": "/assets/xpos/images/kak-admin.svg",
 		"title": "المطعم",
 		"route": "/desk/restaurant",
-		"has_permission": "xpos.api.auth.can_open_control_panel",
 	},
 ]
 
