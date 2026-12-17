@@ -58,6 +58,13 @@
 #map{flex:1}
 #mapbox .pin{position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);font-size:40px;z-index:500;pointer-events:none}
 #mapbox .bar{padding:12px;display:flex;flex-direction:column;gap:8px;background:#fff;box-shadow:0 -4px 16px rgba(0,0,0,.08);z-index:600}
+#mapbox .srch{display:flex;gap:6px;margin-bottom:6px}
+#mapbox .srch input{flex:1;min-width:0;padding:10px;border:1px solid #ddd;border-radius:10px;font-size:15px;font-family:inherit}
+#mapbox .srch button{border:0;border-radius:10px;padding:0 14px;background:#ea580c;color:#fff;font-weight:700;font-family:inherit}
+#mapbox .addr{display:block;width:100%;text-align:start;border:0;border-bottom:1px solid #eee;background:#fff;padding:9px 4px;font-size:14px;font-family:inherit}
+#mapbox .small{font-size:13px;color:#666}
+#inapp{background:#fff7ed;border-bottom:1px solid #fed7aa;padding:10px 12px;font-size:14px;text-align:center}
+#inapp a{display:inline-block;margin-top:6px;background:#ea580c;color:#fff;border-radius:10px;padding:8px 14px;text-decoration:none;font-weight:700}
 #mapbox .hint{position:absolute;top:12px;left:12px;right:12px;z-index:600;background:#fff;border-radius:12px;padding:10px 12px;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.12);text-align:center}
 .zone-ok{background:#ecfdf5;color:#065f46;border-radius:10px;padding:8px 10px;margin-top:6px;font-size:14px}
 .zone-bad{background:#fef2f2;color:#991b1b;border-radius:10px;padding:8px 10px;margin-top:6px;font-size:14px}
@@ -227,10 +234,31 @@
 		if (!box) {
 			box = document.createElement("div");
 			box.id = "mapbox";
-			box.innerHTML = `<div class="hint">حرّك الخريطة لحد ما الدبوس 📍 يبقى على باب بيتك</div><div id="map"></div><div class="pin">📍</div><div class="bar"><button class="btn ghost" id="gps">📡 استخدم موقعي الحالي</button><button class="btn" id="okloc">تأكيد الموقع</button><button class="btn ghost" id="cancelloc">رجوع</button></div>`;
+			box.innerHTML = `<div class="hint"><div class="srch"><input id="addrq" type="search" placeholder="🔍 دوّر على منطقتك أو شارعك" autocomplete="off"><button id="addrgo">بحث</button></div><div id="addrres"></div><div class="small">أو حرّك الخريطة لحد ما الدبوس 📍 يبقى على باب بيتك</div></div><div id="map"></div><div class="pin">📍</div><div class="bar"><button class="btn ghost" id="gps">📡 استخدم موقعي الحالي</button><button class="btn" id="okloc">تأكيد الموقع</button><button class="btn ghost" id="cancelloc">رجوع</button></div>`;
 			document.body.appendChild(box);
 			box.querySelector("#cancelloc").onclick = () => box.classList.remove("on");
 			box.querySelector("#gps").onclick = () => locateMe(true);
+			// Search an address (OpenStreetMap), then fine-tune by moving the map.
+			const q = box.querySelector("#addrq"), res = box.querySelector("#addrres");
+			const search = async () => {
+				const text = q.value.trim();
+				if (text.length < 3) return;
+				res.innerHTML = '<div class="small">بيدوّر…</div>';
+				try {
+					const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=eg&accept-language=ar&q=" + encodeURIComponent(text));
+					const rows = await r.json();
+					res.innerHTML = rows.length ? "" : '<div class="small">مفيش نتايج، جرّب اسم المنطقة أو شارع قريب</div>';
+					rows.forEach(row => {
+						const b = document.createElement("button");
+						b.className = "addr";
+						b.textContent = row.display_name.split(",").slice(0, 4).join("،");
+						b.onclick = () => { map.setView([+row.lat, +row.lon], 17); res.innerHTML = ""; q.blur(); };
+						res.appendChild(b);
+					});
+				} catch (e) { res.innerHTML = '<div class="small">البحث مش شغال دلوقتي، حرّك الخريطة بإيدك</div>'; }
+			};
+			box.querySelector("#addrgo").onclick = search;
+			q.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); search(); } });
 			box.querySelector("#okloc").onclick = async () => {
 				const c = map.getCenter();
 				state.form.lat = c.lat.toFixed(6); state.form.lng = c.lng.toFixed(6);
@@ -256,6 +284,19 @@
 			{ enableHighAccuracy: true, timeout: 10000 }
 		);
 	}
+	// Opened inside Instagram / Facebook / TikTok: their browser often gets the location wrong.
+	(() => {
+		const ua = navigator.userAgent || "";
+		if (!/Instagram|FBAN|FBAV|FB_IAB|FBIOS|Messenger|TikTok|musical_ly|Snapchat|Line\//i.test(ua)) return;
+		const bar = document.createElement("div");
+		bar.id = "inapp";
+		const android = /Android/i.test(ua);
+		const url = location.href.replace(/^https?:\/\//, "");
+		bar.innerHTML = android
+			? 'علشان موقعك يتحدد صح، افتح الصفحة في Chrome<br><a href="intent://' + url + '#Intent;scheme=https;package=com.android.chrome;end">افتح في Chrome</a>'
+			: 'علشان موقعك يتحدد صح: دوس ⋯ فوق واختار "Open in browser" (افتح في المتصفح)';
+		document.body.insertBefore(bar, document.body.firstChild);
+	})();
 	api("xpos.api.zones.locate", { lat: 0, lng: 0 }).then(z => { state.hasZones = !(z && z.no_zones); }).catch(() => {});
 
 	api("xpos.api.whatsapp.get_menu", { token: TOKEN })
