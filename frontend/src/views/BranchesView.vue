@@ -26,9 +26,16 @@
 				</div>
 			</section>
 
-			<p v-if="data.unassigned.length" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-				{{ __("Tills without a branch:") }} {{ data.unassigned.join("، ") }}
-			</p>
+			<div v-if="data.unassigned.length" class="space-y-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+				<div>{{ __("Tills without a branch:") }}</div>
+				<div v-for="t in data.unassigned" :key="t" class="flex flex-wrap items-center gap-2">
+					<b>💻 {{ t }}</b>
+					<select v-if="data.general" class="field" @change="assign(t, ($event.target as HTMLSelectElement).value)">
+						<option value="">{{ __("Choose the branch") }}</option>
+						<option v-for="b in data.branches" :key="b.branch" :value="b.branch">{{ b.branch }}</option>
+					</select>
+				</div>
+			</div>
 
 			<!-- Every branch at a glance -->
 			<div class="grid gap-3 md:grid-cols-2">
@@ -170,6 +177,14 @@ const create = () =>
 		showSuccess(__("Branch created. Till: {0}", [r.till]));
 		form.branch = "";
 		showNew.value = false;
+		await load();
+	});
+
+const assign = (till: string, branch: string) =>
+	branch &&
+	run(async () => {
+		await call("xpos.api.branches.set_till_branch", { pos_profile: till, branch });
+		showSuccess(__("Saved"));
 		await load();
 	});
 

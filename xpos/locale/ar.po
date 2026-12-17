@@ -10831,3 +10831,6 @@ msgstr "توقف {0}؟ مش هيشتغل لحد ما تشغّله تاني."
 
 msgid "Attendance phones of {0}"
 msgstr "موبايلات بصمة فرع {0}"
+
+msgid "Choose the branch"
+msgstr "اختار الفرع"
