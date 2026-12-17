@@ -890,6 +890,58 @@ export function registerDbHandlers(): void {
 		return { ok: true, name: row.name };
 	});
 
+	// Link this computer: a manager signs in once, the server gives this till its own read-only key.
+	// The key goes straight into the local settings; nobody sees or copies it.
+	ipcMain.handle("device:link", async (_e, usr: string, pwd: string) => {
+		const serverUrl = (await getMeta("server_url"))?.replace(/\/$/, "");
+		if (!serverUrl) return { ok: false, error: "offline" };
+		const { machineId, machineName } = await import("../machineId");
+		const send = (method: "GET" | "POST", path: string, body?: string, cookie?: string) =>
+			new Promise<{ status: number; text: string; cookies: string[] }>((resolve) => {
+				const req = net.request({ method, url: serverUrl + path, useSessionCookies: false });
+				req.setHeader("Accept", "application/json");
+				req.setHeader("X-XPOS-Desktop-ID", machineId());
+				req.setHeader("X-XPOS-Desktop-Name", machineName());
+				if (body) req.setHeader("Content-Type", "application/json");
+				if (cookie) req.setHeader("Cookie", cookie);
+				let text = "";
+				req.on("response", (res) => {
+					const raw = res.headers["set-cookie"];
+					const cookies = (Array.isArray(raw) ? raw : raw ? [raw] : []).map((c) => String(c).split(";")[0]);
+					res.on("data", (chunk) => (text += chunk.toString()));
+					res.on("end", () => resolve({ status: res.statusCode || 0, text, cookies }));
+				});
+				req.on("error", () => resolve({ status: 0, text: "", cookies: [] }));
+				setTimeout(() => resolve({ status: 0, text: "", cookies: [] }), 15000);
+				if (body) req.write(body);
+				req.end();
+			});
+		const login = await send("POST", "/api/method/login", JSON.stringify({ usr, pwd }));
+		if (login.status !== 200) return { ok: false, error: login.status === 0 ? "offline" : "invalid" };
+		const cookie = login.cookies.join("; ");
+		const res = await send("GET", "/api/method/xpos.xpos_restaurant.device_key.provision_desktop_key", undefined, cookie);
+		void send("GET", "/api/method/logout", undefined, cookie);
+		let data: { message?: { api_key?: string; api_secret?: string }; _server_messages?: string } = {};
+		try {
+			data = JSON.parse(res.text);
+		} catch {
+			/* not JSON */
+		}
+		const key = data.message;
+		if (res.status !== 200 || !key?.api_key || !key.api_secret) {
+			let error = "failed";
+			try {
+				error = JSON.parse(JSON.parse(data._server_messages || "[]")[0] || "{}").message || error;
+			} catch {
+				/* keep generic */
+			}
+			return { ok: false, error };
+		}
+		await setMeta("api_key", key.api_key);
+		await setMeta("api_secret", key.api_secret);
+		return { ok: true };
+	});
+
 	ipcMain.handle("db:verify-password", async (_e, username: string, password: string) => {
 		const row = await queryOne<{ name: string; password_hash: string; password_salt: string | null }>(
 			"SELECT `name`, `password_hash`, `password_salt` FROM `pos_users` WHERE `username` = ? OR `name` = ?",

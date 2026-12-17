@@ -9832,3 +9832,39 @@ msgstr "إضافة ريسبي"
 
 msgid "Edit Recipe"
 msgstr "تعديل الريسبي"
+
+msgid "Link this computer"
+msgstr "ربط الجهاز بالسيرفر"
+
+msgid "A manager signs in once. The server gives this computer its own safe key: it only reads the menu and prices, and sales run as the signed-in cashier."
+msgstr "المدير يدخل مرة واحدة، والسيرفر يدي الجهاز ده مفتاح آمن خاص بيه: بيقرا المنيو والأسعار بس، والبيع بيتسجل باسم الكاشير اللي داخل."
+
+msgid "Manager email"
+msgstr "إيميل المدير"
+
+msgid "Password"
+msgstr "الباسورد"
+
+msgid "Linking..."
+msgstr "جاري الربط..."
+
+msgid "Link and restart"
+msgstr "ربط وإعادة تشغيل"
+
+msgid "Linked. The app restarts now."
+msgstr "اتربط، والبرنامج هيعيد التشغيل دلوقتي."
+
+msgid "Wrong email or password."
+msgstr "الإيميل أو الباسورد غلط."
+
+msgid "Can't reach the server."
+msgstr "السيرفر مش بيرد."
+
+msgid "Linking failed."
+msgstr "الربط ما نجحش."
+
+msgid "Only a manager can link this computer."
+msgstr "المدير بس اللي يقدر يربط الجهاز."
+
+msgid "Open this from the X POS desktop app."
+msgstr "افتحها من برنامج الديسكتوب."

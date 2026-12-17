@@ -115,3 +115,56 @@ def guard():
 		):
 			return
 	raise frappe.PermissionError(_("Not allowed for the desktop key."))
+
+
+# ------------------------------------------------------------------ linking a till
+
+MANAGER_ROLES = {"System Manager", "Restaurant Manager"}
+
+
+@frappe.whitelist(methods=["GET"])
+def provision_desktop_key():
+	"""A manager signs in on the till; the till gets its own read-only key (one user per computer).
+
+	Nobody copies keys by hand, and each computer can be cut off alone (block it in the Devices
+	list, or disable its till user). GET on purpose: the till holds a fresh session cookie but no
+	CSRF token, and this changes nothing but the caller's own till user.
+	"""
+	from xpos.xpos_restaurant.devices import DESKTOP_ID_HEADER, _clean_id, _device
+
+	if not (MANAGER_ROLES & set(frappe.get_roles())):
+		frappe.throw(_("Only a manager can link this computer."), frappe.PermissionError)
+	raw = (frappe.get_request_header(DESKTOP_ID_HEADER) or "").strip()
+	if not raw:
+		frappe.throw(_("Open this from the X POS desktop app."), frappe.PermissionError)
+	device_id = _clean_id("desk-" + "".join(c for c in raw if c.isalnum())[:64])
+	device = _device(device_id)
+	if not device or device.get("status") != "Approved":
+		frappe.throw(_("This computer is waiting for the owner to approve it (Devices list)."), frappe.PermissionError)
+
+	setup()
+	device_name = frappe.db.get_value("POS Device", {"device_id": device_id}, "name") or device_id
+	email = f"till-{frappe.scrub(device_name).replace('_', '-')}@kak.local"
+	if frappe.db.exists("User", email):
+		user = frappe.get_doc("User", email)
+	else:
+		user = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": email,
+				"first_name": f"Till {device_name}",
+				"user_type": "System User",
+				"send_welcome_email": 0,
+				"enabled": 1,
+				"roles": [{"role": DEVICE_ROLE}],
+			}
+		)
+		user.insert(ignore_permissions=True)
+	secret = frappe.generate_hash(length=15)
+	if not user.api_key:
+		user.api_key = frappe.generate_hash(length=15)
+	user.api_secret = secret
+	user.enabled = 1
+	user.save(ignore_permissions=True)
+	frappe.db.commit()
+	return {"api_key": user.api_key, "api_secret": secret, "user": email}

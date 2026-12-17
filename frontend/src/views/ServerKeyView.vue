@@ -13,23 +13,23 @@
 		</header>
 
 		<main class="mx-auto mt-8 w-full max-w-md rounded-xl border border-border bg-card p-5">
+			<h2 class="mb-1 text-base font-extrabold">{{ __("Link this computer") }}</h2>
 			<p class="mb-4 text-sm text-muted-foreground">
-				{{ __("Paste the key of the desktop user (kak-desktop@kak.local). It can only read the menu and prices; sales run as the signed-in cashier.") }}
+				{{ __("A manager signs in once. The server gives this computer its own safe key: it only reads the menu and prices, and sales run as the signed-in cashier.") }}
 			</p>
 			<p class="mb-3 text-xs text-muted-foreground">{{ __("Server") }}: <span dir="ltr">{{ serverUrl }}</span></p>
-			<label class="mb-1 block text-sm font-medium">API Key</label>
-			<input v-model.trim="apiKey" dir="ltr" autocomplete="off" class="field" />
-			<label class="mb-1 mt-3 block text-sm font-medium">API Secret</label>
-			<input v-model.trim="apiSecret" dir="ltr" type="password" autocomplete="new-password" class="field" />
+			<label class="mb-1 block text-sm font-medium">{{ __("Manager email") }}</label>
+			<input v-model.trim="usr" dir="ltr" autocomplete="off" class="field" />
+			<label class="mb-1 mt-3 block text-sm font-medium">{{ __("Password") }}</label>
+			<input v-model="pwd" dir="ltr" type="password" autocomplete="new-password" class="field" @keyup.enter="link" />
 
 			<p v-if="message" class="mt-3 rounded-lg p-2 text-sm" :class="ok ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'">
 				{{ message }}
 			</p>
 
-			<div class="mt-4 flex gap-2">
-				<button class="btn-ghost" :disabled="busy || !apiKey || !apiSecret" @click="test">{{ __("Test Connection") }}</button>
-				<button class="btn-primary" :disabled="busy || !tested" @click="save">{{ __("Save and restart") }}</button>
-			</div>
+			<button class="btn-primary mt-4 w-full" :disabled="busy || !usr || !pwd" @click="link">
+				{{ busy ? __("Linking...") : __("Link and restart") }}
+			</button>
 		</main>
 	</div>
 </template>
@@ -41,10 +41,9 @@ import { __ } from "@/lib/translate";
 import { getApiBaseUrl } from "@/services/electronBridge";
 
 const serverUrl = ref("");
-const apiKey = ref("");
-const apiSecret = ref("");
+const usr = ref("");
+const pwd = ref("");
 const busy = ref(false);
-const tested = ref(false);
 const ok = ref(false);
 const message = ref("");
 
@@ -52,31 +51,28 @@ onMounted(async () => {
 	serverUrl.value = (await getApiBaseUrl()) || "";
 });
 
-async function test() {
+async function link() {
 	busy.value = true;
 	message.value = "";
+	const api = window.electronAPI as unknown as {
+		linkDevice: (u: string, p: string) => Promise<{ ok: boolean; error?: string }>;
+		relaunch: () => Promise<void>;
+	};
 	try {
-		const result = await window.electronAPI!.testErpNext({
-			url: serverUrl.value,
-			apiKey: apiKey.value,
-			apiSecret: apiSecret.value,
-		});
-		ok.value = tested.value = !!result.success;
-		message.value = result.success ? __("The key works.") : result.error || __("The key did not work.");
-	} finally {
-		busy.value = false;
-	}
-}
-
-async function save() {
-	busy.value = true;
-	try {
-		await window.electronAPI!.db.setMeta("api_key", apiKey.value);
-		await window.electronAPI!.db.setMeta("api_secret", apiSecret.value);
-		apiSecret.value = "";
-		message.value = __("Saved. The app restarts now.");
-		ok.value = true;
-		setTimeout(() => void (window.electronAPI as unknown as { relaunch: () => Promise<void> }).relaunch(), 1200);
+		const result = await api.linkDevice(usr.value, pwd.value);
+		pwd.value = "";
+		ok.value = result.ok;
+		if (result.ok) {
+			message.value = __("Linked. The app restarts now.");
+			setTimeout(() => void api.relaunch(), 1200);
+		} else {
+			message.value =
+				result.error === "invalid"
+					? __("Wrong email or password.")
+					: result.error === "offline"
+						? __("Can't reach the server.")
+						: __(result.error || "Linking failed.");
+		}
 	} finally {
 		busy.value = false;
 	}

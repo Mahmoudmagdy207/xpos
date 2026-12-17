@@ -547,7 +547,7 @@ const allMenus = computed<Menu[]>(() => [
 			},
 			{
 				id: "server-key",
-				label: "Server key",
+				label: "Link this computer",
 				icon: KeyRound,
 				hidden: () => !isElectron() || !hasPermission("view_expected_amount"),
 				action: () => router.push("/server-key"),
