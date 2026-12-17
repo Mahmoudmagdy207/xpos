@@ -24,7 +24,9 @@ def apply():
 	if not (frappe.get_request_header("Authorization") or "").lower().startswith("token "):
 		return
 	caller = frappe.session.user
-	if caller in ("", "Guest", acting) or "System Manager" not in frappe.get_roles(caller):
+	caller_roles = frappe.get_roles(caller) if caller not in ("", "Guest") else []
+	# The till's key: a System Manager (old setups) or the read-only XPOS Device user.
+	if caller in ("", "Guest", acting) or not ({"System Manager", "XPOS Device"} & set(caller_roles)):
 		return
 	if not frappe.db.get_value("User", acting, "enabled"):
 		return

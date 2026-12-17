@@ -285,6 +285,10 @@ def setup_restaurant():
 	setup_manager_role()
 	setup_dashboard()
 
+	from xpos.xpos_restaurant.device_key import setup as setup_device_key
+
+	setup_device_key()
+
 	from xpos.xpos_restaurant.menu import mark_hidden_items
 
 	mark_hidden_items()
