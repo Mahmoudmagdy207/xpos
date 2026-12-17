@@ -1,0 +1,232 @@
+<template>
+	<div class="flex h-dvh flex-col overflow-hidden bg-muted/40 text-foreground">
+		<header class="flex flex-none flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2">
+			<router-link to="/pos" class="flex items-center gap-2 rounded-lg px-2 py-1 text-sm text-muted-foreground no-underline hover:bg-muted">
+				<ArrowLeft class="h-4 w-4 rtl:rotate-180" /> {{ __("POS") }}
+			</router-link>
+			<div class="flex items-center gap-2 text-lg font-extrabold"><Users class="h-6 w-6 text-primary" /> {{ __("Staff") }}</div>
+			<div class="flex-1" />
+			<nav class="flex gap-1 rounded-xl bg-muted p-1 text-sm">
+				<button v-for="t in tabs" :key="t.id" class="rounded-lg px-3 py-1.5 font-semibold" :class="tab === t.id ? 'bg-card shadow text-primary' : 'text-muted-foreground'" @click="tab = t.id; load()">
+					{{ __(t.label) }}<span v-if="t.id === 'overtime' && pendingCount" class="ms-1 rounded-full bg-destructive px-1.5 text-[11px] text-white">{{ pendingCount }}</span>
+				</button>
+			</nav>
+		</header>
+
+		<main class="flex-1 overflow-y-auto p-4">
+			<p v-if="error" class="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
+
+			<!-- Employees -->
+			<section v-if="tab === 'people'" class="mx-auto max-w-4xl space-y-3">
+				<button class="btn-primary" @click="edit = { first_name: '', branch: '', xpos_hourly_rate: 0, cell_number: '', pin: '', attendance_device_id: '' }">+ {{ __("New employee") }}</button>
+				<div v-if="edit" class="card grid gap-2 sm:grid-cols-3">
+					<label class="col">{{ __("Name") }}<input v-model.trim="edit.first_name" class="field" /></label>
+					<label class="col">{{ __("Phone") }}<input v-model.trim="edit.cell_number" dir="ltr" class="field" /></label>
+					<label class="col">{{ __("Branch") }}<input v-model.trim="edit.branch" list="branches" class="field" /></label>
+					<label class="col">{{ __("Hourly rate") }}<input v-model.number="edit.xpos_hourly_rate" type="number" min="0" class="field" /></label>
+					<label class="col">{{ __("Attendance PIN") }}<input v-model.trim="edit.pin" inputmode="numeric" dir="ltr" :placeholder="edit.name ? __('Leave empty to keep') : ''" class="field" /></label>
+					<label class="col">{{ __("Fingerprint ID") }}<input v-model.trim="edit.attendance_device_id" dir="ltr" class="field" /></label>
+					<div class="flex gap-2 sm:col-span-3">
+						<button class="btn-primary" :disabled="busy" @click="saveEmployee">{{ __("Save") }}</button>
+						<button class="btn-ghost" @click="edit = null">{{ __("Cancel") }}</button>
+					</div>
+				</div>
+				<datalist id="branches"><option v-for="b in branches" :key="b" :value="b" /></datalist>
+				<table class="tbl">
+					<thead><tr><th>{{ __("Name") }}</th><th>{{ __("Branch") }}</th><th>{{ __("Hourly rate") }}</th><th>{{ __("PIN") }}</th><th>{{ __("Status") }}</th><th /></tr></thead>
+					<tbody>
+						<tr v-for="e in employees" :key="e.name">
+							<td><b>{{ e.employee_name }}</b><div class="text-xs text-muted-foreground" dir="ltr">{{ e.cell_number }}</div></td>
+							<td>{{ e.branch || "—" }}</td>
+							<td>{{ money(e.xpos_hourly_rate) }}</td>
+							<td>{{ e.has_pin ? "✓" : "—" }}</td>
+							<td>{{ __(e.status) }}</td>
+							<td><button class="btn-ghost" @click="edit = { ...e, pin: '' }">{{ __("Edit") }}</button></td>
+						</tr>
+					</tbody>
+				</table>
+			</section>
+
+			<!-- Today -->
+			<section v-if="tab === 'today'" class="mx-auto max-w-4xl space-y-3">
+				<input v-model="day" type="date" class="field w-44" @change="load" />
+				<table class="tbl">
+					<thead><tr><th>{{ __("Name") }}</th><th>{{ __("Shift") }}</th><th>{{ __("In") }}</th><th>{{ __("Out") }}</th><th>{{ __("Late") }}</th><th>{{ __("Hours") }}</th></tr></thead>
+					<tbody>
+						<tr v-for="(r, i) in dayRows" :key="i" :class="r.state === 'absent' ? 'text-muted-foreground' : ''">
+							<td>
+								<span class="me-1 inline-block h-2 w-2 rounded-full" :class="r.state === 'in' ? 'bg-green-500' : r.state === 'out' ? 'bg-gray-400' : 'bg-red-400'" />
+								<b>{{ r.employee_name }}</b>
+								<a v-if="r.photo" :href="mediaUrl(r.photo)" target="_blank" class="ms-1 text-xs text-primary">📷</a>
+							</td>
+							<td>{{ r.state === "absent" ? __("Absent") : r.shift }}</td>
+							<td dir="ltr">{{ hhmm(r.time_in) }}</td>
+							<td dir="ltr">{{ hhmm(r.time_out) }}</td>
+							<td :class="r.late_minutes ? 'text-destructive font-semibold' : ''">{{ r.late_minutes ? `${r.late_minutes} ${__("min")}` : "—" }}</td>
+							<td>{{ r.minutes ? (r.minutes / 60).toFixed(1) : "—" }}</td>
+						</tr>
+					</tbody>
+				</table>
+			</section>
+
+			<!-- Overtime -->
+			<section v-if="tab === 'overtime'" class="mx-auto max-w-4xl space-y-3">
+				<p v-if="!overtime.length" class="rounded-lg bg-green-50 p-3 text-sm text-green-800">{{ __("No overtime waiting for approval.") }}</p>
+				<div v-for="o in overtime" :key="o.name" class="card flex flex-wrap items-center gap-3">
+					<div class="min-w-[180px] flex-1">
+						<b>{{ o.employee_name }}</b>
+						<div class="text-sm text-muted-foreground">{{ o.attendance_date }} · {{ o.shift_type }} · {{ __(o.kind) }}</div>
+						<div class="text-sm">{{ __("Stayed extra") }}: <b>{{ fmtMinutes(o.minutes) }}</b></div>
+					</div>
+					<label class="col text-xs">{{ __("Minutes to count") }}<input v-model.number="o.approved_minutes" type="number" min="0" class="field w-24" /></label>
+					<label class="col text-xs">{{ __("Counts as") }}
+						<select v-model.number="o.multiplier" class="field w-28">
+							<option :value="1">{{ __("1 hour") }}</option>
+							<option :value="1.5">{{ __("1.5 hours") }}</option>
+							<option :value="2">{{ __("2 hours") }}</option>
+						</select>
+					</label>
+					<button class="btn-primary" :disabled="busy" @click="decide(o, 'Approved')">✓ {{ __("Approve") }}</button>
+					<button class="btn-danger" :disabled="busy" @click="decide(o, 'Rejected')">✕ {{ __("Reject") }}</button>
+				</div>
+			</section>
+
+			<!-- Month & payroll -->
+			<section v-if="tab === 'month'" class="mx-auto max-w-5xl space-y-3">
+				<div class="flex flex-wrap items-center gap-2">
+					<input v-model="month" type="month" class="field w-44" @change="load" />
+					<span v-if="payroll?.status === 'Approved'" class="rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-800">{{ __("Approved") }}</span>
+				</div>
+				<table class="tbl">
+					<thead><tr><th>{{ __("Name") }}</th><th>{{ __("Hours") }}</th><th>{{ __("Overtime") }}</th><th>{{ __("Hourly rate") }}</th><th>{{ __("Gross") }}</th><th>{{ __("Advances") }}</th><th>{{ __("Net") }}</th></tr></thead>
+					<tbody>
+						<tr v-for="r in monthRows" :key="r.employee">
+							<td><b>{{ r.employee_name }}</b></td>
+							<td>{{ r.hours }}</td>
+							<td>{{ r.overtime_hours }}</td>
+							<td>{{ money(r.rate) }}</td>
+							<td>{{ money(r.gross) }}</td>
+							<td><input v-model.number="advances[r.employee]" type="number" min="0" class="field w-24" :disabled="payroll?.status === 'Approved'" /></td>
+							<td class="font-bold">{{ money(r.gross - (advances[r.employee] || 0)) }}</td>
+						</tr>
+					</tbody>
+					<tfoot v-if="monthRows.length">
+						<tr class="font-bold"><td colspan="4">{{ __("Total") }}</td><td>{{ money(sum('gross')) }}</td><td>{{ money(totalAdvances) }}</td><td>{{ money(sum('gross') - totalAdvances) }}</td></tr>
+					</tfoot>
+				</table>
+				<button v-if="monthRows.length && payroll?.status !== 'Approved'" class="btn-primary" :disabled="busy" @click="approveMonth">
+					{{ __("Approve the month's salaries") }}
+				</button>
+			</section>
+		</main>
+	</div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from "vue";
+import { ArrowLeft, Users } from "lucide-vue-next";
+import { call, showSuccess } from "@/services/api";
+import { formatWithGivenSymbol } from "@/composables/useCurrency";
+import { mediaUrl } from "@/services/electronBridge";
+import { usePosStore } from "@/stores/posStore";
+import { __ } from "@/lib/translate";
+
+type Row = Record<string, any>;
+const posStore = usePosStore();
+const tabs = [
+	{ id: "today", label: "Today" },
+	{ id: "overtime", label: "Overtime" },
+	{ id: "month", label: "Month & salaries" },
+	{ id: "people", label: "Employees" },
+];
+const tab = ref("today");
+const error = ref("");
+const busy = ref(false);
+const employees = ref<Row[]>([]);
+const edit = ref<Row | null>(null);
+const day = ref(new Date().toISOString().slice(0, 10));
+const dayRows = ref<Row[]>([]);
+const overtime = ref<Row[]>([]);
+const pendingCount = ref(0);
+const month = ref(new Date().toISOString().slice(0, 7));
+const monthRows = ref<Row[]>([]);
+const payroll = ref<Row | null>(null);
+const advances = reactive<Record<string, number>>({});
+
+const money = (v: number) => formatWithGivenSymbol(posStore.invoiceCurrency, Number(v || 0));
+const hhmm = (t?: string) => (t ? String(t).slice(11, 16) : "—");
+const fmtMinutes = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+const branches = computed(() => [...new Set(employees.value.map((e) => e.branch).filter(Boolean))]);
+const totalAdvances = computed(() => monthRows.value.reduce((s, r) => s + (advances[r.employee] || 0), 0));
+const sum = (k: string) => monthRows.value.reduce((s, r) => s + Number(r[k] || 0), 0);
+
+async function run<T>(fn: () => Promise<T>): Promise<T | undefined> {
+	error.value = "";
+	try {
+		return await fn();
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	}
+}
+
+async function load() {
+	await run(async () => {
+		const ot = await call<Row[]>("xpos.api.staff.get_overtime", { status: "Pending" });
+		overtime.value = ot || [];
+		pendingCount.value = overtime.value.length;
+		if (tab.value === "people") employees.value = (await call<Row[]>("xpos.api.staff.get_employees")) || [];
+		if (tab.value === "today") dayRows.value = (await call<Row[]>("xpos.api.staff.get_day", { day: day.value })) || [];
+		if (tab.value === "month") {
+			const m = await call<{ rows: Row[]; payroll: Row | null }>("xpos.api.staff.get_month", { month: month.value });
+			monthRows.value = m?.rows || [];
+			payroll.value = m?.payroll || null;
+		}
+	});
+}
+
+async function saveEmployee() {
+	if (!edit.value) return;
+	busy.value = true;
+	await run(async () => {
+		await call("xpos.api.staff.save_employee", { data: JSON.stringify(edit.value) });
+		showSuccess(__("Saved"));
+		edit.value = null;
+		employees.value = (await call<Row[]>("xpos.api.staff.get_employees")) || [];
+	});
+	busy.value = false;
+}
+
+async function decide(o: Row, status: string) {
+	busy.value = true;
+	await run(async () => {
+		await call("xpos.api.staff.decide_overtime", { name: o.name, status, approved_minutes: o.approved_minutes, multiplier: o.multiplier });
+		await load();
+	});
+	busy.value = false;
+}
+
+async function approveMonth() {
+	busy.value = true;
+	await run(async () => {
+		const r = await call<{ total_net: number }>("xpos.api.staff.approve_payroll", { month: month.value, advances: JSON.stringify(advances) });
+		showSuccess(__("Salaries approved: {0}", [money(r.total_net)]));
+		await load();
+	});
+	busy.value = false;
+}
+
+onMounted(load);
+</script>
+
+<style scoped>
+.card { border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--card)); padding: 12px; }
+.col { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.field { border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--background)); padding: 6px 10px; font-size: 14px; }
+.tbl { width: 100%; border-collapse: collapse; background: hsl(var(--card)); border-radius: 12px; overflow: hidden; font-size: 14px; }
+.tbl th { background: hsl(var(--muted)); padding: 8px; text-align: start; font-size: 12px; color: hsl(var(--muted-foreground)); }
+.tbl td { border-top: 1px solid hsl(var(--border)); padding: 8px; }
+.btn-primary { border-radius: 8px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); padding: 7px 14px; font-size: 14px; font-weight: 700; }
+.btn-ghost { border-radius: 8px; border: 1px solid hsl(var(--border)); padding: 6px 12px; font-size: 13px; }
+.btn-danger { border-radius: 8px; background: hsl(var(--destructive)); color: hsl(var(--destructive-foreground)); padding: 7px 12px; font-size: 14px; }
+button:disabled { opacity: .5; }
+</style>

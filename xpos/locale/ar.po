@@ -2160,7 +2160,7 @@ msgstr ""
 #: frontend/src/components/dialogs/PurchaseOrderDetailDialog.vue:124
 #: frontend/src/views/PurchaseOrderListView.vue:174
 msgid "Edit"
-msgstr ""
+msgstr "تعديل"
 
 #: frontend/src/components/dialogs/CustomerEditDialog.vue:14
 msgid "Edit Customer"
@@ -3055,7 +3055,7 @@ msgstr "المجموع الإجمالي"
 #: frontend/src/components/dialogs/PurchaseInvoiceDetailDialog.vue:124
 #: frontend/src/views/PurchaseInvoiceView.vue:440
 msgid "Gross"
-msgstr ""
+msgstr "الإجمالي"
 
 #: frontend/src/components/dialogs/PurchaseInvoiceDetailDialog.vue:230
 #: frontend/src/views/PurchaseInvoiceView.vue:1183
@@ -3981,7 +3981,7 @@ msgstr ""
 #: frontend/src/components/dialogs/PurchaseInvoiceDetailDialog.vue:139
 #: frontend/src/views/PurchaseInvoiceView.vue:468
 msgid "Net"
-msgstr ""
+msgstr "الصافي"
 
 #. Label of the net_total (Currency) field in DocType 'POS Closing Shift'
 #: frontend/src/components/dialogs/ClosingDialog.vue:46
@@ -9993,7 +9993,7 @@ msgid "Delivery Status"
 msgstr "حالة التوصيل"
 
 msgid "Out"
-msgstr "مع الطيار"
+msgstr "خروج"
 
 msgid "Settled"
 msgstr "اتسوّى"
@@ -10270,3 +10270,111 @@ msgstr "تحويلات الوحدات"
 
 msgid "Units of Measure"
 msgstr "الوحدات"
+
+msgid "Staff"
+msgstr "الموظفين"
+
+msgid "Overtime"
+msgstr "الأوفرتايم"
+
+msgid "Month & salaries"
+msgstr "الشهر والمرتبات"
+
+msgid "Employees"
+msgstr "الموظفين"
+
+msgid "New employee"
+msgstr "موظف جديد"
+
+msgid "Fingerprint ID"
+msgstr "رقم البصمة"
+
+msgid "Leave empty to keep"
+msgstr "سيبه فاضي عشان يفضل زي ما هو"
+
+msgid "PIN"
+msgstr "الرقم السري"
+
+msgid "In"
+msgstr "دخول"
+
+msgid "Late"
+msgstr "تأخير"
+
+msgid "Hours"
+msgstr "الساعات"
+
+msgid "Absent"
+msgstr "غايب"
+
+msgid "No overtime waiting for approval."
+msgstr "مفيش أوفرتايم مستني موافقة."
+
+msgid "Stayed extra"
+msgstr "قعد زيادة"
+
+msgid "Minutes to count"
+msgstr "الدقايق اللي تتحسب"
+
+msgid "1 hour"
+msgstr "ساعة عادية"
+
+msgid "1.5 hours"
+msgstr "ساعة ونص"
+
+msgid "2 hours"
+msgstr "ساعتين"
+
+msgid "Approve"
+msgstr "موافق"
+
+msgid "Reject"
+msgstr "مرفوض"
+
+msgid "Advances"
+msgstr "السلف"
+
+msgid "Approve the month's salaries"
+msgstr "اعتماد مرتبات الشهر"
+
+msgid "Salaries approved: {0}"
+msgstr "المرتبات اتعتمدت: {0}"
+
+msgid "Saved"
+msgstr "اتحفظ"
+
+msgid "Attendance today, overtime to approve, the month and salaries."
+msgstr "حضور النهارده، والأوفرتايم المستني موافقة، والشهر والمرتبات."
+
+msgid "Only a manager can see staff."
+msgstr "المدير بس اللي يشوف الموظفين."
+
+msgid "Write the employee's name."
+msgstr "اكتب اسم الموظف."
+
+msgid "The PIN is 4 to 8 digits."
+msgstr "الرقم السري من ٤ لـ ٨ أرقام."
+
+msgid "Choose approve or reject."
+msgstr "اختار موافق أو مرفوض."
+
+msgid "Nothing to pay this month."
+msgstr "مفيش مرتبات الشهر ده."
+
+msgid "This month is already approved."
+msgstr "الشهر ده اتعتمد قبل كده."
+
+msgid "Salaries {0}"
+msgstr "مرتبات {0}"
+
+msgid "Advances taken off"
+msgstr "خصم السلف"
+
+msgid "Left"
+msgstr "ساب الشغل"
+
+msgid "Inactive"
+msgstr "مش شغال"
+
+msgid "Suspended"
+msgstr "موقوف"

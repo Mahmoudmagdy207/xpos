@@ -1,0 +1,299 @@
+# Copyright (c) 2026, Ali Raza and contributors
+# For license information, please see license.txt
+
+"""The manager's simple staff screens: employees, today, overtime, the month and payroll."""
+
+from datetime import timedelta
+
+import frappe
+from frappe import _
+from frappe.utils import add_months, cint, flt, get_datetime, get_first_day, get_last_day, getdate, nowdate
+
+from xpos.xpos_restaurant import staff as S
+
+ADVANCE_ACCOUNT = "سلف الموظفين"
+
+
+def _guard():
+	if not S.hr_installed():
+		frappe.throw(_("Install Frappe HR first."))
+	if not set(frappe.get_roles()) & {"System Manager", "Restaurant Manager", "HR Manager"}:
+		frappe.throw(_("Only a manager can see staff."), frappe.PermissionError)
+
+
+def _company() -> str:
+	return frappe.defaults.get_user_default("company") or frappe.get_all("Company", pluck="name")[0]
+
+
+# ------------------------------------------------------------------ employees
+
+
+@frappe.whitelist()
+def get_employees() -> list[dict]:
+	_guard()
+	rows = frappe.get_all(
+		"Employee",
+		fields=["name", "employee_name", "first_name", "cell_number", "branch", "status", "xpos_hourly_rate", "attendance_device_id"],
+		order_by="employee_name asc",
+		ignore_permissions=True,
+	)
+	from frappe.utils.password import get_decrypted_password
+
+	for r in rows:
+		r["has_pin"] = bool(get_decrypted_password("Employee", r.name, "xpos_pin", raise_exception=False))
+	return rows
+
+
+@frappe.whitelist(methods=["POST"])
+def save_employee(data) -> dict:
+	_guard()
+	data = frappe.parse_json(data) if isinstance(data, str) else data
+	name = data.get("name")
+	doc = frappe.get_doc("Employee", name) if name else frappe.new_doc("Employee")
+	if doc.is_new():
+		if not (data.get("first_name") or "").strip():
+			frappe.throw(_("Write the employee's name."))
+		doc.update(
+			{
+				"company": _company(),
+				"gender": frappe.db.get_value("Gender", {}, "name") or "Male",
+				"date_of_birth": "2000-01-01",
+				"date_of_joining": nowdate(),
+				"status": "Active",
+			}
+		)
+	for field in ("first_name", "cell_number", "branch", "attendance_device_id"):
+		if field in data:
+			doc.set(field, (data.get(field) or "").strip() or None)
+	if "xpos_hourly_rate" in data:
+		doc.xpos_hourly_rate = flt(data.get("xpos_hourly_rate"))
+	if "status" in data and data["status"] in ("Active", "Left", "Inactive", "Suspended"):
+		doc.status = data["status"]
+	if data.get("pin"):
+		pin = str(data["pin"]).strip()
+		if not pin.isdigit() or not 4 <= len(pin) <= 8:
+			frappe.throw(_("The PIN is 4 to 8 digits."))
+		doc.xpos_pin = pin
+	doc.flags.ignore_permissions = True
+	doc.flags.ignore_mandatory = True
+	doc.save()
+	return {"name": doc.name}
+
+
+# ------------------------------------------------------------------ days and months
+
+
+def _shifts_of(employee: str, start, end) -> list[dict]:
+	"""Clock events paired into shifts: [{day, shift, in, out, minutes}] for days start..end."""
+	checkins = frappe.get_all(
+		"Employee Checkin",
+		filters={"employee": employee, "time": ["between", [f"{start} 00:00:00", f"{end + timedelta(days=1)} 12:00:00"]]},
+		fields=["time", "log_type", "shift"],
+		order_by="time asc",
+	)
+	out, open_in = [], None
+	for c in checkins:
+		if c.log_type == "IN":
+			if open_in:
+				out.append(open_in)
+			found = S.detect_shift(get_datetime(c.time))
+			open_in = {"day": found[1] if found else getdate(c.time), "shift": c.shift, "in": c.time, "out": None, "minutes": 0}
+		elif c.log_type == "OUT" and open_in:
+			open_in["out"] = c.time
+			open_in["minutes"] = S.worked_minutes(open_in["in"], c.time, open_in["shift"], open_in["day"])
+			out.append(open_in)
+			open_in = None
+	if open_in:
+		out.append(open_in)
+	return [r for r in out if start <= getdate(r["day"]) <= end]
+
+
+@frappe.whitelist()
+def get_day(day: str | None = None, branch: str | None = None) -> list[dict]:
+	"""Who is in, who came late, who left, who is missing."""
+	_guard()
+	day = getdate(day or nowdate())
+	filters = {"status": "Active"}
+	if branch:
+		filters["branch"] = branch
+	result = []
+	for emp in frappe.get_all("Employee", filters=filters, fields=["name", "employee_name", "branch"]):
+		shifts = _shifts_of(emp.name, day, day)
+		if not shifts:
+			result.append({**emp, "state": "absent"})
+			continue
+		for sh in shifts:
+			st = frappe.db.get_value("Shift Type", sh["shift"], ["start_time", "end_time"], as_dict=True)
+			start, _end = S._shift_bounds(st, sh["day"]) if st else (None, None)
+			late = max(int((get_datetime(sh["in"]) - start).total_seconds() / 60), 0) if start else 0
+			photo = frappe.db.get_value(
+				"Employee Checkin", {"employee": emp.name, "time": sh["in"], "log_type": "IN"}, "xpos_photo"
+			)
+			result.append(
+				{
+					**emp,
+					"state": "out" if sh["out"] else "in",
+					"shift": sh["shift"],
+					"time_in": str(sh["in"]),
+					"time_out": str(sh["out"] or ""),
+					"late_minutes": late,
+					"minutes": sh["minutes"],
+					"photo": photo,
+				}
+			)
+	return result
+
+
+@frappe.whitelist()
+def get_overtime(status: str = "Pending") -> list[dict]:
+	_guard()
+	return frappe.get_all(
+		"Staff Overtime",
+		filters={"status": status} if status else {},
+		fields=["name", "employee", "employee_name", "attendance_date", "shift_type", "kind", "minutes", "approved_minutes", "multiplier", "status"],
+		order_by="attendance_date desc",
+		limit_page_length=500,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def decide_overtime(name: str, status: str, approved_minutes=None, multiplier=None) -> dict:
+	_guard()
+	if status not in ("Approved", "Rejected"):
+		frappe.throw(_("Choose approve or reject."))
+	doc = frappe.get_doc("Staff Overtime", name)
+	doc.status = status
+	if approved_minutes is not None:
+		doc.approved_minutes = max(cint(approved_minutes), 0)
+	if multiplier is not None:
+		doc.multiplier = max(flt(multiplier), 0)
+	doc.approved_by = frappe.session.user
+	doc.flags.ignore_permissions = True
+	doc.save()
+	return {"name": doc.name, "status": doc.status}
+
+
+def _month_bounds(month: str):
+	first = getdate(f"{month}-01")
+	return first, get_last_day(first)
+
+
+@frappe.whitelist()
+def get_month(month: str | None = None, branch: str | None = None) -> dict:
+	"""Per employee: paid hours, approved overtime, advances given in the month, gross and net."""
+	_guard()
+	month = month or nowdate()[:7]
+	start, end = _month_bounds(month)
+	filters = {"status": ["in", ["Active", "Left"]]}
+	if branch:
+		filters["branch"] = branch
+	rows = []
+	advance_account = _advance_account(_company(), create=False)
+	for emp in frappe.get_all("Employee", filters=filters, fields=["name", "employee_name", "branch", "xpos_hourly_rate"]):
+		minutes = sum(r["minutes"] for r in _shifts_of(emp.name, start, end))
+		ot = frappe.get_all(
+			"Staff Overtime",
+			filters={"employee": emp.name, "status": "Approved", "attendance_date": ["between", [start, end]]},
+			fields=["approved_minutes", "multiplier"],
+		)
+		ot_hours = sum(flt(o.approved_minutes) / 60 * (flt(o.multiplier) or 1) for o in ot)
+		advances = _advances(emp.name, start, end, advance_account)
+		rate = flt(emp.xpos_hourly_rate)
+		hours = round(minutes / 60, 2)
+		gross = round((hours + ot_hours) * rate, 2)
+		if not minutes and not ot_hours and not advances:
+			continue
+		rows.append(
+			{
+				"employee": emp.name,
+				"employee_name": emp.employee_name,
+				"branch": emp.branch,
+				"hours": hours,
+				"overtime_hours": round(ot_hours, 2),
+				"rate": rate,
+				"gross": gross,
+				"advances": advances,
+				"net": round(gross - advances, 2),
+			}
+		)
+	payroll = frappe.db.get_value("Staff Payroll", {"month": month, "branch": branch or ""}, ["name", "status"], as_dict=True)
+	return {"month": month, "rows": rows, "payroll": payroll}
+
+
+def _advance_account(company: str, create: bool = True) -> str | None:
+	abbr = frappe.get_cached_value("Company", company, "abbr")
+	name = f"{ADVANCE_ACCOUNT} - {abbr}"
+	if frappe.db.exists("Account", name):
+		return name
+	if not create:
+		return None
+	parent = frappe.db.get_value(
+		"Account", {"company": company, "root_type": "Asset", "is_group": 1, "account_name": ["like", "%Current Assets%"]}, "name"
+	) or frappe.db.get_value("Account", {"company": company, "root_type": "Asset", "is_group": 1}, "name")
+	frappe.get_doc(
+		{"doctype": "Account", "account_name": ADVANCE_ACCOUNT, "company": company, "parent_account": parent, "is_group": 0, "root_type": "Asset"}
+	).insert(ignore_permissions=True)
+	return name
+
+
+def _advances(employee: str, start, end, account: str | None) -> float:
+	"""Advances are typed by the manager on the month screen (cash given from the drawer is booked
+	to the advances account with the "سلف الموظفين" payout)."""
+	return 0.0
+
+
+@frappe.whitelist(methods=["POST"])
+def approve_payroll(month: str, branch: str | None = None, advances=None) -> dict:
+	"""Lock the month: salaries become an expense owed to the staff (Payroll Payable); advances the
+	manager typed are taken off (credited back to the advances account)."""
+	_guard()
+	data = get_month(month, branch)
+	typed = frappe.parse_json(advances) if isinstance(advances, str) else (advances or {})
+	for r in data["rows"]:
+		r["advances"] = round(min(max(flt(typed.get(r["employee"])), 0), r["gross"]), 2)
+		r["net"] = round(r["gross"] - r["advances"], 2)
+	if not data["rows"]:
+		frappe.throw(_("Nothing to pay this month."))
+	if data["payroll"] and data["payroll"].status == "Approved":
+		frappe.throw(_("This month is already approved."))
+	company = _company()
+	abbr = frappe.get_cached_value("Company", company, "abbr")
+	salary_account = frappe.db.get_value("Account", {"company": company, "account_name": "Salary", "is_group": 0}, "name") or frappe.db.get_value(
+		"Account", {"company": company, "root_type": "Expense", "is_group": 0}, "name"
+	)
+	payable = frappe.db.get_value("Account", {"company": company, "account_name": "Payroll Payable", "is_group": 0}, "name") or f"Payroll Payable - {abbr}"
+	advance_account = _advance_account(company)
+	gross = sum(r["gross"] for r in data["rows"])
+	advances = sum(r["advances"] for r in data["rows"])
+	je = frappe.get_doc(
+		{
+			"doctype": "Journal Entry",
+			"company": company,
+			"posting_date": min(getdate(nowdate()), get_last_day(getdate(f"{month}-01"))),
+			"user_remark": _("Salaries {0}").format(month),
+			"accounts": [{"account": salary_account, "debit_in_account_currency": gross}]
+			+ [{"account": payable, "credit_in_account_currency": round(gross - advances, 2)}]
+			+ [
+				{"account": advance_account, "credit_in_account_currency": advances, "user_remark": _("Advances taken off")}
+			]
+			if advances
+			else [],
+		}
+	)
+	je.flags.ignore_permissions = True
+	je.insert()
+	je.submit()
+	doc = frappe.get_doc(
+		{
+			"doctype": "Staff Payroll",
+			"month": month,
+			"branch": branch or "",
+			"company": company,
+			"status": "Approved",
+			"rows": data["rows"],
+			"total_net": round(gross - advances, 2),
+			"journal_entry": je.name,
+		}
+	)
+	doc.insert(ignore_permissions=True)
+	return {"name": doc.name, "journal_entry": je.name, "total_net": doc.total_net}

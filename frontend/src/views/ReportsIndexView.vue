@@ -170,6 +170,14 @@ function clearSearch() {
 					<div class="mt-1 text-sm text-muted-foreground">{{ __("Orders, money and timing per driver.") }}</div>
 				</button>
 				<DriverReportDialog :open="showDrivers" @close="showDrivers = false" />
+				<button
+					v-if="canSeeDrivers"
+					class="w-full rounded-xl border border-primary/40 bg-primary/5 p-4 text-start hover:bg-primary/10"
+					@click="router.push('/staff')"
+				>
+					<div class="flex items-center gap-2 text-base font-bold">👥 {{ __("Staff") }}</div>
+					<div class="mt-1 text-sm text-muted-foreground">{{ __("Attendance today, overtime to approve, the month and salaries.") }}</div>
+				</button>
 				<section v-for="section in sectionReports" :key="section.category" class="space-y-3">
 					<div class="flex items-center justify-between gap-3">
 						<div>

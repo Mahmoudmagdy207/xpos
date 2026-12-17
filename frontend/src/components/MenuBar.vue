@@ -565,6 +565,13 @@ const allMenus = computed<Menu[]>(() => [
 				action: () => router.push("/printers"),
 			},
 			{
+				id: "staff",
+				label: "Staff",
+				icon: Users,
+				hidden: () => !hasPermission("view_expected_amount"),
+				action: () => router.push("/staff"),
+			},
+			{
 				id: "delivery-zones",
 				label: "Delivery zones",
 				icon: MapPinned,

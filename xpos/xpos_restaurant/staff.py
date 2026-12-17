@@ -75,6 +75,22 @@ def setup() -> None:
 	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 	create_custom_fields(custom_fields(), ignore_validate=True, update=True)
+	# Advances given from the drawer: a payout category booked to an asset account, taken off the
+	# salary when the manager approves the month.
+	try:
+		from xpos.api.staff import _advance_account
+
+		for company in frappe.get_all("Company", pluck="name"):
+			account = _advance_account(company)
+			for profile in frappe.get_all("POS Profile", filters={"company": company, "disabled": 0}, pluck="name"):
+				doc = frappe.get_doc("POS Profile", profile)
+				if doc.meta.has_field("allowed_expense_accounts") and account not in {
+					r.account for r in doc.get("allowed_expense_accounts") or []
+				}:
+					doc.append("allowed_expense_accounts", {"account": account})
+					doc.save(ignore_permissions=True)
+	except Exception:
+		frappe.log_error(title="Staff advances payout setup")
 	if not frappe.get_all("Shift Type", limit=1):
 		for name, start, end in DEFAULT_SHIFTS:
 			frappe.get_doc(
