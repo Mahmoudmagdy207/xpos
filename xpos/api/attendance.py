@@ -68,7 +68,7 @@ def get_branches() -> list[str]:
 
 
 @frappe.whitelist(methods=["GET"])
-def link_kiosk(branch: str, lat=None, lng=None) -> dict:
+def link_kiosk(branch: str, lat=None, lng=None, device_id: str | None = None, device_name: str | None = None) -> dict:
 	"""A manager signs in once on the attendance phone; the phone gets a key for its branch.
 	GET on purpose: the page holds a fresh session but no CSRF token."""
 	if not set(frappe.get_roles()) & MANAGER_ROLES:
@@ -81,7 +81,10 @@ def link_kiosk(branch: str, lat=None, lng=None) -> dict:
 	_setup_role()
 	import hashlib
 
-	email = f"attendance-{hashlib.sha1(branch.encode()).hexdigest()[:10]}@kak.local"
+	# One key per phone (a stolen phone is stopped alone); older phones shared one per branch.
+	dev = "".join(c for c in (device_id or "") if c.isalnum())[:24]
+	tag = hashlib.sha1((branch + "|" + dev).encode()).hexdigest()[:10] if dev else hashlib.sha1(branch.encode()).hexdigest()[:10]
+	email = f"attendance-{tag}@kak.local"
 	if frappe.db.exists("User", email):
 		user = frappe.get_doc("User", email)
 	else:
@@ -104,9 +107,37 @@ def link_kiosk(branch: str, lat=None, lng=None) -> dict:
 	user.location = branch
 	user.enabled = 1
 	user.save(ignore_permissions=True)
+	if dev:
+		_record_phone("att-" + dev, (device_name or "").strip()[:60] or _("Attendance phone"), branch, user.name)
 	# The branch place is set only on the web map (Attendance place), never from the phone.
 	frappe.db.commit()
 	return {"api_key": user.api_key, "api_secret": secret, "branch": branch}
+
+
+def _record_phone(device_id: str, name: str, branch: str, key_user: str) -> None:
+	fields = {
+		"device_name": f"{name} · {branch}",
+		"status": "Approved",
+		"xpos_branch": branch,
+		"last_user": key_user,
+		"approved_by": frappe.session.user,
+		"approved_at": now_datetime(),
+		"requested_at": now_datetime(),
+	}
+	if frappe.get_meta("POS Device").has_field("xpos_device_kind"):
+		fields["xpos_device_kind"] = "Attendance"
+	existing = frappe.db.get_value("POS Device", {"device_id": device_id}, "name")
+	if existing:
+		frappe.db.set_value("POS Device", existing, fields)
+	else:
+		frappe.get_doc({"doctype": "POS Device", "device_id": device_id, **fields}).insert(ignore_permissions=True)
+
+
+def _seen() -> None:
+	"""Last time this attendance phone was used (shown on the owner's Devices list)."""
+	name = frappe.db.get_value("POS Device", {"last_user": frappe.session.user}, "name")
+	if name:
+		frappe.db.set_value("POS Device", name, "last_seen", now_datetime(), update_modified=False)
 
 
 def _kiosk_branch() -> str:
@@ -282,6 +313,7 @@ def clock(pin: str, photo: str | None = None) -> dict:
 
 
 def _clock_employee(employee: str, branch: str | None, photo: str | None, action: str | None = None) -> dict:
+	_seen()
 	ts = now_datetime()
 	name = frappe.db.get_value("Employee", employee, "employee_name")
 	if _recent(employee, ts):

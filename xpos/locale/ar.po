@@ -10795,3 +10795,39 @@ msgstr "صاحب المحل بس اللي يقدر يعمل كده."
 
 msgid "Restaurant Owner"
 msgstr "صاحب المحل"
+
+msgid "Devices and keys"
+msgstr "الأجهزة والمفاتيح"
+
+msgid "Every device that works with the system. Stop one and it can't do anything any more (a stolen phone, a laptop that left)."
+msgstr "كل جهاز شغال مع السيستم. لو وقفت جهاز مش هيقدر يعمل أي حاجة (موبايل اتسرق، لابتوب مشي)."
+
+msgid "Cashier computers"
+msgstr "أجهزة الكاشير (كمبيوتر)"
+
+msgid "Attendance phones"
+msgstr "موبايلات البصمة"
+
+msgid "Cashier phones and browsers"
+msgstr "موبايلات ومتصفحات الكاشير"
+
+msgid "Waiting for approval"
+msgstr "مستني موافقة"
+
+msgid "Working"
+msgstr "شغال"
+
+msgid "Last used"
+msgstr "آخر استخدام"
+
+msgid "Allow again"
+msgstr "شغّله تاني"
+
+msgid "Stop this device"
+msgstr "وقّف الجهاز ده"
+
+msgid "Stop {0}? It won't work until you allow it again."
+msgstr "توقف {0}؟ مش هيشتغل لحد ما تشغّله تاني."
+
+msgid "Attendance phones of {0}"
+msgstr "موبايلات بصمة فرع {0}"

@@ -19,7 +19,7 @@
  "is_hidden": 0,
  "label": "Restaurant",
  "links": [],
- "modified": "2026-12-17 23:30:00.000000",
+ "modified": "2026-12-18 00:05:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant",
@@ -279,11 +279,12 @@
   },
   {
    "label": "Devices",
-   "type": "DocType",
-   "link_to": "POS Device",
-   "doc_view": "List",
+   "type": "URL",
+   "link_to": "",
+   "doc_view": "",
    "color": "Grey",
-   "doctype": "Workspace Shortcut"
+   "doctype": "Workspace Shortcut",
+   "url": "/desk/xpos-screen/branches"
   },
   {
    "label": "Cashier Permissions",

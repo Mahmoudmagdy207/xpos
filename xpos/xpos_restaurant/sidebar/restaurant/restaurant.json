@@ -200,10 +200,11 @@
    "show_arrow": 0,
    "child": 1,
    "label": "Devices",
-   "link_type": "DocType",
+   "link_type": "URL",
    "type": "Link",
-   "link_to": "POS Device",
-   "idx": 13
+   "link_to": null,
+   "idx": 13,
+   "url": "/desk/xpos-screen/branches"
   },
   {
    "collapsible": 1,
@@ -776,7 +777,7 @@
    "idx": 51
   }
  ],
- "modified": "2026-12-18 00:10:00.000000",
+ "modified": "2026-12-18 00:05:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant",

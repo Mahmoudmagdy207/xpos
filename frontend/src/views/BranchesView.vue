@@ -69,6 +69,27 @@
 				<p class="text-xs text-muted-foreground">{{ __("Offer: in the pricing rule pick the branch's till under 'POS Profile'. Profit: filter the report by the branch's cost center.") }}</p>
 			</section>
 
+			<!-- Devices and keys: stop a stolen phone or a laptop that left, at once -->
+			<section v-if="data.general" class="card space-y-3">
+				<b>🔐 {{ __("Devices and keys") }}</b>
+				<p class="text-xs text-muted-foreground">{{ __("Every device that works with the system. Stop one and it can't do anything any more (a stolen phone, a laptop that left).") }}</p>
+				<div v-for="grp in deviceGroups" :key="grp.key" class="space-y-1">
+					<div class="text-sm font-semibold">{{ grp.icon }} {{ __(grp.label) }} ({{ devices[grp.key].length }})</div>
+					<p v-if="!devices[grp.key].length" class="text-xs text-muted-foreground">—</p>
+					<div v-for="d in devices[grp.key]" :key="d.name" class="flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm">
+						<b class="min-w-40">{{ d.device_name }}</b>
+						<span v-if="d.branch" class="chip">🏪 {{ d.branch }}</span>
+						<span class="chip" :class="d.status === 'Blocked' || d.key === false ? 'bad' : d.status === 'Pending' ? 'wait' : ''">
+							{{ d.status === "Blocked" || d.key === false ? __("Stopped") : d.status === "Pending" ? __("Waiting for approval") : __("Working") }}
+						</span>
+						<span class="text-xs text-muted-foreground">{{ __("Last used") }}: {{ d.last_seen ? d.last_seen.slice(0, 16) : "—" }}<template v-if="d.last_user"> · {{ d.last_user }}</template></span>
+						<div class="flex-1" />
+						<button v-if="d.status === 'Blocked' || d.key === false || d.status === 'Pending'" class="btn-ghost" :disabled="busy" @click="setDevice(d, 1)">{{ d.status === "Pending" ? __("Approve") : __("Allow again") }}</button>
+						<button v-else class="btn-ghost danger" :disabled="busy" @click="setDevice(d, 0)">{{ __("Stop this device") }}</button>
+					</div>
+				</div>
+			</section>
+
 			<!-- Which manager runs which branch -->
 			<section v-if="data.general" class="card space-y-2">
 				<b>{{ __("Managers") }}</b>
@@ -99,6 +120,21 @@ interface Manager { user: string; full_name: string; branches: string[] }
 
 const data = ref<Overview>({ branches: [], general: false, profiles: [], unassigned: [], currency: "" });
 const managers = ref<Manager[]>([]);
+interface Device { name: string; device_name: string; status: string; branch?: string; last_seen: string; last_user?: string; key?: boolean | null }
+const devices = ref<Record<"desktop" | "attendance" | "cashier", Device[]>>({ desktop: [], attendance: [], cashier: [] });
+const deviceGroups = [
+	{ key: "desktop" as const, icon: "💻", label: "Cashier computers" },
+	{ key: "attendance" as const, icon: "📸", label: "Attendance phones" },
+	{ key: "cashier" as const, icon: "📱", label: "Cashier phones and browsers" },
+];
+const setDevice = (d: Device, allow: number) => {
+	if (!allow && !confirm(__("Stop {0}? It won't work until you allow it again.", [d.device_name]))) return;
+	return run(async () => {
+		await call("xpos.api.devices_admin.set_device", { name: d.name, allow });
+		showSuccess(__("Saved"));
+		devices.value = (await call("xpos.api.devices_admin.get_devices")) || devices.value;
+	});
+};
 const showNew = ref(false);
 const busy = ref(false);
 const error = ref("");
@@ -121,7 +157,10 @@ async function load() {
 	await run(async () => {
 		data.value = (await call<Overview>("xpos.api.branches.get_overview")) || data.value;
 		if (!form.copy_from) form.copy_from = data.value.profiles[0] || "";
-		if (data.value.general) managers.value = (await call<Manager[]>("xpos.api.branches.get_branch_managers")) || [];
+		if (data.value.general) {
+			managers.value = (await call<Manager[]>("xpos.api.branches.get_branch_managers")) || [];
+			devices.value = (await call("xpos.api.devices_admin.get_devices")) || devices.value;
+		}
 	});
 }
 
@@ -159,5 +198,7 @@ onMounted(load);
 .btn-ghost { border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 6px 12px; text-decoration: none; color: inherit; }
 .chip { border-radius: 999px; background: hsl(var(--muted)); padding: 2px 8px; }
 .chip.bad { background: #fee2e2; color: #b91c1c; }
+.chip.wait { background: #fef3c7; color: #92400e; }
+.btn-ghost.danger { color: #b91c1c; border-color: #fecaca; }
 .link { color: hsl(var(--primary)); text-decoration: none; margin-inline-start: 6px; }
 </style>

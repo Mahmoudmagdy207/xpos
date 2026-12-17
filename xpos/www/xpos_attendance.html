@@ -64,6 +64,7 @@
 	<div id="step2" style="display:none; width:100%; flex-direction:column; align-items:center; gap:14px">
 		<select id="branchSel"></select>
 		<input id="branchNew" placeholder="أو اكتب اسم فرع جديد">
+		<input id="devName" placeholder="اسم الموبايل (مثلاً: موبايل الكاشير)">
 		<button class="btn" id="linkBtn">اربط الموبايل بالفرع ده</button>
 	</div>
 	<div class="err" id="setupErr"></div>
@@ -176,7 +177,9 @@
 		var branch = $("branchNew").value.trim() || $("branchSel").value;
 		if (!branch) { $("setupErr").textContent = "اختار الفرع"; return; }
 		var b = this; b.disabled = true;
-		api("xpos.api.attendance.link_kiosk", { query: { branch: branch } }).then(function (r) {
+		var devId = localStorage.getItem("xpos_att_dev");
+		if (!devId) { devId = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("xpos_att_dev", devId); }
+		api("xpos.api.attendance.link_kiosk", { query: { branch: branch, device_id: devId, device_name: $("devName").value.trim() } }).then(function (r) {
 			cfg = r; localStorage.setItem(KEY, JSON.stringify(r));
 			return fetch("/api/method/logout", { credentials: "include" }).catch(function () {});
 		}).then(startKiosk).catch(function (e) { $("setupErr").textContent = e.message; }).finally(function () { b.disabled = false; });
