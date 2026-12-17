@@ -1,0 +1,3 @@
+# Extra Frappe apps the restaurant needs: name@branch. Installed by update-server.sh at night
+# (02:00-06:00 Cairo), because installing an app rebuilds and restarts everything.
+hrms@version-16

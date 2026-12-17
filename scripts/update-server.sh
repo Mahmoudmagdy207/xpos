@@ -14,7 +14,20 @@ cd "$BENCH/apps/xpos"
 remote="$(git ls-remote "$REPO" "refs/heads/$BRANCH" | cut -f1)"
 [ -n "$remote" ] || exit 0
 local_head="$(git rev-parse HEAD)"
-[ "$remote" != "$local_head" ] || [ "${XPOS_FORCE:-0}" = "1" ] || exit 0
+
+# Extra apps (scripts/extra-apps.txt) still to install; they go in at night only (02-06 Cairo).
+night=0
+hour="$(TZ=Africa/Cairo date +%-H)"
+{ [ "$hour" -ge 2 ] && [ "$hour" -lt 6 ]; } && night=1
+[ "${XPOS_FORCE_APPS:-0}" = "1" ] && night=1
+needs_apps=0
+if [ -f "$BENCH/apps/xpos/scripts/extra-apps.txt" ]; then
+	for entry in $(grep -v '^#' "$BENCH/apps/xpos/scripts/extra-apps.txt"); do
+		[ -d "$BENCH/apps/${entry%%@*}" ] || needs_apps=1
+	done
+fi
+
+[ "$remote" != "$local_head" ] || [ "${XPOS_FORCE:-0}" = "1" ] || { [ "$needs_apps" = 1 ] && [ "$night" = 1 ]; } || exit 0
 
 exec >>"$HOME/xpos-update.log" 2>&1
 echo "==> $(date '+%F %T') updating ${local_head:0:7} -> ${remote:0:7}"
@@ -22,6 +35,19 @@ git fetch -q "$REPO" "$BRANCH"
 git reset -q --hard FETCH_HEAD
 cd "$BENCH"
 "$BENCH/env/bin/pip" install -q -e apps/xpos || true
+if [ "$night" = 1 ] && [ -f apps/xpos/scripts/extra-apps.txt ]; then
+	for entry in $(grep -v '^#' apps/xpos/scripts/extra-apps.txt); do
+		app="${entry%%@*}"; branch="${entry#*@}"
+		if [ ! -d "apps/$app" ]; then
+			echo "==> installing $app ($branch)"
+			bench get-app --branch "$branch" "https://github.com/frappe/$app" || { echo "get-app $app failed"; continue; }
+		fi
+		for site in $(ls sites); do
+			[ -f "sites/$site/site_config.json" ] || continue
+			bench --site "$site" list-apps 2>/dev/null | grep -q "^$app" || bench --site "$site" install-app "$app" || echo "install-app $app failed on $site"
+		done
+	done
+fi
 for site in $(ls sites); do
 	[ -f "sites/$site/site_config.json" ] || continue
 	bench --site "$site" migrate
