@@ -9,6 +9,14 @@
    "added": 0,
    "hidden": 0,
    "icon": "xpos-till-duotone",
+   "link_to": "Restaurant",
+   "link_type": "Sidebar",
+   "title": "المطعم"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "xpos-till-duotone",
    "link_to": "X POS",
    "link_type": "Sidebar",
    "title": "X POS"
@@ -22,7 +30,7 @@
    "title": "Promotions & Offers"
   }
  ],
- "modified": "2026-10-14 17:00:00.000000",
+ "modified": "2026-12-18 00:45:00.000000",
  "modified_by": "Administrator",
  "name": "xpos",
  "owner": "Administrator",
