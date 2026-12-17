@@ -291,7 +291,9 @@ def record(
 	emp = frappe.db.get_value("Employee", employee, ["name", "employee_name", "branch", "status"], as_dict=True)
 	if not emp or emp.status != "Active":
 		frappe.throw(_("Employee not found or not active."))
-	if branch and emp.branch and emp.branch != branch:
+	if branch and not emp.branch:
+		frappe.throw(_("{0} has no branch yet. The manager sets it in Staff.").format(emp.employee_name))
+	if branch and emp.branch != branch:
 		frappe.throw(_("{0} works at {1}, not here.").format(emp.employee_name, emp.branch))
 
 	state, _last, first = state_of(employee, ts)

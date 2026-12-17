@@ -10639,3 +10639,6 @@ msgstr "دوس على مكان المطعم في الخريطة. الموظفي�
 
 msgid "Turn on the location on this device."
 msgstr "شغّل اللوكيشن على الجهاز ده."
+
+msgid "{0} has no branch yet. The manager sets it in Staff."
+msgstr "{0} مالوش فرع لسه. المدير يحدده من شاشة الموظفين."
