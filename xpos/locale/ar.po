@@ -9802,3 +9802,27 @@ msgstr "العملاء"
 
 msgid "Pending Invoices"
 msgstr "الفواتير"
+
+msgid "Server key"
+msgstr "مفتاح السيرفر"
+
+msgid "Paste the key of the desktop user (kak-desktop@kak.local). It can only read the menu and prices; sales run as the signed-in cashier."
+msgstr "حط مفتاح يوزر الديسكتوب (kak-desktop@kak.local). المفتاح ده بيقرا المنيو والأسعار بس، والبيع بيتسجل باسم الكاشير اللي داخل."
+
+msgid "Server"
+msgstr "السيرفر"
+
+msgid "Test Connection"
+msgstr "اختبار الاتصال"
+
+msgid "Save and restart"
+msgstr "حفظ وإعادة التشغيل"
+
+msgid "The key works."
+msgstr "المفتاح شغال."
+
+msgid "The key did not work."
+msgstr "المفتاح مش شغال."
+
+msgid "Saved. The app restarts now."
+msgstr "اتحفظ، والبرنامج هيعيد التشغيل دلوقتي."

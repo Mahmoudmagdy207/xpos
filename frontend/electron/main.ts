@@ -1,3 +1,4 @@
+import { machineId, machineName } from "./machineId";
 import { app, BrowserWindow, ipcMain, shell, session, Menu } from "electron";
 import path from "path";
 import fs from "fs";
@@ -116,6 +117,8 @@ ipcMain.handle(
 			const headers: Record<string, string> = { Accept: "application/json" };
 			if (config.apiKey && config.apiSecret) {
 				headers["Authorization"] = `token ${config.apiKey}:${config.apiSecret}`;
+				headers["X-XPOS-Desktop-ID"] = machineId();
+				headers["X-XPOS-Desktop-Name"] = machineName();
 			}
 			const resp = await fetch(`${config.url}/api/method/frappe.ping`, { headers });
 			if (resp.ok) return { success: true };
@@ -125,6 +128,12 @@ ipcMain.handle(
 		}
 	},
 );
+
+// After a new server key is saved: start fresh so sync picks it up.
+ipcMain.handle("app:relaunch", () => {
+	app.relaunch();
+	app.exit(0);
+});
 
 ipcMain.handle("get-server-url", async () => {
 	if (process.env.XPOS_SERVER_URL && process.env.XPOS_SERVER_URL !== "http://localhost:8000") {

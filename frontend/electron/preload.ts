@@ -15,6 +15,7 @@ for (const channel of SYNC_DATA_CHANNELS) {
 
 contextBridge.exposeInMainWorld("electronAPI", {
 	isFirstRun: (): Promise<boolean> => ipcRenderer.invoke("app:is-first-run"),
+	relaunch: (): Promise<void> => ipcRenderer.invoke("app:relaunch"),
 	testErpNext: (config: {
 		url: string;
 		apiKey?: string;

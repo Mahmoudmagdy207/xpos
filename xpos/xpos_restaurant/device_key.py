@@ -38,6 +38,7 @@ ALLOWED_METHOD_PREFIXES = (
 	"frappe.client.get_value",
 	"frappe.client.get",
 	"frappe.auth.get_logged_user",
+	"frappe.ping",
 	"frappe.desk.reportview.get",
 	"frappe.desk.reportview.get_count",
 )
@@ -53,6 +54,7 @@ KEY_ONLY_METHODS = {
 	"xpos.api.sync.get_item_prices",
 	"xpos.api.sync.get_child_table_data",
 	"frappe.auth.get_logged_user",
+	"frappe.ping",
 }
 
 

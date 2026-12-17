@@ -215,6 +215,7 @@ import {
 	BarChart3,
 	ShieldCheck,
 	ChevronDown,
+	KeyRound,
 	Menu as MenuIcon,
 } from "lucide-vue-next";
 import { useOfflineStore } from "@/stores/offlineStore";
@@ -543,6 +544,13 @@ const allMenus = computed<Menu[]>(() => [
 				label: "Printers",
 				icon: Printer,
 				action: () => router.push("/printers"),
+			},
+			{
+				id: "server-key",
+				label: "Server key",
+				icon: KeyRound,
+				hidden: () => !isElectron() || !hasPermission("view_expected_amount"),
+				action: () => router.push("/server-key"),
 			},
 			{
 				id: "receipt-design",
