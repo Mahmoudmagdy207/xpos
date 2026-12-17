@@ -132,10 +132,13 @@ def detect_shift(ts: datetime) -> tuple[str, object] | None:
 	window = timedelta(hours=_settings().window)
 	best = None
 	inside = None
+	nearest = None
 	for st in frappe.get_all("Shift Type", fields=["name", "start_time", "end_time"]):
 		for day in (ts.date() - timedelta(days=1), ts.date(), ts.date() + timedelta(days=1)):
 			start, end = _shift_bounds(st, day)
 			gap = abs(ts - start)
+			if nearest is None or gap < nearest[0]:
+				nearest = (gap, st.name, day)
 			if gap <= window and (best is None or gap < best[0]):
 				best = (gap, st.name, day)
 			# Very late: still inside a shift (the late minutes show on the Today screen).
@@ -143,7 +146,10 @@ def detect_shift(ts: datetime) -> tuple[str, object] | None:
 				inside = (start, st.name, day)
 	if best:
 		return best[1], best[2]
-	return (inside[1], inside[2]) if inside else None
+	if inside:
+		return inside[1], inside[2]
+	# Any other time: the nearest shift (early time waits for approval, late time shows as late).
+	return (nearest[1], nearest[2]) if nearest else None
 
 
 def _ensure_assignment(employee: str, shift: str, day) -> None:
