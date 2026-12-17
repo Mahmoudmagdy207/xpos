@@ -10582,3 +10582,33 @@ msgstr "إذن"
 
 msgid "Shifts"
 msgstr "الشيفتات"
+
+msgid "Staff Meal"
+msgstr "وجبة موظف"
+
+msgid "Meal"
+msgstr "الوجبة"
+
+msgid "Given"
+msgstr "اتسلمت"
+
+msgid "Waiting"
+msgstr "مستنية"
+
+msgid "Expired"
+msgstr "اتمسحت"
+
+msgid "Skipped"
+msgstr "اتخطت"
+
+msgid "Until (shift end)"
+msgstr "لحد"
+
+msgid "Given by"
+msgstr "سلّمها"
+
+msgid "Given at"
+msgstr "وقت التسليم"
+
+msgid "Staff Payroll"
+msgstr "مرتبات الموظفين"

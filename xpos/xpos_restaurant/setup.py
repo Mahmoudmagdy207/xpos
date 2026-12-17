@@ -437,6 +437,11 @@ MANAGER_DOCTYPES = (
 	"XPOS WhatsApp Settings",
 	"POS Role",
 	"Drawer Count",
+	# Staff (Frappe HR): shifts, branches, attendance settings and meals.
+	"Shift Type",
+	"Branch",
+	"Staff Settings",
+	"Staff Meal",
 )
 
 
@@ -450,6 +455,15 @@ def grant_manager_permissions():
 			frappe.clear_cache(doctype="POS Device")
 		if not frappe.db.exists("Custom DocPerm", {"parent": "POS Device", "role": MANAGER_ROLE}):
 			add_permission("POS Device", MANAGER_ROLE, 0)
+
+	# The manager screens page in the desk (/desk/xpos-screen/...).
+	if frappe.db.exists("Page", "xpos-screen"):
+		have = set(frappe.get_all("Has Role", filters={"parent": "xpos-screen", "parenttype": "Page"}, pluck="role"))
+		for role in (MANAGER_ROLE, "System Manager", "HR Manager"):
+			if role not in have and frappe.db.exists("Role", role):
+				frappe.get_doc(
+					{"doctype": "Has Role", "parent": "xpos-screen", "parenttype": "Page", "parentfield": "roles", "role": role}
+				).db_insert()
 
 	for doctype in MANAGER_DOCTYPES:
 		if not frappe.db.exists("DocType", doctype):
