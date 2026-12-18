@@ -921,6 +921,8 @@ def desktop_shift_matches(name: str, pos_profile: str) -> bool:
 		return False
 	# The till says who is working; another cashier's shift with the same number is not this one.
 	me = frappe.session.user
-	if me.startswith("till-") and me.endswith("@kak.local"):
-		return True  # only the machine key: can't tell the cashier
-	return row.user == me
+	if row.user == me:
+		return True
+	if (me.startswith("till-") and me.endswith("@kak.local")) or me == "Administrator":
+		return True  # the computer's own key, not a cashier: can't tell who is working
+	return False
