@@ -77,3 +77,5 @@ def branch_cost_center(doc, method=None):
 	doc.cost_center = cc
 	for row in doc.get("items") or []:
 		row.cost_center = cc
+	for row in doc.get("taxes") or []:  # the delivery fee too
+		row.cost_center = cc
