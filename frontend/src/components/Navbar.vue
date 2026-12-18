@@ -111,6 +111,7 @@
 		<StaffMealsButton />
 
 		<WebOrdersButton v-if="posStore.profileName" class="me-1" />
+		<WebOrdersButton kind="phone" v-if="posStore.profileName" class="me-1" />
 
 		<TooltipWrapper :content="__('Search Items (Ctrl+K)')">
 			<Button

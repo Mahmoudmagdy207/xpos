@@ -422,3 +422,131 @@ def driver_report(from_date: str | None = None, to_date: str | None = None, pos_
 		for m, v in r["by_method"].items():
 			totals["by_method"][m] = totals["by_method"].get(m, 0.0) + v
 	return {"from_date": str(from_date), "to_date": str(to_date), "drivers": rows, "totals": totals}
+
+
+# ------------------------------------------------- orders waiting to go out (cashier's badges)
+
+
+def _kitchen_state(order_ref: str, rows: list) -> dict:
+	"""When the order last went to the kitchen, and whether anything was added since."""
+	from xpos.api.kitchen import get_sent_quantities
+
+	sent_at = frappe.db.get_value(
+		"Kitchen Order", {"order_ref": order_ref}, "creation", order_by="creation desc"
+	)
+	sent = {(r.item_code, r.notes or ""): flt(r.qty) for r in get_sent_quantities(order_ref)} if sent_at else {}
+	wanted: dict = {}
+	for r in rows:
+		key = (r["item_code"], r.get("notes") or "")
+		wanted[key] = wanted.get(key, 0) + flt(r["qty"])
+	keys = set(wanted) | set(sent)
+	changed = any(abs(wanted.get(k, 0) - sent.get(k, 0)) > 0.0001 for k in keys)
+	return {"kitchen_sent_at": str(sent_at) if sent_at else None, "kitchen_pending": bool(changed)}
+
+
+def _kitchen_rows(doc) -> list[dict]:
+	rows = []
+	for it in doc.items:
+		if it.get("xpos_modifier_of") or flt(it.qty) <= 0:
+			continue
+		rows.append(
+			{
+				"item_code": it.item_code,
+				"item_name": it.get("local_item_name") or it.item_name,
+				"item_group": it.item_group,
+				"qty": flt(it.qty),
+				"uom": it.uom,
+				"notes": (it.get("additional_notes") or "").strip() or None,
+			}
+		)
+	return rows
+
+
+@frappe.whitelist()
+def get_waiting_orders(pos_profile: str, kind: str = "web") -> list[dict]:
+	"""Orders that have not gone out with a driver yet: 'web' = online/WhatsApp orders,
+	'phone' = delivery orders the cashier took by phone and saved."""
+	from xpos.api.profiles import user_may_use_profile
+
+	if not user_may_use_profile(pos_profile):
+		frappe.throw(_("You are not allowed to use this POS Profile"), frappe.PermissionError)
+	meta = frappe.get_meta(DOCTYPE)
+	if not meta.has_field("xpos_source"):
+		return []
+	filters = {"docstatus": 0, "pos_profile": pos_profile}
+	if kind == "phone":
+		filters["xpos_order_type"] = "Delivery"
+		filters["xpos_source"] = ("!=", "WhatsApp")
+	else:
+		filters["xpos_source"] = "WhatsApp"
+	rows = frappe.get_all(
+		DOCTYPE,
+		filters=filters,
+		fields=[
+			"name",
+			"customer_name",
+			"grand_total",
+			"creation",
+			"xpos_order_type",
+			"xpos_contact_phone",
+			"xpos_delivery_address",
+			"xpos_delivery_status",
+		],
+		order_by="creation desc",
+		limit=50,
+	)
+	out = []
+	for r in rows:
+		if r.xpos_delivery_status in ("Out", "Settled"):
+			continue  # already with a driver: it lives in the drivers' settlement now
+		doc = frappe.get_doc(DOCTYPE, r.name)
+		r.update(_kitchen_state(r.name, _kitchen_rows(doc)))
+		out.append(r)
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def send_order_to_kitchen(name: str, pos_profile: str) -> dict:
+	"""From the cashier's badge: send a waiting order (or what was added to it) to the kitchen."""
+	from xpos.api.kitchen import get_sent_quantities, submit_kitchen_order
+	from xpos.api.profiles import user_may_use_profile
+
+	if not user_may_use_profile(pos_profile):
+		frappe.throw(_("You are not allowed to use this POS Profile"), frappe.PermissionError)
+	doc = frappe.get_doc(DOCTYPE, name)
+	if doc.docstatus != 0 or doc.pos_profile != pos_profile:
+		frappe.throw(_("This order is not open on this till."))
+	rows = _kitchen_rows(doc)
+	sent = {(r.item_code, r.notes or ""): flt(r.qty) for r in get_sent_quantities(name)}
+	wanted: dict = {}
+	for r in rows:
+		key = (r["item_code"], r["notes"] or "")
+		if key in wanted:
+			wanted[key]["qty"] += r["qty"]
+		else:
+			wanted[key] = dict(r)
+	delta = []
+	for key, r in wanted.items():
+		diff = round(r["qty"] - sent.get(key, 0), 3)
+		if diff:
+			delta.append({**r, "qty": diff})
+	for key, qty in sent.items():
+		if qty > 0 and key not in wanted:
+			delta.append({"item_code": key[0], "item_name": key[0], "qty": -qty, "notes": key[1] or None})
+	if not delta:
+		return {"nothing": True, **_kitchen_state(name, rows)}
+	tickets = submit_kitchen_order(
+		{
+			"client_uuid": f"{name}-{frappe.generate_hash(length=8)}",
+			"pos_profile": pos_profile,
+			"order_ref": name,
+			"order_type": doc.get("xpos_order_type") or "Delivery",
+			"customer_name": doc.customer_name,
+			"contact_phone": doc.get("xpos_contact_phone") or "",
+			"notes": doc.get("pos_notes") or "",
+			"source": "WhatsApp" if doc.get("xpos_source") == "WhatsApp" else "POS",
+			"cashier": frappe.session.user,
+			"items": delta,
+		}
+	)
+	return {"tickets": tickets, **_kitchen_state(name, rows)}

@@ -10840,3 +10840,30 @@ msgstr "كل الفروع"
 
 msgid "No connection to the server. Use the last password you signed in with on this computer, or check the internet."
 msgstr "مفيش اتصال بالسيرفر. ادخل بآخر باسورد دخلت بيه على الجهاز ده، أو اتأكد من النت."
+
+msgid "Delivery orders waiting for a driver"
+msgstr "أوردرات توصيل مستنية طيار"
+
+msgid "Online orders waiting for a driver"
+msgstr "أوردرات أونلاين مستنية طيار"
+
+msgid "Sent to the kitchen"
+msgstr "اتبعت للمطبخ"
+
+msgid "Send to the kitchen"
+msgstr "ابعت للمطبخ"
+
+msgid "Send the additions to the kitchen"
+msgstr "ابعت الزيادة للمطبخ"
+
+msgid "New online order from {0}"
+msgstr "أوردر أونلاين جديد من {0}"
+
+msgid "Delivery goes out with a driver 🛵"
+msgstr "التوصيل يطلع مع طيار 🛵"
+
+msgid "This order is not open on this till."
+msgstr "الأوردر ده مش مفتوح على الكاشير ده."
+
+msgid "Could not send to kitchen"
+msgstr "ما اتبعتش للمطبخ"

@@ -468,7 +468,7 @@
 
 <script setup lang="ts">
 import { plainClone } from "@/services/dbBridge";
-import { ref, computed, watch } from "vue";
+import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import { usePosStore } from "@/stores/posStore";
 import { hasPermission } from "@/services/userRights";
 import { useCartStore } from "@/stores/cartStore";
@@ -528,6 +528,13 @@ function isWalkInCustomer(): boolean {
 	const c = cartStore.customer?.name;
 	return !c || c === (posStore.posProfile as Record<string, unknown> | null)?.customer;
 }
+
+// The waiting-orders badge opens an order and asks for its driver.
+const onOpenDriver = () => {
+	if (isDeliveryOrder.value && !cartStore.isEmpty) openDriverDialog();
+};
+onMounted(() => window.addEventListener("xpos:open-driver", onOpenDriver));
+onBeforeUnmount(() => window.removeEventListener("xpos:open-driver", onOpenDriver));
 
 function openDriverDialog() {
 	if (isWalkInCustomer()) {
@@ -729,6 +736,7 @@ const discountValue = computed(() => {
 
 const payButtonLabel = computed(() => {
 	if (cartStore.isEmpty) return __("Add items to pay");
+	if (isDeliveryOrder.value && !cartStore.isReturnMode) return __("Delivery goes out with a driver 🛵");
 	if (!cartStore.customer) return __("Select customer first");
 	if (posStore.enableCashierSettlement && !cartStore.isReturnMode) return __("Send to Cashier");
 	const amt = `${money(Math.abs(cartStore.grandTotal))}`;
@@ -736,6 +744,10 @@ const payButtonLabel = computed(() => {
 });
 
 function handleCheckout() {
+	if (isDeliveryOrder.value && !cartStore.isReturnMode) {
+		openDriverDialog();
+		return;
+	}
 	if (posStore.enableCashierSettlement && !cartStore.isReturnMode) {
 		sendToCashier();
 		return;

@@ -463,7 +463,6 @@ def place_order(
 			zone_fields["xpos_delivery_location"] = f"{float(lat):.6f},{float(lng):.6f}"
 
 	from xpos.api.invoices import save_draft_invoice
-	from xpos.api.kitchen import submit_kitchen_order
 
 	previous_user = frappe.session.user
 	frappe.set_user(settings.order_user or "Administrator")
@@ -498,24 +497,13 @@ def place_order(
 			frappe.db.set_value(
 				"Sales Invoice", draft["name"], "xpos_delivery_location", zone_fields["xpos_delivery_location"]
 			)
-		tickets = submit_kitchen_order(
-			{
-				"client_uuid": f"web-{draft['name']}",
-				"pos_profile": profile.name,
-				"order_ref": draft["name"],
-				"order_type": order_type,
-				"customer_name": draft.get("customer_name") or customer_name,
-				"contact_phone": customer_phone,
-				"notes": order_notes,
-				"source": "WhatsApp",
-				"cashier": "WhatsApp",
-				"items": kitchen_lines,
-			}
-		)
+		# The kitchen gets it when a cashier presses "Send to kitchen" on the order (two cashiers
+		# must not both start the same order), so nothing goes to the kitchen here.
+		tickets = []
 	finally:
 		frappe.set_user(previous_user)
 
-	ticket_no = tickets[0]["ticket_no"] if tickets else ""
+	ticket_no = tickets[0]["ticket_no"] if tickets else draft["name"].rsplit("-", 1)[-1].lstrip("0")
 	total = fmt_money(draft.get("grand_total"), currency=profile.currency)
 	frappe.enqueue(
 		"xpos.api.whatsapp.send_text",

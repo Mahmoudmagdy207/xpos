@@ -1623,6 +1623,12 @@ export const useCartStore = defineStore("cart", () => {
 	}
 
 	function openPaymentDialog(): void {
+		// A delivery order is paid through the drivers' settlement when the driver comes back,
+		// never at the counter.
+		if (effectiveOrderType.value === "Delivery" && !isReturnMode.value) {
+			window.dispatchEvent(new CustomEvent("xpos:open-driver"));
+			return;
+		}
 		showPaymentDialog.value = true;
 	}
 

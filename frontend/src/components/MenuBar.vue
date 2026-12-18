@@ -139,6 +139,7 @@
 		<!-- Restaurant: WhatsApp orders waiting, as in the web POS header. -->
 		<div class="flex-1" @click.self="closeAll"></div>
 		<WebOrdersButton v-if="posStore.profileName" class="me-1 scale-90" />
+		<WebOrdersButton kind="phone" v-if="posStore.profileName" class="me-1 scale-90" />
 	</div>
 
 	<!-- "Sync now": how many jobs are done and which one is running. -->
@@ -724,7 +725,7 @@ const allMenus = computed<Menu[]>(() => [
 				disabled: () => cartStore.items.length === 0 || !posStore.isShiftOpen,
 				action: () => {
 					if (cartStore.items.length > 0 && posStore.isShiftOpen) {
-						cartStore.showPaymentDialog = true;
+						cartStore.openPaymentDialog();
 					}
 				},
 			},
