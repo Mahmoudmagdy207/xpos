@@ -550,3 +550,22 @@ def send_order_to_kitchen(name: str, pos_profile: str) -> dict:
 		}
 	)
 	return {"tickets": tickets, **_kitchen_state(name, rows)}
+
+
+@frappe.whitelist(methods=["POST"])
+def cancel_waiting_order(name: str, pos_profile: str) -> dict:
+	"""Cancel a waiting order from the cashier's badge — only before it went to the kitchen.
+	The order is kept in Deleted Documents, so the owner can still see what was cancelled."""
+	from xpos.api.profiles import user_may_use_profile
+
+	if not user_may_use_profile(pos_profile):
+		frappe.throw(_("You are not allowed to use this POS Profile"), frappe.PermissionError)
+	doc = frappe.get_doc(DOCTYPE, name)
+	if doc.docstatus != 0 or doc.pos_profile != pos_profile:
+		frappe.throw(_("This order is not open on this till."))
+	if doc.get("xpos_delivery_status") in ("Out", "Settled"):
+		frappe.throw(_("This order is already out with a driver."))
+	if frappe.db.exists("Kitchen Order", {"order_ref": name}):
+		frappe.throw(_("This order already went to the kitchen, so it can't be cancelled here."))
+	frappe.delete_doc(DOCTYPE, name, ignore_permissions=True, force=True)
+	return {"ok": True}

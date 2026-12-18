@@ -57,6 +57,15 @@
 							🍳 {{ order.kitchen_sent_at ? __("Send the additions to the kitchen") : __("Send to the kitchen") }}
 						</button>
 						<button
+							v-if="!order.kitchen_sent_at"
+							class="rounded-md border border-red-300 px-2 py-1 text-xs font-bold text-red-600 hover:bg-red-50 disabled:opacity-60 dark:border-red-700 dark:hover:bg-red-900/20"
+							:disabled="busy === order.name"
+							data-testid="cancel-order"
+							@click="cancelOrder(order)"
+						>
+							✕ {{ __("Cancel") }}
+						</button>
+						<button
 							class="flex-1 rounded-md border border-primary px-2 py-1 text-xs font-bold text-primary hover:bg-primary/10"
 							@click="outWithDriver(order.name)"
 						>
@@ -141,6 +150,23 @@ async function toKitchen(order: WaitingOrder) {
 		else showSuccess(__("Sent to the kitchen"));
 	} catch (e) {
 		showError(e instanceof Error ? e.message : __("Could not send to kitchen"));
+	} finally {
+		busy.value = "";
+		void load();
+	}
+}
+
+async function cancelOrder(order: WaitingOrder) {
+	// Only before the kitchen has it: after that the button is gone and the server refuses too.
+	if (!window.confirm(__("Cancel the order of {0}?", [order.customer_name]))) return;
+	busy.value = order.name;
+	try {
+		await call("xpos.api.delivery.cancel_waiting_order", { name: order.name, pos_profile: posStore.profileName });
+		if (cartStore.currentDraftName === order.name) cartStore.clearCart();
+		orders.value = orders.value.filter((o) => o.name !== order.name);
+		showSuccess(__("Order cancelled"));
+	} catch (e) {
+		showError(e instanceof Error ? e.message : __("Could not cancel the order"));
 	} finally {
 		busy.value = "";
 		void load();

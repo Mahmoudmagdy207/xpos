@@ -10876,3 +10876,18 @@ msgstr "فيه نسخة جديدة جاهزة"
 
 msgid "Restart now"
 msgstr "أعد التشغيل دلوقتي"
+
+msgid "Cancel the order of {0}?"
+msgstr "تلغي أوردر {0}؟"
+
+msgid "Order cancelled"
+msgstr "الأوردر اتلغى"
+
+msgid "Could not cancel the order"
+msgstr "ما اتلغاش الأوردر"
+
+msgid "This order is already out with a driver."
+msgstr "الأوردر ده خرج مع طيار خلاص."
+
+msgid "This order already went to the kitchen, so it can't be cancelled here."
+msgstr "الأوردر ده اتبعت للمطبخ، فمينفعش يتلغي من هنا."
