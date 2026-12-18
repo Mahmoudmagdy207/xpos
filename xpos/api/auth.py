@@ -231,7 +231,7 @@ def get_pos_users(
 	)
 
 	if not profile_users:
-		return []
+		return _head_users(set()) if limit_start == 0 else []
 
 	# Every till each user may open, so a desktop shows a cashier only their own branch's tills.
 	allowed: dict[str, list[str]] = {}
@@ -287,9 +287,59 @@ def get_pos_users(
 		results.append(row)
 
 	if limit_start == 0:
+		results.extend(_head_users({r["name"] for r in results}))
 		results.extend(_kitchen_users({r["name"] for r in results}))
 
 	return results
+
+
+def _head_users(skip: set) -> list[dict]:
+	"""Admin, owner and managers of every branch: they sign in on any computer and open any till,
+	even when they are not listed as cashiers on a till."""
+
+	profile = frappe.db.get_value(
+		"POS Profile", {"disabled": 0}, ["name", "company", "warehouse"], as_dict=True, order_by="creation asc"
+	)
+	if not profile:
+		return []
+	names = set(
+		frappe.get_all(
+			"Has Role",
+			filters={"role": ["in", ["System Manager", "Restaurant Owner", "Restaurant Manager"]], "parenttype": "User"},
+			pluck="parent",
+			ignore_permissions=True,
+		)
+	) | {"Administrator"}
+	rows = []
+	for user in frappe.get_all(
+		"User",
+		filters={"name": ["in", list(names - skip)], "enabled": 1, "user_type": "System User"},
+		fields=["name", "username", "full_name", "modified"],
+		ignore_permissions=True,
+	):
+		if user.name.endswith("@kak.local") and user.name.startswith(("till-", "attendance-")):
+			continue  # machine keys, not people
+		if _allowed_on_this_computer(user.name, [], None) != "*":
+			continue  # a branch manager signs in on their own branch's tills only
+		rows.append(
+			{
+				"name": user.name,
+				"username": user.username or user.name,
+				"full_name": user.full_name or user.name,
+				"enabled": 1,
+				"modified": str(user.modified) if user.modified else None,
+				"password_hash": "",
+				"role": "Administrator",
+				"pos_profile": profile.name,
+				"allowed_profiles": "*",
+				"warehouse": profile.warehouse or "",
+				"company": profile.company or "",
+				"theme": "Default",
+				"discount_limit": 100,
+				**{key: 1 for key in ALL_PERMISSION_KEYS},
+			}
+		)
+	return rows
 
 
 def _kitchen_users(skip: set) -> list[dict]:
