@@ -2015,12 +2015,37 @@ export const useCartStore = defineStore("cart", () => {
 			cashier,
 			customer_name: customerName.value,
 			items: snapshotItems,
-			taxes: calculatedTaxes.value.map((t) => ({
-				description: t.description,
-				rate: t.rate,
-				amount: t.amount,
-				included_in_print_rate: !!t.included_in_print_rate,
-			})),
+			taxes: [
+				...calculatedTaxes.value.map((t) => ({
+					description: t.description,
+					rate: t.rate,
+					amount: t.amount,
+					included_in_print_rate: !!t.included_in_print_rate,
+				})),
+				// The delivery fee is part of the total, so it gets its own line on the receipt.
+				...(selectedDeliveryCharge.value?.rate && !isReturnMode.value
+					? [
+							{
+								description: `${__("Delivery fee")} – ${selectedDeliveryCharge.value.label || selectedDeliveryCharge.value.name}`,
+								rate: 0,
+								amount: selectedDeliveryCharge.value.rate,
+								included_in_print_rate: false,
+							},
+						]
+					: []),
+			],
+			// A delivery order shows where it goes (phone, address, map code for the driver).
+			...(deliveryContact.value && !isReturnMode.value
+				? {
+						delivery: {
+							phone: deliveryContact.value.phone,
+							address: deliveryContact.value.address,
+							location: deliveryContact.value.location,
+							zone: selectedDeliveryCharge.value?.label || selectedDeliveryCharge.value?.name,
+							unpaid: false,
+						},
+					}
+				: {}),
 			payments: payments.value
 				.filter((p) => p.amount)
 				.map((p) => ({

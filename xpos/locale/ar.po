@@ -7586,7 +7586,7 @@ msgstr ""
 #: frontend/src/components/cart/CartSummary.vue:131
 #: frontend/src/views/PurchaseInvoiceView.vue:514
 msgid "Total"
-msgstr "الاجمالي غير شامل الضريبة"
+msgstr "الإجمالي"
 
 #: frontend/src/components/dialogs/PurchaseInvoiceDetailDialog.vue:235
 msgid "Total Discount"
