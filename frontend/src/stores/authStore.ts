@@ -226,7 +226,11 @@ export const useAuthStore = defineStore("auth", () => {
 				}
 				const valid = await window.electronAPI!.db.verifyPassword(username, password);
 				if (!valid) {
-					error.value = "Invalid password";
+					// Offline: only the last password used on this computer works until the server is reachable.
+					error.value =
+						server.reason === "offline"
+							? "No connection to the server. Use the last password you signed in with on this computer, or check the internet."
+							: "Invalid password";
 					return false;
 				}
 			}

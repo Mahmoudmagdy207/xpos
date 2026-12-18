@@ -10837,3 +10837,6 @@ msgstr "اختار الفرع"
 
 msgid "Every branch"
 msgstr "كل الفروع"
+
+msgid "No connection to the server. Use the last password you signed in with on this computer, or check the internet."
+msgstr "مفيش اتصال بالسيرفر. ادخل بآخر باسورد دخلت بيه على الجهاز ده، أو اتأكد من النت."
