@@ -216,6 +216,17 @@ def get_pos_users(
 	if not profile_users:
 		return []
 
+	# Every till each user may open, so a desktop shows a cashier only their own branch's tills.
+	allowed: dict[str, list[str]] = {}
+	for row in frappe.db.sql(
+		"""SELECT pu.user, pu.parent FROM `tabPOS Profile User` pu
+		INNER JOIN `tabPOS Profile` pp ON pp.name = pu.parent
+		WHERE pp.disabled = 0 AND pu.user IN %(users)s ORDER BY pu.parent""",
+		{"users": [r.user for r in profile_users]},
+		as_dict=True,
+	):
+		allowed.setdefault(row.user, []).append(row.parent)
+
 	user_meta = {
 		u.name: u
 		for u in frappe.get_all(
@@ -245,6 +256,7 @@ def get_pos_users(
 			"password_hash": "",
 			"role": role_name,
 			"pos_profile": pu.pos_profile or "",
+			"allowed_profiles": "\n".join(allowed.get(pu.user, [])),
 			"warehouse": pu.warehouse or "",
 			"company": pu.company or "",
 			"theme": "Default",

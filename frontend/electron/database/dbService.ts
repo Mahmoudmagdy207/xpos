@@ -404,6 +404,7 @@ async function runMigrations(): Promise<void> {
 		["sell_gift_card", "TINYINT(1) DEFAULT 0"],
 		["redeem_gift_card", "TINYINT(1) DEFAULT 0"],
 		["manage_role_permissions", "TINYINT(1) DEFAULT 0"],
+		["allowed_profiles", "TEXT DEFAULT NULL"],
 	];
 
 	const posUserColumnExists = async (col: string): Promise<boolean> => {

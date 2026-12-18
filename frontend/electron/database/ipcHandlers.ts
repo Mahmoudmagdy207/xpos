@@ -1162,10 +1162,19 @@ export function registerDbHandlers(): void {
 		};
 	});
 
-	ipcMain.handle("db:get-opening-data", async () => {
-		const profiles = await query<Record<string, unknown>>(
+	ipcMain.handle("db:get-opening-data", async (_e, user?: string) => {
+		let profiles = await query<Record<string, unknown>>(
 			"SELECT * FROM `pos_profiles` WHERE `disabled` = 0 ORDER BY `name`",
 		);
+		// A cashier sees only the tills they are assigned to on the server; local admins see all.
+		if (user) {
+			const row = await queryOne<Record<string, unknown>>(
+				"SELECT `allowed_profiles` FROM `pos_users` WHERE `username` = ? OR `name` = ?",
+				[user, user],
+			).catch(() => null);
+			const allowed = String(row?.allowed_profiles || "").split("\n").filter(Boolean);
+			if (allowed.length) profiles = profiles.filter((p) => allowed.includes(p.name as string));
+		}
 		const companies = await query<Record<string, unknown>>("SELECT * FROM `companies` ORDER BY `name`");
 
 		const profilesWithPayments = await Promise.all(
