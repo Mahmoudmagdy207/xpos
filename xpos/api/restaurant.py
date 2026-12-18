@@ -362,6 +362,9 @@ def _expected_cash(opening) -> tuple[str, float]:
 @frappe.whitelist()
 def get_drawer_count_shifts() -> dict:
 	"""Open shifts the current user may count, with today's earlier counts."""
+	from xpos.xpos_restaurant.branches import profile_branch, user_branches
+
+	mine = user_branches()
 	shifts = []
 	for row in frappe.get_all(
 		"POS Opening Shift",
@@ -372,6 +375,8 @@ def get_drawer_count_shifts() -> dict:
 	):
 		if not _may_count_drawer(row.pos_profile):
 			continue
+		if mine is not None and profile_branch(row.pos_profile) not in mine:
+			continue  # a branch manager counts their own branch's drawers
 		row.cashier_name = frappe.utils.get_fullname(row.user)
 		row.counts = frappe.get_all(
 			"Drawer Count",

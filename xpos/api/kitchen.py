@@ -260,25 +260,44 @@ def get_kitchen_stations() -> list[dict]:
 
 
 @frappe.whitelist()
-def get_kitchen_board(station: str | None = None, include_served: int = 0) -> dict:
+def get_kitchen_board(station: str | None = None, include_served: int = 0, branch: str | None = None) -> dict:
 	"""Tickets plus the server clock, so ticket ages are right even when the screen's clock is off."""
 	return {
 		"server_time": str(now_datetime()),
-		"tickets": get_kitchen_orders(station, include_served),
+		"tickets": get_kitchen_orders(station, include_served, branch),
 	}
 
 
+def _kitchen_tills(branch: str | None) -> list[str] | None:
+	"""Tills whose tickets this kitchen screen shows: its branch's only (the computer's branch, or
+	the kitchen user's single branch); None = every branch."""
+	from xpos.xpos_restaurant.branches import branch_profiles, user_branches
+	from xpos.xpos_restaurant.devices import desktop_branch
+
+	if not branch:
+		branch = desktop_branch()
+	if not branch:
+		mine = user_branches()
+		branch = mine[0] if mine and len(mine) == 1 else None
+	return branch_profiles(branch) if branch else None
+
+
 @frappe.whitelist()
-def get_kitchen_orders(station: str | None = None, include_served: int = 0) -> list[dict]:
+def get_kitchen_orders(station: str | None = None, include_served: int = 0, branch: str | None = None) -> list[dict]:
 	"""Open tickets for the kitchen screen, oldest first. Served tickets of the last hour can be
-	included so a mistake can be undone."""
+	included so a mistake can be undone. Each branch's kitchen sees its own branch's tickets."""
 	_check_kitchen_read()
 	filters = {"status": ("in", ACTIVE_STATUSES)}
 	if station:
 		filters["kitchen_station"] = station
+	tills = _kitchen_tills(branch)
+	if tills is not None:
+		filters["pos_profile"] = ("in", tills or [""])
 	names = frappe.get_all("Kitchen Order", filters=filters, pluck="name", order_by="creation asc", limit=300)
 	if cint(include_served):
 		served_filters = {"status": "Served", "served_at": (">=", add_to_date(now_datetime(), hours=-1))}
+		if tills is not None:
+			served_filters["pos_profile"] = ("in", tills or [""])
 		if station:
 			served_filters["kitchen_station"] = station
 		names += frappe.get_all(
