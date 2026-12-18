@@ -208,6 +208,7 @@ doc_events = {
 	"Item Price": {"validate": "xpos.xpos_restaurant.owner.price_change", "on_trash": "xpos.xpos_restaurant.owner.price_change"},
 	"Product Bundle": {"validate": "xpos.xpos_restaurant.owner.recipe_change", "on_trash": "xpos.xpos_restaurant.owner.recipe_change"},
 	"Sales Invoice": {
+		"before_validate": "xpos.xpos_restaurant.branches.branch_cost_center",
 		"validate": "xpos.x_pos.api.invoice.validate",
 		"before_print": "xpos.api.print_formats.enforce_reprint_right",
 		"before_submit": "xpos.x_pos.api.invoice.before_submit",
@@ -215,6 +216,7 @@ doc_events = {
 		"on_cancel": "xpos.x_pos.api.invoice.on_cancel",
 	},
 	"POS Invoice": {
+		"before_validate": "xpos.xpos_restaurant.branches.branch_cost_center",
 		"validate": "xpos.x_pos.api.invoice.validate",
 		"before_print": "xpos.api.print_formats.enforce_reprint_right",
 		"before_submit": "xpos.x_pos.api.invoice.before_submit",

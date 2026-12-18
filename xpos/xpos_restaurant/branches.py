@@ -64,3 +64,16 @@ def setup_branches() -> None:
 	only = branches[0]
 	for name in frappe.get_all("POS Profile", filters={"xpos_branch": ["is", "not set"]}, pluck="name"):
 		frappe.db.set_value("POS Profile", name, "xpos_branch", only, update_modified=False)
+
+
+def branch_cost_center(doc, method=None):
+	"""A sale from a branch's till books its sales and cost of goods to that branch's cost
+	center, so each branch's profit is right (items otherwise fall back to the company's main one)."""
+	if not doc.get("pos_profile") or not profile_branch(doc.pos_profile):
+		return
+	cc = frappe.db.get_value("POS Profile", doc.pos_profile, "cost_center")
+	if not cc:
+		return
+	doc.cost_center = cc
+	for row in doc.get("items") or []:
+		row.cost_center = cc
