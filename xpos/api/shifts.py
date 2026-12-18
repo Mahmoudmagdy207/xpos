@@ -429,7 +429,8 @@ def close_shift(opening_shift: str, closing_details: str | list[dict] | None):
 	- Payment reconciliation with expected vs actual amounts
 	"""
 	opening = frappe.get_doc("POS Opening Shift", opening_shift)
-	if not user_may_use_profile(opening.pos_profile) or not can_close_shift(pos_profile=opening.pos_profile):
+	own = opening.user == frappe.session.user
+	if not (own or user_may_use_profile(opening.pos_profile)) or not can_close_shift(pos_profile=opening.pos_profile):
 		frappe.throw(_("Only a Supervisor can close a shift."), frappe.PermissionError)
 
 	from xpos.api.delivery import assert_no_out_orders
@@ -630,9 +631,9 @@ def get_shift_summary(opening_shift: str):
 def ensure_shift_access(opening) -> None:
 	"""Shift figures are for the shift's own cashier or someone allowed to close shifts."""
 	user = frappe.session.user
-	if not user_may_use_profile(opening.pos_profile, user) or (
-		opening.user != user and not can_close_shift(user, opening.pos_profile)
-	):
+	if opening.user == user:
+		return  # a cashier may always see their own shift, even if since moved to another till
+	if not user_may_use_profile(opening.pos_profile, user) or not can_close_shift(user, opening.pos_profile):
 		frappe.throw(_("You are not permitted to view this shift."), frappe.PermissionError)
 
 
@@ -915,4 +916,11 @@ def create_closing_shift(data: str | dict, local_id: str | None = None) -> dict:
 def desktop_shift_matches(name: str, pos_profile: str) -> bool:
 	"""Whether the server shift a computer linked to its local shift is really on that till
 	(older servers linked shifts from different computers that had the same local number)."""
-	return frappe.db.get_value("POS Opening Shift", name, "pos_profile") == pos_profile
+	row = frappe.db.get_value("POS Opening Shift", name, ["pos_profile", "user"], as_dict=True)
+	if not row or row.pos_profile != pos_profile:
+		return False
+	# The till says who is working; another cashier's shift with the same number is not this one.
+	me = frappe.session.user
+	if me.startswith("till-") and me.endswith("@kak.local"):
+		return True  # only the machine key: can't tell the cashier
+	return row.user == me
