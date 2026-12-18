@@ -312,10 +312,11 @@ def assert_no_out_orders(pos_profile: str | None, user: str | None = None) -> No
 	rows = frappe.get_all(
 		DOCTYPE,
 		filters=filters,
-		fields=["name", "xpos_driver", "grand_total", "xpos_dispatched_by"],
+		fields=["name", "xpos_driver", "grand_total", "xpos_dispatched_by", "owner"],
 	)
 	if user:
-		rows = [r for r in rows if (r.xpos_dispatched_by or user) == user]
+		# Orders sent out before we kept who dispatched them belong to whoever rang them up.
+		rows = [r for r in rows if (r.xpos_dispatched_by or r.owner) == user]
 	if not rows:
 		return
 	by_driver: dict[str, list] = {}
