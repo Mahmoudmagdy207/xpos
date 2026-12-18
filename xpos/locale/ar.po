@@ -807,7 +807,7 @@ msgstr ""
 
 #: frontend/src/components/dialogs/AboutDialog.vue:38
 msgid "Branch"
-msgstr ""
+msgstr "الفرع"
 
 #. Name of a report
 #. Label of a Link in the X POS Workspace

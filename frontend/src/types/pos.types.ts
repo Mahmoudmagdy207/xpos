@@ -787,6 +787,7 @@ export interface ReceiptContext {
 	print_format: string;
 	css: string;
 	design?: Record<string, unknown>;
+	branch?: string;
 }
 
 export interface ReceiptSnapshotItem {

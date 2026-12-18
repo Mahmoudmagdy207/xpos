@@ -312,6 +312,7 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
         <div class="header-top">
             ${logo}
             ${d.show_name ? `<div class="store-name-right">${esc(ctx.company_name)}</div>` : ""}
+            ${ctx.branch && ctx.branch !== ctx.company_name ? `<div style="text-align:center;font-weight:700">${L("Branch")}: ${esc(ctx.branch)}</div>` : ""}
         </div>
         ${header ? `<div class="receipt-header-html">${header}</div>` : ""}
         <div class="store-detail">
@@ -328,7 +329,7 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
     <div class="invoice-meta">
         <div class="meta-row">
             <span class="meta-label">${L("Invoice")}:</span>
-            <span class="meta-value invoice-number">${esc(snapshot.name)}</span>
+            <span class="meta-value invoice-number">${esc(String(snapshot.name || "").replace(/^LOCAL-/, "#"))}</span>
         </div>
         <div class="meta-row">
             <span class="meta-label">${L("Date")}:</span>
