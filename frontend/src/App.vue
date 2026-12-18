@@ -165,10 +165,12 @@
 				</button>
 			</TooltipWrapper>
 		</Transition>
+		<UpdateBanner />
 	</div>
 </template>
 
 <script setup lang="ts">
+import UpdateBanner from "@/components/UpdateBanner.vue";
 import {
 	kitchenEnabled,
 	refreshStationCache,

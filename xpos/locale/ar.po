@@ -10867,3 +10867,12 @@ msgstr "الأوردر ده مش مفتوح على الكاشير ده."
 
 msgid "Could not send to kitchen"
 msgstr "ما اتبعتش للمطبخ"
+
+msgid "Downloading the new version"
+msgstr "بينزّل النسخة الجديدة"
+
+msgid "A new version is ready"
+msgstr "فيه نسخة جديدة جاهزة"
+
+msgid "Restart now"
+msgstr "أعد التشغيل دلوقتي"
