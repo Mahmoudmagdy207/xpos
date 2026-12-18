@@ -12,7 +12,7 @@
 
 <script setup lang="ts">
 // Web and phone: who clocked in and has a meal waiting at the till (checked every minute).
-import { onMounted, onUnmounted, ref } from "vue";
+import { onMounted, onUnmounted, ref, watch } from "vue";
 import StaffMealsDialog, { type StaffMeal } from "@/components/dialogs/StaffMealsDialog.vue";
 import { call, showSuccess } from "@/services/api";
 import { usePosStore } from "@/stores/posStore";
@@ -25,7 +25,8 @@ let timer: ReturnType<typeof setInterval> | undefined;
 let loaded = false;
 
 async function load() {
-	if (!posStore.isShiftOpen || !navigator.onLine) return;
+	// No till yet means no branch: wait for it, or every branch's meals would show.
+	if (!posStore.isShiftOpen || !posStore.profileName || !navigator.onLine) return;
 	try {
 		const before = new Set(meals.value.map((m) => m.name));
 		meals.value = (await call<StaffMeal[]>("xpos.api.staff_meals.get_waiting", { pos_profile: posStore.profileName })) || [];
@@ -39,6 +40,11 @@ async function load() {
 onMounted(() => {
 	load();
 	timer = setInterval(load, 60000);
+});
+watch(() => posStore.profileName, () => {
+	meals.value = [];
+	loaded = false;
+	load();
 });
 onUnmounted(() => clearInterval(timer));
 </script>

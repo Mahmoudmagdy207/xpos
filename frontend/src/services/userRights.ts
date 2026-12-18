@@ -47,6 +47,7 @@ const DEFAULT_PERMISSIONS: PosPermissions = {
 const currentRole = ref<string>("");
 const permissions = ref<PosPermissions>({ ...DEFAULT_PERMISSIONS });
 const isLoaded = ref(false);
+let refreshTimer: ReturnType<typeof setInterval> | undefined;
 
 function mergePermissions(source: unknown): PosPermissions {
 	const merged = { ...DEFAULT_PERMISSIONS };
@@ -80,6 +81,13 @@ export async function loadPermissions(userEmail: string, posProfile?: string): P
 		return;
 	}
 
+	// Rights changed on the server reach this computer with the next sync; pick them up
+	// every minute so nobody has to sign out and in again.
+	if (refreshTimer) clearInterval(refreshTimer);
+	refreshTimer = setInterval(() => {
+		if (isLoaded.value) void loadPermissions(userEmail, posProfile);
+	}, 60_000);
+
 	try {
 		const posUser = await window.electronAPI!.db.getPosUser(userEmail);
 		if (posUser) {
@@ -109,6 +117,8 @@ export function getCurrentRole(): string {
 }
 
 export function resetPermissions(): void {
+	if (refreshTimer) clearInterval(refreshTimer);
+	refreshTimer = undefined;
 	permissions.value = { ...DEFAULT_PERMISSIONS };
 	currentRole.value = "";
 	isLoaded.value = false;

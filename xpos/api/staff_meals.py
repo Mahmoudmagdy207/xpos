@@ -35,7 +35,9 @@ def get_waiting(pos_profile: str | None = None) -> list[dict]:
 	)
 	from xpos.xpos_restaurant.branches import profile_branch
 
-	branch = profile_branch(pos_profile)
+	from xpos.xpos_restaurant.devices import desktop_branch
+
+	branch = profile_branch(pos_profile) or desktop_branch()
 	rows = [r for r in rows if not branch or not r.branch or r.branch == branch]
 	for r in rows:
 		r.item_name = frappe.db.get_value("Item", r.item, "item_name") or r.item
