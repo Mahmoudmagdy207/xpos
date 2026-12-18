@@ -579,20 +579,44 @@ async function pushTable(config: SyncTableConfig): Promise<{ synced: number; fai
 	return { synced, failed };
 }
 
+const checkedShifts = new Set<string>();
+
 async function getServerShiftName(localShiftId: string): Promise<string | null> {
 	const mapRow = await queryOne<{ server_name: string }>(
 		"SELECT `server_name` FROM `sync_id_map` WHERE `local_id` = ? AND `doctype` = 'POS Opening Shift'",
 		[localShiftId],
 	);
-	if (mapRow?.server_name) return mapRow.server_name;
-
-	const shiftRow = await queryOne<{ erp_id: string }>(
-		"SELECT `erp_id` FROM `pos_opening_shifts` WHERE `id` = ?",
+	const shiftRow = await queryOne<{ erp_id: string; pos_profile: string }>(
+		"SELECT `erp_id`, `pos_profile` FROM `pos_opening_shifts` WHERE `id` = ?",
 		[localShiftId],
 	);
-	if (shiftRow?.erp_id) return shiftRow.erp_id;
+	const name = mapRow?.server_name || shiftRow?.erp_id || null;
+	if (!name || !shiftRow?.pos_profile || checkedShifts.has(localShiftId)) return name;
 
-	return null;
+	// Older servers matched shifts only by the local number, so this computer's shift 1 could be
+	// linked to another computer's shift 1. Check once; if it is on another till, push it again.
+	try {
+		const ok = await apiCall<boolean>("xpos.api.shifts.desktop_shift_matches", {
+			name,
+			pos_profile: shiftRow.pos_profile,
+		});
+		if (ok === false) {
+			log.warn(`Shift ${localShiftId} was linked to ${name} on another till; sending it again`);
+			await execute(
+				"DELETE FROM `sync_id_map` WHERE `local_id` = ? AND `doctype` = 'POS Opening Shift'",
+				[localShiftId],
+			);
+			await execute(
+				"UPDATE `pos_opening_shifts` SET `erp_id` = NULL, `sync_status` = 'pending' WHERE `id` = ?",
+				[localShiftId],
+			);
+			return null;
+		}
+		checkedShifts.add(localShiftId);
+	} catch {
+		/* offline or an older server: keep the link */
+	}
+	return name;
 }
 
 async function getOpeningShiftDetails(

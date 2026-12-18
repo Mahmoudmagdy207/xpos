@@ -778,7 +778,17 @@ def create_opening_shift(data: str | dict, local_id: str | None = None) -> dict:
 	data = json.loads(data) if isinstance(data, str) else data
 
 	if local_id:
-		existing = frappe.db.get_value("POS Opening Shift", {"xpos_local_id": local_id}, "name")
+		# Every computer numbers its own shifts from 1, so the same local id from another
+		# computer is a different shift: match the till and the cashier too.
+		existing = frappe.db.get_value(
+			"POS Opening Shift",
+			{
+				"xpos_local_id": local_id,
+				"pos_profile": data.get("pos_profile"),
+				"user": _server_user(data.get("user")),
+			},
+			"name",
+		)
 		if existing:
 			return {"name": existing, "duplicate": True}
 
@@ -832,7 +842,11 @@ def create_closing_shift(data: str | dict, local_id: str | None = None) -> dict:
 	data = json.loads(data) if isinstance(data, str) else data
 
 	if local_id:
-		existing = frappe.db.get_value("POS Closing Shift", {"xpos_local_id": local_id}, "name")
+		existing = frappe.db.get_value(
+			"POS Closing Shift",
+			{"xpos_local_id": local_id, "pos_opening_shift": data.get("pos_opening_shift")},
+			"name",
+		)
 		if existing:
 			return {"name": existing, "duplicate": True}
 
@@ -895,3 +909,10 @@ def create_closing_shift(data: str | dict, local_id: str | None = None) -> dict:
 	closing_shift.submit()
 
 	return {"name": closing_shift.name}
+
+
+@frappe.whitelist()
+def desktop_shift_matches(name: str, pos_profile: str) -> bool:
+	"""Whether the server shift a computer linked to its local shift is really on that till
+	(older servers linked shifts from different computers that had the same local number)."""
+	return frappe.db.get_value("POS Opening Shift", name, "pos_profile") == pos_profile
