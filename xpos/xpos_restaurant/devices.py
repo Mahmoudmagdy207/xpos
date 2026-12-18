@@ -299,6 +299,15 @@ DESKTOP_ID_HEADER = "X-XPOS-Desktop-ID"
 DESKTOP_NAME_HEADER = "X-XPOS-Desktop-Name"
 
 
+def desktop_branch() -> str | None:
+	"""The branch the owner set for the desktop till making this request (None if not a desktop or unset)."""
+	raw = _header(DESKTOP_ID_HEADER)
+	if not raw:
+		return None
+	device_id = _clean_id("desk-" + "".join(c for c in raw if c.isalnum())[:64])
+	return frappe.db.get_value("POS Device", {"device_id": device_id}, "xpos_branch") or None
+
+
 def enforce_desktop():
 	"""auth hook: a desktop till (API key + machine fingerprint) works only while its POS Device
 	is Approved. A new machine registers itself as Pending; the owner approves or blocks it from

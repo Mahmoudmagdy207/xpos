@@ -10834,3 +10834,6 @@ msgstr "موبايلات بصمة فرع {0}"
 
 msgid "Choose the branch"
 msgstr "اختار الفرع"
+
+msgid "Every branch"
+msgstr "كل الفروع"

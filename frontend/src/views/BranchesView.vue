@@ -85,7 +85,11 @@
 					<p v-if="!devices[grp.key].length" class="text-xs text-muted-foreground">—</p>
 					<div v-for="d in devices[grp.key]" :key="d.name" class="flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm">
 						<b class="min-w-40">{{ d.device_name }}</b>
-						<span v-if="d.branch" class="chip">🏪 {{ d.branch }}</span>
+						<select v-if="grp.key === 'desktop'" class="field" :value="d.branch || ''" :disabled="busy" @change="setDeviceBranch(d, ($event.target as HTMLSelectElement).value)">
+							<option value="">{{ __("Every branch") }}</option>
+							<option v-for="b in data.branches" :key="b.branch" :value="b.branch">🏪 {{ b.branch }}</option>
+						</select>
+						<span v-else-if="d.branch" class="chip">🏪 {{ d.branch }}</span>
 						<span class="chip" :class="d.status === 'Blocked' || d.key === false ? 'bad' : d.status === 'Pending' ? 'wait' : ''">
 							{{ d.status === "Blocked" || d.key === false ? __("Stopped") : d.status === "Pending" ? __("Waiting for approval") : __("Working") }}
 						</span>
@@ -142,6 +146,12 @@ const setDevice = (d: Device, allow: number) => {
 		devices.value = (await call("xpos.api.devices_admin.get_devices")) || devices.value;
 	});
 };
+const setDeviceBranch = (d: Device, branch: string) =>
+	run(async () => {
+		await call("xpos.api.devices_admin.set_device_branch", { name: d.name, branch });
+		showSuccess(__("Saved"));
+		devices.value = (await call("xpos.api.devices_admin.get_devices")) || devices.value;
+	});
 const showNew = ref(false);
 const busy = ref(false);
 const error = ref("");

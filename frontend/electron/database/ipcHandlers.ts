@@ -1172,8 +1172,12 @@ export function registerDbHandlers(): void {
 				"SELECT `allowed_profiles` FROM `pos_users` WHERE `username` = ? OR `name` = ?",
 				[user, user],
 			).catch(() => null);
-			const allowed = String(row?.allowed_profiles || "").split("\n").filter(Boolean);
-			if (allowed.length) profiles = profiles.filter((p) => allowed.includes(p.name as string));
+			// "*" = every till (admin, owner, all-branch manager); "-" = none here; empty = older data.
+			const raw = String(row?.allowed_profiles || "");
+			if (raw && raw !== "*") {
+				const allowed = raw.split("\n").filter((t) => t && t !== "-");
+				profiles = profiles.filter((p) => allowed.includes(p.name as string));
+			}
 		}
 		const companies = await query<Record<string, unknown>>("SELECT * FROM `companies` ORDER BY `name`");
 

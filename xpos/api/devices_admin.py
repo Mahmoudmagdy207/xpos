@@ -101,3 +101,14 @@ def set_device(name: str, allow: int = 0) -> dict:
 	frappe.cache.delete_value(f"xpos_device:{d.device_id}")
 	frappe.cache.delete_keys("xpos_device_rules:")
 	return {"ok": True}
+
+
+@frappe.whitelist(methods=["POST"])
+def set_device_branch(name: str, branch: str | None = None) -> dict:
+	"""Tie a cashier computer to one branch: it then opens only that branch's tills (owner only)."""
+	_guard()
+	if branch and not frappe.db.exists("Branch", branch):
+		frappe.throw(_("Branch {0} not found").format(branch))
+	d = frappe.get_doc("POS Device", name)
+	d.db_set("xpos_branch", branch or None)
+	return {"ok": True}

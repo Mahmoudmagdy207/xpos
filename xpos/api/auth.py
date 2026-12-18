@@ -179,6 +179,23 @@ def get_csrf_token() -> str:
 	return session_csrf_token()
 
 
+def _allowed_on_this_computer(user: str, assigned: list[str], branch: str | None) -> str:
+	"""Tills ``user`` may open on the computer asking: "*" = every till (admin, owner, a manager of
+	every branch); otherwise their own tills, limited to this computer's branch; "-" = none."""
+	from xpos.xpos_restaurant.branches import branch_profiles, user_branches
+
+	roles = set(frappe.get_roles(user))
+	if user == "Administrator" or roles & {"System Manager", "Restaurant Owner"}:
+		return "*"
+	if "Restaurant Manager" in roles and user_branches(user) is None:
+		return "*"
+	tills = assigned
+	if branch:
+		here = set(branch_profiles(branch))
+		tills = [t for t in tills if t in here]
+	return "\n".join(tills) or "-"
+
+
 @frappe.whitelist()
 def get_pos_users(
 	limit_start: int = 0,
@@ -227,6 +244,10 @@ def get_pos_users(
 	):
 		allowed.setdefault(row.user, []).append(row.parent)
 
+	from xpos.xpos_restaurant.devices import desktop_branch
+
+	here = desktop_branch()
+
 	user_meta = {
 		u.name: u
 		for u in frappe.get_all(
@@ -256,7 +277,7 @@ def get_pos_users(
 			"password_hash": "",
 			"role": role_name,
 			"pos_profile": pu.pos_profile or "",
-			"allowed_profiles": "\n".join(allowed.get(pu.user, [])),
+			"allowed_profiles": _allowed_on_this_computer(pu.user, allowed.get(pu.user, []), here),
 			"warehouse": pu.warehouse or "",
 			"company": pu.company or "",
 			"theme": "Default",
