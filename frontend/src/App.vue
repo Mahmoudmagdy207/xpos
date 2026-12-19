@@ -275,8 +275,9 @@ async function doClearCart() {
 	await cancelKitchenForClearedCart();
 	cartStore.clearCart();
 	if (!cartStore.customer && posStore.defaultCustomer) {
-		const customer = await getCustomer(posStore.defaultCustomer);
-		cartStore.setCustomer(customer as any);
+		const customer = await getCustomer(posStore.defaultCustomer).catch(() => null);
+		// Offline the walk-in customer may not be on this computer yet: use the till's default name.
+		cartStore.setCustomer((customer || { name: posStore.defaultCustomer, customer_name: posStore.defaultCustomer }) as any);
 	}
 }
 
@@ -537,8 +538,10 @@ watch(
 		}
 		if (ready && !wasReady) {
 			if (!cartStore.customer && posStore.defaultCustomer) {
-				const customer = await getCustomer(posStore.defaultCustomer);
-				cartStore.setCustomer(customer as any);
+				const customer = await getCustomer(posStore.defaultCustomer).catch(() => null);
+				cartStore.setCustomer(
+					(customer || { name: posStore.defaultCustomer, customer_name: posStore.defaultCustomer }) as any,
+				);
 			}
 		}
 	},

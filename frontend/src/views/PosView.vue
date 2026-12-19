@@ -481,6 +481,11 @@ function selectGroup(group: string) {
 }
 
 function addScaleItem(item: POSItem, qty: number) {
+	if (!cartStore.customer && posStore.defaultCustomer) {
+		// Walk-in sale: the till's default customer, even offline.
+		const name = String(posStore.defaultCustomer);
+		cartStore.setCustomer({ name, customer_name: name } as any);
+	}
 	if (!cartStore.customer) {
 		showError(__("Please select a customer before adding items to the cart"));
 		return;
@@ -493,6 +498,11 @@ function addScaleItem(item: POSItem, qty: number) {
 }
 
 function handleAddItem(item: POSItem) {
+	if (!cartStore.customer && posStore.defaultCustomer) {
+		// Walk-in sale: the till's default customer, even offline.
+		const name = String(posStore.defaultCustomer);
+		cartStore.setCustomer({ name, customer_name: name } as any);
+	}
 	if (!cartStore.customer) {
 		showError(__("Please select a customer before adding items to the cart"));
 		return;
