@@ -436,7 +436,10 @@ def find_invoice_by_local_id(
 		if not row:
 			continue
 		# Only the user who created the sale gets it back; older invoices carry no fingerprint.
-		if row.owner not in (frappe.session.user, frappe.flags.get("xpos_till_caller")):
+		# A till computer re-sending its own sale (same store) may do so under another user than
+		# the cashier — e.g. after it was linked again — and gets the invoice back, not an error.
+		same_till = bool(frappe.get_request_header("X-XPOS-Desktop-ID")) and row.set_warehouse == warehouse
+		if not same_till and row.owner not in (frappe.session.user, frappe.flags.get("xpos_till_caller")):
 			frappe.throw(
 				_("Sale id {0} was already used for a different sale. Start a new sale.").format(local_id),
 				title=_("Duplicate sale id"),
