@@ -187,7 +187,7 @@ import { usePaymentStore } from "@/stores/paymentStore";
 import { useCustomerStore } from "@/stores/customerStore";
 import { useAuthStore } from "@/stores/authStore";
 import { isElectron } from "@/services/electronBridge";
-import { hasPermission } from "@/services/userRights";
+import { getCurrentRole, hasPermission } from "@/services/userRights";
 import { call, showSuccess } from "@/services/api";
 import __ from "@/lib/translate";
 import { usePrintInvoice } from "@/composables/usePrintInvoice";
@@ -429,10 +429,13 @@ let mealsTimer: ReturnType<typeof setInterval> | undefined;
 let mealsLoaded = false;
 const isOwner = ref(false);
 onMounted(async () => {
+	// Signed in as admin/owner on this computer counts too: when the computer's key stops working
+	// the server can't be asked, and linking the computer again is exactly what fixes that.
+	if (getCurrentRole() === "Administrator") isOwner.value = true;
 	try {
-		isOwner.value = Boolean(await call<boolean>("xpos.api.auth.is_system_manager"));
+		isOwner.value = Boolean(await call<boolean>("xpos.api.auth.is_system_manager")) || isOwner.value;
 	} catch {
-		isOwner.value = false;
+		/* keep what this computer knows */
 	}
 });
 async function loadStaffMeals() {
