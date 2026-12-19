@@ -485,10 +485,15 @@ export const usePosStore = defineStore("pos", () => {
 			await window.electronAPI.triggerSync().catch(() => false);
 			name = await window.electronAPI.serverShiftName(local);
 		}
+		const left = Number((await window.electronAPI.db.countPendingInvoices?.()) || 0);
+		if (!name || left > 0) {
+			// No connection: the cashier counts and closes offline; it is sent when the net is back.
+			const { useOfflineStore } = await import("@/stores/offlineStore");
+			if (!navigator.onLine || !useOfflineStore().isOnline) throw new Error("__offline__");
+		}
 		if (!name) {
 			throw new Error(__("The shift has not reached the server yet. Check the internet and try again."));
 		}
-		const left = Number((await window.electronAPI.db.countPendingInvoices?.()) || 0);
 		if (left > 0) {
 			throw new Error(__("{0} sale(s) have not reached the server yet. Check the internet and try again.", [left]));
 		}
@@ -521,15 +526,16 @@ export const usePosStore = defineStore("pos", () => {
 			resetAfterClose();
 			return result;
 		} catch (error) {
-			if (!isElectron() && isNetworkError(error)) {
+			if (isNetworkError(error)) {
 				// Server unreachable: keep the count on this device and close the till; it is sent
 				// (and reconciled) when the connection returns. See services/pendingClosings.ts.
 				const { queueClosing } = await import("@/services/pendingClosings");
 				const queued = queueClosing({
-					opening_shift: posOpeningShift.value.name,
+					opening_shift: String(posOpeningShift.value.name),
 					pos_profile: posProfile.value?.name,
 					closing_details: closingDetails,
 				});
+				if (isElectron()) await window.electronAPI!.db.closePosShift(String(posOpeningShift.value.name));
 				shiftCloseResult.value = { offline: true, name: queued.local_id };
 				resetAfterClose();
 				return { name: queued.local_id, offline: true };

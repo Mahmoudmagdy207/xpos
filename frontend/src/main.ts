@@ -219,11 +219,9 @@ async function initializeNumberFormat(): Promise<void> {
 
 	app.mount("#app");
 
-	if (!isElectron()) {
-		// Closings made while the server was unreachable are sent once it answers again.
-		import("@/services/pendingClosings").then(({ startPendingClosingSync, requestPersistentStorage }) => {
-			requestPersistentStorage();
-			startPendingClosingSync();
-		});
-	}
+	// Closings made while the server was unreachable are sent once it answers again (browser and desktop).
+	import("@/services/pendingClosings").then(({ startPendingClosingSync, requestPersistentStorage }) => {
+		if (!isElectron()) requestPersistentStorage();
+		startPendingClosingSync();
+	});
 })();

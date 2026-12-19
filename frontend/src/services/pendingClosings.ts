@@ -10,6 +10,12 @@ import { call, showInfo, showSuccess } from "@/services/api";
 import __ from "@/lib/translate";
 
 const KEY = "xpos_pending_closings";
+
+interface DesktopApi {
+	triggerSync?: () => Promise<unknown>;
+	serverShiftName?: (local: string) => Promise<string | null>;
+	db: { countPendingInvoices?: () => Promise<number> };
+}
 const RETRY_MS = 60_000;
 
 export interface PendingClosing {
@@ -57,15 +63,28 @@ export async function syncPendingClosings(): Promise<void> {
 	if (!list.length || syncing || !navigator.onLine) return;
 	syncing = true;
 	try {
-		const { useOfflineStore } = await import("@/stores/offlineStore");
-		const offlineStore = useOfflineStore();
-		await offlineStore.syncPendingInvoices();
-		await offlineStore.loadPendingInvoices?.();
-		if (offlineStore.pendingCount > 0) return; // sales first: the count is reconciled against them
+		const desk = (window as unknown as { electronAPI?: DesktopApi }).electronAPI;
+		if (desk?.triggerSync) {
+			// Desktop: the till's own sync sends the shift and its sales; wait until both are up.
+			await desk.triggerSync().catch(() => false);
+			if (Number((await desk.db.countPendingInvoices?.()) || 0) > 0) return;
+		} else {
+			const { useOfflineStore } = await import("@/stores/offlineStore");
+			const offlineStore = useOfflineStore();
+			await offlineStore.syncPendingInvoices();
+			await offlineStore.loadPendingInvoices?.();
+			if (offlineStore.pendingCount > 0) return; // sales first: the count is reconciled against them
+		}
 
 		for (const item of list) {
+			let shift = item.opening_shift;
+			if (desk?.serverShiftName && /^\d+$/.test(String(shift))) {
+				const name = await desk.serverShiftName(String(shift));
+				if (!name) return; // the shift itself has not reached the server yet
+				shift = name;
+			}
 			const result = (await call("xpos.api.restaurant.close_shift_deferred", {
-				opening_shift: item.opening_shift,
+				opening_shift: shift,
 				closing_details: JSON.stringify(item.closing_details),
 				local_id: item.local_id,
 			})) as { name?: string; total_difference?: number } | undefined;
