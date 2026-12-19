@@ -560,6 +560,11 @@ def create_invoice(data: str | dict, local_id: str | None = None):
 	if local_id:
 		invoice_doc.xpos_local_id = local_id
 		invoice_doc.xpos_request_hash = fingerprint
+	if data.get("xpos_local_no") and invoice_doc.meta.has_field("xpos_receipt_no"):
+		from xpos.xpos_restaurant.devices import desktop_code
+
+		code = desktop_code()
+		invoice_doc.xpos_receipt_no = f"{code}-{cint(data.get('xpos_local_no'))}" if code else ""
 	invoice_doc.pos_profile = pos_profile
 	invoice_doc.customer = customer
 	invoice_doc.company = pos.company

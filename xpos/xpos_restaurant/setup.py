@@ -185,6 +185,19 @@ def _modifier_fields(insert_after: str) -> list[dict]:
 def _invoice_fields() -> list[dict]:
 	return [
 		{
+			# The number the till printed on the receipt (POS02-15): the same on the computer and
+			# here, so a receipt in the customer's hand is found at once.
+			"fieldname": "xpos_receipt_no",
+			"fieldtype": "Data",
+			"label": "Receipt No",
+			"insert_after": "customer",
+			"read_only": 1,
+			"in_list_view": 1,
+			"in_standard_filter": 1,
+			"search_index": 1,
+			"no_copy": 1,
+		},
+		{
 			"fieldname": "xpos_restaurant_section",
 			"fieldtype": "Section Break",
 			"label": "Restaurant",

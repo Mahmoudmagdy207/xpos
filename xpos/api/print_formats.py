@@ -154,7 +154,17 @@ def get_receipt_context(pos_profile: str, print_format: str | None = None) -> di
 		"css": css,
 		"design": frappe.parse_json(profile.get("xpos_receipt_design") or "{}") or {},
 		"branch": profile.get("xpos_branch") or "",
+		"device_code": _device_code(),
 	}
+
+
+def _device_code() -> str:
+	from xpos.xpos_restaurant.devices import desktop_code
+
+	try:
+		return desktop_code()
+	except Exception:
+		return ""
 
 
 @frappe.whitelist()

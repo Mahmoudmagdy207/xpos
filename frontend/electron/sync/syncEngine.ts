@@ -438,6 +438,8 @@ async function pushTable(config: SyncTableConfig): Promise<{ synced: number; fai
 
 				if (pendingTable === "pending_invoices") {
 					delete data.receipt;
+					// The receipt number this computer printed (LOCAL-n): the server stores it as POSxx-n.
+					data.xpos_local_no = recordId;
 					const localShiftId = data.pos_opening_shift || data.pos_opening_shift_local_id;
 					if (localShiftId) {
 						const serverShiftName = await getServerShiftName(String(localShiftId));

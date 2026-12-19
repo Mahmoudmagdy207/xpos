@@ -329,7 +329,7 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
     <div class="invoice-meta">
         <div class="meta-row">
             <span class="meta-label">${L("Invoice")}:</span>
-            <span class="meta-value invoice-number">${esc(String(snapshot.name || "").replace(/^LOCAL-/, "#"))}</span>
+            <span class="meta-value invoice-number">${esc(String(snapshot.name || "").replace(/^LOCAL-/, ctx.device_code ? `${ctx.device_code}-` : "#"))}</span>
         </div>
         <div class="meta-row">
             <span class="meta-label">${L("Date")}:</span>
