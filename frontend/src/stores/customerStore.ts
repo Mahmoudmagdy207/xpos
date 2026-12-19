@@ -50,7 +50,9 @@ export const useCustomerStore = defineStore("customers", () => {
 			if (isOnline()) {
 				const result = await call<Customer[]>("xpos.api.customers.get_customers", {
 					search_term: searchText,
-					pos_profile: posProfile || "",
+					// Always say which till: without it the server can't pick one for a user (like the
+					// admin) who isn't listed as a cashier, and the list came back empty.
+					pos_profile: posProfile || usePosStore().profileName || "",
 					limit: 100,
 				});
 				customers.value = result || [];
@@ -64,6 +66,12 @@ export const useCustomerStore = defineStore("customers", () => {
 			}
 		} catch (error) {
 			console.error("Error searching customers:", error);
+			// Server said no (or the network dropped): show what this computer has.
+			try {
+				customers.value = await searchCachedCustomers(term || searchTerm.value);
+			} catch {
+				/* nothing cached */
+			}
 
 			if (usePosStore().useOfflineMode) {
 				try {
