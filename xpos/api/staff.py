@@ -682,3 +682,126 @@ def _branch_cost_center(branch: str | None) -> str | None:
 	if not branch:
 		return None
 	return frappe.db.get_value("POS Profile", {"xpos_branch": branch, "disabled": 0}, "cost_center", order_by="creation asc")
+
+
+# ------------------------------------------------------------------ reports
+
+
+def _late_minutes(sh: dict) -> int:
+	if not sh.get("shift"):
+		return 0
+	st = frappe.db.get_value("Shift Type", sh["shift"], ["start_time", "end_time"], as_dict=True)
+	if not st:
+		return 0
+	start, _end = S._shift_bounds(st, sh["day"])
+	return max(int((get_datetime(sh["in"]) - start).total_seconds() / 60), 0)
+
+
+@frappe.whitelist()
+def report_attendance(month: str | None = None, branch: str | None = None) -> list[dict]:
+	"""Each employee in the month: days worked, hours, times late, minutes late, leave days."""
+	_guard()
+	month = month or nowdate()[:7]
+	start, end = _month_bounds(month)
+	scope = _scope(branch)
+	filters = {"status": "Active", **({"branch": scope} if scope else {})}
+	out = []
+	for emp in frappe.get_all("Employee", filters=filters, fields=["name", "employee_name", "branch"], order_by="branch asc, employee_name asc"):
+		shifts = _shifts_of(emp.name, start, end)
+		lates = [m for m in (_late_minutes(s) for s in shifts) if m > 0]
+		req = _approved_requests(emp.name, start, end)
+		out.append(
+			{
+				**emp,
+				"days": len({str(s["day"]) for s in shifts}),
+				"hours": round(sum(s["minutes"] for s in shifts) / 60, 2),
+				"late_times": len(lates),
+				"late_minutes": sum(lates),
+				"leave_days": req["Paid leave"],
+			}
+		)
+	return out
+
+
+@frappe.whitelist()
+def report_cost(month: str | None = None, branch: str | None = None) -> list[dict]:
+	"""Salary cost of each branch against its sales in the month."""
+	_guard()
+	from xpos.xpos_restaurant.branches import branch_profiles, visible_branches
+
+	month = month or nowdate()[:7]
+	start, end = _month_bounds(month)
+	cost: dict[str, float] = {}
+	for b in visible_branches():
+		for r in get_month(month, b)["rows"]:
+			for rb, amount in (r.get("by_branch") or {}).items():
+				cost[rb or b] = cost.get(rb or b, 0) + amount
+			cost[b] = cost.get(b, 0) - flt(r.get("deductions"))
+	out = []
+	for b in visible_branches():
+		if branch and b != branch:
+			continue
+		profiles = branch_profiles(b)
+		sales = flt(
+			frappe.db.sql(
+				"""SELECT COALESCE(SUM(net_total), 0) FROM `tabSales Invoice` WHERE docstatus = 1
+				AND posting_date BETWEEN %(s)s AND %(e)s AND pos_profile IN %(p)s""",
+				{"s": start, "e": end, "p": profiles or [""]},
+			)[0][0]
+		)
+		c = round(cost.get(b, 0), 2)
+		out.append({"branch": b, "salaries": c, "sales": round(sales, 2), "percent": round(c / sales * 100, 1) if sales else None})
+	return out
+
+
+@frappe.whitelist()
+def report_statement(employee: str, year: int | None = None) -> dict:
+	"""One employee's account: each month's salary, and every advance, deduction, bonus, leave and meal."""
+	_guard()
+	from xpos.xpos_restaurant.branches import check_branch
+
+	emp = frappe.db.get_value("Employee", employee, ["name", "employee_name", "branch", "xpos_hourly_rate"], as_dict=True)
+	if not emp:
+		frappe.throw(_("Choose the employee."))
+	check_branch(emp.branch)
+	year = cint(year) or getdate(nowdate()).year
+	lines = []
+	for p in frappe.get_all(
+		"Staff Payroll Row",
+		filters={"employee": employee, "parenttype": "Staff Payroll"},
+		fields=["parent", "hours", "overtime_hours", "gross", "deductions", "advances", "net"],
+	):
+		head = frappe.db.get_value("Staff Payroll", p.parent, ["month", "status"], as_dict=True)
+		if head and head.status == "Approved" and head.month.startswith(str(year)):
+			lines.append({"date": f"{head.month}-28", "kind": "Salary", "amount": flt(p.net), "detail": _("{0} hours, gross {1}").format(flt(p.hours), flt(p.gross))})
+	for r in frappe.get_all(
+		"Staff Request",
+		filters={"employee": employee, "date": ["between", [f"{year}-01-01", f"{year}-12-31"]]},
+		fields=["date", "kind", "amount", "days", "reason", "status"],
+	):
+		lines.append({"date": str(r.date), "kind": r.kind, "amount": flt(r.amount), "days": flt(r.days), "detail": r.reason or "", "status": r.status})
+	for m in frappe.get_all(
+		"Staff Meal",
+		filters={"employee": employee, "status": "Given", "meal_date": ["between", [f"{year}-01-01", f"{year}-12-31"]]},
+		fields=["meal_date", "item", "qty"],
+	):
+		lines.append({"date": str(m.meal_date), "kind": "Meal", "amount": 0, "detail": f"{frappe.db.get_value('Item', m.item, 'item_name') or m.item} × {flt(m.qty)}"})
+	lines.sort(key=lambda x: x["date"], reverse=True)
+	return {"employee": emp, "year": year, "lines": lines, "leave": leave_balance(employee, year)}
+
+
+@frappe.whitelist()
+def report_meals(month: str | None = None, branch: str | None = None) -> list[dict]:
+	"""Staff meals of the month by branch: given, skipped, expired, and what the given ones cost."""
+	_guard()
+	month = month or nowdate()[:7]
+	start, end = _month_bounds(month)
+	scope = _scope(branch)
+	filters = {"meal_date": ["between", [start, end]], **({"branch": scope} if scope else {})}
+	out: dict[str, dict] = {}
+	for m in frappe.get_all("Staff Meal", filters=filters, fields=["branch", "status", "item", "qty", "stock_entry"]):
+		row = out.setdefault(m.branch or "", {"branch": m.branch or "", "Given": 0, "Skipped": 0, "Expired": 0, "Waiting": 0, "cost": 0.0})
+		row[m.status] = row.get(m.status, 0) + 1
+		if m.status == "Given" and m.stock_entry:
+			row["cost"] += flt(frappe.db.get_value("Stock Entry", m.stock_entry, "total_outgoing_value"))
+	return [{**r, "cost": round(r["cost"], 2)} for r in out.values()]

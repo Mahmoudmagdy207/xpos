@@ -207,6 +207,67 @@
 				</div>
 			</section>
 
+			<!-- Reports -->
+			<section v-if="tab === 'reports'" class="mx-auto max-w-5xl space-y-3">
+				<div class="flex flex-wrap items-center gap-2">
+					<select v-model="report" class="field w-auto" @change="loadReport">
+						<option value="attendance">{{ __("Attendance and lateness") }}</option>
+						<option value="cost">{{ __("Salaries against sales") }}</option>
+						<option value="statement">{{ __("Employee statement") }}</option>
+						<option value="meals">{{ __("Staff meals by branch") }}</option>
+					</select>
+					<input v-if="report !== 'statement'" v-model="month" type="month" class="field w-44" @change="loadReport" />
+					<template v-else>
+						<select v-model="stEmployee" class="field w-auto" @change="loadReport">
+							<option value="">— {{ __("Employee") }} —</option>
+							<option v-for="e in balances" :key="e.name" :value="e.name">{{ e.employee_name }}</option>
+						</select>
+						<input v-model.number="stYear" type="number" class="field w-24" @change="loadReport" />
+					</template>
+				</div>
+
+				<table v-if="report === 'attendance'" class="tbl">
+					<thead><tr><th>{{ __("Name") }}</th><th>{{ __("Branch") }}</th><th>{{ __("Days") }}</th><th>{{ __("Hours") }}</th><th>{{ __("Times late") }}</th><th>{{ __("Minutes late") }}</th><th>{{ __("Paid leave") }}</th></tr></thead>
+					<tbody>
+						<tr v-for="r in repRows" :key="r.name"><td><b>{{ r.employee_name }}</b></td><td>{{ r.branch }}</td><td>{{ r.days }}</td><td>{{ r.hours }}</td><td :class="r.late_times ? 'font-bold text-red-600' : ''">{{ r.late_times }}</td><td>{{ r.late_minutes }}</td><td>{{ r.leave_days || "" }}</td></tr>
+					</tbody>
+				</table>
+
+				<table v-if="report === 'cost'" class="tbl">
+					<thead><tr><th>{{ __("Branch") }}</th><th>{{ __("Salaries") }}</th><th>{{ __("Sales") }}</th><th>{{ __("Salaries % of sales") }}</th></tr></thead>
+					<tbody>
+						<tr v-for="r in repRows" :key="r.branch"><td><b>{{ r.branch }}</b></td><td>{{ money(r.salaries) }}</td><td>{{ money(r.sales) }}</td><td class="font-bold">{{ r.percent == null ? "—" : `${r.percent}%` }}</td></tr>
+					</tbody>
+				</table>
+
+				<template v-if="report === 'statement' && statement">
+					<div class="card text-sm">
+						<b>{{ statement.employee.employee_name }}</b> · {{ statement.employee.branch }} ·
+						🌴 {{ __("Leave left") }}: <b>{{ statement.leave.left }}</b> / {{ statement.leave.allowed }}
+					</div>
+					<table class="tbl">
+						<thead><tr><th>{{ __("Date") }}</th><th>{{ __("Kind") }}</th><th>{{ __("Amount") }}</th><th>{{ __("Details") }}</th><th>{{ __("Status") }}</th></tr></thead>
+						<tbody>
+							<tr v-for="(l, i) in statement.lines" :key="i">
+								<td>{{ l.date }}</td>
+								<td>{{ l.kind === "Salary" ? "💰 " + __("Salary") : l.kind === "Meal" ? "🍽️ " + __("Meal") : `${kindOf(l.kind).icon} ${__(kindOf(l.kind).label)}` }}</td>
+								<td>{{ l.kind === "Paid leave" ? `${l.days} ${__("days")}` : l.amount ? money(l.amount) : "" }}</td>
+								<td class="text-xs">{{ l.detail }}</td>
+								<td class="text-xs">{{ l.status ? __(l.status) : "" }}</td>
+							</tr>
+						</tbody>
+					</table>
+				</template>
+
+				<table v-if="report === 'meals'" class="tbl">
+					<thead><tr><th>{{ __("Branch") }}</th><th>{{ __("Given") }}</th><th>{{ __("Skipped") }}</th><th>{{ __("Expired") }}</th><th>{{ __("Waiting") }}</th><th>{{ __("Cost") }}</th></tr></thead>
+					<tbody>
+						<tr v-for="r in repRows" :key="r.branch"><td><b>{{ r.branch || "—" }}</b></td><td>{{ r.Given }}</td><td>{{ r.Skipped }}</td><td>{{ r.Expired }}</td><td>{{ r.Waiting }}</td><td>{{ money(r.cost) }}</td></tr>
+					</tbody>
+				</table>
+				<p v-if="report !== 'statement' && !repRows.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+			</section>
+
 			<!-- Month & payroll -->
 			<section v-if="tab === 'month'" class="mx-auto max-w-5xl space-y-3">
 				<div class="flex flex-wrap items-center gap-2">
@@ -262,6 +323,7 @@ const tabs = [
 	{ id: "requests", label: "Advances & leave" },
 	{ id: "month", label: "Month & salaries" },
 	{ id: "people", label: "Employees" },
+	{ id: "reports", label: "Reports" },
 ];
 const tab = ref("today");
 const error = ref("");
@@ -285,6 +347,23 @@ const KINDS = [
 	{ id: "Bonus", label: "Bonus", icon: "🎁" },
 	{ id: "Paid leave", label: "Paid leave", icon: "🌴" },
 ];
+const report = ref("attendance");
+const repRows = ref<Row[]>([]);
+const statement = ref<Row | null>(null);
+const stEmployee = ref("");
+const stYear = ref(new Date().getFullYear());
+
+async function loadReport() {
+	await run(async () => {
+		if (!balances.value.length) balances.value = (await call<Row[]>("xpos.api.staff.get_leave_balances", { branch: branch.value })) || [];
+		if (report.value === "statement") {
+			statement.value = stEmployee.value ? await call<Row>("xpos.api.staff.report_statement", { employee: stEmployee.value, year: stYear.value }) : null;
+			return;
+		}
+		const method = { attendance: "report_attendance", cost: "report_cost", meals: "report_meals" }[report.value] as string;
+		repRows.value = (await call<Row[]>(`xpos.api.staff.${method}`, { month: month.value, branch: branch.value })) || [];
+	});
+}
 const kindOf = (k: string) => KINDS.find((x) => x.id === k) || { icon: "", label: k };
 const newReq = reactive({ employee: "", kind: "Advance", amount: 0, days: 1, date: new Date().toISOString().slice(0, 10), reason: "" });
 
@@ -385,6 +464,7 @@ async function load() {
 		const rq = await call<{ rows: Row[]; is_owner: boolean }>("xpos.api.staff.get_requests", { branch: branch.value });
 		requests.value = rq?.rows || [];
 		isOwner.value = !!rq?.is_owner;
+		if (tab.value === "reports") await loadReport();
 		if (tab.value === "requests") {
 			balances.value = (await call<Row[]>("xpos.api.staff.get_leave_balances", { branch: branch.value })) || [];
 		}

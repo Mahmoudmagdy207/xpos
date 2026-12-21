@@ -11143,3 +11143,39 @@ msgstr "طلبات الموظفين"
 
 msgid "Employee"
 msgstr "الموظف"
+
+msgid "Attendance and lateness"
+msgstr "الحضور والتأخير"
+
+msgid "Salaries against sales"
+msgstr "المرتبات مقابل المبيعات"
+
+msgid "Employee statement"
+msgstr "كشف حساب موظف"
+
+msgid "Staff meals by branch"
+msgstr "وجبات الموظفين بالفرع"
+
+msgid "Times late"
+msgstr "مرات التأخير"
+
+msgid "Minutes late"
+msgstr "دقايق التأخير"
+
+msgid "Salaries % of sales"
+msgstr "المرتبات ٪ من المبيعات"
+
+msgid "Leave left"
+msgstr "الإجازات الباقية"
+
+msgid "Salary"
+msgstr "مرتب"
+
+msgid "Cost"
+msgstr "التكلفة"
+
+msgid "Nothing yet."
+msgstr "مفيش حاجة لسه."
+
+msgid "{0} hours, gross {1}"
+msgstr "{0} ساعة، الإجمالي {1}"
