@@ -11197,3 +11197,39 @@ msgstr "سيبه فاضي لو كل الفروع بتشتغل الوردية د�
 
 msgid "Leave empty if every branch has this table."
 msgstr "سيبه فاضي لو الترابيزة دي في كل الفروع."
+
+msgid "Minimum stock"
+msgstr "الحد الأدنى للخامات"
+
+msgid "Store"
+msgstr "المخزن"
+
+msgid "Running low only"
+msgstr "اللي قربت تخلص بس"
+
+msgid "This branch has no till with a store yet."
+msgstr "الفرع ده لسه مفيهوش كاشير ليه مخزن."
+
+msgid "Write the minimum for each material in this branch. When the stock reaches it, it shows on the dashboard under \"Running low\". Leave 0 for no alert."
+msgstr "اكتب الحد الأدنى لكل خامة في الفرع ده. لما الرصيد يوصله هتظهر في لوحة المتابعة تحت \"خامات قربت تخلص\". سيبه صفر لو مش عايز تنبيه."
+
+msgid "Material"
+msgstr "الخامة"
+
+msgid "Group"
+msgstr "المجموعة"
+
+msgid "In stock now"
+msgstr "الرصيد دلوقتي"
+
+msgid "Minimum"
+msgstr "الحد الأدنى"
+
+msgid "Usual order qty"
+msgstr "الكمية اللي بتطلبها عادة"
+
+msgid "Leave without saving?"
+msgstr "تخرج من غير ما تحفظ؟"
+
+msgid "Only a manager can set the minimum stock."
+msgstr "المدير بس اللي يحدد الحد الأدنى."
