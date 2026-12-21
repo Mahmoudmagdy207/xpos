@@ -11311,3 +11311,27 @@ msgstr "تمسح {0} ({1})؟ مفتاحه هيقف دلوقتي. لما تسطّ
 
 msgid "Closed without internet: worked out on this device. It is sent when the connection returns."
 msgstr "اتقفلت من غير نت: الحساب ده من الجهاز نفسه. هتتبعت للسيرفر لما النت يرجع."
+
+msgid "Punches with photos"
+msgstr "البصمات بالصور"
+
+msgid "punches"
+msgstr "بصمة"
+
+msgid "Stepped out"
+msgstr "إذن خروج"
+
+msgid "Back from permission"
+msgstr "رجوع من الإذن"
+
+msgid "offline"
+msgstr "من غير نت"
+
+msgid "The phone clocks the staff of this branch"
+msgstr "الموبايل بيبصّم موظفين الفرع ده"
+
+msgid "Choose one of the branches."
+msgstr "اختار فرع من الفروع."
+
+msgid "This is not an attendance phone."
+msgstr "ده مش موبايل بصمة."

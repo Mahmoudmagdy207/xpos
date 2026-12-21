@@ -805,3 +805,40 @@ def report_meals(month: str | None = None, branch: str | None = None) -> list[di
 		if m.status == "Given" and m.stock_entry:
 			row["cost"] += flt(frappe.db.get_value("Stock Entry", m.stock_entry, "total_outgoing_value"))
 	return [{**r, "cost": round(r["cost"], 2)} for r in out.values()]
+
+
+@frappe.whitelist()
+def get_punches(date: str | None = None, branch: str | None = None, employee: str | None = None) -> list[dict]:
+	"""Every clock-in / out / permission of a day, with the photo the phone took, newest first."""
+	_guard()
+	day = getdate(date or nowdate())
+	scope = _scope(branch)
+	filters = {"time": ["between", [f"{day} 00:00:00", f"{day} 23:59:59"]]}
+	if employee:
+		filters["employee"] = employee
+	meta = frappe.get_meta("Employee Checkin")
+	fields = ["name", "employee", "employee_name", "time", "log_type", "device_id"]
+	for f in ("xpos_photo", "xpos_kind", "xpos_branch"):
+		if meta.has_field(f):
+			fields.append(f)
+	rows = frappe.get_all("Employee Checkin", filters=filters, fields=fields, order_by="time desc", limit_page_length=500)
+	if scope:
+		allowed = set(scope) if isinstance(scope, (list, tuple)) else {scope}
+		if isinstance(scope, list) and scope and scope[0] == "in":
+			allowed = set(scope[1])
+		emp_branch = dict(frappe.get_all("Employee", filters={"name": ["in", list({r.employee for r in rows}) or [""]]}, fields=["name", "branch"], as_list=True))
+		rows = [r for r in rows if (r.get("xpos_branch") or emp_branch.get(r.employee)) in allowed]
+	return [
+		{
+			"name": r.name,
+			"employee": r.employee,
+			"employee_name": r.employee_name,
+			"time": str(r.time),
+			"log_type": r.log_type,
+			"kind": r.get("xpos_kind") or "",
+			"branch": r.get("xpos_branch") or "",
+			"photo": r.get("xpos_photo") or "",
+			"source": r.device_id or "",
+		}
+		for r in rows
+	]

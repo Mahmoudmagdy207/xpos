@@ -63,8 +63,7 @@
 	</div>
 	<div id="step2" style="display:none; width:100%; flex-direction:column; align-items:center; gap:14px">
 		<select id="branchSel"></select>
-		<input id="branchNew" placeholder="أو اكتب اسم فرع جديد">
-		<input id="devName" placeholder="اسم الموبايل (مثلاً: موبايل الكاشير)">
+			<input id="devName" placeholder="اسم الموبايل (مثلاً: موبايل الكاشير)">
 		<button class="btn" id="linkBtn">اربط الموبايل بالفرع ده</button>
 	</div>
 	<div class="err" id="setupErr"></div>
@@ -83,6 +82,7 @@
 	</div>
 	<div id="status">بيجهز…</div>
 	<div id="place"></div>
+	<div id="queued" class="mut" style="display:none"></div>
 </div>
 
 <div id="mgr">
@@ -174,7 +174,7 @@
 		}).catch(function (e) { $("setupErr").textContent = e.message; }).finally(function () { b.disabled = false; });
 	};
 	$("linkBtn").onclick = function () {
-		var branch = $("branchNew").value.trim() || $("branchSel").value;
+		var branch = $("branchSel").value;
 		if (!branch) { $("setupErr").textContent = "اختار الفرع"; return; }
 		var b = this; b.disabled = true;
 		var devId = localStorage.getItem("xpos_att_dev");
@@ -184,6 +184,77 @@
 			return fetch("/api/method/logout", { credentials: "include" }).catch(function () {});
 		}).then(startKiosk).catch(function (e) { $("setupErr").textContent = e.message; }).finally(function () { b.disabled = false; });
 	};
+
+	// ---------------- working without internet
+	// The phone keeps the branch staff's faces (from kiosk_info). With no internet it recognises
+	// the face itself, keeps the punch with its time and photo, and sends it when the net is back.
+	var QKEY = "xpos_att_queue", IKEY = "xpos_att_info";
+	var info = null;
+	try { info = JSON.parse(localStorage.getItem(IKEY) || "null"); } catch (e) {}
+	function queue() { try { return JSON.parse(localStorage.getItem(QKEY) || "[]"); } catch (e) { return []; } }
+	function saveQueue(q) {
+		q = q.slice(-300);
+		try { localStorage.setItem(QKEY, JSON.stringify(q)); }
+		catch (e) { localStorage.setItem(QKEY, JSON.stringify(q.map(function (p) { var c = Object.assign({}, p); delete c.photo; return c; }))); }
+		showQueued();
+	}
+	function showQueued() {
+		var n = queue().length, el = $("queued");
+		el.style.display = n ? "block" : "none";
+		el.textContent = "📴 " + n + " بصمة محفوظة على الموبايل · هتتبعت لما النت يرجع";
+	}
+	function isNetErr(e) { return !navigator.onLine || (e && (e.name === "TypeError" || /fetch|network|Failed/i.test(e.message || ""))); }
+	function dist(a, b) { var s = 0; for (var i = 0; i < 128; i++) { var d = a[i] - b[i]; s += d * d; } return Math.sqrt(s); }
+	function localMatch(desc) {
+		var best = null, gap = 9;
+		((info && info.staff) || []).forEach(function (p) { (p.f || []).forEach(function (f) { var g = dist(desc, f); if (g < gap) { gap = g; best = p; } }); });
+		return gap <= 0.55 ? best : null;
+	}
+	function meters(lat1, lng1, lat2, lng2) {
+		var r = Math.PI / 180, dLat = (lat2 - lat1) * r, dLng = (lng2 - lng1) * r;
+		var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+		return 2 * 6371000 * Math.asin(Math.sqrt(a));
+	}
+	function smallPhoto(video) {
+		if (!video.videoWidth) return null;
+		var c = document.createElement("canvas"), side = Math.min(video.videoWidth, video.videoHeight);
+		c.width = c.height = 200;
+		c.getContext("2d").drawImage(video, (video.videoWidth - side) / 2, (video.videoHeight - side) / 2, side, side, 0, 0, 200, 200);
+		return c.toDataURL("image/jpeg", 0.6);
+	}
+	function offlinePunch(desc, action) {
+		var who = localMatch(desc);
+		if (!who) throw new Error("مش متعرف عليك. من غير نت الموبايل بيعرف الموظفين اللي وشهم اتسجل قبل كده بس");
+		if (info && info.lat && pos) {
+			var gap = meters(info.lat, info.lng, pos.latitude, pos.longitude);
+			if (gap > (Number(info.radius) || 200) + Math.min(pos.accuracy || 0, 100)) throw new Error("إنت بعيد عن الفرع " + Math.round(gap) + " م. بصّم من الفرع");
+		}
+		var q = queue(), now = Date.now();
+		var pad = function (n) { return (n < 10 ? "0" : "") + n; }, d = new Date();
+		var local = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+		if (q.some(function (p) { return p.employee === who.e && Math.abs(now - p.at) < 3 * 60000; })) return { employee: who.n, repeat: true };
+		q.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 6), employee: who.e, action: action, time: local, at: now, photo: smallPhoto($("video")) });
+		saveQueue(q);
+		return { employee: who.n, action: action, offline: true, log_type: action === "out" || action === "leave" ? "OUT" : "IN" };
+	}
+	var flushing = false;
+	function flush() {
+		var q = queue();
+		if (flushing || !q.length || !navigator.onLine || !cfg) return;
+		flushing = true;
+		api("xpos.api.attendance.kiosk_upload", { token: true, body: { punches: q.slice(0, 20) } }).then(function (r) {
+			var gone = {};
+			(r.done || []).concat(r.skipped || []).forEach(function (id) { gone[id] = 1; });
+			saveQueue(queue().filter(function (p) { return !gone[p.id]; }));
+		}).catch(function () {}).finally(function () { flushing = false; if (queue().length && navigator.onLine) setTimeout(flush, 3000); });
+	}
+	function refreshInfo() {
+		return api("xpos.api.attendance.kiosk_info", { token: true }).then(function (r) {
+			info = r; try { localStorage.setItem(IKEY, JSON.stringify(r)); } catch (e) {}
+			return r;
+		});
+	}
+	window.addEventListener("online", function () { flush(); refreshInfo().catch(function () {}); });
 
 	// ---------------- face models and camera
 	function loadModels() {
@@ -246,6 +317,7 @@
 		return (n.x - mid) / w;
 	}
 	var live = null; // { start, desc, photo, min, max }
+	var lastShot = null;
 	var picked = null, pickedAt = 0;
 	var PICK_NAMES = { in: "تسجيل دخول", out: "تسجيل خروج", leave: "إذن خروج", back: "إذن دخول" };
 	function pick(a) {
@@ -273,6 +345,7 @@
 			// No head turn: the face as it is now (every clock-in keeps its photo for the manager).
 			var desc = Array.from(f.descriptor);
 			var shot = { desc: desc, desc2: desc, photo: photo($("video")) };
+			lastShot = shot;
 			$("status").textContent = "بيتعرف عليك…";
 			return api("xpos.api.attendance.clock_face", { token: true, body: {
 				descriptor: shot.desc, descriptor2: shot.desc2, photo: shot.photo, action: picked,
@@ -287,6 +360,14 @@
 			});
 		}).catch(function (e) {
 			live = null;
+			if (isNetErr(e) && lastShot && picked) {
+				try {
+					var r = offlinePunch(lastShot.desc, picked);
+					cooldownUntil = Date.now() + 7000;
+					pick(null);
+					return done(r);
+				} catch (err) { e = err; }
+			}
 			cooldownUntil = Date.now() + 4000;
 			result("bad", '<div class="big">✕</div><div class="mid">' + esc(e.message) + '</div>', 3500);
 		}).finally(function () {
@@ -299,7 +380,9 @@
 		var t = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 		if (r.repeat) return result("rep", '<div class="big">' + esc(r.employee) + '</div><div class="mid">اتسجلت قبل كده ✓</div>');
 		var l = LABELS[r.action] || (r.log_type === "IN" ? LABELS.in : LABELS.out);
-		result(l[0], '<div class="big">' + esc(r.employee) + '</div><div class="mid">' + l[1] + ' · ' + t + '</div>', 5000);
+		result(l[0], '<div class="big">' + esc(r.employee) + '</div><div class="mid">' + l[1] + ' · ' + t + '</div>' +
+			(r.offline ? '<div class="meal">📴 اتسجلت على الموبايل · هتتبعت لما النت يرجع</div>' : '') +
+			(r.meal ? '<div class="meal">🍽️ وجبتك: ' + esc(r.meal) + '</div>' : ''), 5000);
 	}
 	// The employee chooses what to record; the suggested one is first and bigger.
 	var CHOICES = {
@@ -336,13 +419,20 @@
 		show("kiosk");
 		$("branch").textContent = "فرع " + (cfg.branch || "");
 		tick(); setInterval(tick, 10000);
-		api("xpos.api.attendance.kiosk_info", { token: true }).then(function (r) {
+		var useInfo = function (r) {
 			$("branch").textContent = "فرع " + r.branch;
 			needPlace = !!r.has_location;
 			if (needPlace) watchPlace();
 			else $("place").textContent = "📍 مكان الفرع لسه ما اتحددش من الويب (شاشة المطعم ← مكان البصمة)";
-		})
-			.catch(function (e) { $("status").textContent = e.message; });
+		};
+		refreshInfo().then(useInfo).catch(function (e) {
+			if (info && isNetErr(e)) useInfo(info); // no internet: last known branch, place and staff
+			else $("status").textContent = e.message;
+		});
+		showQueued();
+		flush();
+		setInterval(flush, 30000);
+		setInterval(function () { if (navigator.onLine) refreshInfo().catch(function () {}); }, 600000);
 		camera().then(loadModels).then(function () {
 			ready = true; $("status").textContent = "بص للكاميرا · Look at the camera"; loop();
 		}).catch(function (e) { $("status").textContent = e.message || "الكاميرا مش شغالة"; });

@@ -146,3 +146,18 @@ def remove_device(name: str) -> dict:
 		frappe.db.set_value("User", till, "enabled", 0)
 	frappe.cache.delete_value(f"xpos_device:{d.device_id}")
 	return {"ok": True}
+
+
+@frappe.whitelist(methods=["POST"])
+def set_attendance_branch(name: str, branch: str) -> dict:
+	"""Move an attendance phone to another branch (it then clocks that branch's staff)."""
+	_guard()
+	if not frappe.db.exists("Branch", branch):
+		frappe.throw(_("Choose one of the branches."))
+	user = name if frappe.db.exists("User", name) else frappe.db.get_value("POS Device", name, "last_user")
+	if not user or not user.startswith("attendance-"):
+		frappe.throw(_("This is not an attendance phone."))
+	frappe.db.set_value("User", user, "location", branch)
+	if frappe.db.exists("POS Device", name):
+		frappe.db.set_value("POS Device", name, "xpos_branch", branch)
+	return {"ok": True}

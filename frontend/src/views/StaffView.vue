@@ -207,6 +207,34 @@
 				</div>
 			</section>
 
+			<!-- Every punch of the day with the phone's photo -->
+			<section v-if="tab === 'punches'" class="mx-auto max-w-6xl space-y-3">
+				<div class="flex flex-wrap items-center gap-2">
+					<input v-model="day" type="date" class="field w-44" @change="load" />
+					<span class="text-sm text-muted-foreground">{{ punches.length }} {{ __("punches") }}</span>
+				</div>
+				<div class="grid gap-3" style="grid-template-columns: repeat(auto-fill, minmax(170px, 1fr))">
+					<div v-for="p in punches" :key="p.name" class="overflow-hidden rounded-xl border bg-card">
+						<a v-if="p.photo" :href="mediaUrl(p.photo)" target="_blank">
+							<img :src="mediaUrl(p.photo)" class="aspect-square w-full object-cover" loading="lazy" alt="" />
+						</a>
+						<div v-else class="flex aspect-square w-full items-center justify-center bg-muted text-3xl">👤</div>
+						<div class="space-y-0.5 p-2 text-sm">
+							<b class="block truncate">{{ p.employee_name }}</b>
+							<div class="flex items-center justify-between gap-1">
+								<span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="punchClass(p)">{{ punchLabel(p) }}</span>
+								<span dir="ltr" class="text-xs font-bold">{{ String(p.time).slice(11, 16) }}</span>
+							</div>
+							<div class="truncate text-[11px] text-muted-foreground">
+								<span v-if="p.branch">🏪 {{ p.branch }}</span>
+								<span v-if="String(p.source).includes('offline')"> · 📴 {{ __("offline") }}</span>
+							</div>
+						</div>
+					</div>
+				</div>
+				<p v-if="!punches.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+			</section>
+
 			<!-- Reports -->
 			<section v-if="tab === 'reports'" class="mx-auto max-w-5xl space-y-3">
 				<div class="flex flex-wrap items-center gap-2">
@@ -319,6 +347,7 @@ type Row = Record<string, any>;
 const posStore = usePosStore();
 const tabs = [
 	{ id: "today", label: "Today" },
+	{ id: "punches", label: "Punches with photos" },
 	{ id: "overtime", label: "Staff overtime" },
 	{ id: "requests", label: "Advances & leave" },
 	{ id: "month", label: "Month & salaries" },
@@ -347,6 +376,16 @@ const KINDS = [
 	{ id: "Bonus", label: "Bonus", icon: "🎁" },
 	{ id: "Paid leave", label: "Paid leave", icon: "🌴" },
 ];
+const punches = ref<Row[]>([]);
+function punchLabel(p: Row) {
+	if (p.kind === "leave") return __("Stepped out");
+	if (p.kind === "back") return __("Back from permission");
+	return p.log_type === "IN" ? __("In") : __("Out");
+}
+function punchClass(p: Row) {
+	if (p.kind === "leave" || p.kind === "back") return "bg-amber-100 text-amber-800";
+	return p.log_type === "IN" ? "bg-green-100 text-green-800" : "bg-blue-100 text-blue-800";
+}
 const report = ref("attendance");
 const repRows = ref<Row[]>([]);
 const statement = ref<Row | null>(null);
@@ -465,6 +504,9 @@ async function load() {
 		requests.value = rq?.rows || [];
 		isOwner.value = !!rq?.is_owner;
 		if (tab.value === "reports") await loadReport();
+		if (tab.value === "punches") {
+			punches.value = (await call<Row[]>("xpos.api.staff.get_punches", { date: day.value, branch: branch.value })) || [];
+		}
 		if (tab.value === "requests") {
 			balances.value = (await call<Row[]>("xpos.api.staff.get_leave_balances", { branch: branch.value })) || [];
 		}

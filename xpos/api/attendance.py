@@ -28,6 +28,7 @@ KIOSK_METHODS = {
 	"xpos.api.attendance.kiosk_manager",
 	"xpos.api.attendance.kiosk_save_face",
 	"xpos.api.attendance.kiosk_action",
+	"xpos.api.attendance.kiosk_upload",
 }
 FACE_MATCH = 0.55  # face-api.js descriptor distance: lower is closer
 REPEAT_MINUTES = 3
@@ -77,7 +78,8 @@ def link_kiosk(branch: str, lat=None, lng=None, device_id: str | None = None, de
 	if not branch:
 		frappe.throw(_("Choose the branch."))
 	if not frappe.db.exists("Branch", branch):
-		frappe.get_doc({"doctype": "Branch", "branch": branch}).insert(ignore_permissions=True)
+		# Branches are made on the web (Branches screen); a typo on a phone made stray ones.
+		frappe.throw(_("Choose one of the branches."))
 	_setup_role()
 	import hashlib
 
@@ -151,12 +153,23 @@ def _kiosk_branch() -> str:
 def kiosk_info() -> dict:
 	branch = _kiosk_branch()
 	b = frappe.db.get_value("Branch", branch, ["xpos_lat", "xpos_lng", "xpos_radius"], as_dict=True) or {}
-	return {
+	_seen()
+	out = {
 		"branch": branch,
 		"now": str(now_datetime()),
 		"has_location": bool(b.get("xpos_lat")) and _place_checked(),
 		"radius": b.get("xpos_radius"),
 	}
+	# For clocking while the internet is down: where the branch is and who works here (their saved
+	# faces), so the phone can recognise staff and keep the punches until it is back online.
+	if out["has_location"]:
+		out.update(lat=flt(b.xpos_lat), lng=flt(b.xpos_lng))
+	out["staff"] = [
+		{"e": r.name, "n": r.employee_name, "f": _faces(r.xpos_face)}
+		for r in frappe.get_all("Employee", filters={"status": "Active", "xpos_face": ["is", "set"]}, fields=["name", "employee_name", "branch", "xpos_face"])
+		if r.branch == branch or S.works_at(r.name, branch)
+	]
+	return out
 
 
 def _distance_m(lat1, lng1, lat2, lng2) -> float:
@@ -357,6 +370,40 @@ def clock_face(
 		"suggest": {"off": "in", "in": "out", "leave": "back", "out": "in"}[state],
 	}
 	return _clock_employee(employee, branch, photo)
+
+
+@frappe.whitelist(methods=["POST"])
+def kiosk_upload(punches) -> dict:
+	"""Punches the phone kept while offline: [{id, employee, action, time, photo}]. Each is recorded
+	at the time it happened; one already recorded (same person within a few minutes) is skipped."""
+	if not _is_kiosk():
+		frappe.throw(_("Not allowed."), frappe.PermissionError)
+	branch = _kiosk_branch()
+	rows = frappe.parse_json(punches) if isinstance(punches, str) else (punches or [])
+	done, skipped = [], []
+	now = now_datetime()
+	for p in rows[:200]:
+		pid = str(p.get("id") or "")
+		try:
+			employee = p.get("employee")
+			ts = get_datetime(p.get("time"))
+			if not employee or not frappe.db.exists("Employee", employee) or not S.works_at(employee, branch):
+				skipped.append(pid)
+				continue
+			if ts > now + timedelta(minutes=5) or ts < now - timedelta(days=3):
+				skipped.append(pid)
+				continue
+			if not _recent(employee, ts):
+				action = p.get("action") if p.get("action") in S.ACTIONS else None
+				result = S.record(employee, ts, branch, "Attendance phone (offline)", _save_photo(p.get("photo"), employee), action)
+				if result["log_type"] == "IN":
+					queue_meal(employee, ts, branch, result.get("shift"))
+			done.append(pid)
+		except Exception:
+			frappe.log_error(frappe.get_traceback(), "Attendance offline punch")
+			skipped.append(pid)
+	_seen()
+	return {"done": done, "skipped": skipped}
 
 
 def _ticket(employee: str) -> str:

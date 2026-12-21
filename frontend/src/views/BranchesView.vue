@@ -113,6 +113,17 @@
 							<option value="">{{ __("Every branch") }}</option>
 							<option v-for="b in data.branches" :key="b.branch" :value="b.branch">🏪 {{ b.branch }}</option>
 						</select>
+						<select
+							v-else-if="grp.key === 'attendance'"
+							class="field"
+							:value="d.branch || ''"
+							:disabled="busy"
+							:title="__('The phone clocks the staff of this branch')"
+							@change="setAttendanceBranch(d, ($event.target as HTMLSelectElement).value)"
+						>
+							<option v-if="!data.branches.some((b) => b.branch === d.branch)" :value="d.branch || ''">⚠️ {{ d.branch || "—" }}</option>
+							<option v-for="b in data.branches" :key="b.branch" :value="b.branch">🏪 {{ b.branch }}</option>
+						</select>
 						<span v-else-if="d.branch" class="chip">🏪 {{ d.branch }}</span>
 						<span class="chip" :class="d.status === 'Blocked' || d.key === false ? 'bad' : d.status === 'Pending' ? 'wait' : ''">
 							{{ d.status === "Blocked" || d.key === false ? __("Stopped") : d.status === "Pending" ? __("Waiting for approval") : __("Working") }}
@@ -182,6 +193,12 @@ const removeDevice = (d: Device) => {
 const setDeviceBranch = (d: Device, branch: string) =>
 	run(async () => {
 		await call("xpos.api.devices_admin.set_device_branch", { name: d.name, branch });
+		showSuccess(__("Saved"));
+		devices.value = (await call("xpos.api.devices_admin.get_devices")) || devices.value;
+	});
+const setAttendanceBranch = (d: Device, branch: string) =>
+	run(async () => {
+		await call("xpos.api.devices_admin.set_attendance_branch", { name: d.name, branch });
 		showSuccess(__("Saved"));
 		devices.value = (await call("xpos.api.devices_admin.get_devices")) || devices.value;
 	});
