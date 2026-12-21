@@ -4,7 +4,7 @@ from frappe.sessions import get, get_csrf_token
 from xpos.constants import RTL_LANGUAGES
 
 
-EMBED_SCREENS = ("staff", "delivery-zones", "receipt-design", "drivers-report", "drawer-count", "attendance-place", "branches", "dashboard", "min-stock", "stop-items", "stock", "menu", "purchases", "cash")
+EMBED_SCREENS = ("staff", "delivery-zones", "receipt-design", "drivers-report", "drawer-count", "attendance-place", "branches", "dashboard", "min-stock", "stop-items", "stock", "menu", "purchases", "cash", "sales-reports")
 
 
 def _manager_kept_out() -> bool:

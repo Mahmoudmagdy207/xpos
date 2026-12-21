@@ -19,7 +19,7 @@
  "is_hidden": 0,
  "label": "Restaurant",
  "links": [],
- "modified": "2026-12-22 02:10:00.000000",
+ "modified": "2026-12-22 02:30:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant",
@@ -257,51 +257,61 @@
   },
   {
    "label": "Invoices",
-   "type": "DocType",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "Sales Invoice",
-   "doc_view": "List"
+   "link_to": "",
+   "doc_view": "",
+   "url": "/desk/xpos-screen/sales-reports/invoices"
   },
   {
    "label": "Sales by Item",
-   "type": "Report",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "Item-wise Sales Register",
-   "report_ref_doctype": "Sales Invoice"
+   "link_to": "",
+   "report_ref_doctype": "Sales Invoice",
+   "url": "/desk/xpos-screen/sales-reports/items",
+   "doc_view": ""
   },
   {
    "label": "Profit by Item",
-   "type": "Report",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "Gross Profit",
-   "report_ref_doctype": "Sales Invoice"
+   "link_to": "",
+   "report_ref_doctype": "Sales Invoice",
+   "url": "/desk/xpos-screen/sales-reports/items",
+   "doc_view": ""
   },
   {
    "label": "Profit and Loss",
-   "type": "Report",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "Profit and Loss Statement",
-   "report_ref_doctype": "GL Entry"
+   "link_to": "",
+   "report_ref_doctype": "GL Entry",
+   "url": "/desk/xpos-screen/sales-reports/pl",
+   "doc_view": ""
   },
   {
    "label": "Sales Trend",
-   "type": "Report",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "Sales Analytics",
-   "report_ref_doctype": "Sales Order"
+   "link_to": "",
+   "report_ref_doctype": "Sales Order",
+   "url": "/desk/xpos-screen/sales-reports/trend",
+   "doc_view": ""
   },
   {
    "label": "Kitchen Tickets",
-   "type": "DocType",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "Kitchen Order",
-   "doc_view": "List"
+   "link_to": "",
+   "doc_view": "",
+   "url": "/desk/xpos-screen/sales-reports/kitchen"
   },
   {
    "label": "Users",

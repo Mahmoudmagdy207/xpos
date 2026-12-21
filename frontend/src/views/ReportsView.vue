@@ -1,0 +1,270 @@
+<template>
+	<div class="flex h-dvh flex-col overflow-hidden bg-background text-foreground" dir="rtl">
+		<header class="flex flex-none flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-3">
+			<div class="text-lg font-extrabold">📈 {{ __("Sales & profit") }}</div>
+			<nav class="ms-auto flex flex-wrap gap-1 rounded-xl bg-muted p-1 text-sm">
+				<button
+					v-for="t in TABS"
+					:key="t.id"
+					class="rounded-lg px-3 py-1.5 font-semibold"
+					:class="tab === t.id ? 'bg-card text-primary shadow' : 'text-muted-foreground'"
+					@click="setTab(t.id)"
+				>
+					{{ t.icon }} {{ __(t.label) }}
+				</button>
+			</nav>
+		</header>
+
+		<main class="flex-1 overflow-y-auto p-4 pb-24">
+			<p v-if="error" class="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{{ error }}</p>
+
+			<div class="mx-auto mb-3 flex max-w-6xl flex-wrap items-center gap-2">
+				<select v-if="!['pl', 'trend'].includes(tab) && branches.length > 1" v-model="branch" class="field w-auto" @change="load">
+					<option value="">🏢 {{ __("All branches") }}</option>
+					<option v-for="b in branches" :key="b" :value="b">🏪 {{ b }}</option>
+				</select>
+				<div class="flex gap-1">
+					<button v-for="p in PERIODS" :key="p.id" class="btn-ghost !py-1 text-xs" :class="period === p.id ? 'ring-1 ring-primary text-primary' : ''" @click="setPeriod(p.id)">
+						{{ __(p.label) }}
+					</button>
+				</div>
+				<label class="text-sm">{{ __("From") }} <input v-model="fromDate" type="date" class="field w-40" @change="period = ''; load()" /></label>
+				<label class="text-sm">{{ __("To") }} <input v-model="toDate" type="date" class="field w-40" @change="period = ''; load()" /></label>
+				<input v-if="tab === 'invoices'" v-model.trim="search" class="field w-48" :placeholder="__('Receipt no. or customer')" @keyup.enter="load" />
+			</div>
+
+			<!-- Invoices -->
+			<section v-if="tab === 'invoices'" class="mx-auto max-w-6xl space-y-2">
+				<div class="flex gap-4 text-sm">
+					<span>{{ __("Invoices") }}: <b>{{ inv.count }}</b></span>
+					<span>{{ __("Total") }}: <b>{{ money(inv.total) }}</b></span>
+				</div>
+				<table class="tbl">
+					<thead><tr><th>{{ __("Receipt") }}</th><th>{{ __("Time") }}</th><th>{{ __("Customer") }}</th><th>{{ __("Type") }}</th><th>{{ __("Paid by") }}</th><th>{{ __("Branch") }}</th><th>{{ __("Total") }}</th></tr></thead>
+					<tbody>
+						<tr v-for="r in inv.rows" :key="r.name" class="cursor-pointer hover:bg-muted" @click="openInvoice(r.name)">
+							<td dir="ltr" class="text-xs font-semibold">{{ r.receipt || r.name }}</td>
+							<td dir="ltr" class="text-xs">{{ r.time }}</td>
+							<td>{{ r.customer }}</td>
+							<td class="text-xs">{{ r.type ? __(r.type) : "" }}</td>
+							<td class="text-xs">{{ r.paid_by }}</td>
+							<td class="text-xs">{{ r.branch }}</td>
+							<td class="font-bold" :class="r.is_return ? 'text-red-600' : ''">{{ money(r.total) }}</td>
+						</tr>
+					</tbody>
+				</table>
+				<p v-if="!inv.rows.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+			</section>
+
+			<!-- Items: sales and profit -->
+			<section v-if="tab === 'items'" class="mx-auto max-w-6xl space-y-2">
+				<div class="grid gap-2 sm:grid-cols-3">
+					<div class="card"><div class="text-xs text-muted-foreground">{{ __("Sales") }}</div><div class="text-xl font-extrabold">{{ money(items.total) }}</div></div>
+					<div class="card"><div class="text-xs text-muted-foreground">{{ __("Cost of materials") }}</div><div class="text-xl font-extrabold">{{ money(items.cost) }}</div></div>
+					<div class="card"><div class="text-xs text-muted-foreground">{{ __("Profit") }}</div><div class="text-xl font-extrabold text-green-700">{{ money(items.profit) }}</div></div>
+				</div>
+				<table class="tbl">
+					<thead><tr><th>{{ __("Item") }}</th><th>{{ __("Category") }}</th><th>{{ __("Sold") }}</th><th>{{ __("Sales") }}</th><th>{{ __("Cost") }}</th><th>{{ __("Profit") }}</th><th>%</th></tr></thead>
+					<tbody>
+						<tr v-for="r in items.rows" :key="r.item">
+							<td><b>{{ r.item_name }}</b></td>
+							<td class="text-xs text-muted-foreground">{{ r.group }}</td>
+							<td>{{ r.qty }}</td>
+							<td>{{ money(r.amount) }}</td>
+							<td>{{ money(r.cost) }}</td>
+							<td class="font-semibold">{{ money(r.profit) }}</td>
+							<td><span class="chip" :class="r.margin >= 60 ? 'ok' : r.margin >= 40 ? 'warn' : 'bad'">{{ r.margin }}%</span></td>
+						</tr>
+					</tbody>
+				</table>
+				<p class="text-xs text-muted-foreground">{{ __("Cost is what the recipe materials taken from the store were worth. An item without a recipe shows no cost.") }}</p>
+			</section>
+
+			<!-- Profit and loss -->
+			<section v-if="tab === 'pl'" class="mx-auto grid max-w-6xl gap-3" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr))">
+				<div v-for="b in pl.branches" :key="b.branch" class="card space-y-1 text-sm">
+					<b class="text-base">🏪 {{ b.branch }}</b>
+					<div class="flex justify-between"><span>{{ __("Sales") }}</span><b>{{ money(b.sales) }}</b></div>
+					<div class="flex justify-between text-muted-foreground"><span>− {{ __("Cost of materials") }}</span><span>{{ money(b.cogs) }}</span></div>
+					<div class="flex justify-between border-t pt-1"><span>{{ __("Gross profit") }}</span><b>{{ money(b.gross) }}</b></div>
+					<div v-for="e in b.expenses" :key="e.name" class="flex justify-between text-muted-foreground"><span>− {{ e.name }}</span><span>{{ money(e.amount) }}</span></div>
+					<div class="flex justify-between border-t pt-1 text-base">
+						<span>{{ __("Net profit") }}</span><b :class="b.net < 0 ? 'text-red-600' : 'text-green-700'">{{ money(b.net) }}</b>
+					</div>
+				</div>
+			</section>
+
+			<!-- Trend -->
+			<section v-if="tab === 'trend'" class="card mx-auto max-w-6xl">
+				<svg :viewBox="`0 0 ${W} ${H}`" class="w-full" role="img">
+					<line v-for="g in 4" :key="g" :x1="P" :x2="W - 8" :y1="y(g * maxV / 4)" :y2="y(g * maxV / 4)" stroke="currentColor" stroke-opacity=".08" />
+					<text v-for="g in 4" :key="'t' + g" :x="P - 4" :y="y(g * maxV / 4) + 4" font-size="10" text-anchor="end" fill="currentColor" fill-opacity=".5">{{ short(g * maxV / 4) }}</text>
+					<polyline v-for="(s, i) in trend.series" :key="s.branch" :points="s.values.map((v, j) => `${x(j)},${y(v)}`).join(' ')" fill="none" :stroke="COLORS[i % COLORS.length]" stroke-width="2.5" stroke-linejoin="round" />
+					<text v-for="(d, j) in trend.days" v-show="j % labelEvery === 0" :key="d" :x="x(j)" :y="H - 4" font-size="10" text-anchor="middle" fill="currentColor" fill-opacity=".6">{{ d.slice(5) }}</text>
+				</svg>
+				<div class="mt-2 flex flex-wrap gap-4 text-sm">
+					<span v-for="(s, i) in trend.series" :key="s.branch" class="flex items-center gap-1">
+						<span class="inline-block h-2.5 w-2.5 rounded-full" :style="{ background: COLORS[i % COLORS.length] }" />{{ s.branch }}:
+						<b>{{ money(s.values.reduce((a, v) => a + v, 0)) }}</b>
+					</span>
+				</div>
+			</section>
+
+			<!-- Kitchen tickets -->
+			<section v-if="tab === 'kitchen'" class="mx-auto max-w-6xl space-y-2">
+				<div class="text-sm">{{ __("Average preparation") }}: <b>{{ avgPrep }} {{ __("min") }}</b></div>
+				<table class="tbl">
+					<thead><tr><th>#</th><th>{{ __("Time") }}</th><th>{{ __("Type") }}</th><th>{{ __("Table / customer") }}</th><th>{{ __("Station") }}</th><th>{{ __("Status") }}</th><th>{{ __("Preparation") }}</th></tr></thead>
+					<tbody>
+						<tr v-for="k in kitchen" :key="k.name" :class="k.cancelled ? 'line-through opacity-60' : ''">
+							<td class="font-bold">{{ k.ticket }}</td>
+							<td dir="ltr" class="text-xs">{{ k.time }}</td>
+							<td class="text-xs">{{ k.type ? __(k.type) : "" }}</td>
+							<td class="text-xs">{{ k.table || k.customer }}</td>
+							<td class="text-xs">{{ k.station }}</td>
+							<td><span class="chip">{{ __(k.status) }}</span></td>
+							<td>{{ k.prep_minutes != null ? `${k.prep_minutes} ${__("min")}` : "—" }}</td>
+						</tr>
+					</tbody>
+				</table>
+			</section>
+		</main>
+
+		<div v-if="sheet" class="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4" @click.self="sheet = null">
+			<div class="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl bg-card p-4 text-sm">
+				<div class="mb-2 flex items-center gap-2">
+					<b dir="ltr">{{ sheet.receipt || sheet.name }}</b><span class="text-xs text-muted-foreground" dir="ltr">{{ sheet.time }}</span>
+					<button class="ms-auto" @click="sheet = null">✕</button>
+				</div>
+				<div class="mb-2">{{ sheet.customer }}</div>
+				<div v-for="(l, i) in sheet.lines" :key="i" class="flex justify-between border-b py-1">
+					<span>{{ l.qty }} × {{ l.item_name }}</span><span>{{ money(l.amount) }}</span>
+				</div>
+				<div v-for="t in sheet.taxes" :key="t.name" class="flex justify-between py-1 text-muted-foreground"><span>{{ t.name }}</span><span>{{ money(t.amount) }}</span></div>
+				<div v-if="sheet.discount" class="flex justify-between py-1 text-muted-foreground"><span>{{ __("Discount") }}</span><span>−{{ money(sheet.discount) }}</span></div>
+				<div class="flex justify-between py-1 text-base font-bold"><span>{{ __("Total") }}</span><span>{{ money(sheet.total) }}</span></div>
+				<div v-for="p in sheet.payments" :key="p.mode" class="flex justify-between text-xs text-muted-foreground"><span>{{ p.mode }}</span><span>{{ money(p.amount) }}</span></div>
+			</div>
+		</div>
+	</div>
+</template>
+
+<script setup lang="ts">
+// Sales & profit: invoices, items (sales, cost, profit), profit and loss by branch, trend, kitchen tickets.
+import { computed, onMounted, ref } from "vue";
+import { call } from "@/services/api";
+import { __ } from "@/lib/translate";
+
+type Row = Record<string, any>;
+const TABS = [
+	{ id: "invoices", label: "Invoices", icon: "🧾" },
+	{ id: "items", label: "Items: sales & profit", icon: "🍔" },
+	{ id: "pl", label: "Profit and loss", icon: "📊" },
+	{ id: "trend", label: "Sales trend", icon: "📈" },
+	{ id: "kitchen", label: "Kitchen tickets", icon: "🍳" },
+];
+const PERIODS = [
+	{ id: "today", label: "Today" },
+	{ id: "yesterday", label: "Yesterday" },
+	{ id: "week", label: "7 days" },
+	{ id: "month", label: "This month" },
+];
+const COLORS = ["#2563eb", "#16a34a", "#ea580c", "#9333ea", "#dc2626", "#0891b2"];
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const params = new URLSearchParams(location.search);
+const tab = ref(TABS.some((t) => t.id === params.get("tab")) ? String(params.get("tab")) : "invoices");
+const branches = ref<string[]>([]);
+const branch = ref("");
+const period = ref("today");
+const fromDate = ref(iso(new Date()));
+const toDate = ref(iso(new Date()));
+const search = ref("");
+const inv = ref<{ rows: Row[]; total: number; count: number }>({ rows: [], total: 0, count: 0 });
+const items = ref<{ rows: Row[]; total: number; cost: number; profit: number }>({ rows: [], total: 0, cost: 0, profit: 0 });
+const pl = ref<{ branches: Row[] }>({ branches: [] });
+const trend = ref<{ days: string[]; series: Row[] }>({ days: [], series: [] });
+const kitchen = ref<Row[]>([]);
+const sheet = ref<Row | null>(null);
+const error = ref("");
+
+const money = (v: number) => Number(v || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const short = (v: number) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : String(Math.round(v)));
+const avgPrep = computed(() => {
+	const xs = kitchen.value.map((k) => k.prep_minutes).filter((m) => m != null && m >= 0);
+	return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0;
+});
+
+const W = 900;
+const H = 240;
+const P = 40;
+const maxV = computed(() => Math.max(1, ...trend.value.series.flatMap((s) => s.values)) * 1.1);
+const x = (j: number) => P + 8 + (j * (W - P - 24)) / Math.max(1, trend.value.days.length - 1);
+const y = (v: number) => 8 + (1 - v / maxV.value) * (H - 30);
+const labelEvery = computed(() => Math.max(1, Math.ceil(trend.value.days.length / 12)));
+
+function setPeriod(p: string) {
+	period.value = p;
+	const now = new Date();
+	if (p === "today") fromDate.value = toDate.value = iso(now);
+	if (p === "yesterday") fromDate.value = toDate.value = iso(new Date(Date.now() - 864e5));
+	if (p === "week") {
+		fromDate.value = iso(new Date(Date.now() - 6 * 864e5));
+		toDate.value = iso(now);
+	}
+	if (p === "month") {
+		fromDate.value = iso(new Date(now.getFullYear(), now.getMonth(), 1, 12));
+		toDate.value = iso(now);
+	}
+	void load();
+}
+function setTab(t: string) {
+	tab.value = t;
+	if (t === "trend" && period.value !== "month") setPeriod("month");
+	else void load();
+}
+
+async function load() {
+	error.value = "";
+	const args = { branch: branch.value || null, from_date: fromDate.value, to_date: toDate.value };
+	try {
+		if (tab.value === "invoices") inv.value = (await call<typeof inv.value>("xpos.api.reports_simple.get_invoices", { ...args, search: search.value })) || inv.value;
+		if (tab.value === "items") items.value = (await call<typeof items.value>("xpos.api.reports_simple.get_items", args)) || items.value;
+		if (tab.value === "pl") pl.value = (await call<typeof pl.value>("xpos.api.reports_simple.get_profit_and_loss", { from_date: fromDate.value, to_date: toDate.value })) || pl.value;
+		if (tab.value === "trend") trend.value = (await call<typeof trend.value>("xpos.api.reports_simple.get_trend", { from_date: fromDate.value, to_date: toDate.value })) || trend.value;
+		if (tab.value === "kitchen") kitchen.value = (await call<Row[]>("xpos.api.reports_simple.get_kitchen_tickets", args)) || [];
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	}
+}
+
+async function openInvoice(name: string) {
+	try {
+		sheet.value = (await call<Row>("xpos.api.reports_simple.get_invoice", { name })) || null;
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	}
+}
+
+onMounted(async () => {
+	try {
+		branches.value = ((await call<Row>("xpos.api.reports_simple.get_report_context")) || {}).branches || [];
+		if (tab.value === "trend") setPeriod("month");
+		else await load();
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	}
+});
+</script>
+
+<style scoped>
+.field { border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--background)); padding: 6px 10px; font-size: 14px; color: hsl(var(--foreground)); }
+.btn-ghost { border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 6px 12px; font-size: 13px; background: hsl(var(--card)); }
+.card { border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--card)); padding: 10px 14px; }
+.chip { border-radius: 999px; padding: 1px 8px; font-size: 12px; white-space: nowrap; background: hsl(var(--muted)); }
+.chip.bad { background: rgb(254 226 226); color: rgb(153 27 27); }
+.chip.ok { background: rgb(220 252 231); color: rgb(22 101 52); }
+.chip.warn { background: rgb(254 243 199); color: rgb(146 64 14); }
+.tbl { width: 100%; font-size: 14px; border-collapse: collapse; background: hsl(var(--card)); }
+.tbl th { text-align: start; font-size: 12px; color: hsl(var(--muted-foreground)); padding: 8px; border-bottom: 1px solid hsl(var(--border)); }
+.tbl td { padding: 6px 8px; border-bottom: 1px solid hsl(var(--border)); }
+</style>

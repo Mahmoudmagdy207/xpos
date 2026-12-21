@@ -11722,3 +11722,60 @@ msgstr "الشاشة دي للمدير بس."
 
 msgid "Choose the kind of expense."
 msgstr "اختار نوع المصروف."
+
+msgid "Sales & profit"
+msgstr "المبيعات والأرباح"
+
+msgid "Items: sales & profit"
+msgstr "الأصناف: المبيعات والربح"
+
+msgid "Profit and loss"
+msgstr "الأرباح والخسائر"
+
+msgid "Sales trend"
+msgstr "اتجاه المبيعات"
+
+msgid "Kitchen tickets"
+msgstr "تذاكر المطبخ"
+
+msgid "7 days"
+msgstr "٧ أيام"
+
+msgid "This month"
+msgstr "الشهر ده"
+
+msgid "Receipt no. or customer"
+msgstr "رقم الفاتورة أو العميل"
+
+msgid "Receipt"
+msgstr "الفاتورة"
+
+msgid "Cost of materials"
+msgstr "تكلفة الخامات"
+
+msgid "Cost is what the recipe materials taken from the store were worth. An item without a recipe shows no cost."
+msgstr "التكلفة هي قيمة خامات الريسبي اللي اتسحبت من المخزن. الصنف اللي مالوش ريسبي مالوش تكلفة."
+
+msgid "Gross profit"
+msgstr "مجمل الربح"
+
+msgid "Net profit"
+msgstr "صافي الربح"
+
+msgid "Average preparation"
+msgstr "متوسط التحضير"
+
+msgid "Table / customer"
+msgstr "ترابيزة / عميل"
+
+msgid "Station"
+msgstr "المحطة"
+
+msgid "Preparation"
+msgstr "التحضير"
+
+msgid "Only a manager can see the reports."
+msgstr "التقارير للمدير بس."
+
+msgid "Choose a year or less."
+msgstr "اختار سنة أو أقل."

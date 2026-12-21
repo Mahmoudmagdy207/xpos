@@ -636,94 +636,84 @@
    "idx": 40
   },
   {
-   "child": 1,
    "collapsible": 1,
    "doctype": "Sidebar Item",
    "indent": 0,
    "keep_closed": 0,
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "child": 1,
    "label": "Invoices",
-   "link_type": "DocType",
-   "parentfield": "items",
-   "parenttype": "Sidebar",
-   "show_arrow": 0,
+   "link_type": "URL",
    "type": "Link",
-   "link_to": "Sales Invoice",
-   "idx": 41
+   "url": "/desk/xpos-screen/sales-reports/invoices",
+   "idx": 41,
+   "link_to": null
   },
   {
-   "child": 1,
    "collapsible": 1,
    "doctype": "Sidebar Item",
    "indent": 0,
    "keep_closed": 0,
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "child": 1,
    "label": "Sales by Item",
-   "link_type": "Report",
-   "parentfield": "items",
-   "parenttype": "Sidebar",
-   "show_arrow": 0,
+   "link_type": "URL",
    "type": "Link",
-   "link_to": "Item-wise Sales Register",
-   "idx": 42
+   "url": "/desk/xpos-screen/sales-reports/items",
+   "idx": 42,
+   "link_to": null
   },
   {
-   "child": 1,
    "collapsible": 1,
    "doctype": "Sidebar Item",
    "indent": 0,
    "keep_closed": 0,
-   "label": "Profit by Item",
-   "link_type": "Report",
    "parentfield": "items",
    "parenttype": "Sidebar",
    "show_arrow": 0,
-   "type": "Link",
-   "link_to": "Gross Profit",
-   "idx": 43
-  },
-  {
    "child": 1,
-   "collapsible": 1,
-   "doctype": "Sidebar Item",
-   "indent": 0,
-   "keep_closed": 0,
    "label": "Profit and Loss",
-   "link_type": "Report",
-   "parentfield": "items",
-   "parenttype": "Sidebar",
-   "show_arrow": 0,
+   "link_type": "URL",
    "type": "Link",
-   "link_to": "Profit and Loss Statement",
-   "idx": 44
+   "url": "/desk/xpos-screen/sales-reports/pl",
+   "idx": 43,
+   "link_to": null
   },
   {
-   "child": 1,
    "collapsible": 1,
    "doctype": "Sidebar Item",
    "indent": 0,
    "keep_closed": 0,
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "child": 1,
    "label": "Sales Trend",
-   "link_type": "Report",
-   "parentfield": "items",
-   "parenttype": "Sidebar",
-   "show_arrow": 0,
+   "link_type": "URL",
    "type": "Link",
-   "link_to": "Sales Analytics",
-   "idx": 45
+   "url": "/desk/xpos-screen/sales-reports/trend",
+   "idx": 44,
+   "link_to": null
   },
   {
-   "child": 1,
    "collapsible": 1,
    "doctype": "Sidebar Item",
    "indent": 0,
    "keep_closed": 0,
-   "label": "Kitchen Tickets",
-   "link_type": "DocType",
    "parentfield": "items",
    "parenttype": "Sidebar",
    "show_arrow": 0,
+   "child": 1,
+   "label": "Kitchen Tickets",
+   "link_type": "URL",
    "type": "Link",
-   "link_to": "Kitchen Order",
-   "idx": 46
+   "url": "/desk/xpos-screen/sales-reports/kitchen",
+   "idx": 45,
+   "link_to": null
   },
   {
    "child": 0,
@@ -738,7 +728,7 @@
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "type": "Section Break",
-   "idx": 47
+   "idx": 46
   },
   {
    "child": 1,
@@ -753,7 +743,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "User",
-   "idx": 48
+   "idx": 47
   },
   {
    "child": 1,
@@ -768,7 +758,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "POS Role",
-   "idx": 49
+   "idx": 48
   },
   {
    "child": 1,
@@ -783,7 +773,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "POS Profile",
-   "idx": 50
+   "idx": 49
   },
   {
    "child": 1,
@@ -798,7 +788,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Kitchen Station",
-   "idx": 51
+   "idx": 50
   },
   {
    "child": 1,
@@ -813,7 +803,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Restaurant Table",
-   "idx": 52
+   "idx": 51
   },
   {
    "child": 1,
@@ -828,10 +818,10 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "XPOS WhatsApp Settings",
-   "idx": 53
+   "idx": 52
   }
  ],
- "modified": "2026-12-22 02:10:00.000000",
+ "modified": "2026-12-22 02:30:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant",
