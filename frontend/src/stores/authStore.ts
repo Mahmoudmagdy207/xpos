@@ -142,6 +142,11 @@ export const useAuthStore = defineStore("auth", () => {
 	}
 
 	async function login(username: string, password: string): Promise<boolean> {
+		// Arabic keyboards and copy/paste add invisible direction marks and spaces around the
+		// username ("User not found" although it is right): keep only the visible characters.
+		username = String(username || "")
+			.replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "")
+			.trim();
 		try {
 			isLoading.value = true;
 			error.value = "";

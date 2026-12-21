@@ -782,15 +782,19 @@ def create_opening_shift(data: str | dict, local_id: str | None = None) -> dict:
 	if local_id:
 		# Every computer numbers its own shifts from 1, so the same local id from another
 		# computer is a different shift: match the till and the cashier too.
-		existing = frappe.db.get_value(
-			"POS Opening Shift",
-			{
-				"xpos_local_id": local_id,
-				"pos_profile": data.get("pos_profile"),
-				"user": _server_user(data.get("user")),
-			},
-			"name",
-		)
+		filters = {
+			"xpos_local_id": local_id,
+			"pos_profile": data.get("pos_profile"),
+			"user": _server_user(data.get("user")),
+		}
+		# A reinstalled computer counts from 1 again: only this computer's own shift is a repeat.
+		if frappe.get_meta("POS Opening Shift").has_field("xpos_device"):
+			from xpos.xpos_restaurant.devices import desktop_code
+
+			code = desktop_code()
+			if code:
+				filters["xpos_device"] = code
+		existing = frappe.db.get_value("POS Opening Shift", filters, "name")
 		if existing:
 			return {"name": existing, "duplicate": True}
 
