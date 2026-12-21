@@ -23,7 +23,8 @@ frappe.pages["xpos-screen"].on_page_show = function (wrapper) {
 	if (wrapper.xpos_shown === screen) return;
 	wrapper.xpos_shown = screen;
 	wrapper.xpos_page.set_title(XPOS_SCREENS[screen]);
+	const theme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
 	wrapper.xpos_body.html(
-		`<iframe src="/xpos/${screen}?embed=1" style="width:100%;height:calc(100vh - 140px);border:0;border-radius:8px;background:#fff"></iframe>`
+		`<iframe src="/xpos/${screen}?embed=1&theme=${theme}" style="width:100%;height:calc(100vh - 120px);border:0;display:block;background:transparent"></iframe>`
 	);
 };

@@ -87,3 +87,25 @@
 	$(document).on("startup", addLanguageSwitch);
 	$(addLanguageSwitch);
 })();
+
+// Restaurant shortcuts to our own desk screens (/desk/...) open in the same tab, not a new one.
+(function () {
+	if (window.__xpos_same_tab) return;
+	window.__xpos_same_tab = true;
+	let clicked = 0;
+	document.addEventListener("click", (e) => {
+		if (e.target?.closest?.(".shortcut-widget-box, .widget.shortcut")) clicked = Date.now();
+	}, true);
+	const open = window.open;
+	window.open = function (url, target, ...rest) {
+		if (typeof url === "string" && /^\/(desk|app)\//.test(url) && target === "_blank" && Date.now() - clicked < 1000 && window.frappe?.set_route) {
+			if (frappe.open_in_new_tab) {
+				frappe.open_in_new_tab = false;
+				return open.call(window, url, target, ...rest);
+			}
+			frappe.set_route(url.replace(/^\/(desk|app)\//, "").split("?")[0].split("/"));
+			return null;
+		}
+		return open.call(window, url, target, ...rest);
+	};
+})();

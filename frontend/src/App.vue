@@ -395,7 +395,19 @@ function handleToggleErrorInspector() {
 const theme = ref<"light" | "dark" | "system">("system");
 const systemPrefersDark = ref(window.matchMedia("(prefers-color-scheme: dark)").matches);
 
+// Inside the desk, a manager screen takes the desk's own light/dark look.
+function deskTheme(): "light" | "dark" | null {
+	try {
+		const t = new URLSearchParams(location.search).get("theme") || window.parent?.document?.documentElement?.getAttribute("data-theme");
+		return t === "dark" || t === "light" ? t : window.self !== window.top ? "light" : null;
+	} catch {
+		return null;
+	}
+}
+const embeddedTheme = deskTheme();
+
 const isDark = computed(() => {
+	if (embeddedTheme) return embeddedTheme === "dark";
 	if (theme.value === "system") {
 		return systemPrefersDark.value;
 	}
