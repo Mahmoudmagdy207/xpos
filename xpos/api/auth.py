@@ -185,10 +185,14 @@ def _allowed_on_this_computer(user: str, assigned: list[str], branch: str | None
 	from xpos.xpos_restaurant.branches import branch_profiles, user_branches
 
 	roles = set(frappe.get_roles(user))
-	if user == "Administrator" or roles & {"System Manager", "Restaurant Owner"}:
-		return "*"
-	if "Restaurant Manager" in roles and user_branches(user) is None:
-		return "*"
+	head = (
+		user == "Administrator"
+		or roles & {"System Manager", "Restaurant Owner"}
+		or ("Restaurant Manager" in roles and user_branches(user) is None)
+	)
+	if head:
+		# On a computer tied to a branch, even the admin and owner work as that branch.
+		return "\n".join(branch_profiles(branch)) or "*" if branch else "*"
 	tills = assigned
 	if branch:
 		here = set(branch_profiles(branch))
@@ -297,8 +301,17 @@ def _head_users(skip: set) -> list[dict]:
 	"""Admin, owner and managers of every branch: they sign in on any computer and open any till,
 	even when they are not listed as cashiers on a till."""
 
+	from xpos.xpos_restaurant.branches import branch_profiles
+	from xpos.xpos_restaurant.devices import desktop_branch
+
+	branch = desktop_branch()
+	here = branch_profiles(branch) if branch else []
 	profile = frappe.db.get_value(
-		"POS Profile", {"disabled": 0}, ["name", "company", "warehouse"], as_dict=True, order_by="creation asc"
+		"POS Profile",
+		{"disabled": 0, **({"name": ["in", here]} if here else {})},
+		["name", "company", "warehouse"],
+		as_dict=True,
+		order_by="creation asc",
 	)
 	if not profile:
 		return []
@@ -331,7 +344,7 @@ def _head_users(skip: set) -> list[dict]:
 				"password_hash": "",
 				"role": "Administrator",
 				"pos_profile": profile.name,
-				"allowed_profiles": "*",
+				"allowed_profiles": "\n".join(here) if here else "*",
 				"warehouse": profile.warehouse or "",
 				"company": profile.company or "",
 				"theme": "Default",
