@@ -57,6 +57,11 @@ KEY_ONLY_METHODS = {
 	"frappe.auth.get_logged_user",
 	"frappe.ping",
 	"xpos.api.attendance.import_punches",
+	# The till uploading what was done on it (shifts, sales made offline). Each call still checks
+	# the record itself; before this a shift opened by the admin on a linked till never uploaded.
+	"xpos.api.shifts.create_opening_shift",
+	"xpos.api.shifts.create_closing_shift",
+	"xpos.api.invoices.create_invoice",
 }
 
 

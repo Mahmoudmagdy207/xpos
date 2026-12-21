@@ -450,7 +450,7 @@ async function pushTable(config: SyncTableConfig): Promise<{ synced: number; fai
 								"SELECT `user` FROM `pos_opening_shifts` WHERE `id` = ?",
 								[Number(localShiftId) || 0],
 							).catch(() => null);
-							if (shiftUser?.user && String(shiftUser.user).includes("@")) actingUser = shiftUser.user;
+							if (shiftUser?.user) actingUser = String(shiftUser.user);
 						} else {
 							await execute(
 								`UPDATE \`${pendingTable}\` SET \`${statusField}\` = 'pending' WHERE \`${idField}\` = ?`,
@@ -461,6 +461,7 @@ async function pushTable(config: SyncTableConfig): Promise<{ synced: number; fai
 					}
 				}
 			} else if (pendingTable === "pos_opening_shifts") {
+				if (record.user) actingUser = String(record.user);
 				data = {
 					period_start_date: record.period_start_date,
 					posting_date: record.posting_date,
@@ -481,6 +482,7 @@ async function pushTable(config: SyncTableConfig): Promise<{ synced: number; fai
 					continue;
 				}
 
+				if (record.user) actingUser = String(record.user);
 				data = {
 					pos_opening_shift: serverOpeningShiftName,
 					period_end_date: record.period_end_date,
@@ -534,6 +536,7 @@ async function pushTable(config: SyncTableConfig): Promise<{ synced: number; fai
 		} catch (error) {
 			failed++;
 			const errMsg = error instanceof Error ? error.message : String(error);
+			log.warn(`Push failed: ${pendingTable} id=${recordId}: ${errMsg}`);
 
 			if (pendingTable === "pending_invoices" || pendingTable === "pending_purchases") {
 				const newRetryCount = (Number(record.retry_count) || 0) + 1;
@@ -741,6 +744,7 @@ async function runSyncCycle(manual = false): Promise<void> {
 				progress(table.label);
 			} catch (error) {
 				const errMsg = error instanceof Error ? error.message : String(error);
+				log.warn(`Push failed for ${table.label}: ${errMsg}`);
 				emitToRenderer("sync-error", {
 					message: `Push failed for ${table.label}: ${errMsg}`,
 					table: table.label,
