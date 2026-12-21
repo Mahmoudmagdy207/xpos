@@ -13,6 +13,7 @@ const XPOS_SCREENS = {
 	"stop-items": __("Stop items"),
 	stock: __("Stock"),
 	menu: __("Menu"),
+	purchases: __("Purchases"),
 };
 
 frappe.pages["xpos-screen"].on_page_load = function (wrapper) {

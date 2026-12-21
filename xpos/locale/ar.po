@@ -11569,3 +11569,87 @@ msgstr "اختار صورة."
 
 msgid "The picture is too big."
 msgstr "الصورة كبيرة قوي."
+
+msgid "Supplier invoice"
+msgstr "فاتورة مورد"
+
+msgid "Pay a supplier"
+msgstr "دفع لمورد"
+
+msgid "We owe the suppliers in total"
+msgstr "إجمالي اللي علينا للموردين"
+
+msgid "New supplier name"
+msgstr "اسم مورد جديد"
+
+msgid "We owe"
+msgstr "علينا"
+
+msgid "we owe"
+msgstr "علينا"
+
+msgid "Statement"
+msgstr "كشف حساب"
+
+msgid "Pay"
+msgstr "ادفع"
+
+msgid "The supplier's invoice: the goods go straight into the branch store at these prices. Write what you paid now, if anything; the rest is owed to the supplier."
+msgstr "فاتورة المورد: البضاعة بتدخل مخزن الفرع على طول بالأسعار دي. اكتب اللي دفعته دلوقتي لو دفعت حاجة، والباقي بيتسجل علينا للمورد."
+
+msgid "Supplier's invoice no."
+msgstr "رقم فاتورة المورد"
+
+msgid "Price per unit"
+msgstr "سعر الوحدة"
+
+msgid "Paid now"
+msgstr "المدفوع دلوقتي"
+
+msgid "Paid by"
+msgstr "طريقة الدفع"
+
+msgid "Left to owe"
+msgstr "الباقي علينا"
+
+msgid "Save the invoice"
+msgstr "احفظ الفاتورة"
+
+msgid "Latest invoices"
+msgstr "آخر الفواتير"
+
+msgid "owed"
+msgstr "علينا"
+
+msgid "paid"
+msgstr "مدفوعة"
+
+msgid "The payment is set against the supplier's oldest unpaid invoices."
+msgstr "الدفعة بتتخصم من أقدم فواتير المورد اللي لسه ماتدفعتش."
+
+msgid "Save the payment"
+msgstr "احفظ الدفعة"
+
+msgid "Added"
+msgstr "اتضاف"
+
+msgid "Invoice no."
+msgstr "رقم الفاتورة"
+
+msgid "Only a manager can use the purchases screen."
+msgstr "شاشة المشتريات للمدير بس."
+
+msgid "Write the supplier's name."
+msgstr "اكتب اسم المورد."
+
+msgid "There is already a supplier called {0}."
+msgstr "فيه مورد اسمه {0} قبل كده."
+
+msgid "{0} has no account set."
+msgstr "{0} مالهاش حساب متحدد."
+
+msgid "Choose the supplier."
+msgstr "اختار المورد."
+
+msgid "Choose how it was paid."
+msgstr "اختار طريقة الدفع."
