@@ -7532,7 +7532,7 @@ msgstr "الطلب ده اتغيّر من جهاز تاني. حمّله تاني
 
 #: frontend/src/components/dialogs/AboutDialog.vue:66
 msgid "Till"
-msgstr ""
+msgstr "الكاشير"
 
 #. Label of the title (Data) field in DocType 'POS Offer'
 #: xpos/x_pos/doctype/pos_offer/pos_offer.json
