@@ -1,5 +1,5 @@
 <template>
-	<div class="min-h-dvh bg-muted/30 p-3 text-foreground sm:p-5" dir="rtl">
+	<div class="h-dvh overflow-y-auto overscroll-contain bg-muted/30 p-3 pb-24 text-foreground sm:p-5" dir="rtl">
 		<div class="mx-auto max-w-6xl space-y-4">
 			<div class="flex items-center gap-2">
 				<h1 class="flex-1 text-xl font-extrabold">📊 {{ __("Dashboard") }}</h1>
