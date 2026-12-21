@@ -10,7 +10,7 @@
 
 			<div class="p-5 space-y-4">
 				<div
-					v-if="result?.offline"
+					v-if="result?.offline && !rows.length"
 					class="rounded-xl p-5 text-center border bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-200"
 					data-testid="shift-close-offline"
 				>
@@ -37,7 +37,15 @@
 					</p>
 				</div>
 
-				<table v-if="!result?.offline" class="w-full text-sm">
+				<p
+					v-if="result?.offline && rows.length"
+					class="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-center text-xs text-amber-800 dark:text-amber-200"
+					data-testid="shift-close-offline-note"
+				>
+					{{ __("Closed without internet: worked out on this device. It is sent when the connection returns.") }}
+				</p>
+
+				<table v-if="rows.length" class="w-full text-sm">
 					<thead>
 						<tr class="text-muted-foreground">
 							<th class="text-start py-1.5 font-medium">{{ __("Method") }}</th>
