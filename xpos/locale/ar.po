@@ -11335,3 +11335,135 @@ msgstr "اختار فرع من الفروع."
 
 msgid "This is not an attendance phone."
 msgstr "ده مش موبايل بصمة."
+
+msgid "Receive"
+msgstr "استلام"
+
+msgid "Transfer"
+msgstr "تحويل"
+
+msgid "Waste"
+msgstr "هالك"
+
+msgid "Count"
+msgstr "جرد"
+
+msgid "Movements"
+msgstr "الحركة"
+
+msgid "Transfer Stock"
+msgstr "تحويل بين الفروع"
+
+msgid "Goods that came into this branch's store: write the quantity and what one unit cost."
+msgstr "البضاعة اللي دخلت مخزن الفرع ده: اكتب الكمية وسعر الوحدة."
+
+msgid "Goods sent from this branch's store to another branch."
+msgstr "بضاعة خارجة من مخزن الفرع ده لفرع تاني."
+
+msgid "Goods thrown away or used outside sales (spoiled, broken, staff use). Write the reason."
+msgstr "بضاعة اترمت أو اتصرفت بره البيع (باظت، اتكسرت، استخدام داخلي). اكتب السبب."
+
+msgid "What you actually found on the shelves. The balance becomes these numbers; materials you don't write stay as they are."
+msgstr "اللي لقيته فعلاً على الرفوف. الرصيد هيبقى الأرقام دي، والخامات اللي ماكتبتهاش هتفضل زي ما هي."
+
+msgid "Save the receipt"
+msgstr "احفظ الاستلام"
+
+msgid "Send the goods"
+msgstr "ابعت البضاعة"
+
+msgid "Save the waste"
+msgstr "احفظ الهالك"
+
+msgid "Save the count"
+msgstr "احفظ الجرد"
+
+msgid "No branch has a till with a store yet."
+msgstr "مفيش فرع ليه كاشير ومخزن لسه."
+
+msgid "Stock value"
+msgstr "قيمة المخزن"
+
+msgid "In stock"
+msgstr "الرصيد"
+
+msgid "to"
+msgstr "لـ"
+
+msgid "On the system"
+msgstr "على السيستم"
+
+msgid "Found"
+msgstr "اللي لقيته"
+
+msgid "Cost per unit"
+msgstr "سعر الوحدة"
+
+msgid "Type to search"
+msgstr "اكتب عشان تدوّر"
+
+msgid "Add a material"
+msgstr "ضيف خامة"
+
+msgid "Fill all materials of this branch"
+msgstr "هات كل خامات الفرع"
+
+msgid "Reason (required)"
+msgstr "السبب (لازم)"
+
+msgid "Note (optional)"
+msgstr "ملاحظة (اختياري)"
+
+msgid "Latest in this branch"
+msgstr "آخر عمليات في الفرع"
+
+msgid "lines"
+msgstr "سطر"
+
+msgid "All materials"
+msgstr "كل الخامات"
+
+msgid "In / out"
+msgstr "داخل / خارج"
+
+msgid "Balance after"
+msgstr "الرصيد بعدها"
+
+msgid "was"
+msgstr "كان"
+
+msgid "Waste / used"
+msgstr "هالك / مصروف"
+
+msgid "Purchase"
+msgstr "مشتريات"
+
+msgid "Everything matched: nothing changed."
+msgstr "كله مظبوط: مفيش حاجة اتغيرت."
+
+msgid "Only a manager can use the stock screen."
+msgstr "شاشة المخزن للمدير بس."
+
+msgid "{0} is not a stock material."
+msgstr "{0} مش خامة مخزنية."
+
+msgid "Add at least one material."
+msgstr "ضيف خامة واحدة على الأقل."
+
+msgid "Write the quantities."
+msgstr "اكتب الكميات."
+
+msgid "Choose the other branch."
+msgstr "اختار الفرع التاني."
+
+msgid "That branch has no till with a store yet."
+msgstr "الفرع ده لسه مفيهوش كاشير ليه مخزن."
+
+msgid "Write the reason."
+msgstr "اكتب السبب."
+
+msgid "A count can't be below zero."
+msgstr "الجرد مينفعش يبقى بالسالب."
+
+msgid "Not found."
+msgstr "مش موجود."

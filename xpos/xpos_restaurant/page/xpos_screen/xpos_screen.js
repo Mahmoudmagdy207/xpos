@@ -11,10 +11,11 @@ const XPOS_SCREENS = {
 	dashboard: __("Dashboard"),
 	"min-stock": __("Minimum stock"),
 	"stop-items": __("Stop items"),
+	stock: __("Stock"),
 };
 
 frappe.pages["xpos-screen"].on_page_load = function (wrapper) {
-	const page = frappe.ui.make_app_page({ parent: wrapper, title: "KAK", single_column: true });
+	const page = frappe.ui.make_app_page({ parent: wrapper, title: "", single_column: true });
 	wrapper.xpos_page = page;
 	wrapper.xpos_body = $('<div style="margin:-15px -15px 0"></div>').appendTo(page.main);
 };
@@ -22,11 +23,13 @@ frappe.pages["xpos-screen"].on_page_load = function (wrapper) {
 frappe.pages["xpos-screen"].on_page_show = function (wrapper) {
 	let screen = frappe.get_route()[1];
 	if (!XPOS_SCREENS[screen]) screen = "staff";
-	if (wrapper.xpos_shown === screen) return;
-	wrapper.xpos_shown = screen;
+	// An optional tab: /desk/xpos-screen/stock/receive
+	const sub = (frappe.get_route()[2] || "").replace(/[^a-z-]/g, "");
+	if (wrapper.xpos_shown === screen + "/" + sub) return;
+	wrapper.xpos_shown = screen + "/" + sub;
 	wrapper.xpos_page.set_title(XPOS_SCREENS[screen]);
 	const theme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
 	wrapper.xpos_body.html(
-		`<iframe src="/xpos/${screen}?embed=1&theme=${theme}" style="width:100%;height:calc(100vh - 120px);border:0;display:block;background:transparent"></iframe>`
+		`<iframe src="/xpos/${screen}?embed=1&theme=${theme}${sub ? "&tab=" + sub : ""}" style="width:100%;height:calc(100vh - 120px);border:0;display:block;background:transparent"></iframe>`
 	);
 };
