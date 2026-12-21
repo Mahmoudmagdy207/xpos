@@ -19,7 +19,7 @@
  "is_hidden": 0,
  "label": "Restaurant",
  "links": [],
- "modified": "2026-12-22 03:10:00.000000",
+ "modified": "2026-12-22 03:40:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant",
@@ -342,34 +342,39 @@
   },
   {
    "label": "Cashier Settings",
-   "type": "DocType",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "POS Profile",
-   "doc_view": "List"
+   "link_to": "",
+   "doc_view": "",
+   "url": "/desk/xpos-screen/other-settings/tills"
   },
   {
    "label": "Kitchen Stations",
-   "type": "DocType",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "Kitchen Station",
-   "doc_view": "List"
+   "link_to": "",
+   "doc_view": "",
+   "url": "/desk/xpos-screen/other-settings/kitchen"
   },
   {
    "label": "Restaurant Tables",
-   "type": "DocType",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "Restaurant Table",
-   "doc_view": "List"
+   "link_to": "",
+   "doc_view": "",
+   "url": "/desk/xpos-screen/other-settings/tables"
   },
   {
    "label": "WhatsApp Settings",
-   "type": "DocType",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "XPOS WhatsApp Settings"
+   "link_to": "",
+   "url": "/desk/xpos-screen/other-settings/whatsapp",
+   "doc_view": ""
   },
   {
    "label": "Staff",

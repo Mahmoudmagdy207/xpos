@@ -11941,3 +11941,225 @@ msgstr "فيه موظفين بصموا على الوردية دي: غيّر مو
 
 msgid "Only the owner changes the staff rules."
 msgstr "الأونر بس اللي يغيّر قواعد الموظفين."
+
+msgid "Other settings"
+msgstr "إعدادات تانية"
+
+msgid "Only the owner changes these settings."
+msgstr "الأونر بس اللي يغيّر الإعدادات دي."
+
+msgid "Price list"
+msgstr "قائمة الأسعار"
+
+msgid "Cashiers"
+msgstr "الكاشيرية"
+
+msgid "Ways to pay"
+msgstr "طرق الدفع"
+
+msgid "Kitchen and orders"
+msgstr "المطبخ والأوردرات"
+
+msgid "Send orders to the kitchen"
+msgstr "ابعت الأوردرات للمطبخ"
+
+msgid "Send to the kitchen when paid"
+msgstr "يتبعت للمطبخ لما يتدفع"
+
+msgid "Send to the kitchen when saved as draft"
+msgstr "يتبعت للمطبخ لما يتحفظ مسودة"
+
+msgid "Kitchen screen"
+msgstr "شاشة المطبخ"
+
+msgid "Tables (dine in)"
+msgstr "الترابيزات (صالة)"
+
+msgid "Ask for the order type"
+msgstr "اسأل عن نوع الأوردر"
+
+msgid "Default order type"
+msgstr "نوع الأوردر الأساسي"
+
+msgid "Delivery charges"
+msgstr "مصاريف التوصيل"
+
+msgid "Pick the delivery charge from the zone by itself"
+msgstr "اختار مصاريف التوصيل من المنطقة لوحده"
+
+msgid "Allow returns"
+msgstr "اسمح بالمرتجع"
+
+msgid "Allow selling on credit"
+msgstr "اسمح بالبيع الآجل"
+
+msgid "Stop selling what is not in stock"
+msgstr "امنع بيع اللي مش في المخزن"
+
+msgid "Keep selling without internet"
+msgstr "كمّل بيع من غير نت"
+
+msgid "Highest discount the cashier can give (%)"
+msgstr "أعلى خصم الكاشير يقدر يعمله (%)"
+
+msgid "Closing the shift"
+msgstr "تقفيل الشيفت"
+
+msgid "Blind closing: the cashier doesn't see the expected amount"
+msgstr "تقفيل أعمى: الكاشير مايشوفش المبلغ المتوقع"
+
+msgid "Show the cashier over / short after closing"
+msgstr "وري الكاشير الزيادة / العجز بعد التقفيل"
+
+msgid "Devices and hours"
+msgstr "الأجهزة والمواعيد"
+
+msgid "Only approved devices"
+msgstr "الأجهزة المعتمدة بس"
+
+msgid "Cashiers can sign in"
+msgstr "الكاشيرية يقدروا يدخلوا"
+
+msgid "Receipt printer"
+msgstr "طابعة الإيصالات"
+
+msgid "Paper width"
+msgstr "عرض الورق"
+
+msgid "More settings (full form)"
+msgstr "إعدادات أكتر (الشاشة الكاملة)"
+
+msgid "Each station gets the items of its menu groups; anything not in a station goes to the default station."
+msgstr "كل محطة بيروحلها أصناف مجموعاتها، وأي صنف مش في محطة بيروح للمحطة الأساسية."
+
+msgid "Off"
+msgstr "متوقفة"
+
+msgid "No groups"
+msgstr "مفيش مجموعات"
+
+msgid "New station"
+msgstr "محطة جديدة"
+
+msgid "Station name"
+msgstr "اسم المحطة"
+
+msgid "Tickets"
+msgstr "التذاكر"
+
+msgid "Station printer"
+msgstr "على طابعة المحطة"
+
+msgid "Print on the cashier's printer"
+msgstr "على طابعة الكاشير"
+
+msgid "No printing (kitchen screen only)"
+msgstr "من غير طباعة (شاشة المطبخ بس)"
+
+msgid "Default station"
+msgstr "المحطة الأساسية"
+
+msgid "Menu groups for this station"
+msgstr "مجموعات المنيو للمحطة دي"
+
+msgid "Delete the station {0}?"
+msgstr "تمسح المحطة {0}؟"
+
+msgid "tables"
+msgstr "ترابيزة"
+
+msgid "seats"
+msgstr "كراسي"
+
+msgid "New table"
+msgstr "ترابيزة جديدة"
+
+msgid "Add several tables"
+msgstr "زوّد كذا ترابيزة"
+
+msgid "How many"
+msgstr "كام واحدة"
+
+msgid "Area"
+msgstr "المكان"
+
+msgid "Indoor, outdoor…"
+msgstr "جوه، برا…"
+
+msgid "Table name or number"
+msgstr "اسم أو رقم الترابيزة"
+
+msgid "Order on the screen"
+msgstr "الترتيب على الشاشة"
+
+msgid "Delete the table {0}?"
+msgstr "تمسح الترابيزة {0}؟"
+
+msgid "Take orders on WhatsApp"
+msgstr "استقبل أوردرات على الواتساب"
+
+msgid "Orders go to the till"
+msgstr "الأوردرات تروح على الكاشير"
+
+msgid "Orders are made by the user"
+msgstr "الأوردرات تتعمل باسم اليوزر"
+
+msgid "Allow ordering from the link without WhatsApp"
+msgstr "اسمح بالطلب من اللينك من غير واتساب"
+
+msgid "Message the customer when the order is ready"
+msgstr "ابعت للعميل لما الأوردر يجهز"
+
+msgid "The order link works for (hours)"
+msgstr "لينك الطلب شغال لمدة (ساعة)"
+
+msgid "Messages"
+msgstr "الرسايل"
+
+msgid "Reply with the menu link"
+msgstr "الرد بلينك المنيو"
+
+msgid "Order received"
+msgstr "استلام الأوردر"
+
+msgid "Order ready"
+msgstr "الأوردر جاهز"
+
+msgid "WhatsApp account connection (Meta)"
+msgstr "ربط حساب الواتساب (Meta)"
+
+msgid "Saved — type a new one to change it"
+msgstr "متسجل — اكتب جديد لو عايز تغيّره"
+
+msgid "You can't open this till."
+msgstr "مش مسموحلك تفتح الكاشير ده."
+
+msgid "Keep at least one way to pay."
+msgstr "لازم طريقة دفع واحدة على الأقل."
+
+msgid "Write the station's name."
+msgstr "اكتب اسم المحطة."
+
+msgid "There is already a station called {0}."
+msgstr "فيه محطة اسمها {0}."
+
+msgid "This station already has kitchen tickets: turn it off instead."
+msgstr "المحطة دي عليها تذاكر مطبخ: وقّفها بدل ما تمسحها."
+
+msgid "Choose the table's branch."
+msgstr "اختار فرع الترابيزة."
+
+msgid "Write the table's name or number."
+msgstr "اكتب اسم أو رقم الترابيزة."
+
+msgid "There is already a table called {0}."
+msgstr "فيه ترابيزة اسمها {0}."
+
+msgid "This table already has orders: turn it off instead."
+msgstr "الترابيزة دي عليها أوردرات: وقّفها بدل ما تمسحها."
+
+msgid "Deleted"
+msgstr "اتمسح"
+
+msgid "Leave both empty for no limit. May run past midnight, e.g. 10:00 to 03:00."
+msgstr "سيبهم فاضيين لو مفيش مواعيد. ممكن يعدّي نص الليل، زي 10:00 لـ 03:00."

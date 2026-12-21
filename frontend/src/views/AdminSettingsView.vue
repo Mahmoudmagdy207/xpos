@@ -56,7 +56,7 @@
 				</div>
 			</section>
 
-			<!-- Other settings (kept in their full forms) -->
+			<!-- Other settings (set once) -->
 			<section v-if="tab === 'more'" class="mx-auto grid max-w-4xl gap-3 sm:grid-cols-2">
 				<a v-for="l in MORE" :key="l.url" :href="l.url" target="_top" class="card flex items-center gap-3 hover:bg-muted">
 					<span class="text-2xl">{{ l.icon }}</span>
@@ -131,10 +131,10 @@ const KIND_HELP: Record<string, string> = {
 	kitchen: "Sees the kitchen screen of their branch only.",
 };
 const MORE = [
-	{ icon: "🧾", label: "Cashier settings", help: "Tills: payment methods, receipt, tables, order types", url: "/app/pos-profile" },
-	{ icon: "🍳", label: "Kitchen Stations", help: "Grill, fryer, drinks...", url: "/app/kitchen-station" },
-	{ icon: "🪑", label: "Restaurant Tables", help: "Tables and floors of each branch", url: "/app/restaurant-table" },
-	{ icon: "💬", label: "WhatsApp Settings", help: "Online orders by WhatsApp", url: "/app/xpos-whatsapp-settings" },
+	{ icon: "🧾", label: "Cashier settings", help: "Tills: payment methods, receipt, tables, order types", url: "/desk/xpos-screen/other-settings/tills" },
+	{ icon: "🍳", label: "Kitchen Stations", help: "Grill, fryer, drinks...", url: "/desk/xpos-screen/other-settings/kitchen" },
+	{ icon: "🪑", label: "Restaurant Tables", help: "Tables and floors of each branch", url: "/desk/xpos-screen/other-settings/tables" },
+	{ icon: "💬", label: "WhatsApp Settings", help: "Online orders by WhatsApp", url: "/desk/xpos-screen/other-settings/whatsapp" },
 ];
 const params = new URLSearchParams(location.search);
 const tab = ref(TABS.some((t) => t.id === params.get("tab")) ? String(params.get("tab")) : "users");

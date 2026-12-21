@@ -1,0 +1,479 @@
+<template>
+	<div class="flex h-dvh flex-col overflow-hidden bg-background text-foreground" dir="rtl">
+		<header class="flex flex-none flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-3">
+			<div class="text-lg font-extrabold">⚙️ {{ __("Other settings") }}</div>
+			<nav class="ms-auto flex flex-wrap gap-1 rounded-xl bg-muted p-1 text-sm">
+				<button
+					v-for="t in TABS"
+					:key="t.id"
+					class="rounded-lg px-3 py-1.5 font-semibold"
+					:class="tab === t.id ? 'bg-card text-primary shadow' : 'text-muted-foreground'"
+					@click="setTab(t.id)"
+				>
+					{{ t.icon }} {{ __(t.label) }}
+				</button>
+			</nav>
+		</header>
+
+		<main class="flex-1 overflow-y-auto p-4 pb-24">
+			<p v-if="error" class="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{{ error }}</p>
+			<p v-if="okMsg" class="mb-3 rounded-lg bg-green-50 p-3 text-sm text-green-800 dark:bg-green-950/40 dark:text-green-300">{{ okMsg }}</p>
+
+			<!-- Cashier settings -->
+			<section v-if="tab === 'tills'" class="mx-auto max-w-2xl space-y-3">
+				<div class="flex flex-wrap items-center gap-2">
+					<select v-model="tillName" class="field w-auto" @change="loadTill">
+						<option v-for="t in tills.rows" :key="t.name" :value="t.name">🧾 {{ t.name }}{{ t.branch ? ` — ${t.branch}` : "" }}</option>
+					</select>
+					<span v-if="!tills.can_edit" class="text-xs text-muted-foreground">👁 {{ __("Only the owner changes these settings.") }}</span>
+				</div>
+				<template v-if="till">
+					<div class="card grid grid-cols-2 gap-1 text-sm text-muted-foreground">
+						<div>🏪 {{ __("Branch") }}: <b class="text-foreground">{{ till.branch || "—" }}</b></div>
+						<div>📦 {{ __("Store") }}: <b class="text-foreground">{{ till.warehouse }}</b></div>
+						<div>🏷 {{ __("Price list") }}: <b class="text-foreground">{{ till.price_list }}</b></div>
+						<div>👤 {{ __("Cashiers") }}: <b class="text-foreground">{{ till.users }}</b></div>
+					</div>
+
+					<fieldset :disabled="!till.can_edit" class="space-y-3">
+						<div class="card space-y-2">
+							<b>💳 {{ __("Ways to pay") }}</b>
+							<label v-for="m in till.modes" :key="m" class="row">
+								<span class="flex items-center gap-2"><input type="checkbox" :checked="hasMode(m)" @change="toggleMode(m)" /> {{ m }}</span>
+								<label v-if="hasMode(m)" class="flex items-center gap-1 text-xs text-muted-foreground">
+									<input type="radio" name="defmode" :checked="defaultMode === m" @change="setDefaultMode(m)" /> {{ __("Default") }}
+								</label>
+							</label>
+						</div>
+
+						<div class="card space-y-2">
+							<b>🍳 {{ __("Kitchen and orders") }}</b>
+							<Toggle v-model="F.restaurant.xpos_enable_kitchen" :label="__('Send orders to the kitchen')" />
+							<template v-if="F.restaurant.xpos_enable_kitchen">
+								<Toggle v-model="F.restaurant.xpos_kot_on_payment" :label="__('Send to the kitchen when paid')" sub />
+								<Toggle v-model="F.restaurant.xpos_kot_on_hold" :label="__('Send to the kitchen when saved as draft')" sub />
+								<Toggle v-model="F.restaurant.xpos_kitchen_screen" :label="__('Kitchen screen')" sub />
+							</template>
+							<Toggle v-model="F.restaurant.xpos_enable_tables" :label="__('Tables (dine in)')" />
+							<Toggle v-model="F.restaurant.xpos_show_order_type" :label="__('Ask for the order type')" />
+							<label class="row">{{ __("Default order type") }}
+								<select v-model="F.restaurant.xpos_default_order_type" class="field w-auto">
+									<option value="Takeaway">{{ __("Takeaway") }}</option>
+									<option value="Delivery">{{ __("Delivery") }}</option>
+									<option value="Dine In">{{ __("Dine In") }}</option>
+								</select>
+							</label>
+							<Toggle v-model="F.restaurant.use_delivery_charges" :label="__('Delivery charges')" />
+							<Toggle v-if="F.restaurant.use_delivery_charges" v-model="F.restaurant.auto_set_delivery_charges" :label="__('Pick the delivery charge from the zone by itself')" sub />
+						</div>
+
+						<div class="card space-y-2">
+							<b>🛒 {{ __("Selling") }}</b>
+							<Toggle v-model="F.selling.allow_return" :label="__('Allow returns')" />
+							<Toggle v-model="F.selling.allow_credit_sale" :label="__('Allow selling on credit')" />
+							<Toggle v-model="F.selling.block_sale_beyond_available_qty" :label="__('Stop selling what is not in stock')" />
+							<Toggle v-model="F.selling.use_offline_mode" :label="__('Keep selling without internet')" />
+							<label class="row">{{ __("Highest discount the cashier can give (%)") }}<input v-model.number="F.selling.max_discount_percentage_allowed" type="number" min="0" max="100" class="field w-24" /></label>
+						</div>
+
+						<div class="card space-y-2">
+							<b>💰 {{ __("Closing the shift") }}</b>
+							<Toggle v-model="F.closing.hide_expected_amount" :label="__('Blind closing: the cashier doesn\'t see the expected amount')" />
+							<Toggle v-model="F.closing.xpos_show_close_result" :label="__('Show the cashier over / short after closing')" />
+						</div>
+
+						<div class="card space-y-2">
+							<b>🔐 {{ __("Devices and hours") }}</b>
+							<Toggle v-model="F.devices.xpos_require_approved_device" :label="__('Only approved devices')" />
+							<div class="row">{{ __("Cashiers can sign in") }}
+								<span class="flex items-center gap-1 text-sm">
+									<input v-model="F.devices.xpos_open_from" type="time" class="field w-28" dir="ltr" />
+									←
+									<input v-model="F.devices.xpos_open_to" type="time" class="field w-28" dir="ltr" />
+								</span>
+							</div>
+							<p class="text-xs text-muted-foreground">{{ __("Leave both empty for no limit. May run past midnight, e.g. 10:00 to 03:00.") }}</p>
+						</div>
+
+						<div class="card space-y-2">
+							<b>🖨 {{ __("Receipt printer") }}</b>
+							<label class="row">{{ __("Printer IP") }}<input v-model.trim="F.printer.xpos_receipt_printer_ip" class="field w-40" dir="ltr" placeholder="192.168.1.51" /></label>
+							<label class="row">{{ __("Port") }}<input v-model.number="F.printer.xpos_receipt_printer_port" type="number" class="field w-24" dir="ltr" /></label>
+							<label class="row">{{ __("Paper width") }}
+								<select v-model="F.printer.xpos_receipt_paper_width" class="field w-auto"><option>80mm</option><option>58mm</option></select>
+							</label>
+						</div>
+					</fieldset>
+					<div class="flex flex-wrap items-center gap-3">
+						<button v-if="till.can_edit" class="btn-primary" :disabled="busy" @click="saveTill">{{ __("Save") }}</button>
+						<a class="text-xs text-muted-foreground underline" :href="`/desk/pos-profile/${encodeURIComponent(till.name)}`" target="_top">{{ __("More settings (full form)") }}</a>
+					</div>
+				</template>
+			</section>
+
+			<!-- Kitchen stations -->
+			<section v-if="tab === 'kitchen'" class="mx-auto max-w-3xl space-y-3">
+				<p class="text-sm text-muted-foreground">{{ __("Each station gets the items of its menu groups; anything not in a station goes to the default station.") }}</p>
+				<div v-for="s in stations.rows" :key="s.name" class="card flex flex-wrap items-center gap-2" :class="s.disabled ? 'opacity-50' : ''">
+					<b>🍳 {{ s.name }}</b>
+					<span v-if="s.is_default" class="chip ok">{{ __("Default") }}</span>
+					<span v-if="s.disabled" class="chip">{{ __("Off") }}</span>
+					<span class="text-xs text-muted-foreground">{{ __(PRINT_MODES[s.print_mode] || s.print_mode) }}{{ s.printer_ip ? ` · ${s.printer_ip}` : "" }}</span>
+					<span class="w-full text-xs text-muted-foreground">{{ s.groups.length ? s.groups.join("، ") : __("No groups") }}</span>
+					<div v-if="stations.can_edit" class="ms-auto flex gap-1">
+						<button class="btn-ghost !py-1 text-xs" @click="editStation(s)">✏️ {{ __("Edit") }}</button>
+						<button v-if="!s.used && !s.is_default" class="btn-ghost !py-1 text-xs text-red-600" @click="removeStation(s)">🗑</button>
+					</div>
+				</div>
+				<button v-if="stations.can_edit" class="btn-primary !py-1.5 text-sm" @click="newStation">＋ {{ __("New station") }}</button>
+				<p v-else class="text-xs text-muted-foreground">👁 {{ __("Only the owner changes these settings.") }}</p>
+
+				<div v-if="station" class="card space-y-2">
+					<label class="col">{{ __("Station name") }}<input v-model.trim="station.name" class="field" /></label>
+					<label class="row">{{ __("Tickets") }}
+						<select v-model="station.print_mode" class="field w-auto">
+							<option v-for="(label, v) in PRINT_MODES" :key="v" :value="v">{{ __(label) }}</option>
+						</select>
+					</label>
+					<template v-if="station.print_mode === 'Print Station'">
+						<label class="row">{{ __("Printer IP") }}<input v-model.trim="station.printer_ip" class="field w-40" dir="ltr" placeholder="192.168.1.60" /></label>
+						<label class="row">{{ __("Port") }}<input v-model.number="station.printer_port" type="number" class="field w-24" dir="ltr" /></label>
+						<label class="row">{{ __("Paper width") }}<select v-model="station.paper_width" class="field w-auto"><option>80mm</option><option>58mm</option></select></label>
+						<label class="row">{{ __("Copies") }}<input v-model.number="station.copies" type="number" min="1" class="field w-24" /></label>
+					</template>
+					<Toggle v-model="station.is_default" :label="__('Default station')" />
+					<Toggle v-model="station.disabled" :label="__('Off')" />
+					<div>
+						<div class="mb-1 text-sm text-muted-foreground">{{ __("Menu groups for this station") }}</div>
+						<div class="flex flex-wrap gap-1">
+							<button
+								v-for="g in stations.groups"
+								:key="g"
+								class="chip !text-sm"
+								:class="station.groups.includes(g) ? 'ok' : ''"
+								@click="toggleGroup(g)"
+							>{{ station.groups.includes(g) ? "✓ " : "" }}{{ g }}</button>
+						</div>
+					</div>
+					<div class="flex gap-2">
+						<button class="btn-primary" :disabled="busy || !station.name" @click="saveStation">{{ __("Save") }}</button>
+						<button class="btn-ghost" @click="station = null">{{ __("Cancel") }}</button>
+					</div>
+				</div>
+			</section>
+
+			<!-- Tables -->
+			<section v-if="tab === 'tables'" class="mx-auto max-w-3xl space-y-3">
+				<div class="flex flex-wrap items-center gap-2">
+					<select v-if="tables.branches.length > 1" v-model="tableBranch" class="field w-auto">
+						<option v-for="b in tables.branches" :key="b" :value="b">🏪 {{ b }}</option>
+					</select>
+					<span class="text-sm text-muted-foreground">{{ branchTables.length }} {{ __("tables") }}</span>
+				</div>
+				<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+					<button
+						v-for="t in branchTables"
+						:key="t.name"
+						class="card text-start"
+						:class="t.disabled ? 'opacity-50' : ''"
+						@click="editTable(t)"
+					>
+						<b>🪑 {{ t.name }}</b>
+						<div class="text-xs text-muted-foreground">{{ t.seats }} {{ __("seats") }}{{ t.floor ? ` · ${t.floor}` : "" }}{{ t.disabled ? ` · ${__("Off")}` : "" }}</div>
+					</button>
+				</div>
+				<div class="flex flex-wrap gap-2">
+					<button class="btn-primary !py-1.5 text-sm" @click="newTable">＋ {{ __("New table") }}</button>
+					<button class="btn-ghost" @click="bulk = { count: 5, floor: '', seats: 4 }">＋＋ {{ __("Add several tables") }}</button>
+				</div>
+
+				<div v-if="bulk" class="card grid gap-2 sm:grid-cols-3">
+					<label class="col">{{ __("How many") }}<input v-model.number="bulk.count" type="number" min="1" max="100" class="field" /></label>
+					<label class="col">{{ __("Area") }}<input v-model.trim="bulk.floor" class="field" :placeholder="__('Indoor, outdoor…')" /></label>
+					<label class="col">{{ __("Seats") }}<input v-model.number="bulk.seats" type="number" min="1" class="field" /></label>
+					<div class="flex gap-2 sm:col-span-3">
+						<button class="btn-primary" :disabled="busy || !bulk.count" @click="addTables">{{ __("Add") }}</button>
+						<button class="btn-ghost" @click="bulk = null">{{ __("Cancel") }}</button>
+					</div>
+				</div>
+
+				<div v-if="table" class="card grid gap-2 sm:grid-cols-2">
+					<label class="col">{{ __("Table name or number") }}<input v-model.trim="table.name" class="field" /></label>
+					<label class="col">{{ __("Area") }}<input v-model.trim="table.floor" class="field" :placeholder="__('Indoor, outdoor…')" /></label>
+					<label class="col">{{ __("Seats") }}<input v-model.number="table.seats" type="number" min="1" class="field" /></label>
+					<label class="col">{{ __("Order on the screen") }}<input v-model.number="table.sort_order" type="number" class="field" /></label>
+					<label class="col sm:col-span-2">{{ __("Branch") }}
+						<select v-model="table.branch" class="field">
+							<option v-for="b in tables.branches" :key="b" :value="b">🏪 {{ b }}</option>
+						</select>
+					</label>
+					<div class="sm:col-span-2"><Toggle v-model="table.disabled" :label="__('Off')" /></div>
+					<div class="flex flex-wrap gap-2 sm:col-span-2">
+						<button class="btn-primary" :disabled="busy || !table.name" @click="saveTable">{{ __("Save") }}</button>
+						<button class="btn-ghost" @click="table = null">{{ __("Cancel") }}</button>
+						<button v-if="table.old_name" class="btn-ghost ms-auto text-red-600" @click="removeTable">🗑 {{ __("Delete") }}</button>
+					</div>
+				</div>
+			</section>
+
+			<!-- WhatsApp -->
+			<section v-if="tab === 'whatsapp'" class="mx-auto max-w-2xl space-y-3">
+				<template v-if="wa">
+					<div class="card space-y-2">
+						<Toggle v-model="wa.enabled" :label="__('Take orders on WhatsApp')" />
+						<template v-if="wa.enabled">
+							<label class="row">{{ __("Orders go to the till") }}
+								<select v-model="wa.pos_profile" class="field w-auto"><option v-for="t in wa.tills" :key="t" :value="t">{{ t }}</option></select>
+							</label>
+							<label class="row">{{ __("Orders are made by the user") }}
+								<select v-model="wa.order_user" class="field w-auto" dir="ltr"><option v-for="u in wa.users" :key="u" :value="u">{{ u }}</option></select>
+							</label>
+							<label class="row">{{ __("Order type") }}
+								<select v-model="wa.default_order_type" class="field w-auto">
+									<option value="Delivery">{{ __("Delivery") }}</option>
+									<option value="Takeaway">{{ __("Takeaway") }}</option>
+								</select>
+							</label>
+							<Toggle v-model="wa.allow_web_orders" :label="__('Allow ordering from the link without WhatsApp')" />
+							<Toggle v-model="wa.notify_on_ready" :label="__('Message the customer when the order is ready')" />
+							<label class="row">{{ __("The order link works for (hours)") }}<input v-model.number="wa.link_expiry_hours" type="number" min="1" class="field w-24" /></label>
+						</template>
+					</div>
+					<div v-if="wa.enabled" class="card space-y-2">
+						<b>💬 {{ __("Messages") }}</b>
+						<label class="col">{{ __("Reply with the menu link") }} <small>{link}</small><textarea v-model="wa.welcome_message" rows="2" class="field" /></label>
+						<label class="col">{{ __("Order received") }} <small>{ticket} {total}</small><textarea v-model="wa.accepted_message" rows="2" class="field" /></label>
+						<label class="col">{{ __("Order ready") }} <small>{ticket}</small><textarea v-model="wa.ready_message" rows="2" class="field" /></label>
+					</div>
+					<details class="card">
+						<summary class="cursor-pointer font-bold">🔗 {{ __("WhatsApp account connection (Meta)") }}</summary>
+						<div class="mt-2 space-y-2">
+							<label class="col">{{ __("Phone Number ID") }}<input v-model.trim="wa.phone_number_id" class="field" dir="ltr" /></label>
+							<label class="col">{{ __("Access Token") }}
+								<input v-model="secrets.access_token" type="password" autocomplete="new-password" class="field" dir="ltr" :placeholder="wa.access_token_set ? __('Saved — type a new one to change it') : ''" />
+							</label>
+							<label class="col">{{ __("App Secret") }}
+								<input v-model="secrets.app_secret" type="password" autocomplete="new-password" class="field" dir="ltr" :placeholder="wa.app_secret_set ? __('Saved — type a new one to change it') : ''" />
+							</label>
+							<label class="col">{{ __("Webhook Verify Token") }}<input v-model.trim="wa.verify_token" class="field" dir="ltr" /></label>
+							<label class="col">{{ __("Graph API Version") }}<input v-model.trim="wa.graph_api_version" class="field w-32" dir="ltr" /></label>
+							<label class="col">{{ __("Webhook URL") }}<input :value="wa.webhook_url" readonly class="field" dir="ltr" @focus="($event.target as HTMLInputElement).select()" /></label>
+						</div>
+					</details>
+					<button class="btn-primary" :disabled="busy" @click="saveWhatsapp">{{ __("Save") }}</button>
+				</template>
+			</section>
+		</main>
+	</div>
+</template>
+
+<script setup lang="ts">
+// Cashier settings per till, kitchen stations, tables and WhatsApp ordering: the set-once settings,
+// with only the fields people actually change. The full ERPNext forms stay for the rest.
+import { computed, defineComponent, h, onMounted, ref } from "vue";
+import { call } from "@/services/api";
+import { __ } from "@/lib/translate";
+
+type Row = Record<string, any>;
+
+const Toggle = defineComponent({
+	props: { modelValue: { type: [Number, Boolean], default: 0 }, label: { type: String, default: "" }, sub: Boolean },
+	emits: ["update:modelValue"],
+	setup(props, { emit }) {
+		return () =>
+			h("label", { class: ["flex items-center gap-2 text-sm", props.sub ? "ms-6 text-muted-foreground" : ""] }, [
+				h("input", {
+					type: "checkbox",
+					checked: !!props.modelValue,
+					onChange: (e: Event) => emit("update:modelValue", (e.target as HTMLInputElement).checked ? 1 : 0),
+				}),
+				props.label,
+			]);
+	},
+});
+
+const TABS = [
+	{ id: "tills", label: "Cashier Settings", icon: "🧾" },
+	{ id: "kitchen", label: "Kitchen Stations", icon: "🍳" },
+	{ id: "tables", label: "Restaurant Tables", icon: "🪑" },
+	{ id: "whatsapp", label: "WhatsApp", icon: "💬" },
+];
+const PRINT_MODES: Record<string, string> = {
+	"Print Station": "Station printer",
+	"Cashier Device": "Print on the cashier's printer",
+	"None": "No printing (kitchen screen only)",
+};
+const params = new URLSearchParams(location.search);
+const tab = ref(TABS.some((t) => t.id === params.get("tab")) ? String(params.get("tab")) : "tills");
+const busy = ref(false);
+const error = ref("");
+const okMsg = ref("");
+
+const tills = ref<{ rows: Row[]; can_edit: boolean }>({ rows: [], can_edit: false });
+const tillName = ref("");
+const till = ref<Row | null>(null);
+const F = computed(() => till.value?.fields as Record<string, Row>);
+const payments = ref<Row[]>([]);
+const defaultMode = computed(() => payments.value.find((p) => p.default)?.mode || payments.value[0]?.mode);
+
+const stations = ref<{ rows: Row[]; groups: string[]; can_edit: boolean }>({ rows: [], groups: [], can_edit: false });
+const station = ref<Row | null>(null);
+
+const tables = ref<{ rows: Row[]; branches: string[]; all_branches: boolean }>({ rows: [], branches: [], all_branches: false });
+const tableBranch = ref("");
+const table = ref<Row | null>(null);
+const bulk = ref<Row | null>(null);
+const branchTables = computed(() => tables.value.rows.filter((t) => !tableBranch.value || t.branch === tableBranch.value || (!t.branch && tables.value.branches.length <= 1)));
+
+const wa = ref<Row | null>(null);
+const secrets = ref({ access_token: "", app_secret: "" });
+
+function fail(e: unknown) {
+	error.value = e instanceof Error ? e.message : String(e);
+}
+function setTab(t: string) {
+	tab.value = t;
+	error.value = "";
+	okMsg.value = "";
+	void load();
+}
+async function run(fn: () => Promise<void>, msg = "Saved") {
+	busy.value = true;
+	error.value = "";
+	okMsg.value = "";
+	try {
+		await fn();
+		okMsg.value = `✓ ${__(msg)}`;
+	} catch (e) {
+		fail(e);
+	} finally {
+		busy.value = false;
+	}
+}
+
+// ---- tills
+function hasMode(m: string) {
+	return payments.value.some((p) => p.mode === m);
+}
+function toggleMode(m: string) {
+	payments.value = hasMode(m) ? payments.value.filter((p) => p.mode !== m) : [...payments.value, { mode: m, default: 0 }];
+}
+function setDefaultMode(m: string) {
+	payments.value = payments.value.map((p) => ({ ...p, default: p.mode === m ? 1 : 0 }));
+}
+async function loadTill() {
+	if (!tillName.value) return;
+	till.value = await call<Row>("xpos.api.setup_simple.get_till", { name: tillName.value });
+	payments.value = (till.value?.payments || []).map((p: Row) => ({ ...p }));
+}
+async function saveTill() {
+	if (!till.value) return;
+	await run(async () => {
+		till.value = await call<Row>("xpos.api.setup_simple.save_till", {
+			name: tillName.value,
+			data: JSON.stringify({ fields: till.value!.fields, payments: payments.value }),
+		});
+		payments.value = (till.value?.payments || []).map((p: Row) => ({ ...p }));
+	});
+}
+
+// ---- stations
+function newStation() {
+	station.value = { old_name: "", name: "", print_mode: "Print Station", printer_ip: "", printer_port: 9100, paper_width: "80mm", copies: 1, is_default: 0, disabled: 0, groups: [] };
+}
+function editStation(s: Row) {
+	station.value = { ...s, old_name: s.name, groups: [...s.groups] };
+}
+function toggleGroup(g: string) {
+	const list: string[] = station.value!.groups;
+	station.value!.groups = list.includes(g) ? list.filter((x) => x !== g) : [...list, g];
+}
+async function saveStation() {
+	await run(async () => {
+		await call("xpos.api.setup_simple.save_station", { data: JSON.stringify(station.value) });
+		station.value = null;
+		await load();
+	});
+}
+async function removeStation(s: Row) {
+	if (!confirm(__("Delete the station {0}?", [s.name]))) return;
+	await run(async () => {
+		await call("xpos.api.setup_simple.delete_station", { name: s.name });
+		await load();
+	}, "Deleted");
+}
+
+// ---- tables
+function newTable() {
+	bulk.value = null;
+	table.value = { old_name: "", name: "", floor: "", seats: 4, sort_order: branchTables.value.length + 1, branch: tableBranch.value || tables.value.branches[0], disabled: 0 };
+}
+function editTable(t: Row) {
+	bulk.value = null;
+	table.value = { ...t, old_name: t.name, branch: t.branch || tableBranch.value || tables.value.branches[0] };
+}
+async function saveTable() {
+	await run(async () => {
+		await call("xpos.api.setup_simple.save_table", { data: JSON.stringify(table.value) });
+		table.value = null;
+		await load();
+	});
+}
+async function removeTable() {
+	if (!table.value || !confirm(__("Delete the table {0}?", [table.value.old_name]))) return;
+	await run(async () => {
+		await call("xpos.api.setup_simple.delete_table", { name: table.value!.old_name });
+		table.value = null;
+		await load();
+	}, "Deleted");
+}
+async function addTables() {
+	await run(async () => {
+		await call("xpos.api.setup_simple.add_tables", { branch: tableBranch.value || tables.value.branches[0] || null, count: bulk.value!.count, floor: bulk.value!.floor || null, seats: bulk.value!.seats });
+		bulk.value = null;
+		await load();
+	}, "Added");
+}
+
+// ---- whatsapp
+async function saveWhatsapp() {
+	await run(async () => {
+		wa.value = await call<Row>("xpos.api.setup_simple.save_whatsapp", { data: JSON.stringify({ ...wa.value, ...secrets.value }) });
+		secrets.value = { access_token: "", app_secret: "" };
+	});
+}
+
+async function load() {
+	error.value = "";
+	try {
+		if (tab.value === "tills") {
+			tills.value = (await call<typeof tills.value>("xpos.api.setup_simple.get_tills")) || tills.value;
+			if (!tills.value.rows.some((t) => t.name === tillName.value)) tillName.value = tills.value.rows[0]?.name || "";
+			await loadTill();
+		}
+		if (tab.value === "kitchen") stations.value = (await call<typeof stations.value>("xpos.api.setup_simple.get_stations")) || stations.value;
+		if (tab.value === "tables") {
+			tables.value = (await call<typeof tables.value>("xpos.api.setup_simple.get_tables")) || tables.value;
+			if (!tables.value.branches.includes(tableBranch.value)) tableBranch.value = tables.value.branches[0] || "";
+		}
+		if (tab.value === "whatsapp") wa.value = await call<Row>("xpos.api.setup_simple.get_whatsapp");
+	} catch (e) {
+		fail(e);
+	}
+}
+
+onMounted(load);
+</script>
+
+<style scoped>
+.field { border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--background)); padding: 6px 10px; font-size: 14px; color: hsl(var(--foreground)); }
+.col { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+.btn-primary { border-radius: 12px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); padding: 9px 18px; font-weight: 700; font-size: 15px; }
+.btn-primary:disabled { opacity: 0.45; }
+.btn-ghost { border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 6px 12px; font-size: 13px; background: hsl(var(--card)); }
+.card { border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--card)); padding: 12px 14px; }
+.chip { border-radius: 999px; padding: 1px 8px; font-size: 12px; white-space: nowrap; background: hsl(var(--muted)); }
+.chip.ok { background: rgb(220 252 231); color: rgb(22 101 52); }
+fieldset:disabled { opacity: 0.85; }
+</style>
