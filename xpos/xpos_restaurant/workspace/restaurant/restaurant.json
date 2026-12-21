@@ -19,7 +19,7 @@
  "is_hidden": 0,
  "label": "Restaurant",
  "links": [],
- "modified": "2026-12-22 01:50:00.000000",
+ "modified": "2026-12-22 02:10:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant",
@@ -201,51 +201,59 @@
   },
   {
    "label": "Drawer Counts",
-   "type": "DocType",
-   "link_to": "Drawer Count",
-   "doc_view": "List",
+   "type": "URL",
+   "link_to": "",
+   "doc_view": "",
    "color": "Grey",
-   "doctype": "Workspace Shortcut"
+   "doctype": "Workspace Shortcut",
+   "url": "/desk/xpos-screen/cash/counts"
   },
   {
    "label": "Drawer Expenses",
-   "type": "DocType",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "POS Cash Movement",
-   "doc_view": "List"
+   "link_to": "",
+   "doc_view": "",
+   "url": "/desk/xpos-screen/cash/expenses"
   },
   {
    "label": "Expenses & Journal Entries",
-   "type": "DocType",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "Journal Entry",
-   "doc_view": "List"
+   "link_to": "",
+   "doc_view": "",
+   "url": "/desk/xpos-screen/cash/add"
   },
   {
    "label": "Cash Book",
-   "type": "Report",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "General Ledger",
-   "report_ref_doctype": "GL Entry"
+   "link_to": "",
+   "report_ref_doctype": "GL Entry",
+   "url": "/desk/xpos-screen/cash/book",
+   "doc_view": ""
   },
   {
    "label": "Shift Closings",
-   "type": "DocType",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "POS Closing Shift",
-   "doc_view": "List"
+   "link_to": "",
+   "doc_view": "",
+   "url": "/desk/xpos-screen/cash/closings"
   },
   {
    "label": "Over / Short Report",
-   "type": "Report",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "POS Shift Reconciliation",
-   "report_ref_doctype": "POS Opening Shift"
+   "link_to": "",
+   "report_ref_doctype": "POS Opening Shift",
+   "url": "/desk/xpos-screen/cash/closings",
+   "doc_view": ""
   },
   {
    "label": "Invoices",

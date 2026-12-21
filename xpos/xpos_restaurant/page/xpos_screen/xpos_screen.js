@@ -14,6 +14,7 @@ const XPOS_SCREENS = {
 	stock: __("Stock"),
 	menu: __("Menu"),
 	purchases: __("Purchases"),
+	cash: __("Expenses & cash"),
 };
 
 frappe.pages["xpos-screen"].on_page_load = function (wrapper) {

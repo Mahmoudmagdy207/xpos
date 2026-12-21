@@ -11653,3 +11653,72 @@ msgstr "اختار المورد."
 
 msgid "Choose how it was paid."
 msgstr "اختار طريقة الدفع."
+
+msgid "Expenses & cash"
+msgstr "المصروفات والخزنة"
+
+msgid "Record an expense"
+msgstr "سجّل مصروف"
+
+msgid "Cash book"
+msgstr "دفتر الخزنة"
+
+msgid "Shift closings"
+msgstr "تقفيلات الشيفتات"
+
+msgid "Drawer counts"
+msgstr "جرد الدرج"
+
+msgid "Kind of expense"
+msgstr "نوع المصروف"
+
+msgid "Rent, electricity, gas... or write a new one"
+msgstr "إيجار، كهربا، غاز... أو اكتب نوع جديد"
+
+msgid "Paid from"
+msgstr "اتدفع من"
+
+msgid "A drawer expense during a shift is recorded by the cashier from the till; this is for the other expenses."
+msgstr "مصروف الدرج أثناء الشيفت بيسجله الكاشير من البرنامج؛ الشاشة دي لباقي المصروفات."
+
+msgid "Save the expense"
+msgstr "احفظ المصروف"
+
+msgid "Note"
+msgstr "ملاحظة"
+
+msgid "from the drawer"
+msgstr "من الدرج"
+
+msgid "Balance at the start"
+msgstr "الرصيد في الأول"
+
+msgid "Balance now"
+msgstr "الرصيد دلوقتي"
+
+msgid "Total over / short"
+msgstr "إجمالي العجز والزيادة"
+
+msgid "expected"
+msgstr "المفروض"
+
+msgid "counted"
+msgstr "اتعد"
+
+msgid "Time"
+msgstr "الوقت"
+
+msgid "Result"
+msgstr "النتيجة"
+
+msgid "Expense / entry"
+msgstr "مصروف / قيد"
+
+msgid "Shift closing"
+msgstr "تقفيلة شيفت"
+
+msgid "Only a manager can use this screen."
+msgstr "الشاشة دي للمدير بس."
+
+msgid "Choose the kind of expense."
+msgstr "اختار نوع المصروف."

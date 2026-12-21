@@ -541,94 +541,84 @@
    "idx": 34
   },
   {
-   "child": 1,
    "collapsible": 1,
    "doctype": "Sidebar Item",
    "indent": 0,
    "keep_closed": 0,
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "child": 1,
    "label": "Drawer Counts",
-   "link_type": "DocType",
-   "link_to": "Drawer Count",
-   "parentfield": "items",
-   "parenttype": "Sidebar",
-   "show_arrow": 0,
+   "link_type": "URL",
    "type": "Link",
-   "idx": 35
+   "url": "/desk/xpos-screen/cash/counts",
+   "idx": 35,
+   "link_to": null
   },
   {
-   "child": 1,
    "collapsible": 1,
    "doctype": "Sidebar Item",
    "indent": 0,
    "keep_closed": 0,
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "child": 1,
    "label": "Drawer Expenses",
-   "link_type": "DocType",
-   "parentfield": "items",
-   "parenttype": "Sidebar",
-   "show_arrow": 0,
+   "link_type": "URL",
    "type": "Link",
-   "link_to": "POS Cash Movement",
-   "idx": 36
+   "url": "/desk/xpos-screen/cash/expenses",
+   "idx": 36,
+   "link_to": null
   },
   {
-   "child": 1,
    "collapsible": 1,
    "doctype": "Sidebar Item",
    "indent": 0,
    "keep_closed": 0,
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "child": 1,
    "label": "Expenses & Journal Entries",
-   "link_type": "DocType",
-   "parentfield": "items",
-   "parenttype": "Sidebar",
-   "show_arrow": 0,
+   "link_type": "URL",
    "type": "Link",
-   "link_to": "Journal Entry",
-   "idx": 37
+   "url": "/desk/xpos-screen/cash/add",
+   "idx": 37,
+   "link_to": null
   },
   {
-   "child": 1,
    "collapsible": 1,
    "doctype": "Sidebar Item",
    "indent": 0,
    "keep_closed": 0,
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "child": 1,
    "label": "Cash Book",
-   "link_type": "Report",
-   "parentfield": "items",
-   "parenttype": "Sidebar",
-   "show_arrow": 0,
+   "link_type": "URL",
    "type": "Link",
-   "link_to": "General Ledger",
-   "idx": 38
+   "url": "/desk/xpos-screen/cash/book",
+   "idx": 38,
+   "link_to": null
   },
   {
-   "child": 1,
    "collapsible": 1,
    "doctype": "Sidebar Item",
    "indent": 0,
    "keep_closed": 0,
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "child": 1,
    "label": "Shift Closings",
-   "link_type": "DocType",
-   "parentfield": "items",
-   "parenttype": "Sidebar",
-   "show_arrow": 0,
+   "link_type": "URL",
    "type": "Link",
-   "link_to": "POS Closing Shift",
-   "idx": 39
-  },
-  {
-   "child": 1,
-   "collapsible": 1,
-   "doctype": "Sidebar Item",
-   "indent": 0,
-   "keep_closed": 0,
-   "label": "Over / Short Report",
-   "link_type": "Report",
-   "parentfield": "items",
-   "parenttype": "Sidebar",
-   "show_arrow": 0,
-   "type": "Link",
-   "link_to": "POS Shift Reconciliation",
-   "idx": 40
+   "url": "/desk/xpos-screen/cash/closings",
+   "idx": 39,
+   "link_to": null
   },
   {
    "child": 0,
@@ -643,7 +633,7 @@
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "type": "Section Break",
-   "idx": 41
+   "idx": 40
   },
   {
    "child": 1,
@@ -658,7 +648,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Sales Invoice",
-   "idx": 42
+   "idx": 41
   },
   {
    "child": 1,
@@ -673,7 +663,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Item-wise Sales Register",
-   "idx": 43
+   "idx": 42
   },
   {
    "child": 1,
@@ -688,7 +678,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Gross Profit",
-   "idx": 44
+   "idx": 43
   },
   {
    "child": 1,
@@ -703,7 +693,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Profit and Loss Statement",
-   "idx": 45
+   "idx": 44
   },
   {
    "child": 1,
@@ -718,7 +708,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Sales Analytics",
-   "idx": 46
+   "idx": 45
   },
   {
    "child": 1,
@@ -733,7 +723,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Kitchen Order",
-   "idx": 47
+   "idx": 46
   },
   {
    "child": 0,
@@ -748,7 +738,7 @@
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "type": "Section Break",
-   "idx": 48
+   "idx": 47
   },
   {
    "child": 1,
@@ -763,7 +753,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "User",
-   "idx": 49
+   "idx": 48
   },
   {
    "child": 1,
@@ -778,7 +768,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "POS Role",
-   "idx": 50
+   "idx": 49
   },
   {
    "child": 1,
@@ -793,7 +783,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "POS Profile",
-   "idx": 51
+   "idx": 50
   },
   {
    "child": 1,
@@ -808,7 +798,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Kitchen Station",
-   "idx": 52
+   "idx": 51
   },
   {
    "child": 1,
@@ -823,7 +813,7 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "Restaurant Table",
-   "idx": 53
+   "idx": 52
   },
   {
    "child": 1,
@@ -838,10 +828,10 @@
    "show_arrow": 0,
    "type": "Link",
    "link_to": "XPOS WhatsApp Settings",
-   "idx": 54
+   "idx": 53
   }
  ],
- "modified": "2026-12-22 01:50:00.000000",
+ "modified": "2026-12-22 02:10:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant",
