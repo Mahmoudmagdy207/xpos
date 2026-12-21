@@ -10,6 +10,7 @@
   "seats",
   "column_break_1",
   "company",
+  "branch",
   "disabled",
   "sort_order"
  ],
@@ -58,10 +59,19 @@
    "fieldname": "sort_order",
    "fieldtype": "Int",
    "label": "Sort Order"
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "options": "Branch",
+   "label": "Branch",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Leave empty if every branch has this table."
   }
  ],
  "links": [],
- "modified": "2026-12-10 02:00:00.000000",
+ "modified": "2026-12-21 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant Table",

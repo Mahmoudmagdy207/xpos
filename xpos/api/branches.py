@@ -45,10 +45,12 @@ def get_overview() -> dict:
 				)[0][0]
 			)
 		open_shifts = frappe.db.count("POS Opening Shift", {"pos_profile": ["in", names or [""]], "status": "Open", "docstatus": 1})
-		place = frappe.db.get_value("Branch", b, ["xpos_lat", "xpos_radius"], as_dict=True) or {}
+		place = frappe.db.get_value("Branch", b, ["xpos_lat", "xpos_radius", "xpos_phone", "xpos_address"], as_dict=True) or {}
 		out.append(
 			{
 				"branch": b,
+				"phone": place.get("xpos_phone") or "",
+				"address": place.get("xpos_address") or "",
 				"tills": [
 					{
 						"name": p.name,
@@ -153,6 +155,17 @@ def create_branch(branch: str, copy_from: str) -> dict:
 def _first_branch_for(profile: str, exclude: str) -> str | None:
 	others = [b for b in frappe.get_all("Branch", pluck="name", order_by="creation asc") if b != exclude]
 	return others[0] if others else None
+
+
+@frappe.whitelist(methods=["POST"])
+def set_branch_contact(branch: str, phone: str | None = None, address: str | None = None) -> dict:
+	"""The phone and address this branch prints on its receipts."""
+	_guard()
+	from xpos.xpos_restaurant.branches import check_branch
+
+	check_branch(branch)
+	frappe.db.set_value("Branch", branch, {"xpos_phone": (phone or "").strip(), "xpos_address": (address or "").strip()})
+	return {"ok": True}
 
 
 @frappe.whitelist(methods=["POST"])

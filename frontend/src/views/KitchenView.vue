@@ -26,6 +26,17 @@
 			</div>
 
 			<select
+				v-if="branches.length > 1"
+				v-model="kitchenBranch"
+				class="ms-2 rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
+				:title="__('Branch')"
+				data-testid="kds-branch"
+			>
+				<option value="">🏪 {{ __("All branches") }}</option>
+				<option v-for="b in branches" :key="b" :value="b">🏪 {{ b }}</option>
+			</select>
+
+			<select
 				v-model="station"
 				class="ms-2 rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
 				:title="__('Kitchen Station')"
@@ -276,6 +287,8 @@ const prefs = (() => {
 
 const stations = ref<Station[]>([]);
 const station = ref<string>(prefs.station || "");
+const branches = ref<string[]>([]);
+const kitchenBranch = ref<string>(prefs.branch || "");
 const autoPrint = ref<boolean>(!!prefs.autoPrint);
 const sound = ref<boolean>(prefs.sound !== false);
 const showServed = ref<boolean>(!!prefs.showServed);
@@ -291,18 +304,19 @@ let knownNames: Set<string> | null = null;
 /** Device clock minus server clock: ticket times are server times. */
 let clockOffset = 0;
 
-watch([station, autoPrint, sound, showServed], () => {
+watch([station, kitchenBranch, autoPrint, sound, showServed], () => {
 	localStorage.setItem(
 		PREFS_KEY,
 		JSON.stringify({
 			station: station.value,
+			branch: kitchenBranch.value,
 			autoPrint: autoPrint.value,
 			sound: sound.value,
 			showServed: showServed.value,
 		}),
 	);
 });
-watch([station, showServed], () => {
+watch([station, kitchenBranch, showServed], () => {
 	knownNames = null;
 	void load(true);
 });
@@ -457,6 +471,12 @@ async function autoPrintNew(list: KitchenTicket[]) {
 async function loadStations() {
 	try {
 		stations.value = (await call<Station[]>("xpos.api.kitchen.get_kitchen_stations")) || [];
+		try {
+			branches.value = (await call<string[]>("xpos.api.kitchen.get_kitchen_branches")) || [];
+		} catch {
+			branches.value = [];
+		}
+		if (kitchenBranch.value && !branches.value.includes(kitchenBranch.value)) kitchenBranch.value = "";
 		if (station.value && !stations.value.some((s) => s.name === station.value)) station.value = "";
 	} catch (e) {
 		if (!isNetworkError(e)) error.value = String((e as Error)?.message || e);
@@ -471,6 +491,7 @@ async function load(manual = false) {
 			"xpos.api.kitchen.get_kitchen_board",
 			{
 				station: station.value || null,
+				branch: kitchenBranch.value || null,
 				include_served: showServed.value ? 1 : 0,
 			},
 		);

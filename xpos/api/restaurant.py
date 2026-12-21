@@ -191,10 +191,15 @@ def get_tables(pos_profile: str) -> dict:
 	tables = frappe.get_all(
 		"Restaurant Table",
 		filters={"disabled": 0},
-		fields=["name", "table_name", "floor", "seats", "company", "sort_order"],
+		fields=["name", "table_name", "floor", "seats", "company", "sort_order", "branch"],
 		order_by="floor asc, sort_order asc, table_name asc",
 	)
-	tables = [t for t in tables if not t.company or t.company == profile.company]
+	from xpos.xpos_restaurant.branches import profile_branch
+
+	branch = profile_branch(pos_profile)
+	tables = [
+		t for t in tables if (not t.company or t.company == profile.company) and (not t.branch or not branch or t.branch == branch)
+	]
 
 	tabs = {}
 	if frappe.get_meta(doctype).has_field("xpos_table"):
@@ -378,6 +383,7 @@ def get_drawer_count_shifts() -> dict:
 		if mine is not None and profile_branch(row.pos_profile) not in mine:
 			continue  # a branch manager counts their own branch's drawers
 		row.cashier_name = frappe.utils.get_fullname(row.user)
+		row.branch = profile_branch(row.pos_profile)
 		row.counts = frappe.get_all(
 			"Drawer Count",
 			filters={"pos_opening_shift": row.name},

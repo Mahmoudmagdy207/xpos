@@ -11179,3 +11179,21 @@ msgstr "مفيش حاجة لسه."
 
 msgid "{0} hours, gross {1}"
 msgstr "{0} ساعة، الإجمالي {1}"
+
+msgid "Phone on the receipt"
+msgstr "التليفون على الفاتورة"
+
+msgid "Address on the receipt"
+msgstr "العنوان على الفاتورة"
+
+msgid "Branch phone (on the receipt)"
+msgstr "تليفون الفرع (على الفاتورة)"
+
+msgid "Branch address (on the receipt)"
+msgstr "عنوان الفرع (على الفاتورة)"
+
+msgid "Leave empty if every branch works this shift."
+msgstr "سيبه فاضي لو كل الفروع بتشتغل الوردية دي."
+
+msgid "Leave empty if every branch has this table."
+msgstr "سيبه فاضي لو الترابيزة دي في كل الفروع."

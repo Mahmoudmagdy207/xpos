@@ -81,6 +81,14 @@ def custom_fields() -> dict:
 		],
 		"Shift Type": [
 			{
+				"fieldname": "xpos_branch",
+				"fieldtype": "Link",
+				"options": "Branch",
+				"label": "Branch",
+				"description": "Leave empty if every branch works this shift.",
+				"insert_after": "end_time",
+			},
+			{
 				"fieldname": "xpos_special_section",
 				"fieldtype": "Section Break",
 				"label": "Special days",
@@ -106,6 +114,8 @@ def custom_fields() -> dict:
 				"description": "Staff can clock in only within this distance of the branch.",
 				"insert_after": "xpos_lng",
 			},
+			{"fieldname": "xpos_phone", "fieldtype": "Data", "label": "Branch phone (on the receipt)", "insert_after": "xpos_radius"},
+			{"fieldname": "xpos_address", "fieldtype": "Small Text", "label": "Branch address (on the receipt)", "insert_after": "xpos_phone"},
 		],
 		"Employee Checkin": [
 			{"fieldname": "xpos_branch", "fieldtype": "Link", "options": "Branch", "label": "Branch", "insert_after": "device_id"},
@@ -184,13 +194,16 @@ def _shift_bounds(shift: dict, day) -> tuple[datetime, datetime]:
 	return start, end
 
 
-def shifts_on(day) -> list:
-	"""Shifts in use on a day: the special shifts covering that day, else the normal ones."""
+def shifts_on(day, branch: str | None = None) -> list:
+	"""Shifts in use on a day (at a branch): the special shifts covering that day, else the normal
+	ones. A shift with a branch is only that branch's; one without is everyone's."""
 	fields = ["name", "start_time", "end_time"]
-	has_dates = frappe.get_meta("Shift Type").has_field("xpos_from_date")
-	if not has_dates:
-		return frappe.get_all("Shift Type", fields=fields)
-	rows = frappe.get_all("Shift Type", fields=[*fields, "xpos_from_date", "xpos_to_date"])
+	meta = frappe.get_meta("Shift Type")
+	if meta.has_field("xpos_branch"):
+		fields.append("xpos_branch")
+	if not meta.has_field("xpos_from_date"):
+		return _for_branch(frappe.get_all("Shift Type", fields=fields), branch)
+	rows = _for_branch(frappe.get_all("Shift Type", fields=[*fields, "xpos_from_date", "xpos_to_date"]), branch)
 	special = [
 		r for r in rows
 		if r.xpos_from_date and getdate(r.xpos_from_date) <= getdate(day) <= getdate(r.xpos_to_date or r.xpos_from_date)
@@ -198,17 +211,28 @@ def shifts_on(day) -> list:
 	return special or [r for r in rows if not r.xpos_from_date]
 
 
-def _shifts_around(ts) -> list:
-	return [(st, day) for day in (ts.date() - timedelta(days=1), ts.date(), ts.date() + timedelta(days=1)) for st in shifts_on(day)]
+def _for_branch(rows: list, branch: str | None) -> list:
+	if not branch:
+		return [r for r in rows if not r.get("xpos_branch")] or rows
+	own = [r for r in rows if r.get("xpos_branch") == branch]
+	return own or [r for r in rows if not r.get("xpos_branch")]
 
 
-def detect_shift(ts: datetime) -> tuple[str, object] | None:
+def _shifts_around(ts, branch: str | None = None) -> list:
+	return [
+		(st, day)
+		for day in (ts.date() - timedelta(days=1), ts.date(), ts.date() + timedelta(days=1))
+		for st in shifts_on(day, branch)
+	]
+
+
+def detect_shift(ts: datetime, branch: str | None = None) -> tuple[str, object] | None:
 	"""Shift whose start is nearest to a clock-in time; returns (shift name, shift day)."""
 	window = timedelta(hours=_settings().window)
 	best = None
 	inside = None
 	nearest = None
-	for st, day in _shifts_around(ts):
+	for st, day in _shifts_around(ts, branch):
 		start, end = _shift_bounds(st, day)
 		gap = abs(ts - start)
 		if nearest is None or gap < nearest[0]:
@@ -323,10 +347,10 @@ def record(
 	if first:
 		shift = first.shift
 		if not shift:
-			found = detect_shift(get_datetime(first.time))
+			found = detect_shift(get_datetime(first.time), branch or emp.branch)
 			shift = found[0] if found else None
 	else:
-		found = detect_shift(ts)
+		found = detect_shift(ts, branch or emp.branch)
 		if not found:
 			frappe.throw(_("No shift starts around this time."))
 		shift, day = found

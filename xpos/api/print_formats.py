@@ -138,9 +138,15 @@ def get_receipt_context(pos_profile: str, print_format: str | None = None) -> di
 	fmt = print_format if usable_print_format(print_format) else resolve_print_format(pos_profile)
 	css = frappe.db.get_value("Print Format", fmt, "css") or ""
 
+	# Each branch prints its own phone and address (set on the Branches screen); else the company's.
+	branch_info = {}
+	if profile.get("xpos_branch") and frappe.get_meta("Branch").has_field("xpos_phone"):
+		branch_info = frappe.db.get_value("Branch", profile.get("xpos_branch"), ["xpos_phone", "xpos_address"], as_dict=True) or {}
+	if branch_info.get("xpos_address"):
+		address = branch_info.get("xpos_address")
 	return {
 		"company_name": company.company_name or company.name,
-		"company_phone": company.get("phone_no") or "",
+		"company_phone": branch_info.get("xpos_phone") or company.get("phone_no") or "",
 		"company_email": company.get("email") or "",
 		"company_website": company.get("website") or "",
 		"company_address": address,

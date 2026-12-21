@@ -265,7 +265,7 @@ def _shifts_of(employee: str, start, end) -> list[dict]:
 	out = []
 	for punches in sessions:
 		first, last = punches[0], punches[-1]
-		found = S.detect_shift(get_datetime(first.time))
+		found = S.detect_shift(get_datetime(first.time), first.xpos_branch)
 		day = found[1] if found else getdate(first.time)
 		shift = first.shift or (found[0] if found else None)
 		on_leave = last.log_type == "OUT" and last.xpos_kind == "Leave"

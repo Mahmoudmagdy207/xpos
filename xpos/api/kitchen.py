@@ -268,14 +268,29 @@ def get_kitchen_board(station: str | None = None, include_served: int = 0, branc
 	}
 
 
+@frappe.whitelist()
+def get_kitchen_branches() -> list[str]:
+	"""Branches this user may pick on the kitchen screen (none when the computer is tied to one)."""
+	from xpos.xpos_restaurant.branches import visible_branches
+	from xpos.xpos_restaurant.devices import desktop_branch
+
+	if desktop_branch():
+		return []
+	return visible_branches()
+
+
 def _kitchen_tills(branch: str | None) -> list[str] | None:
 	"""Tills whose tickets this kitchen screen shows: its branch's only (the computer's branch, or
 	the kitchen user's single branch); None = every branch."""
 	from xpos.xpos_restaurant.branches import branch_profiles, user_branches
 	from xpos.xpos_restaurant.devices import desktop_branch
 
-	if not branch:
+	if desktop_branch():
 		branch = desktop_branch()
+	elif branch:
+		from xpos.xpos_restaurant.branches import check_branch
+
+		check_branch(branch)
 	if not branch:
 		mine = user_branches()
 		branch = mine[0] if mine and len(mine) == 1 else None

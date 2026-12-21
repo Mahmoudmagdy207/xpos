@@ -54,6 +54,7 @@
 					<div class="mb-3 flex flex-wrap items-center gap-2">
 						<User class="h-5 w-5 text-muted-foreground" />
 						<span class="text-lg font-bold">{{ shift.cashier_name || shift.user }}</span>
+						<span v-if="shift.branch" class="rounded bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">🏪 {{ shift.branch }}</span>
 						<span class="rounded bg-muted px-2 py-0.5 text-xs">{{ shift.pos_profile }}</span>
 						<span class="ms-auto text-xs text-muted-foreground" dir="ltr">
 							{{ __("Since") }} {{ formatTime(shift.period_start_date) }}
@@ -153,6 +154,7 @@ interface ShiftRow {
 	name: string;
 	user: string;
 	cashier_name?: string;
+	branch?: string;
 	pos_profile: string;
 	period_start_date: string;
 	counts: CountRow[];

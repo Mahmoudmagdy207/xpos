@@ -335,7 +335,9 @@ def assert_no_out_orders(pos_profile: str | None, user: str | None = None) -> No
 
 
 @frappe.whitelist()
-def driver_report(from_date: str | None = None, to_date: str | None = None, pos_profile: str | None = None) -> dict:
+def driver_report(
+	from_date: str | None = None, to_date: str | None = None, pos_profile: str | None = None, branch: str | None = None
+) -> dict:
 	"""Per driver for a period: orders, money by payment method, what is still out, fees kept by
 	external drivers and the average time from leaving to settling."""
 	from frappe.utils import getdate, time_diff_in_seconds, today
@@ -350,6 +352,13 @@ def driver_report(from_date: str | None = None, to_date: str | None = None, pos_
 		"docstatus": ["<", 2],
 		"xpos_dispatched_at": ["between", [f"{from_date} 00:00:00", f"{to_date} 23:59:59"]],
 	}
+	from xpos.xpos_restaurant.branches import branch_profiles, check_branch, user_branches
+
+	if branch:
+		check_branch(branch)
+		filters["pos_profile"] = ["in", branch_profiles(branch) or [""]]
+	elif user_branches() is not None:
+		filters["pos_profile"] = ["in", [p for b in user_branches() for p in branch_profiles(b)] or [""]]
 	if pos_profile:
 		filters["pos_profile"] = pos_profile
 	invoices = frappe.get_all(
@@ -376,13 +385,14 @@ def driver_report(from_date: str | None = None, to_date: str | None = None, pos_
 		d = drivers.get(inv.xpos_driver)
 		if not d:
 			info = frappe.db.get_value(
-				"Delivery Driver", inv.xpos_driver, ["driver_name", "phone", "driver_type"], as_dict=True
+				"Delivery Driver", inv.xpos_driver, ["driver_name", "phone", "driver_type", "branch"], as_dict=True
 			) or {}
 			d = drivers[inv.xpos_driver] = {
 				"driver": inv.xpos_driver,
 				"driver_name": info.get("driver_name") or inv.xpos_driver,
 				"phone": info.get("phone"),
 				"driver_type": info.get("driver_type") or "Shop",
+				"branch": info.get("branch"),
 				"orders": 0,
 				"total": 0.0,
 				"by_method": {},
