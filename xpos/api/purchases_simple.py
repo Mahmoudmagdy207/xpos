@@ -15,9 +15,15 @@ from xpos.xpos_restaurant.branches import check_branch, visible_branches
 ROLES = {"System Manager", "Restaurant Manager", "Restaurant Owner", "Purchase Manager", "Purchase User", "Accounts Manager"}
 
 
-def _guard():
-	if not ROLES & set(frappe.get_roles()):
-		frappe.throw(_("Only a manager can use the purchases screen."), frappe.PermissionError)
+def _guard(write: bool = False):
+	from xpos.xpos_restaurant.access import require
+
+	def legacy():
+		if not ROLES & set(frappe.get_roles()):
+			frappe.throw(_("Only a manager can use the purchases screen."), frappe.PermissionError)
+		return True
+
+	require('purchases', write, legacy)
 
 
 def _company() -> str:
@@ -73,7 +79,7 @@ def get_purchase_context() -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def save_supplier(name: str, phone: str | None = None, supplier: str | None = None) -> dict:
-	_guard()
+	_guard(True)
 	name = (name or "").strip()
 	if not name:
 		frappe.throw(_("Write the supplier's name."))
@@ -161,7 +167,7 @@ def save_invoice(
 ) -> dict:
 	"""A supplier's invoice: the goods go into the branch store at these prices, and what was
 	paid now (if anything) is paid at once."""
-	_guard()
+	_guard(True)
 	if not supplier or not frappe.db.exists("Supplier", supplier):
 		frappe.throw(_("Choose the supplier."))
 	check_branch(branch)
@@ -206,7 +212,7 @@ def save_invoice(
 
 @frappe.whitelist(methods=["POST"])
 def pay_supplier(supplier: str, amount: float, mode: str, date: str | None = None, note: str | None = None) -> dict:
-	_guard()
+	_guard(True)
 	if not supplier or not frappe.db.exists("Supplier", supplier):
 		frappe.throw(_("Choose the supplier."))
 	amount = flt(amount)

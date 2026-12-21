@@ -14,11 +14,17 @@ from xpos.xpos_restaurant import staff as S
 ADVANCE_ACCOUNT = "سلف الموظفين"
 
 
-def _guard():
-	if not S.hr_installed():
-		frappe.throw(_("Install Frappe HR first."))
-	if not set(frappe.get_roles()) & {"System Manager", "Restaurant Manager", "HR Manager"}:
-		frappe.throw(_("Only a manager can see staff."), frappe.PermissionError)
+def _guard(write: bool = False):
+	from xpos.xpos_restaurant.access import require
+
+	def legacy():
+		if not S.hr_installed():
+			frappe.throw(_("Install Frappe HR first."))
+		if not set(frappe.get_roles()) & {"System Manager", "Restaurant Manager", "HR Manager"}:
+			frappe.throw(_("Only a manager can see staff."), frappe.PermissionError)
+		return True
+
+	require('staff', write, legacy)
 
 
 def _scope(branch: str | None):
@@ -64,7 +70,7 @@ def get_employees(branch: str | None = None) -> list[dict]:
 
 @frappe.whitelist(methods=["POST"])
 def save_employee(data) -> dict:
-	_guard()
+	_guard(True)
 	data = frappe.parse_json(data) if isinstance(data, str) else data
 	name = data.get("name")
 	doc = frappe.get_doc("Employee", name) if name else frappe.new_doc("Employee")
@@ -184,7 +190,7 @@ def get_branch_places() -> list[dict]:
 @frappe.whitelist(methods=["POST"])
 def save_branch_place(branch: str, lat, lng, radius=200) -> dict:
 	"""Where the branch staff may clock in (set on the map)."""
-	_guard()
+	_guard(True)
 	_scope(branch)
 	if not frappe.db.exists("Branch", branch):
 		frappe.throw(_("Choose the branch."))
@@ -209,7 +215,7 @@ def get_settings() -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def save_settings(meal_expiry_enabled=0, meal_expiry_time: str | None = None, salary_cost_split: str | None = None) -> dict:
-	_guard()
+	_guard(True)
 	s = frappe.get_single("Staff Settings")
 	if salary_cost_split and salary_cost_split != (s.get("salary_cost_split") or "Home branch"):
 		from xpos.xpos_restaurant.owner import is_owner
@@ -351,7 +357,7 @@ def get_overtime(status: str = "Pending", branch: str | None = None) -> list[dic
 
 @frappe.whitelist(methods=["POST"])
 def decide_overtime(name: str, status: str, approved_minutes=None, multiplier=None) -> dict:
-	_guard()
+	_guard(True)
 	if status not in ("Approved", "Rejected"):
 		frappe.throw(_("Choose approve or reject."))
 	doc = frappe.get_doc("Staff Overtime", name)
@@ -524,7 +530,7 @@ def get_leave_balances(branch: str | None = None) -> list[dict]:
 def add_request(employee: str, kind: str, amount=0, days=0, date: str | None = None, reason: str | None = None) -> dict:
 	"""The manager records it; advances, deductions and bonuses wait for the owner, leave is
 	recorded straight away if the employee has the days left."""
-	_guard()
+	_guard(True)
 	from xpos.xpos_restaurant.branches import check_branch
 	from xpos.xpos_restaurant.owner import is_owner
 
@@ -566,7 +572,7 @@ def add_request(employee: str, kind: str, amount=0, days=0, date: str | None = N
 
 @frappe.whitelist(methods=["POST"])
 def decide_request(name: str, status: str) -> dict:
-	_guard()
+	_guard(True)
 	from xpos.xpos_restaurant.owner import is_owner
 
 	if not is_owner():
@@ -595,7 +601,7 @@ def _in_approved_month(doc) -> bool:
 def approve_payroll(month: str, branch: str | None = None, advances=None) -> dict:
 	"""Lock the month: salaries become an expense owed to the staff (Payroll Payable); advances the
 	manager typed are taken off (credited back to the advances account)."""
-	_guard()
+	_guard(True)
 	if isinstance(_scope(branch), list):
 		frappe.throw(_("Choose the branch first."))
 	branch = branch or (_scope(branch) or None)

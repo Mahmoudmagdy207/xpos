@@ -38,6 +38,7 @@ PROFILE_FIELDS = {
 	"closing": ["hide_expected_amount", "xpos_show_close_result"],
 	"devices": ["xpos_require_approved_device", "xpos_open_from", "xpos_open_to"],
 	"printer": ["xpos_receipt_printer_ip", "xpos_receipt_printer_port", "xpos_receipt_paper_width"],
+	"money": ["xpos_currency_symbol", "xpos_symbol_on_right"],
 }
 
 STATION_FIELDS = ["print_mode", "copies", "printer_ip", "printer_port", "paper_width", "is_default", "disabled"]
@@ -61,8 +62,15 @@ WHATSAPP_SECRETS = ["access_token", "app_secret"]
 
 
 def _manager():
-	if not MANAGER_ROLES & set(frappe.get_roles()):
-		frappe.throw(_("Only a manager can open this screen."), frappe.PermissionError)
+	from xpos.xpos_restaurant.access import require
+
+	require("tills", False, lambda: bool(MANAGER_ROLES & set(frappe.get_roles())))
+
+
+def _tables(write: bool = False):
+	from xpos.xpos_restaurant.access import require
+
+	require("tables", write, lambda: bool(MANAGER_ROLES & set(frappe.get_roles())))
 
 
 def _owner():
@@ -159,6 +167,8 @@ def get_till(name: str) -> dict:
 		"price_list": doc.selling_price_list,
 		"company": doc.company,
 		"users": len(doc.get("applicable_for_users") or []),
+		"currency": doc.currency,
+		"currency_symbol": frappe.get_cached_value("Currency", doc.currency, "symbol") if doc.currency else "",
 		"fields": fields,
 		"payments": payments,
 		"modes": modes,
@@ -189,6 +199,88 @@ def save_till(name: str, data) -> dict:
 
 	doc.save()
 	return get_till(name)
+
+
+# ---- Ways to pay ---------------------------------------------------------------------------------
+
+
+@frappe.whitelist()
+def get_payment_methods() -> dict:
+	_owner()
+	used = {}
+	for r in frappe.get_all("POS Payment Method", filters={"parenttype": "POS Profile"}, fields=["mode_of_payment", "parent"]):
+		used.setdefault(r.mode_of_payment, set()).add(r.parent)
+	rows = frappe.get_all("Mode of Payment", fields=["name", "type", "enabled"], order_by="enabled desc, name asc")
+	tills = [r.name for r in _visible_profiles()]
+	return {
+		"rows": [{"name": r.name, "type": r.type, "enabled": cint(r.enabled), "tills": sorted(used.get(r.name, []))} for r in rows],
+		"tills": tills,
+	}
+
+
+def _group(company: str, kind: str) -> str | None:
+	"""The Cash In Hand or Bank Accounts group of the company."""
+	return frappe.db.get_value("Account", {"company": company, "account_type": kind, "is_group": 1}, "name")
+
+
+@frappe.whitelist(methods=["POST"])
+def add_payment_method(name: str, kind: str = "Bank", tills=None) -> dict:
+	"""A new way to pay (a wallet, a card machine...), with its own account so the shift close
+	shows what came in by it, added to the chosen tills."""
+	_owner()
+	name = (name or "").strip()
+	kind = "Cash" if kind == "Cash" else "Bank"
+	if not name:
+		frappe.throw(_("Write the name of the payment method."))
+	tills = frappe.parse_json(tills) if isinstance(tills, str) else (tills or [])
+	if frappe.db.exists("Mode of Payment", name):
+		mop = frappe.get_doc("Mode of Payment", name)
+		mop.enabled = 1
+	else:
+		mop = frappe.get_doc({"doctype": "Mode of Payment", "mode_of_payment": name, "type": kind, "enabled": 1})
+	companies = set(frappe.get_all("POS Profile", filters={"name": ["in", tills or [""]]}, pluck="company")) or set(
+		frappe.get_all("Company", pluck="name")
+	)
+	for company in companies:
+		if any(row.company == company for row in mop.get("accounts") or []):
+			continue
+		parent = _group(company, kind)
+		if not parent:
+			frappe.throw(_("No {0} accounts group in {1}.").format(_(kind), company))
+		abbr = frappe.get_cached_value("Company", company, "abbr")
+		account = f"{name} - {abbr}"
+		if not frappe.db.exists("Account", account):
+			frappe.get_doc(
+				{"doctype": "Account", "account_name": name, "company": company, "parent_account": parent, "account_type": kind, "is_group": 0}
+			).insert(ignore_permissions=True)
+		mop.append("accounts", {"company": company, "default_account": account})
+	mop.flags.ignore_permissions = True
+	mop.save() if not mop.is_new() else mop.insert()
+	for till in tills:
+		doc = frappe.get_doc("POS Profile", till)
+		if not any(p.mode_of_payment == name for p in doc.payments):
+			doc.append("payments", {"mode_of_payment": name, "default": 0})
+			doc.save()
+	return get_payment_methods()
+
+
+@frappe.whitelist(methods=["POST"])
+def remove_payment_method(name: str) -> dict:
+	"""Stop a way to pay: taken off every till and turned off (old invoices keep it)."""
+	_owner()
+	if frappe.db.get_value("Mode of Payment", name, "type") == "Cash" and name == "Cash":
+		frappe.throw(_("Cash is the drawer: it can't be removed."))
+	for till in frappe.get_all("POS Payment Method", filters={"parenttype": "POS Profile", "mode_of_payment": name}, pluck="parent", distinct=True):
+		doc = frappe.get_doc("POS Profile", till)
+		left = [p for p in doc.payments if p.mode_of_payment != name]
+		if not left:
+			frappe.throw(_("{0} is the only way to pay on {1}.").format(name, till))
+		if not any(cint(p.default) for p in left):
+			left[0].default = 1
+		doc.set("payments", left)
+		doc.save()
+	frappe.db.set_value("Mode of Payment", name, "enabled", 0)
+	return get_payment_methods()
 
 
 # ---- Kitchen stations ---------------------------------------------------------------------------
@@ -259,7 +351,7 @@ def _table_used(name: str) -> bool:
 
 @frappe.whitelist()
 def get_tables() -> dict:
-	_manager()
+	_tables()
 	allowed = user_branches()
 	rows = frappe.get_all(
 		"Restaurant Table",
@@ -280,7 +372,7 @@ def _check_table_branch(branch: str | None):
 
 @frappe.whitelist(methods=["POST"])
 def save_table(data) -> dict:
-	_manager()
+	_tables(True)
 	data = _parse(data)
 	title = (data.get("name") or "").strip()
 	old = data.get("old_name")
@@ -310,7 +402,7 @@ def save_table(data) -> dict:
 @frappe.whitelist(methods=["POST"])
 def add_tables(branch: str | None, count: int, floor: str | None = None, seats: int = 4) -> dict:
 	"""Add several numbered tables at once (the next free numbers in the branch)."""
-	_manager()
+	_tables(True)
 	_check_table_branch(branch)
 	count = max(1, min(cint(count), 100))
 	prefix = f"{branch} - " if branch and frappe.db.count("Branch") > 1 else ""
@@ -330,7 +422,7 @@ def add_tables(branch: str | None, count: int, floor: str | None = None, seats: 
 
 @frappe.whitelist(methods=["POST"])
 def delete_table(name: str) -> dict:
-	_manager()
+	_tables(True)
 	check_branch(frappe.db.get_value("Restaurant Table", name, "branch"))
 	if _table_used(name):
 		frappe.throw(_("This table already has orders: turn it off instead."))

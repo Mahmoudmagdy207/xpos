@@ -1,4 +1,4 @@
-import { computed } from "vue";
+import { computed, ref } from "vue";
 
 import { getCachedCurrencyMeta } from "@/services/dbBridge";
 import {
@@ -77,6 +77,14 @@ export function resetCurrencyCache(): void {
 	cachedCurrencies = null;
 }
 
+/** The till's own way of writing money (POS Profile: currency symbol), e.g. "ج.م" after the amount. */
+const symbolOverride = ref<{ symbol: string; onRight: boolean } | null>(null);
+
+export function setTillSymbol(symbol?: string | null, onRight?: number | boolean | null): void {
+	const clean = (symbol || "").trim();
+	symbolOverride.value = clean ? { symbol: clean, onRight: !!onRight } : null;
+}
+
 export function currencyMeta(currency?: string | null): CurrencyMeta {
 	const name = currency || "";
 	if (cachedCurrencies === null) {
@@ -84,15 +92,15 @@ export function currencyMeta(currency?: string | null): CurrencyMeta {
 		if (Object.keys(boot).length) cachedCurrencies = boot;
 	}
 
-	return (
-		cachedCurrencies?.[name] || {
-			name,
-			symbol: name,
-			precision: DEFAULT_CURRENCY_PRECISION,
-			symbol_on_right: false,
-			number_format: "",
-		}
-	);
+	const meta = cachedCurrencies?.[name] || {
+		name,
+		symbol: name,
+		precision: DEFAULT_CURRENCY_PRECISION,
+		symbol_on_right: false,
+		number_format: "",
+	};
+	const own = symbolOverride.value;
+	return own ? { ...meta, symbol: own.symbol, symbol_on_right: own.onRight } : meta;
 }
 
 export function precisionFor(currency?: string | null): number {

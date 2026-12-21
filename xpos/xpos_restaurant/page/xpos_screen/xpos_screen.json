@@ -5,16 +5,25 @@
  "doctype": "Page",
  "icon": "layout",
  "idx": 0,
- "modified": "2026-12-17 16:40:00.000000",
+ "modified": "2026-12-22 02:00:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "xpos-screen",
  "owner": "Administrator",
  "page_name": "xpos-screen",
  "roles": [
-  {"role": "System Manager"},
-  {"role": "Restaurant Manager"},
-  {"role": "HR Manager"}
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Restaurant Manager"
+  },
+  {
+   "role": "HR Manager"
+  },
+  {
+   "role": "Restaurant Staff"
+  }
  ],
  "script": null,
  "standard": "Yes",

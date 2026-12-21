@@ -22,7 +22,7 @@ import {
 	type GiftCardConfig,
 } from "@/types/pos.types";
 import { isOnline, isNetworkError } from "@/utils";
-import { symbolFor } from "@/composables/useCurrency";
+import { setTillSymbol, symbolFor } from "@/composables/useCurrency";
 
 export const usePosStore = defineStore("pos", () => {
 	const isLoading = ref(true);
@@ -58,6 +58,12 @@ export const usePosStore = defineStore("pos", () => {
 		const { useAuthStore } = await import("@/stores/authStore");
 		await loadPermissions(useAuthStore().userName, name);
 	});
+
+	watch(
+		() => [posProfile.value?.xpos_currency_symbol, posProfile.value?.xpos_symbol_on_right],
+		([symbol, onRight]) => setTillSymbol(symbol as string | undefined, onRight as number | undefined),
+		{ immediate: true, flush: "sync" },
+	);
 
 	const currencySymbol = computed(() => symbolFor(currency.value) || currency.value || "$");
 

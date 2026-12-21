@@ -13,9 +13,15 @@ from xpos.xpos_restaurant.branches import branch_profiles, check_branch, visible
 ROLES = {"System Manager", "Restaurant Manager", "Restaurant Owner", "Stock Manager"}
 
 
-def _guard():
-	if not ROLES & set(frappe.get_roles()):
-		frappe.throw(_("Only a manager can set the minimum stock."), frappe.PermissionError)
+def _guard(write: bool = False):
+	from xpos.xpos_restaurant.access import require
+
+	def legacy():
+		if not ROLES & set(frappe.get_roles()):
+			frappe.throw(_("Only a manager can set the minimum stock."), frappe.PermissionError)
+		return True
+
+	require('stock', write, legacy)
 
 
 def _branch_store(branch: str) -> str | None:
@@ -69,7 +75,7 @@ def get_min_stock(branch: str | None = None) -> dict:
 @frappe.whitelist(methods=["POST"])
 def save_min_stock(branch: str, rows) -> dict:
 	"""rows: [{item, min, order_qty}]. A zero minimum removes the item's row for this store."""
-	_guard()
+	_guard(True)
 	check_branch(branch)
 	wh = _branch_store(branch)
 	if not wh:

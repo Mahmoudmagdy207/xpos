@@ -33,9 +33,15 @@ def get_stopped_items(pos_profile: str | None = None) -> list[str]:
 	return [r.name for r in rows if branch in _branches_of(r.xpos_stopped_branches)]
 
 
-def _guard():
-	if not ROLES & set(frappe.get_roles()):
-		frappe.throw(_("Only a manager can stop items."), frappe.PermissionError)
+def _guard(write: bool = False):
+	from xpos.xpos_restaurant.access import require
+
+	def legacy():
+		if not ROLES & set(frappe.get_roles()):
+			frappe.throw(_("Only a manager can stop items."), frappe.PermissionError)
+		return True
+
+	require('stop', write, legacy)
 
 
 @frappe.whitelist()
@@ -60,7 +66,7 @@ def get_menu_stops(branch: str | None = None) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def set_item_stopped(item: str, branch: str, stopped: int | str = 1) -> dict:
-	_guard()
+	_guard(True)
 	if not frappe.db.exists("Branch", branch):
 		frappe.throw(_("Choose the branch."))
 	check_branch(branch)

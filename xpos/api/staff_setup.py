@@ -22,9 +22,15 @@ SETTINGS_FIELDS = {
 }
 
 
-def _guard():
-	if not ROLES & set(frappe.get_roles()):
-		frappe.throw(_("Only a manager can open this screen."), frappe.PermissionError)
+def _guard(write: bool = False):
+	from xpos.xpos_restaurant.access import require
+
+	def legacy():
+		if not ROLES & set(frappe.get_roles()):
+			frappe.throw(_("Only a manager can open this screen."), frappe.PermissionError)
+		return True
+
+	require('staff', write, legacy)
 
 
 def _t(v) -> str:
@@ -63,7 +69,7 @@ def get_shifts() -> dict:
 @frappe.whitelist(methods=["POST"])
 def save_shift(data) -> dict:
 	"""A shift: name, start and end time, branch (empty = every branch), special days (optional)."""
-	_guard()
+	_guard(True)
 	data = frappe.parse_json(data) if isinstance(data, str) else frappe._dict(data or {})
 	title = (data.get("name") or "").strip()
 	if not title:
@@ -105,7 +111,7 @@ def save_shift(data) -> dict:
 @frappe.whitelist(methods=["POST"])
 def delete_shift(name: str) -> dict:
 	"""Only the owner, and only a shift nobody clocked into (old punches keep their shift)."""
-	_guard()
+	_guard(True)
 	if not is_owner():
 		frappe.throw(_("Only the owner deletes a shift."), frappe.PermissionError)
 	if frappe.db.count("Employee Checkin", {"shift": name}):
@@ -176,7 +182,7 @@ def get_staff_settings() -> dict:
 @frappe.whitelist(methods=["POST"])
 def save_staff_settings(data) -> dict:
 	"""The rules for every branch (overtime, clock-in window, meals, location, salaries, leave): owner."""
-	_guard()
+	_guard(True)
 	if not is_owner():
 		frappe.throw(_("Only the owner changes the staff rules."), frappe.PermissionError)
 	data = frappe.parse_json(data) if isinstance(data, str) else (data or {})

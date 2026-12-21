@@ -342,9 +342,14 @@ def driver_report(
 	external drivers and the average time from leaving to settling."""
 	from frappe.utils import getdate, time_diff_in_seconds, today
 
-	roles = set(frappe.get_roles())
-	if not roles & {"System Manager", "Restaurant Manager", "Accounts Manager", "Sales Manager"}:
-		frappe.throw(_("Only a manager can see the drivers report."), frappe.PermissionError)
+	from xpos.xpos_restaurant.access import require
+
+	require(
+		"delivery",
+		False,
+		lambda: bool(set(frappe.get_roles()) & {"System Manager", "Restaurant Manager", "Accounts Manager", "Sales Manager"}),
+		_("Only a manager can see the drivers report."),
+	)
 	from_date = getdate(from_date or today())
 	to_date = getdate(to_date or from_date)
 	filters = {

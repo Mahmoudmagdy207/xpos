@@ -14,9 +14,15 @@ from xpos.xpos_restaurant.branches import branch_profiles, check_branch, user_br
 ROLES = {"System Manager", "Restaurant Manager", "Restaurant Owner", "Accounts Manager", "Accounts User"}
 
 
-def _guard():
-	if not ROLES & set(frappe.get_roles()):
-		frappe.throw(_("Only a manager can use this screen."), frappe.PermissionError)
+def _guard(write: bool = False):
+	from xpos.xpos_restaurant.access import require
+
+	def legacy():
+		if not ROLES & set(frappe.get_roles()):
+			frappe.throw(_("Only a manager can use this screen."), frappe.PermissionError)
+		return True
+
+	require('cash', write, legacy)
 
 
 def _company() -> str:
@@ -94,7 +100,7 @@ def _expense_account(company: str, account: str) -> str:
 @frappe.whitelist(methods=["POST"])
 def add_expense(branch: str, account: str, amount: float, mode: str, date: str | None = None, note: str | None = None) -> dict:
 	"""An expense paid from a cash box / payment method, on the branch's cost center."""
-	_guard()
+	_guard(True)
 	check_branch(branch)
 	amount = flt(amount)
 	if amount <= 0:

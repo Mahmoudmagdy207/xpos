@@ -31,6 +31,8 @@ export interface ItemSearchSettings {
 
 export interface POSProfile {
 	name: string;
+	xpos_currency_symbol?: string | null;
+	xpos_symbol_on_right?: number | null;
 	warehouse: string;
 	currency: string;
 	company: string;

@@ -15,9 +15,15 @@ def _hm(t) -> str:
 	return f"{int(parts[0]):02d}:{parts[1][:2]}" if len(parts) > 1 else str(t)
 
 
-def _guard():
-	if not ROLES & set(frappe.get_roles()):
-		frappe.throw(_("Only a manager can see the reports."), frappe.PermissionError)
+def _guard(write: bool = False):
+	from xpos.xpos_restaurant.access import require
+
+	def legacy():
+		if not ROLES & set(frappe.get_roles()):
+			frappe.throw(_("Only a manager can see the reports."), frappe.PermissionError)
+		return True
+
+	require('reports', write, legacy)
 
 
 def _company() -> str:

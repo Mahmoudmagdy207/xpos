@@ -12163,3 +12163,159 @@ msgstr "اتمسح"
 
 msgid "Leave both empty for no limit. May run past midnight, e.g. 10:00 to 03:00."
 msgstr "سيبهم فاضيين لو مفيش مواعيد. ممكن يعدّي نص الليل، زي 10:00 لـ 03:00."
+
+msgid "Sell on the cashier"
+msgstr "البيع على الكاشير"
+
+msgid "Count the drawer"
+msgstr "عد الدرج"
+
+msgid "Menu, prices and modifiers"
+msgstr "المنيو والأسعار والإضافات"
+
+msgid "Purchases and suppliers"
+msgstr "المشتريات والموردين"
+
+msgid "Expenses and cash"
+msgstr "المصروفات والخزنة"
+
+msgid "Sales and profit reports"
+msgstr "تقارير المبيعات والأرباح"
+
+msgid "Staff, attendance and shifts"
+msgstr "الموظفين والبصمة والورديات"
+
+msgid "Pay suppliers"
+msgstr "دفع للموردين"
+
+msgid "Stock count (change quantities by hand)"
+msgstr "جرد المخزن (تعديل الكميات بإيدك)"
+
+msgid "Cancel saved documents"
+msgstr "إلغاء المستندات المتسجلة"
+
+msgid "Your job doesn't include this."
+msgstr "وظيفتك مافيهاش الجزء ده."
+
+msgid "Your job can view this but not change it."
+msgstr "وظيفتك تشوف الجزء ده بس، ماتعدّلش فيه."
+
+msgid "Jobs"
+msgstr "الوظايف"
+
+msgid "Make a job of your own (accountant, supervisor…): choose what it sees and changes. Then give it to a user from Users, with their branches."
+msgstr "اعمل وظيفة على مزاجك (محاسب، مشرف…): اختار تشوف إيه وتعدّل إيه. وبعدين اديها لمستخدم من المستخدمين واختار فروعه."
+
+msgid "New job"
+msgstr "وظيفة جديدة"
+
+msgid "Job name"
+msgstr "اسم الوظيفة"
+
+msgid "e.g. Accountant, Hall supervisor"
+msgstr "مثلاً: محاسب، مشرف صالة"
+
+msgid "Part"
+msgstr "الجزء"
+
+msgid "View"
+msgstr "يشوف"
+
+msgid "View and change"
+msgstr "يشوف ويعدّل"
+
+msgid "Extra powers (a branch manager doesn't have them)"
+msgstr "صلاحيات زيادة (مدير الفرع مش بياخدها)"
+
+msgid "Users, branches, devices and the other settings stay with the owner."
+msgstr "المستخدمين والفروع والأجهزة وباقي الإعدادات بتفضل مع الأونر بس."
+
+msgid "Which job"
+msgstr "أنهي وظيفة"
+
+msgid "Make a job first from the Jobs tab."
+msgstr "اعمل وظيفة الأول من تاب الوظايف."
+
+msgid "A job I made"
+msgstr "وظيفة عملتها"
+
+msgid "Sees and changes only what you chose for the job (Jobs tab)."
+msgstr "بيشوف ويعدّل اللي انت اخترته للوظيفة بس (تاب الوظايف)."
+
+msgid "Delete the job {0}?"
+msgstr "تمسح الوظيفة {0}؟"
+
+msgid "Write the job's name."
+msgstr "اكتب اسم الوظيفة."
+
+msgid "This name is taken by a ready job."
+msgstr "الاسم ده لوظيفة جاهزة."
+
+msgid "There is already a job called {0}."
+msgstr "فيه وظيفة اسمها {0}."
+
+msgid "People have this job: move them to another job first."
+msgstr "فيه ناس على الوظيفة دي: انقلهم لوظيفة تانية الأول."
+
+msgid "Choose the job."
+msgstr "اختار الوظيفة."
+
+msgid "Restaurant job"
+msgstr "وظيفة المطعم"
+
+msgid "New payment method"
+msgstr "طريقة دفع جديدة"
+
+msgid "Remove a payment method"
+msgstr "شيل طريقة دفع"
+
+msgid "e.g. Orange Cash, Meeza card"
+msgstr "مثلاً: أورنج كاش، كارت ميزة"
+
+msgid "Card / wallet / bank (not in the drawer)"
+msgstr "كارت / محفظة / بنك (مش في الدرج)"
+
+msgid "Cash (goes in the drawer)"
+msgstr "كاش (بيدخل الدرج)"
+
+msgid "Add it to the tills"
+msgstr "ضيفها على الكاشيرات"
+
+msgid "Removing takes it off every till; old invoices keep it."
+msgstr "الشيل بيشيلها من كل الكاشيرات، والفواتير القديمة بتفضل زي ما هي."
+
+msgid "The till sells in {0}. Choose how money is written on this till and its receipts."
+msgstr "الكاشير ده بيبيع بالـ {0}. اختار الفلوس تتكتب إزاي على الكاشير والإيصال."
+
+msgid "Currency symbol"
+msgstr "رمز العملة"
+
+msgid "Write it after the amount (150 ج.م)"
+msgstr "اكتبه بعد المبلغ (150 ج.م)"
+
+msgid "Example"
+msgstr "مثال"
+
+msgid "Remove {0} from every till?"
+msgstr "تشيل {0} من كل الكاشيرات؟"
+
+msgid "Write the name of the payment method."
+msgstr "اكتب اسم طريقة الدفع."
+
+msgid "No {0} accounts group in {1}."
+msgstr "مفيش مجموعة حسابات {0} في {1}."
+
+msgid "Cash is the drawer: it can't be removed."
+msgstr "الكاش هو الدرج، مينفعش يتشال."
+
+msgid "{0} is the only way to pay on {1}."
+msgstr "{0} هي طريقة الدفع الوحيدة على {1}."
+
+msgid "Currency Symbol on the Till"
+msgstr "رمز العملة على الكاشير"
+
+msgid "Symbol After the Amount"
+msgstr "الرمز بعد المبلغ"
+
+msgid "Restaurant Staff"
+msgstr "موظف مطعم"

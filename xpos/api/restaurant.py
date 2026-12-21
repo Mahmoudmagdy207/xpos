@@ -346,6 +346,10 @@ def _may_count_drawer(pos_profile: str | None = None, user: str | None = None) -
 	user = user or frappe.session.user
 	if user == "Administrator" or COUNTER_ROLES & set(frappe.get_roles(user)):
 		return True
+	from xpos.xpos_restaurant.access import level
+
+	if level("drawer", user) == "edit":
+		return True
 	return bool(pos_profile) and user_has_pos_permission("view_expected_amount", user, pos_profile)
 
 

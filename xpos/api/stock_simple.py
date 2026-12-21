@@ -25,9 +25,15 @@ KIND_LABELS = {
 }
 
 
-def _guard():
-	if not ROLES & set(frappe.get_roles()):
-		frappe.throw(_("Only a manager can use the stock screen."), frappe.PermissionError)
+def _guard(write: bool = False):
+	from xpos.xpos_restaurant.access import require
+
+	def legacy():
+		if not ROLES & set(frappe.get_roles()):
+			frappe.throw(_("Only a manager can use the stock screen."), frappe.PermissionError)
+		return True
+
+	require('stock', write, legacy)
 
 
 def _company() -> str:
@@ -163,14 +169,14 @@ def _entry(purpose: str, rows: list[dict], source: str | None, target: str | Non
 @frappe.whitelist(methods=["POST"])
 def receive(branch: str, rows, note: str | None = None) -> dict:
 	"""Goods that came into the branch store (with their cost per unit)."""
-	_guard()
+	_guard(True)
 	return _entry("Material Receipt", _rows(rows), None, _store(branch), note)
 
 
 @frappe.whitelist(methods=["POST"])
 def transfer(from_branch: str, to_branch: str, rows, note: str | None = None) -> dict:
 	"""Move goods from this branch's store to another branch's store."""
-	_guard()
+	_guard(True)
 	source = _store(from_branch)
 	if not to_branch or not frappe.db.exists("Branch", to_branch) or to_branch == from_branch:
 		frappe.throw(_("Choose the other branch."))
@@ -183,7 +189,7 @@ def transfer(from_branch: str, to_branch: str, rows, note: str | None = None) ->
 @frappe.whitelist(methods=["POST"])
 def waste(branch: str, rows, note: str | None = None) -> dict:
 	"""Goods thrown away or used outside sales (spoiled, staff use...)."""
-	_guard()
+	_guard(True)
 	if not (note or "").strip():
 		frappe.throw(_("Write the reason."))
 	return _entry("Material Issue", _rows(rows), _store(branch), None, note)
@@ -192,7 +198,7 @@ def waste(branch: str, rows, note: str | None = None) -> dict:
 @frappe.whitelist(methods=["POST"])
 def count(branch: str, rows, note: str | None = None) -> dict:
 	"""What was actually found in the store: the balance becomes this (only the counted materials)."""
-	_guard()
+	_guard(True)
 	wh = _store(branch)
 	rows = _rows(rows)
 	doc = frappe.get_doc(

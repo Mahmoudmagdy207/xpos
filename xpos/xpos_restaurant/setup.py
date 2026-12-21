@@ -143,6 +143,19 @@ def get_custom_fields() -> dict:
 				"insert_after": "xpos_receipt_printer_port",
 			},
 			{
+				"fieldname": "xpos_currency_symbol",
+				"fieldtype": "Data",
+				"label": "Currency Symbol on the Till",
+				"insert_after": "xpos_receipt_paper_width",
+				"description": "How money is written on this till and its receipts, e.g. ج.م. Empty = the currency's own symbol.",
+			},
+			{
+				"fieldname": "xpos_symbol_on_right",
+				"fieldtype": "Check",
+				"label": "Symbol After the Amount",
+				"insert_after": "xpos_currency_symbol",
+			},
+			{
 				"fieldname": "xpos_receipt_design",
 				"fieldtype": "Long Text",
 				"label": "Receipt Design",
@@ -325,6 +338,16 @@ def _invoice_item_fields() -> list[dict]:
 
 def get_restaurant_fields() -> dict:
 	fields = {
+		"User": [
+			{
+				# A job the owner made (Settings > Jobs): what this person can open and change.
+				"fieldname": "xpos_job",
+				"fieldtype": "Link",
+				"options": "Staff Job",
+				"label": "Restaurant job",
+				"insert_after": "role_profile_name",
+			},
+		],
 		"POS Opening Shift": [
 			{
 				# Which cashier computer opened it (POS02): shown in the owner's open-shifts list.
@@ -403,6 +426,10 @@ def setup_restaurant():
 	create_custom_fields(get_restaurant_fields(), ignore_validate=True, update=True)
 	setup_manager_role()
 	setup_dashboard()
+
+	from xpos.xpos_restaurant.access import setup as setup_access
+
+	setup_access()
 
 	from xpos.xpos_restaurant.device_key import setup as setup_device_key
 

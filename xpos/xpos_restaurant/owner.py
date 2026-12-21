@@ -31,7 +31,21 @@ def manager_only(user: str | None = None) -> bool:
 	if user in ("Administrator", "Guest") or frappe.flags.in_install or frappe.flags.in_migrate:
 		return False
 	roles = set(frappe.get_roles(user))
-	return MANAGER_ROLE in roles and not roles & {OWNER_ROLE, "System Manager"}
+	if roles & {OWNER_ROLE, "System Manager"}:
+		return False
+	if MANAGER_ROLE in roles:
+		return True
+	from xpos.xpos_restaurant.access import is_job_user
+
+	return is_job_user(user)  # a job the owner made: the same limits, unless given the power
+
+
+def _limited(power: str) -> bool:
+	if not manager_only():
+		return False
+	from xpos.xpos_restaurant.access import has_power
+
+	return not has_power(power)
 
 
 def _stop(what: str):
@@ -42,27 +56,33 @@ def _stop(what: str):
 
 
 def no_cancel(doc, method=None):
-	if manager_only():
+	if _limited("cancel"):
 		_stop(_("Cancelling {0}").format(_(doc.doctype)))
 
 
 def reconciliation_submit(doc, method=None):
-	if manager_only():
+	if _limited("stock_count"):
 		_stop(_("Changing stock quantities by hand (Stock Reconciliation)"))
 
 
 def payment_submit(doc, method=None):
-	if doc.get("payment_type") == "Pay" and manager_only():
+	if doc.get("payment_type") == "Pay" and _limited("pay_suppliers"):
 		_stop(_("Paying a supplier"))
 
 
 def price_change(doc, method=None):
-	if manager_only() and doc.get("selling"):
+	if doc.get("selling") and manager_only() and not _menu_editor():
 		_stop(_("Changing selling prices"))
 
 
+def _menu_editor() -> bool:
+	from xpos.xpos_restaurant.access import level
+
+	return level("menu") == "edit"
+
+
 def recipe_change(doc, method=None):
-	if manager_only():
+	if manager_only() and not _menu_editor():
 		_stop(_("Changing recipes"))
 
 

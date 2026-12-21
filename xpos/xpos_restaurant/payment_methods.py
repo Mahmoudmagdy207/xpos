@@ -24,7 +24,10 @@ def setup() -> None:
 		)
 		if not parent:
 			continue
+		created = set()
 		for mode, account_name in METHODS:
+			if frappe.db.exists("Mode of Payment", mode) and not frappe.db.get_value("Mode of Payment", mode, "enabled"):
+				continue  # turned off from the Settings screen: leave it off
 			account = f"{account_name} - {abbr}"
 			if not frappe.db.exists("Account", account):
 				frappe.get_doc(
@@ -45,10 +48,14 @@ def setup() -> None:
 			if not any(row.company == company for row in mop.accounts):
 				mop.append("accounts", {"company": company, "default_account": account})
 				mop.save(ignore_permissions=True)
+				created.add(mode)
+		# Added to the tills only the first time (a method removed from a till stays removed).
+		if not created:
+			continue
 		for profile in frappe.get_all("POS Profile", filters={"company": company, "disabled": 0}, pluck="name"):
 			doc = frappe.get_doc("POS Profile", profile)
 			have = {row.mode_of_payment for row in doc.payments}
-			missing = [m for m, _a in METHODS if m not in have]
+			missing = [m for m, _a in METHODS if m in created and m not in have]
 			if missing:
 				for m in missing:
 					doc.append("payments", {"mode_of_payment": m, "default": 0})

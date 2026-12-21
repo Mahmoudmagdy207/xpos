@@ -27,6 +27,8 @@ def _guard():
 
 
 def _kind(user: str) -> str:
+	if frappe.get_meta("User").has_field("xpos_job") and frappe.db.get_value("User", user, "xpos_job"):
+		return "job"
 	roles = set(frappe.get_roles(user))
 	if roles & {"Restaurant Owner", "System Manager"}:
 		return "owner"
@@ -64,7 +66,8 @@ def get_users() -> dict:
 				"full_name": u.full_name or u.name,
 				"enabled": cint(u.enabled),
 				"kind": kind,
-				"branches": perm if kind in ("manager", "kitchen") else _till_branches(u.name) if kind == "cashier" else [],
+				"branches": perm if kind in ("manager", "kitchen", "job") else _till_branches(u.name) if kind == "cashier" else [],
+				"job": frappe.db.get_value("User", u.name, "xpos_job") if kind == "job" else "",
 				"pos_role": profiles[0].pos_role if profiles else "",
 				"last_active": str(u.last_active or "")[:16],
 				"phone": u.mobile_no or "",
@@ -74,13 +77,29 @@ def get_users() -> dict:
 		"users": out,
 		"branches": frappe.get_all("Branch", pluck="name", order_by="name asc"),
 		"pos_roles": frappe.get_all("POS Role", pluck="name") if frappe.db.exists("DocType", "POS Role") else [],
+		"jobs": frappe.get_all("Staff Job", pluck="name", order_by="name asc") if frappe.db.exists("DocType", "Staff Job") else [],
 	}
 
 
-def _set_roles(user_doc, kind: str):
-	spec = KINDS[kind]
+def _job_roles(job: str) -> list[str]:
+	"""A job's ERPNext roles: the staff role, plus selling / kitchen when the job includes them."""
+	from xpos.xpos_restaurant.access import JOB_ROLE, parse
+
+	areas = parse(frappe.db.get_value("Staff Job", job, "access"))["areas"]
+	roles = [JOB_ROLE]
+	if areas.get("pos") == "edit":
+		roles += ["Sales User", "Accounts User"]
+	if areas.get("kitchen") == "view":
+		roles.append("Kitchen User")
+	return roles
+
+
+def _set_roles(user_doc, kind: str, job: str | None = None):
+	from xpos.xpos_restaurant.access import JOB_ROLE
+
+	spec = KINDS[kind] if kind != "job" else {"roles": _job_roles(job), "profile": None}
 	keep = {"Desk User", "All", "Guest"}
-	managed = {r for k in KINDS.values() for r in k["roles"]} | {"Sales Manager", "Accounts Manager", "Stock User", "Stock Manager"}
+	managed = {r for k in KINDS.values() for r in k["roles"]} | {"Sales Manager", "Accounts Manager", "Stock User", "Stock Manager", JOB_ROLE}
 	for prof in ("Restaurant Manager", "Restaurant Owner", "Sales"):
 		managed |= set(frappe.get_all("Has Role", filters={"parent": prof, "parenttype": "Role Profile"}, pluck="role"))
 	profile = spec["profile"] if spec["profile"] and frappe.db.exists("Role Profile", spec["profile"]) else None
@@ -122,8 +141,11 @@ def save_user(data) -> dict:
 	_guard()
 	data = frappe.parse_json(data) if isinstance(data, str) else frappe._dict(data or {})
 	kind = data.get("kind")
-	if kind not in KINDS:
+	job = (data.get("job") or "").strip() if kind == "job" else None
+	if kind not in KINDS and kind != "job":
 		frappe.throw(_("Choose what this person does."))
+	if kind == "job" and not (job and frappe.db.exists("Staff Job", job)):
+		frappe.throw(_("Choose the job."))
 	full_name = (data.get("full_name") or "").strip()
 	if not full_name:
 		frappe.throw(_("Write the name."))
@@ -151,7 +173,9 @@ def save_user(data) -> dict:
 	doc.enabled = 1 if cint(data.get("enabled", 1)) else 0
 	if doc.meta.has_field("mobile_no"):
 		doc.mobile_no = (data.get("phone") or "").strip() or None
-	_set_roles(doc, kind)
+	_set_roles(doc, kind, job)
+	if doc.meta.has_field("xpos_job"):
+		doc.xpos_job = job
 	doc.flags.ignore_permissions = True
 	doc.save()
 	if data.get("password"):
@@ -159,10 +183,12 @@ def save_user(data) -> dict:
 
 		update_password(email, data.get("password"))
 
-	from xpos.api.branches import set_manager_branches
+	from xpos.api.branches import apply_branch_permissions, set_manager_branches
 
 	if kind == "manager":
 		set_manager_branches(email, branches)  # none = every branch
+	elif kind == "job":
+		apply_branch_permissions(email, branches)  # none = every branch
 	else:
 		for dt in ("Branch", "POS Profile", "Warehouse", "Cost Center"):
 			for name in frappe.get_all("User Permission", filters={"user": email, "allow": dt}, pluck="name"):
@@ -173,9 +199,96 @@ def save_user(data) -> dict:
 				frappe.get_doc(
 					{"doctype": "User Permission", "user": email, "allow": "Branch", "for_value": b, "apply_to_all_doctypes": 0, "applicable_for": "Branch"}
 				).insert(ignore_permissions=True)
-	_set_tills(email, branches if kind == "cashier" else [], data.get("pos_role"))
+	if kind == "job":
+		_set_job_tills(email, job, branches)
+	else:
+		_set_tills(email, branches if kind == "cashier" else [], data.get("pos_role"))
+	_forget_jobs()
 	frappe.clear_cache(user=email)
 	return {"user": email}
+
+
+def _set_job_tills(user: str, job: str, branches: list[str]):
+	from xpos.xpos_restaurant.access import parse
+
+	areas = parse(frappe.db.get_value("Staff Job", job, "access"))["areas"]
+	if areas.get("pos") == "edit":
+		every = branches or frappe.get_all("Branch", pluck="name")
+		_set_tills(user, every, frappe.db.get_value("Staff Job", job, "pos_role"))
+	else:
+		_set_tills(user, [], None)
+
+
+# ---- Jobs the owner makes -----------------------------------------------------------------------
+
+
+@frappe.whitelist()
+def get_jobs() -> dict:
+	_guard()
+	from xpos.xpos_restaurant.access import AREAS, POWERS, parse
+
+	rows = []
+	for j in frappe.get_all("Staff Job", fields=["name", "access", "pos_role"], order_by="name asc"):
+		rows.append({"name": j.name, "pos_role": j.pos_role or "", "users": frappe.db.count("User", {"xpos_job": j.name}), **parse(j.access)})
+	return {
+		"rows": rows,
+		"areas": [{"key": k, "label": label, "levels": list(levels)} for k, label, levels in AREAS],
+		"powers": [{"key": k, "label": label} for k, label in POWERS],
+		"pos_roles": frappe.get_all("POS Role", pluck="name") if frappe.db.exists("DocType", "POS Role") else [],
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_job(data) -> dict:
+	_guard()
+	import json
+
+	from xpos.xpos_restaurant.access import parse
+
+	data = frappe.parse_json(data) if isinstance(data, str) else frappe._dict(data or {})
+	title = (data.get("name") or "").strip()
+	old = data.get("old_name")
+	if not title:
+		frappe.throw(_("Write the job's name."))
+	if title.lower() in {"owner", "manager", "cashier", "kitchen"} or title in ("الأونر", "مدير فرع", "أمين الصندوق", "المطبخ"):
+		frappe.throw(_("This name is taken by a ready job."))
+	if old and old != title:
+		if frappe.db.exists("Staff Job", title):
+			frappe.throw(_("There is already a job called {0}.").format(title))
+		frappe.rename_doc("Staff Job", old, title, force=True)
+	if old or frappe.db.exists("Staff Job", title):
+		if not old:
+			frappe.throw(_("There is already a job called {0}.").format(title))
+		doc = frappe.get_doc("Staff Job", title)
+	else:
+		doc = frappe.new_doc("Staff Job")
+		doc.job_name = title
+	doc.job_name = title
+	doc.access = json.dumps(parse({"areas": data.get("areas") or {}, "powers": data.get("powers") or []}), ensure_ascii=False)
+	pos_role = data.get("pos_role") or None
+	doc.pos_role = pos_role if pos_role and frappe.db.exists("POS Role", pos_role) else None
+	doc.flags.ignore_permissions = True
+	doc.save() if not doc.is_new() else doc.insert()
+	# People in this job get its new roles and tills right away.
+	for user in frappe.get_all("User", filters={"xpos_job": doc.name}, pluck="name"):
+		u = frappe.get_doc("User", user)
+		_set_roles(u, "job", doc.name)
+		u.flags.ignore_permissions = True
+		u.save()
+		branches = frappe.get_all("User Permission", filters={"user": user, "allow": "Branch"}, pluck="for_value")
+		_set_job_tills(user, doc.name, branches)
+		frappe.clear_cache(user=user)
+	_forget_jobs()
+	return {"name": doc.name}
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_job(name: str) -> dict:
+	_guard()
+	if frappe.db.count("User", {"xpos_job": name}):
+		frappe.throw(_("People have this job: move them to another job first."))
+	frappe.delete_doc("Staff Job", name, ignore_permissions=True)
+	return {"ok": True}
 
 
 @frappe.whitelist()
@@ -212,3 +325,9 @@ def set_cashier_permission(role: str, permission: str, enabled: int) -> dict:
 	doc.flags.ignore_permissions = True
 	doc.save()
 	return {"ok": True}
+
+
+def _forget_jobs():
+	from xpos.xpos_restaurant.access import forget
+
+	forget()

@@ -44,6 +44,46 @@
 									<input type="radio" name="defmode" :checked="defaultMode === m" @change="setDefaultMode(m)" /> {{ __("Default") }}
 								</label>
 							</label>
+							<div v-if="till.can_edit" class="flex flex-wrap gap-2 border-t border-border pt-2">
+								<button type="button" class="btn-ghost !py-1 text-xs" @click="openPayments('add')">＋ {{ __("New payment method") }}</button>
+								<button type="button" class="btn-ghost !py-1 text-xs" @click="openPayments('list')">🗂 {{ __("Remove a payment method") }}</button>
+							</div>
+							<div v-if="pm === 'add'" class="space-y-2 rounded-xl bg-muted p-2">
+								<label class="col">{{ __("Name") }}<input v-model.trim="newMode.name" class="field" :placeholder="__('e.g. Orange Cash, Meeza card')" /></label>
+								<div class="flex flex-wrap gap-3 text-sm">
+									<label class="flex items-center gap-1"><input v-model="newMode.kind" type="radio" value="Bank" /> {{ __("Card / wallet / bank (not in the drawer)") }}</label>
+									<label class="flex items-center gap-1"><input v-model="newMode.kind" type="radio" value="Cash" /> {{ __("Cash (goes in the drawer)") }}</label>
+								</div>
+								<div>
+									<div class="mb-1 text-xs text-muted-foreground">{{ __("Add it to the tills") }}</div>
+									<div class="flex flex-wrap gap-1">
+										<button v-for="t in payList.tills" :key="t" type="button" class="chip !text-sm" :class="newMode.tills.includes(t) ? 'ok' : ''" @click="toggleNewTill(t)">{{ newMode.tills.includes(t) ? "✓ " : "" }}{{ t }}</button>
+									</div>
+								</div>
+								<div class="flex gap-2">
+									<button type="button" class="btn-primary !py-1.5 text-sm" :disabled="busy || !newMode.name" @click="addMode">{{ __("Add") }}</button>
+									<button type="button" class="btn-ghost" @click="pm = ''">{{ __("Cancel") }}</button>
+								</div>
+							</div>
+							<div v-if="pm === 'list'" class="space-y-1 rounded-xl bg-muted p-2">
+								<p class="text-xs text-muted-foreground">{{ __("Removing takes it off every till; old invoices keep it.") }}</p>
+								<div v-for="r in payList.rows.filter((x) => x.enabled)" :key="r.name" class="row">
+									<span>{{ r.name }} <small class="text-muted-foreground">· {{ r.tills.length }} {{ __("tills") }}</small></span>
+									<button v-if="r.name !== 'Cash'" type="button" class="btn-ghost !py-0.5 text-xs text-red-600" @click="removeMode(r.name)">🗑 {{ __("Remove") }}</button>
+								</div>
+								<button type="button" class="btn-ghost !py-1 text-xs" @click="pm = ''">{{ __("Close") }}</button>
+							</div>
+						</div>
+
+						<div class="card space-y-2">
+							<b>💱 {{ __("Currency") }}</b>
+							<p class="text-xs text-muted-foreground">{{ __("The till sells in {0}. Choose how money is written on this till and its receipts.", [till.currency]) }}</p>
+							<label class="row">{{ __("Currency symbol") }}<input v-model.trim="F.money.xpos_currency_symbol" class="field w-28" :placeholder="till.currency_symbol || till.currency" /></label>
+							<div class="flex flex-wrap gap-1">
+								<button v-for="sym in ['ج.م', 'جنيه', 'EGP', 'E£']" :key="sym" type="button" class="chip !text-sm" :class="F.money.xpos_currency_symbol === sym ? 'ok' : ''" @click="F.money.xpos_currency_symbol = sym">{{ sym }}</button>
+							</div>
+							<Toggle v-model="F.money.xpos_symbol_on_right" :label="__('Write it after the amount (150 ج.م)')" />
+							<p class="text-xs text-muted-foreground">{{ __("Example") }}: <b dir="rtl">{{ example }}</b></p>
 						</div>
 
 						<div class="card space-y-2">
@@ -343,7 +383,7 @@ async function run(fn: () => Promise<void>, msg = "Saved") {
 	okMsg.value = "";
 	try {
 		await fn();
-		okMsg.value = `✓ ${__(msg)}`;
+		okMsg.value = msg ? `✓ ${__(msg)}` : "";
 	} catch (e) {
 		fail(e);
 	} finally {
@@ -375,6 +415,45 @@ async function saveTill() {
 		});
 		payments.value = (till.value?.payments || []).map((p: Row) => ({ ...p }));
 	});
+}
+
+// ---- payment methods
+const pm = ref("");
+const payList = ref<{ rows: Row[]; tills: string[] }>({ rows: [], tills: [] });
+const newMode = ref<{ name: string; kind: string; tills: string[] }>({ name: "", kind: "Bank", tills: [] });
+const example = computed(() => {
+	const m = F.value?.money || {};
+	const sym = m.xpos_currency_symbol || till.value?.currency_symbol || till.value?.currency || "";
+	return m.xpos_symbol_on_right ? `150 ${sym}` : `${sym} 150`;
+});
+async function openPayments(mode: string) {
+	pm.value = mode;
+	await run(async () => {
+		payList.value = await call<typeof payList.value>("xpos.api.setup_simple.get_payment_methods");
+		newMode.value = { name: "", kind: "Bank", tills: [tillName.value] };
+	}, "");
+}
+function toggleNewTill(t: string) {
+	const l = newMode.value.tills;
+	newMode.value.tills = l.includes(t) ? l.filter((x) => x !== t) : [...l, t];
+}
+async function addMode() {
+	await run(async () => {
+		payList.value = await call<typeof payList.value>("xpos.api.setup_simple.add_payment_method", {
+			name: newMode.value.name,
+			kind: newMode.value.kind,
+			tills: JSON.stringify(newMode.value.tills),
+		});
+		pm.value = "";
+		await loadTill();
+	}, "Added");
+}
+async function removeMode(name: string) {
+	if (!confirm(__("Remove {0} from every till?", [name]))) return;
+	await run(async () => {
+		payList.value = await call<typeof payList.value>("xpos.api.setup_simple.remove_payment_method", { name });
+		await loadTill();
+	}, "Removed");
 }
 
 // ---- stations

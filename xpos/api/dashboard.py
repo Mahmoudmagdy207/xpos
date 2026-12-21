@@ -114,8 +114,9 @@ def _hours(profiles: list[str], day) -> list[float]:
 
 @frappe.whitelist()
 def get_dashboard() -> dict:
-	if not MANAGER_ROLES & set(frappe.get_roles()):
-		frappe.throw(_("Only a manager can see the dashboard."), frappe.PermissionError)
+	from xpos.xpos_restaurant.access import require
+
+	require("dashboard", False, lambda: bool(MANAGER_ROLES & set(frappe.get_roles())), _("Only a manager can see the dashboard."))
 	today = getdate(nowdate())
 	days7 = [add_days(today, -i) for i in range(6, -1, -1)]
 	weeks4 = [add_days(today, -7 * i) for i in range(1, 5)]

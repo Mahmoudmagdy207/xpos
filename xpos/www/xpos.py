@@ -14,7 +14,8 @@ def _manager_kept_out() -> bool:
 	if user in ("Guest", "Administrator"):
 		return False
 	roles = set(frappe.get_roles(user))
-	if "Restaurant Manager" not in roles or "System Manager" in roles:
+	desk_person = "Restaurant Manager" in roles or ("Restaurant Staff" in roles and "Sales User" not in roles)
+	if not desk_person or "System Manager" in roles:
 		return False
 	ua = frappe.get_request_header("User-Agent") or ""
 	if "XPOS-Android" in ua:

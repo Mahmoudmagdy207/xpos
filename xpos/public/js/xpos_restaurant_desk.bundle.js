@@ -109,3 +109,39 @@
 		return open.call(window, url, target, ...rest);
 	};
 })();
+
+// A job the owner made: hide the sidebar links and shortcuts it doesn't include.
+(function () {
+	function apply() {
+		const hide = window.frappe?.boot?.xpos_hide;
+		if (!hide) return;
+		const blocked = (href) => {
+			let path = href;
+			try {
+				path = new URL(href, location.origin).pathname;
+			} catch (e) {}
+			if (hide.allowed.some((u) => path === u || path.startsWith(u + "/"))) return false;
+			return hide.urls.some((u) => path === u || path.startsWith(u + "/"));
+		};
+		document.querySelectorAll(".body-sidebar a[href], .layout-side-section a[href], .sidebar-item-container a[href]").forEach((a) => {
+			if (!blocked(a.getAttribute("href"))) return;
+			const item = a.closest(".sidebar-item-container, .standard-sidebar-item, li") || a;
+			item.style.display = "none";
+		});
+		const labels = new Set(hide.labels || []);
+		document.querySelectorAll(".widget.shortcut").forEach((w) => {
+			const title = (w.querySelector(".widget-title")?.textContent || "").trim();
+			if (labels.has(title)) w.style.display = "none";
+		});
+	}
+	let timer = 0;
+	const later = () => {
+		clearTimeout(timer);
+		timer = setTimeout(apply, 60);
+	};
+	$(document).on("startup", () => {
+		if (!window.frappe?.boot?.xpos_hide) return;
+		apply();
+		new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+	});
+})();

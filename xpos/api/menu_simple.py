@@ -16,13 +16,20 @@ VIEW_ROLES = {"System Manager", "Restaurant Manager", "Restaurant Owner"}
 
 
 def _can_view():
-	if not VIEW_ROLES & set(frappe.get_roles()):
-		frappe.throw(_("Only a manager can open the menu."), frappe.PermissionError)
+	from xpos.xpos_restaurant.access import require
+
+	require("menu", False, lambda: bool(VIEW_ROLES & set(frappe.get_roles())), _("Only a manager can open the menu."))
+
+
+def _may_edit() -> bool:
+	from xpos.xpos_restaurant.access import can_edit
+
+	return can_edit("menu", is_owner())
 
 
 def _can_edit():
 	_can_view()
-	if not is_owner():
+	if not _may_edit():
 		frappe.throw(_("Only the owner changes the menu."), frappe.PermissionError)
 
 
@@ -74,7 +81,7 @@ def get_menu() -> dict:
 		frappe.get_all("Item Group", filters={"is_group": 0, "name": ["not in", ["Raw Material", "Sub Assemblies", "Consumable", "Services"]]}, pluck="name")
 	))
 	return {
-		"can_edit": is_owner(),
+		"can_edit": _may_edit(),
 		"price_list": pl,
 		"groups": groups,
 		"items": [

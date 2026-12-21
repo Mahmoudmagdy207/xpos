@@ -253,6 +253,11 @@ def set_manager_branches(user: str, branches) -> dict:
 	branches = frappe.parse_json(branches) if isinstance(branches, str) else (branches or [])
 	if "Restaurant Manager" not in frappe.get_roles(user):
 		frappe.throw(_("{0} is not a manager.").format(user))
+	return apply_branch_permissions(user, branches)
+
+
+def apply_branch_permissions(user: str, branches: list[str]) -> dict:
+	"""Limit a user (manager or a job) to some branches; none = every branch."""
 	for b in branches:
 		if not frappe.db.exists("Branch", b):
 			frappe.throw(_("Choose the branch."))
