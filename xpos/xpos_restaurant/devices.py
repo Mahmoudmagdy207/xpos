@@ -337,7 +337,10 @@ def branch_code(branch: str | None) -> str:
 
 
 def _next_pos_no(branch: str, skip: str | None = None) -> int:
-	used = frappe.get_all("POS Device", filters={"xpos_branch": branch, "name": ["!=", skip or ""]}, pluck="xpos_pos_no")
+	filters = {"xpos_branch": branch, "name": ["!=", skip or ""]}
+	if frappe.get_meta("POS Device").has_field("xpos_archived"):
+		filters["xpos_archived"] = 0  # a removed computer frees its number
+	used = frappe.get_all("POS Device", filters=filters, pluck="xpos_pos_no")
 	n = 1
 	while n in {int(u or 0) for u in used}:
 		n += 1

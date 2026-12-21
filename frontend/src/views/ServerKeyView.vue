@@ -126,7 +126,7 @@ async function link() {
 	const api = window.electronAPI as unknown as LinkApi;
 	try {
 		const chosen = choices.value.find((c) => c.name === pick.value);
-		const result = await api.linkDevice(usr.value, pwd.value, chosen && !chosen.this ? { replace: chosen.name } : {});
+		const result = await api.linkDevice(usr.value, pwd.value, chosen ? { replace: chosen.name } : {});
 		pwd.value = "";
 		ok.value = result.ok;
 		if (result.ok) {

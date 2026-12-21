@@ -749,7 +749,7 @@ async function completeSetup() {
 				if (config.apiSecret) await api.db.setMeta("api_secret", config.apiSecret);
 			} else {
 				const chosen = link.choices.find((c) => c.name === link.pick);
-				const res = await api.linkDevice(link.usr.trim(), link.pwd, chosen && !chosen.this ? { replace: chosen.name } : {});
+				const res = await api.linkDevice(link.usr.trim(), link.pwd, chosen ? { replace: chosen.name } : {});
 				if (!res.ok) {
 					setupError.value = res.error === "invalid" ? __("Wrong email or password.") : res.error || "Linking failed";
 					return;

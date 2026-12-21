@@ -152,13 +152,33 @@ def provision_desktop_key():
 		and frappe.get_meta("POS Device").has_field("xpos_archived")
 		and cint(frappe.db.get_value("POS Device", {"device_id": device_id}, "xpos_archived"))
 	)
-	if device and (device.get("status") == "Pending" or removed) and is_owner():
-		# The owner is the one linking it (a new computer, or one removed and set up again): that
-		# is the approval.
-		if removed:
-			frappe.db.set_value("POS Device", {"device_id": device_id}, "xpos_archived", 0)
+	if removed and is_owner() and not replace:
+		# A computer removed on the web and set up again comes back as a new device (new code,
+		# no branch yet). To bring back its old code and numbers, pick it from the list instead.
+		old = frappe.db.get_value("POS Device", {"device_id": device_id}, "name")
+		frappe.db.set_value("POS Device", old, "device_id", f"{device_id}~{old}"[:140], update_modified=False)
+		frappe.cache.delete_value(f"xpos_device:{device_id}")
+		device = None
+	if not device and is_owner():
+		# A new computer linked by the owner is approved by that.
+		frappe.get_doc(
+			{
+				"doctype": "POS Device",
+				"device_id": device_id,
+				"device_name": (frappe.get_request_header("X-XPOS-Desktop-Name") or _("Desktop till"))[:140],
+				"status": "Approved",
+				"approved_by": frappe.session.user,
+				"requested_by": frappe.session.user,
+				"hardware_id": raw[:140],
+				"user_agent": "X POS desktop",
+			}
+		).insert(ignore_permissions=True)
+		frappe.cache.delete_value(f"xpos_device:{device_id}")
+		device = _device(device_id)
+	if device and device.get("status") == "Pending" and is_owner():
 		# The owner is the one linking it: that is the approval.
 		frappe.db.set_value("POS Device", {"device_id": device_id}, {"status": "Approved", "approved_by": frappe.session.user})
+		frappe.cache.delete_value(f"xpos_device:{device_id}")
 		device = _device(device_id)
 	if not device or device.get("status") != "Approved":
 		frappe.throw(_("This computer is waiting for the owner to approve it (Devices list)."), frappe.PermissionError)
@@ -212,6 +232,18 @@ def _take_over(target: str, device_id: str) -> None:
 	if frappe.get_meta("POS Device").has_field("xpos_archived"):
 		updates["xpos_archived"] = 0
 	frappe.db.set_value("POS Device", target, updates)
+	frappe.cache.delete_value(f"xpos_device:{device_id}")
+	# Its old number in the branch may have gone to another computer meanwhile.
+	t = frappe.db.get_value("POS Device", target, ["xpos_branch", "xpos_pos_no"], as_dict=True) or {}
+	if t.get("xpos_branch") and t.get("xpos_pos_no"):
+		clash = frappe.db.exists(
+			"POS Device",
+			{"xpos_branch": t["xpos_branch"], "xpos_pos_no": t["xpos_pos_no"], "name": ["!=", target], "xpos_archived": 0},
+		)
+		if clash:
+			from xpos.xpos_restaurant.devices import _next_pos_no
+
+			frappe.db.set_value("POS Device", target, "xpos_pos_no", _next_pos_no(t["xpos_branch"], skip=target))
 
 
 @frappe.whitelist()
