@@ -10948,3 +10948,60 @@ msgstr "ويب / غير معروف"
 
 msgid "Cashier device"
 msgstr "جهاز الكاشير"
+
+msgid "Dashboard"
+msgstr "لوحة المتابعة"
+
+msgid "orders"
+msgstr "أوردر"
+
+msgid "Orders today"
+msgstr "أوردرات النهارده"
+
+msgid "Average order"
+msgstr "متوسط الأوردر"
+
+msgid "Rough profit today"
+msgstr "الربح التقريبي النهارده"
+
+msgid "Sales minus the cost of the materials in the recipes"
+msgstr "المبيعات ناقص تكلفة الخامات في الريسبي"
+
+msgid "Right now"
+msgstr "دلوقتي"
+
+msgid "Out with drivers"
+msgstr "مع الطيارين"
+
+msgid "In the kitchen"
+msgstr "في المطبخ"
+
+msgid "Staff in now"
+msgstr "موظفين موجودين"
+
+msgid "Late today"
+msgstr "متأخرين النهارده"
+
+msgid "Running low"
+msgstr "خامات قربت تخلص"
+
+msgid "Materials at or under their minimum"
+msgstr "خامات وصلت للحد الأدنى أو أقل"
+
+msgid "Sales, last 7 days"
+msgstr "المبيعات آخر ٧ أيام"
+
+msgid "Sales today by hour"
+msgstr "مبيعات النهارده بالساعة"
+
+msgid "Same day last week"
+msgstr "نفس اليوم الأسبوع اللي فات"
+
+msgid "Yesterday"
+msgstr "امبارح"
+
+msgid "Average of the last 4 weeks"
+msgstr "متوسط آخر ٤ أسابيع"
+
+msgid "Only a manager can see the dashboard."
+msgstr "لوحة المتابعة للمدير بس."
