@@ -161,6 +161,12 @@ const routes: RouteRecordRaw[] = [
 		meta: { title: "Printers", requiresAuth: true, fullScreen: true },
 	},
 	{
+		path: "/menu",
+		name: "menu",
+		component: () => import("@/views/MenuView.vue"),
+		meta: { title: "Menu", requiresAuth: true, fullScreen: true },
+	},
+	{
 		path: "/stock",
 		name: "stock",
 		component: () => import("@/views/StockView.vue"),

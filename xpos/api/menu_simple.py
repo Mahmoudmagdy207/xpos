@@ -1,0 +1,307 @@
+"""The simple Menu screen: each menu item with its price, picture, extras (modifier groups) and
+recipe (the materials one portion uses) in one place, and the extras groups themselves.
+
+Saved as ERPNext's own records - Item, Item Price (the tills' price list), Product Bundle (the
+recipe the stock is taken from) and Item Modifier Group - so the tills and reports keep working as
+they are. The owner edits the menu (one menu for every branch); a branch manager can look.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import cint, flt
+
+from xpos.xpos_restaurant.owner import is_owner
+
+VIEW_ROLES = {"System Manager", "Restaurant Manager", "Restaurant Owner"}
+
+
+def _can_view():
+	if not VIEW_ROLES & set(frappe.get_roles()):
+		frappe.throw(_("Only a manager can open the menu."), frappe.PermissionError)
+
+
+def _can_edit():
+	_can_view()
+	if not is_owner():
+		frappe.throw(_("Only the owner changes the menu."), frappe.PermissionError)
+
+
+def price_list() -> str:
+	"""The tills' price list (the first till's), where menu prices live."""
+	pl = frappe.db.get_value("POS Profile", {"disabled": 0}, "selling_price_list", order_by="creation asc")
+	return pl or frappe.db.get_single_value("Selling Settings", "selling_price_list") or "Standard Selling"
+
+
+def _menu_root() -> str:
+	return frappe.db.get_value("Item Group", {"is_group": 1, "parent_item_group": ["in", ["", None]]}, "name") or "All Item Groups"
+
+
+def _costs(material_codes: set[str]) -> dict[str, float]:
+	if not material_codes:
+		return {}
+	return {
+		i.name: flt(i.valuation_rate)
+		for i in frappe.get_all("Item", filters={"name": ["in", list(material_codes)]}, fields=["name", "valuation_rate"])
+	}
+
+
+@frappe.whitelist()
+def get_menu() -> dict:
+	_can_view()
+	pl = price_list()
+	items = frappe.get_all(
+		"Item",
+		filters={"is_sales_item": 1, "has_variants": 0, "is_stock_item": 0},
+		fields=["name", "item_name", "item_group", "image", "disabled"],
+		order_by="item_group asc, item_name asc",
+		limit_page_length=5000,
+	)
+	prices = dict(frappe.get_all("Item Price", filters={"price_list": pl, "selling": 1}, fields=["item_code", "price_list_rate"], as_list=True))
+	bundles = {b.new_item_code: b.name for b in frappe.get_all("Product Bundle", filters={"disabled": 0}, fields=["name", "new_item_code"])}
+	lines = frappe.get_all("Product Bundle Item", filters={"parent": ["in", list(bundles.values()) or [""]]}, fields=["parent", "item_code", "qty"])
+	rate = _costs({line.item_code for line in lines})
+	cost: dict[str, float] = {}
+	for line in lines:
+		cost[line.parent] = cost.get(line.parent, 0) + flt(line.qty) * rate.get(line.item_code, 0)
+	materials = frappe.get_all(
+		"Item",
+		filters={"is_stock_item": 1, "disabled": 0, "has_variants": 0},
+		fields=["name", "item_name", "stock_uom", "valuation_rate"],
+		order_by="item_name asc",
+		limit_page_length=5000,
+	)
+	groups = sorted({i.item_group for i in items if i.item_group} | set(
+		frappe.get_all("Item Group", filters={"is_group": 0, "name": ["not in", ["Raw Material", "Sub Assemblies", "Consumable", "Services"]]}, pluck="name")
+	))
+	return {
+		"can_edit": is_owner(),
+		"price_list": pl,
+		"groups": groups,
+		"items": [
+			{
+				"item": i.name,
+				"item_name": i.item_name,
+				"group": i.item_group,
+				"image": i.image or "",
+				"disabled": cint(i.disabled),
+				"price": flt(prices.get(i.name)),
+				"cost": round(cost.get(bundles.get(i.name), 0), 2),
+				"has_recipe": i.name in bundles,
+			}
+			for i in items
+		],
+		"materials": [
+			{"item": m.name, "item_name": m.item_name, "uom": m.stock_uom, "rate": flt(m.valuation_rate)} for m in materials
+		],
+		"modifier_groups": frappe.get_all(
+			"Item Modifier Group", filters={"disabled": 0}, fields=["name", "group_name"], order_by="sort_order asc, group_name asc"
+		),
+	}
+
+
+@frappe.whitelist()
+def get_item(item: str) -> dict:
+	_can_view()
+	doc = frappe.get_doc("Item", item)
+	bundle = frappe.db.get_value("Product Bundle", {"new_item_code": item}, "name")
+	recipe = []
+	if bundle:
+		rows = frappe.get_all("Product Bundle Item", filters={"parent": bundle}, fields=["item_code", "qty", "uom"], order_by="idx asc")
+		rate = _costs({r.item_code for r in rows})
+		names = dict(frappe.get_all("Item", filters={"name": ["in", [r.item_code for r in rows] or [""]]}, fields=["name", "item_name"], as_list=True))
+		recipe = [
+			{"item": r.item_code, "item_name": names.get(r.item_code, r.item_code), "qty": flt(r.qty), "uom": r.uom or "", "rate": rate.get(r.item_code, 0)}
+			for r in rows
+		]
+	return {
+		"item": doc.name,
+		"item_name": doc.item_name,
+		"group": doc.item_group,
+		"image": doc.image or "",
+		"disabled": cint(doc.disabled),
+		"description": doc.description if doc.description != doc.item_name else "",
+		"price": flt(frappe.db.get_value("Item Price", {"item_code": item, "price_list": price_list(), "selling": 1}, "price_list_rate")),
+		"modifiers": [r.modifier_group for r in (doc.get("xpos_modifier_groups") or [])],
+		"recipe": recipe,
+	}
+
+
+def _group(name: str) -> str:
+	name = (name or "").strip()
+	if not name:
+		frappe.throw(_("Choose the category."))
+	if not frappe.db.exists("Item Group", name):
+		frappe.get_doc({"doctype": "Item Group", "item_group_name": name, "parent_item_group": _menu_root(), "is_group": 0}).insert(
+			ignore_permissions=True
+		)
+	return name
+
+
+@frappe.whitelist(methods=["POST"])
+def save_item(data) -> dict:
+	"""Create or update a menu item with its price, extras and recipe."""
+	_can_edit()
+	data = frappe.parse_json(data) if isinstance(data, str) else frappe._dict(data or {})
+	name = (data.get("item_name") or "").strip()
+	if not name:
+		frappe.throw(_("Write the item's name."))
+	group = _group(data.get("group"))
+	if data.get("item") and frappe.db.exists("Item", data.get("item")):
+		doc = frappe.get_doc("Item", data.get("item"))
+	else:
+		doc = frappe.new_doc("Item")
+		doc.update(
+			{
+				"item_code": _new_code(name),
+				"is_stock_item": 0,
+				"is_sales_item": 1,
+				"include_item_in_manufacturing": 0,
+				"stock_uom": frappe.db.get_value("UOM", "Nos", "name") or frappe.db.get_value("UOM", {}, "name"),
+			}
+		)
+	doc.item_name = name
+	doc.item_group = group
+	doc.description = (data.get("description") or "").strip() or name
+	doc.disabled = cint(data.get("disabled"))
+	if "image" in data:
+		doc.image = data.get("image") or None
+	if doc.meta.has_field("xpos_modifier_groups"):
+		doc.set("xpos_modifier_groups", [{"modifier_group": g} for g in (data.get("modifiers") or []) if frappe.db.exists("Item Modifier Group", g)])
+	doc.flags.ignore_permissions = True
+	doc.save()
+
+	_set_price(doc.name, flt(data.get("price")))
+	_set_recipe(doc, data.get("recipe") or [])
+	return get_item(doc.name)
+
+
+def _new_code(name: str) -> str:
+	"""MENU-0001, MENU-0002... (the name shown everywhere is the item's name)."""
+	n = frappe.db.count("Item", {"name": ["like", "MENU-%"]}) + 1
+	while frappe.db.exists("Item", f"MENU-{n:04d}"):
+		n += 1
+	return f"MENU-{n:04d}"
+
+
+def _set_price(item: str, price: float):
+	pl = price_list()
+	existing = frappe.db.get_value("Item Price", {"item_code": item, "price_list": pl, "selling": 1}, "name")
+	if existing:
+		frappe.db.set_value("Item Price", existing, "price_list_rate", price)
+	elif price:
+		frappe.get_doc({"doctype": "Item Price", "item_code": item, "price_list": pl, "price_list_rate": price, "selling": 1}).insert(
+			ignore_permissions=True
+		)
+
+
+def _set_recipe(item_doc, rows):
+	rows = [r for r in (frappe.parse_json(rows) if isinstance(rows, str) else rows) if r.get("item") and flt(r.get("qty")) > 0]
+	bundle = frappe.db.get_value("Product Bundle", {"new_item_code": item_doc.name}, "name")
+	if not rows:
+		if bundle:
+			frappe.delete_doc("Product Bundle", bundle, ignore_permissions=True)
+		return
+	if cint(item_doc.is_stock_item):
+		frappe.throw(_("{0} is kept in stock itself, so it can't have a recipe.").format(item_doc.item_name))
+	doc = frappe.get_doc("Product Bundle", bundle) if bundle else frappe.get_doc({"doctype": "Product Bundle", "new_item_code": item_doc.name})
+	doc.set(
+		"items",
+		[
+			{
+				"item_code": r.get("item"),
+				"qty": flt(r.get("qty")),
+				"uom": frappe.db.get_value("Item", r.get("item"), "stock_uom"),
+				"description": frappe.db.get_value("Item", r.get("item"), "item_name"),
+			}
+			for r in rows
+		],
+	)
+	doc.disabled = 0
+	doc.flags.ignore_permissions = True
+	doc.save()
+
+
+@frappe.whitelist(methods=["POST"])
+def set_item_active(item: str, active: int) -> dict:
+	_can_edit()
+	frappe.db.set_value("Item", item, "disabled", 0 if cint(active) else 1)
+	return {"ok": True}
+
+
+@frappe.whitelist()
+def get_modifier_group(name: str) -> dict:
+	_can_view()
+	doc = frappe.get_doc("Item Modifier Group", name)
+	return {
+		"name": doc.name,
+		"group_name": doc.group_name,
+		"min_select": cint(doc.min_select),
+		"max_select": cint(doc.max_select),
+		"options": [
+			{"option_name": o.option_name, "price": flt(o.price), "item": o.item or "", "is_default": cint(o.is_default)} for o in doc.options
+		],
+		"used_by": frappe.get_all("Item Modifier Group Link", filters={"modifier_group": name, "parenttype": "Item"}, pluck="parent"),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_modifier_group(data) -> dict:
+	"""An extras group (Size, Sauces, Remove...) with its choices and their extra price."""
+	_can_edit()
+	data = frappe.parse_json(data) if isinstance(data, str) else frappe._dict(data or {})
+	title = (data.get("group_name") or "").strip()
+	if not title:
+		frappe.throw(_("Write the group's name."))
+	options = [o for o in (data.get("options") or []) if (o.get("option_name") or "").strip()]
+	if not options:
+		frappe.throw(_("Add at least one choice."))
+	doc = frappe.get_doc("Item Modifier Group", data.get("name")) if data.get("name") else frappe.new_doc("Item Modifier Group")
+	doc.group_name = title
+	doc.min_select = max(cint(data.get("min_select")), 0)
+	doc.max_select = max(cint(data.get("max_select")), 0)
+	doc.set(
+		"options",
+		[
+			{
+				"option_name": o["option_name"].strip(),
+				"price": flt(o.get("price")),
+				"item": o.get("item") or None,
+				"is_default": cint(o.get("is_default")),
+			}
+			for o in options
+		],
+	)
+	doc.flags.ignore_permissions = True
+	doc.save()
+	return get_modifier_group(doc.name)
+
+
+@frappe.whitelist(methods=["POST"])
+def upload_image(item: str, data_url: str) -> dict:
+	"""A picture for the menu item (sent as a data URL, shrunk by the browser first)."""
+	import base64
+
+	_can_edit()
+	if not frappe.db.exists("Item", item):
+		frappe.throw(_("Save the item first."))
+	if not data_url or "," not in data_url:
+		frappe.throw(_("Choose a picture."))
+	head, body = data_url.split(",", 1)
+	ext = "png" if "png" in head else "webp" if "webp" in head else "jpg"
+	content = base64.b64decode(body)
+	if len(content) > 3_000_000:
+		frappe.throw(_("The picture is too big."))
+	f = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": f"{frappe.scrub(item)}-{frappe.generate_hash(length=6)}.{ext}",
+			"content": content,
+			"is_private": 0,
+			"attached_to_doctype": "Item",
+			"attached_to_name": item,
+		}
+	)
+	f.flags.ignore_permissions = True
+	f.insert()
+	frappe.db.set_value("Item", item, "image", f.file_url)
+	return {"image": f.file_url}

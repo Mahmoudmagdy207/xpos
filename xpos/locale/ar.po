@@ -11467,3 +11467,105 @@ msgstr "الجرد مينفعش يبقى بالسالب."
 
 msgid "Not found."
 msgstr "مش موجود."
+
+msgid "Extras"
+msgstr "الإضافات"
+
+msgid "Only the owner changes the menu."
+msgstr "الأونر بس اللي يعدّل المنيو."
+
+msgid "All categories"
+msgstr "كل الأقسام"
+
+msgid "No recipe"
+msgstr "مفيش ريسبي"
+
+msgid "Choose an item from the list, or add a new one."
+msgstr "اختار صنف من القايمة، أو ضيف صنف جديد."
+
+msgid "Picture"
+msgstr "صورة"
+
+msgid "Category"
+msgstr "القسم"
+
+msgid "Choose or write a new one"
+msgstr "اختار أو اكتب قسم جديد"
+
+msgid "Description (optional)"
+msgstr "وصف (اختياري)"
+
+msgid "On the menu (the cashiers can sell it)"
+msgstr "ظاهر في المنيو (الكاشير يقدر يبيعه)"
+
+msgid "Extras the cashier asks for"
+msgstr "الإضافات اللي الكاشير بيسأل عليها"
+
+msgid "No extras yet: add them from the Extras tab."
+msgstr "مفيش إضافات لسه: ضيفها من تاب الإضافات."
+
+msgid "Recipe: the materials one portion uses"
+msgstr "الريسبي: الخامات اللي بتطلع في الوجبة الواحدة"
+
+msgid "Profit"
+msgstr "الربح"
+
+msgid "No recipe: selling it won't take anything from the store."
+msgstr "مفيش ريسبي: بيعه مش هيسحب حاجة من المخزن."
+
+msgid "New extras group"
+msgstr "مجموعة إضافات جديدة"
+
+msgid "Choose a group, or add a new one (Size, Sauces, Remove...)."
+msgstr "اختار مجموعة، أو ضيف جديدة (الحجم، الصوصات، شيل...)."
+
+msgid "Group name"
+msgstr "اسم المجموعة"
+
+msgid "Must choose at least"
+msgstr "لازم يختار على الأقل"
+
+msgid "Can choose up to"
+msgstr "يقدر يختار لحد"
+
+msgid "0 and 0: optional, as many as they like. 1 and 1: must pick exactly one (like a size)."
+msgstr "صفر وصفر: اختياري وبراحته. واحد وواحد: لازم يختار حاجة واحدة بالظبط (زي الحجم)."
+
+msgid "Choice"
+msgstr "الاختيار"
+
+msgid "Extra price"
+msgstr "سعر زيادة"
+
+msgid "Add a choice"
+msgstr "ضيف اختيار"
+
+msgid "Used by {0} items"
+msgstr "مستخدمة في {0} صنف"
+
+msgid "Only a manager can open the menu."
+msgstr "المنيو للمدير بس."
+
+msgid "Write the item's name."
+msgstr "اكتب اسم الصنف."
+
+msgid "Choose the category."
+msgstr "اختار القسم."
+
+msgid "{0} is kept in stock itself, so it can't have a recipe."
+msgstr "{0} متسجل كخامة مخزنية، فماينفعش يبقى ليه ريسبي."
+
+msgid "Write the group's name."
+msgstr "اكتب اسم المجموعة."
+
+msgid "Add at least one choice."
+msgstr "ضيف اختيار واحد على الأقل."
+
+msgid "Save the item first."
+msgstr "احفظ الصنف الأول."
+
+msgid "Choose a picture."
+msgstr "اختار صورة."
+
+msgid "The picture is too big."
+msgstr "الصورة كبيرة قوي."
