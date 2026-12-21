@@ -99,3 +99,15 @@ def allow_short_stock_for_sales():
 
 	is_negative_stock_allowed._xpos = True
 	stock_ledger.is_negative_stock_allowed = is_negative_stock_allowed
+
+
+def till_sale_before_submit(doc, method=None):
+	"""Every till sale (paid at the counter, settled with a driver, a table bill...) is recorded
+	even when a recipe material is short in the store."""
+	if doc.get("is_pos") and doc.get("pos_profile") and not doc.get("is_return"):
+		allow_short_stock_for_sales()
+		frappe.flags.xpos_sale = True
+
+
+def till_sale_after_submit(doc, method=None):
+	frappe.flags.xpos_sale = False
