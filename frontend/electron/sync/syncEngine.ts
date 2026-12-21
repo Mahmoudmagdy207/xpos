@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain, net } from "electron";
+import { app, BrowserWindow, ipcMain, net } from "electron";
 import { SYNC_TABLES, SYNC_DEFAULTS, getPrimaryKeyForTable, type SyncTableConfig } from "./syncConfig";
 import { query, queryOne, execute, upsertBatch, getMeta, setMeta, tableHasColumn } from "../database/dbService";
 import { createLogger } from "../logger";
@@ -482,6 +482,20 @@ async function pushTable(config: SyncTableConfig): Promise<{ synced: number; fai
 					continue;
 				}
 
+				// Send the closing only after this shift's sales are up, so they are in its totals.
+				// (A sale set aside after repeated errors does not hold the closing back.)
+				const waiting = await queryOne<{ n: number }>(
+					"SELECT COUNT(*) AS n FROM `pending_invoices` WHERE `status` IN ('pending', 'syncing', 'failed') AND (JSON_VALUE(`data`, '$.pos_opening_shift') = ? OR JSON_VALUE(`data`, '$.pos_opening_shift_local_id') = ?)",
+					[String(openingShiftLocalId), String(openingShiftLocalId)],
+				).catch(() => null);
+				if (waiting && Number(waiting.n) > 0) {
+					await execute(
+						`UPDATE \`${pendingTable}\` SET \`${statusField}\` = 'pending' WHERE \`${idField}\` = ?`,
+						[recordId],
+					);
+					continue;
+				}
+
 				if (record.user) actingUser = String(record.user);
 				data = {
 					pos_opening_shift: serverOpeningShiftName,
@@ -836,6 +850,7 @@ export function initSyncEngine(context: SyncContext): void {
 
 	ipcMain.handle("get-sync-state", () => ({ ...syncState }));
 
+	void retrySetAsideAfterUpdate();
 	startPeriodicSync();
 
 	const checkOnline = () => {
@@ -849,6 +864,28 @@ export function initSyncEngine(context: SyncContext): void {
 	setInterval(checkOnline, 30_000);
 
 	log.info(`Initialized with interval: ${SYNC_DEFAULTS.intervalMs} ms`);
+}
+
+/**
+ * Sales set aside after repeated errors get one more try after each app update: the update is
+ * usually what fixes the cause (e.g. a stock rule on the server), and the cashier should not have
+ * to find and retry them by hand.
+ */
+async function retrySetAsideAfterUpdate(): Promise<void> {
+	try {
+		const version = app.getVersion();
+		if ((await getMeta("dead_letter_retry_version")) === version) return;
+		for (const table of ["pending_invoices", "pending_purchases"]) {
+			const res = await execute(
+				`UPDATE \`${table}\` SET \`status\` = 'pending', \`retry_count\` = 0 WHERE \`status\` = 'dead_letter'`,
+				[],
+			).catch(() => null);
+			if (res) log.info(`Retrying set-aside ${table} after update to ${version}`);
+		}
+		await setMeta("dead_letter_retry_version", version);
+	} catch (error) {
+		log.warn(`Could not retry set-aside records: ${error instanceof Error ? error.message : String(error)}`);
+	}
 }
 
 export function updateSyncContext(context: Partial<SyncContext>): void {

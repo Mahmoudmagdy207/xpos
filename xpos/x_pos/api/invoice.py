@@ -339,12 +339,21 @@ def apply_tax_inclusive(doc):
 		doc.calculate_taxes_and_totals()
 
 
+def _late_upload_from_till(doc, shift) -> bool:
+	"""A sale made on a cashier computer during this shift that only reached the server after the
+	shift was closed (no internet, or held back by an error): it really happened, so it is
+	recorded under its shift instead of being lost. Only for new sales sent by a linked till."""
+	from xpos.xpos_restaurant.devices import desktop_code
+
+	return bool(doc.is_new() or doc.docstatus == 0) and bool(desktop_code()) and shift.status == "Closed"
+
+
 def validate_shift(doc):
 	if getattr(doc, "is_consolidated", None):
 		return
 	if getattr(doc, "pos_opening_shift", None) and doc.pos_profile and doc.is_pos:
 		shift = frappe.get_cached_doc("POS Opening Shift", doc.pos_opening_shift)
-		if shift.status != "Open":
+		if shift.status != "Open" and not _late_upload_from_till(doc, shift):
 			frappe.throw(_("POS Shift {0} is not open").format(shift.name))
 
 		if shift.pos_profile != doc.pos_profile:
