@@ -368,6 +368,14 @@ def get_restaurant_fields() -> dict:
 		"Item": _modifier_fields("description")
 		+ [
 			{
+				"fieldname": "xpos_stopped_branches",
+				"fieldtype": "Small Text",
+				"label": "Stopped in branches",
+				"description": "Set from the Stop items screen: the tills of these branches can't sell it.",
+				"read_only": 1,
+				"insert_after": "disabled",
+			},
+			{
 				"fieldname": "xpos_hide_in_pos",
 				"fieldtype": "Check",
 				"label": "Hide in POS Item List",

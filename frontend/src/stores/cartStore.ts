@@ -1,3 +1,4 @@
+import { isStopped } from "@/services/stoppedItems";
 import { newInvoiceId } from "@/services/invoiceSubmission";
 import { defineStore } from "pinia";
 import { ref, computed, watch } from "vue";
@@ -561,6 +562,9 @@ export const useCartStore = defineStore("cart", () => {
 			return { success: false, message: __("This item is not in the original invoice") };
 		}
 
+		if (!isReturnMode.value && isStopped(item.item_code)) {
+			return { success: false, message: __("This item is stopped in this branch.") };
+		}
 		const stockCheck = canAddItem(item);
 		if (!stockCheck.allowed && !isReturnMode.value) {
 			return { success: false, message: stockCheck.message };
@@ -675,6 +679,10 @@ export const useCartStore = defineStore("cart", () => {
 			!returnItemCodes.value.includes(item.item_code)
 		) {
 			return { success: false, message: __("This item is not in the original invoice") };
+		}
+
+		if (!isReturnMode.value && isStopped(item.item_code)) {
+			return { success: false, message: __("This item is stopped in this branch.") };
 		}
 
 		if (!isReturnMode.value) {

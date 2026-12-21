@@ -2,7 +2,7 @@
 	<div
 		class="flex items-center gap-3 p-2 rounded-lg transition-colors group border"
 		:class="[
-			isOutOfStock && !allowNegativeStock
+			stopped || (isOutOfStock && !allowNegativeStock)
 				? 'cursor-not-allowed opacity-60 bg-muted/30 border-border'
 				: highlighted
 					? 'cursor-pointer bg-orange-50 dark:bg-orange-500/10 border-orange-400 dark:border-orange-500 ring-2 ring-orange-400/50 dark:ring-orange-500/40'
@@ -22,6 +22,7 @@
 				<Package class="w-6 h-6 text-muted-foreground/40" />
 			</div>
 
+			<span v-if="stopped" class="absolute inset-x-0 bottom-0 z-10 bg-red-600 text-center text-[10px] font-bold text-white">⛔ {{ __("Stopped") }}</span>
 			<div
 				v-if="isOutOfStock && !allowNegativeStock"
 				class="absolute inset-0 bg-background/70 flex items-center justify-center"
@@ -85,6 +86,7 @@
 </template>
 
 <script setup lang="ts">
+import { isStopped } from "@/services/stoppedItems";
 import { mediaUrl } from "@/services/electronBridge";
 import { computed } from "vue";
 import { usePosStore } from "@/stores/posStore";
@@ -111,6 +113,7 @@ const showItemCode = computed(() => posStore.displayItemCode);
 const allowNegativeStock = computed(() => posStore.stockSettings?.allow_negative_stock);
 const hideImages = computed(() => posStore.hideImages);
 
+const stopped = computed(() => isStopped(props.item.item_code));
 const isNonStockItem = computed(() => Number(props.item.is_stock_item) === 0);
 
 const isOutOfStock = computed(() => {

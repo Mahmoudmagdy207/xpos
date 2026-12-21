@@ -11248,3 +11248,36 @@ msgstr "ادخل بالإيميل والباسورد بدل كده"
 
 msgid "Advanced: use an API key"
 msgstr "متقدم: استخدم API Key"
+
+msgid "Stop items"
+msgstr "إيقاف الأصناف"
+
+msgid "Stopped only"
+msgstr "المتوقف بس"
+
+msgid "A stopped item can't be sold in this branch: the cashiers see it greyed out. The other branches still sell it. The cashier screens update within a minute."
+msgstr "الصنف المتوقف مايتباعش في الفرع ده، والكاشير بيشوفه باهت. الفروع التانية بتبيعه عادي. شاشات الكاشير بتتحدث في خلال دقيقة."
+
+msgid "In this branch"
+msgstr "في الفرع ده"
+
+msgid "Stopped — press to sell again"
+msgstr "متوقف — دوس عشان يرجع يتباع"
+
+msgid "Selling — press to stop"
+msgstr "بيتباع — دوس عشان توقفه"
+
+msgid "This item is stopped in this branch."
+msgstr "الصنف ده متوقف في الفرع ده."
+
+msgid "Only a manager can stop items."
+msgstr "المدير بس اللي يوقف الأصناف."
+
+msgid "Choose the item."
+msgstr "اختار الصنف."
+
+msgid "Stopped in branches"
+msgstr "متوقف في الفروع"
+
+msgid "Set from the Stop items screen: the tills of these branches can't sell it."
+msgstr "بيتظبط من شاشة إيقاف الأصناف: كاشير الفروع دي مايقدرش يبيعه."

@@ -2,7 +2,7 @@
 	<Card
 		class="group relative overflow-hidden select-none transition-all duration-200"
 		:class="[
-			isOutOfStock && !allowNegativeStock
+			stopped || (isOutOfStock && !allowNegativeStock)
 				? 'cursor-not-allowed opacity-60 grayscale-[30%]'
 				: highlighted
 					? 'cursor-pointer shadow-md border-orange-400 ring-2 ring-orange-400/50 -translate-y-0.5 bg-orange-50/50 dark:bg-orange-500/10 dark:border-orange-500 dark:ring-orange-500/40'
@@ -11,6 +11,9 @@
 		@click="handleClick"
 	>
 		<div class="relative aspect-[4/3] bg-muted overflow-hidden rounded-t-xl">
+			<div v-if="stopped" class="absolute inset-x-0 top-2 z-10 mx-auto w-fit rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">
+				⛔ {{ __("Stopped") }}
+			</div>
 			<img
 				v-if="mediaUrl(item.image) && !hideImages"
 				:src="mediaUrl(item.image)"
@@ -83,6 +86,7 @@
 </template>
 
 <script setup lang="ts">
+import { isStopped } from "@/services/stoppedItems";
 import { mediaUrl } from "@/services/electronBridge";
 import { computed } from "vue";
 import { usePosStore } from "@/stores/posStore";
@@ -109,6 +113,7 @@ const showItemCode = computed(() => posStore.displayItemCode);
 const allowNegativeStock = computed(() => posStore.stockSettings?.allow_negative_stock);
 const hideImages = computed(() => posStore.hideImages);
 
+const stopped = computed(() => isStopped(props.item.item_code));
 const isNonStockItem = computed(() => Number(props.item.is_stock_item) === 0);
 
 const isOutOfStock = computed(() => {

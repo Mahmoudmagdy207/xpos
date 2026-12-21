@@ -10,6 +10,7 @@ const XPOS_SCREENS = {
 	branches: __("Branches"),
 	dashboard: __("Dashboard"),
 	"min-stock": __("Minimum stock"),
+	"stop-items": __("Stop items"),
 };
 
 frappe.pages["xpos-screen"].on_page_load = function (wrapper) {

@@ -186,6 +186,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { watchStoppedItems } from "@/services/stoppedItems";
 import { usePosStore } from "@/stores/posStore";
 import { useMoney } from "@/composables/useMoney";
 import { useItemStore } from "@/stores/itemStore";
@@ -258,6 +259,7 @@ const groupAutocompleteOptions = computed(() => {
 
 onMounted(() => {
 	void refreshModifierConfig(posStore.profileName);
+	watchStoppedItems(posStore.profileName);
 	if (posStore.isReady) {
 		loadInitialData();
 	}
