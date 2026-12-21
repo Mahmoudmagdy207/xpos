@@ -85,7 +85,10 @@ def save_employee(data) -> dict:
 
 	check_branch(branch or None)
 	if data.get("name"):
-		check_branch(frappe.db.get_value("Employee", data.get("name"), "branch"))
+		old_branch = frappe.db.get_value("Employee", data.get("name"), "branch")
+		check_branch(old_branch)
+		if "branch" in data and branch and old_branch and branch != old_branch:
+			_transfer(doc, old_branch, data.get("transfer_date"))
 	if branch and not frappe.db.exists("Branch", branch):
 		frappe.get_doc({"doctype": "Branch", "branch": branch}).insert(ignore_permissions=True)
 	for field in ("first_name", "cell_number", "branch", "attendance_device_id"):
@@ -126,6 +129,37 @@ def save_employee(data) -> dict:
 	return {"name": doc.name}
 
 
+def _transfer(doc, old_branch: str, transfer_date=None):
+	"""Moving someone to another branch is the owner's call; the old branch is kept in the
+	employee's work history up to the day before, so that month's cost splits right."""
+	from xpos.xpos_restaurant.owner import is_owner
+
+	if not is_owner():
+		frappe.throw(_("Moving an employee to another branch needs the owner."), frappe.PermissionError)
+	when = getdate(transfer_date or nowdate())
+	history = doc.get("internal_work_history") or []
+	since = max([getdate(h.to_date) for h in history if h.to_date] or [getdate(doc.date_of_joining or when)])
+	if history:
+		since = since + timedelta(days=1)
+	doc.append(
+		"internal_work_history",
+		{"branch": old_branch, "from_date": min(since, when - timedelta(days=1)), "to_date": when - timedelta(days=1)},
+	)
+	doc.add_comment("Info", _("Moved from {0} to {1} on {2}").format(old_branch, doc.branch, when))
+
+
+def _home_branch_on(history: list, current: str | None, day) -> str | None:
+	day = getdate(day)
+	for h in history:
+		if h.branch and h.from_date and h.to_date and getdate(h.from_date) <= day <= getdate(h.to_date):
+			return h.branch
+	return current
+
+
+def _split_mode() -> str:
+	return frappe.db.get_single_value("Staff Settings", "salary_cost_split") or "Home branch"
+
+
 @frappe.whitelist()
 def get_branches() -> list[str]:
 	_guard()
@@ -163,13 +197,27 @@ def save_branch_place(branch: str, lat, lng, radius=200) -> dict:
 def get_settings() -> dict:
 	_guard()
 	s = frappe.get_single("Staff Settings")
-	return {"meal_expiry_enabled": cint(s.meal_expiry_enabled), "meal_expiry_time": str(s.meal_expiry_time or "07:00:00")[:5]}
+	from xpos.xpos_restaurant.owner import is_owner
+
+	return {
+		"meal_expiry_enabled": cint(s.meal_expiry_enabled),
+		"meal_expiry_time": str(s.meal_expiry_time or "07:00:00")[:5],
+		"salary_cost_split": s.get("salary_cost_split") or "Home branch",
+		"is_owner": is_owner(),
+	}
 
 
 @frappe.whitelist(methods=["POST"])
-def save_settings(meal_expiry_enabled=0, meal_expiry_time: str | None = None) -> dict:
+def save_settings(meal_expiry_enabled=0, meal_expiry_time: str | None = None, salary_cost_split: str | None = None) -> dict:
 	_guard()
 	s = frappe.get_single("Staff Settings")
+	if salary_cost_split and salary_cost_split != (s.get("salary_cost_split") or "Home branch"):
+		from xpos.xpos_restaurant.owner import is_owner
+
+		if not is_owner():
+			frappe.throw(_("Only the owner changes how salaries are split on branches."), frappe.PermissionError)
+		if salary_cost_split in ("Home branch", "By hours"):
+			s.salary_cost_split = salary_cost_split
 	s.meal_expiry_enabled = cint(meal_expiry_enabled)
 	if meal_expiry_time:
 		s.meal_expiry_time = meal_expiry_time if len(meal_expiry_time) > 5 else meal_expiry_time + ":00"
@@ -204,7 +252,7 @@ def _shifts_of(employee: str, start, end) -> list[dict]:
 	checkins = frappe.get_all(
 		"Employee Checkin",
 		filters={"employee": employee, "time": ["between", [f"{start} 00:00:00", f"{end + timedelta(days=1)} 23:59:59"]]},
-		fields=["time", "log_type", "shift", "xpos_kind"],
+		fields=["time", "log_type", "shift", "xpos_kind", "xpos_branch"],
 		order_by="time asc",
 	)
 	sessions: list[list] = []
@@ -236,6 +284,7 @@ def _shifts_of(employee: str, start, end) -> list[dict]:
 			{
 				"day": day,
 				"shift": shift,
+				"branch": first.xpos_branch,
 				"in": first.time,
 				"out": last.time if ended else None,
 				"minutes": max(minutes, 0),
@@ -337,8 +386,18 @@ def get_month(month: str | None = None, branch: str | None = None) -> dict:
 		filters["branch"] = scope
 	rows = []
 	advance_account = _advance_account(_company(), create=False)
+	mode = _split_mode()
 	for emp in frappe.get_all("Employee", filters=filters, fields=["name", "employee_name", "branch", "xpos_hourly_rate"]):
-		minutes = sum(r["minutes"] for r in _shifts_of(emp.name, start, end))
+		shifts = _shifts_of(emp.name, start, end)
+		minutes = sum(r["minutes"] for r in shifts)
+		history = frappe.get_all(
+			"Employee Internal Work History", filters={"parent": emp.name, "parenttype": "Employee"}, fields=["branch", "from_date", "to_date"]
+		)
+		by_branch: dict[str, float] = {}
+		for r in shifts:
+			home = _home_branch_on(history, emp.branch, r["day"])
+			b = (r.get("branch") or home) if mode == "By hours" else home
+			by_branch[b or ""] = by_branch.get(b or "", 0) + r["minutes"]
 		ot = frappe.get_all(
 			"Staff Overtime",
 			filters={"employee": emp.name, "status": "Approved", "attendance_date": ["between", [start, end]]},
@@ -362,10 +421,21 @@ def get_month(month: str | None = None, branch: str | None = None) -> dict:
 				"gross": gross,
 				"advances": advances,
 				"net": round(gross - advances, 2),
+				"by_branch": {b: round(gross * m / minutes, 2) for b, m in by_branch.items()} if minutes else {emp.branch or "": gross},
 			}
 		)
-	payroll = frappe.db.get_value("Staff Payroll", {"month": month, "branch": branch or ""}, ["name", "status"], as_dict=True)
-	return {"month": month, "rows": rows, "payroll": payroll}
+	payroll = frappe.db.get_value(
+		"Staff Payroll", {"month": month, "branch": branch or ""}, ["name", "status", "prepared_by", "approved_by"], as_dict=True
+	)
+	if payroll and payroll.status == "Prepared":
+		# The owner sees what the manager typed.
+		typed = dict(frappe.get_all("Staff Payroll Row", filters={"parent": payroll.name}, fields=["employee", "advances"], as_list=True))
+		for r in rows:
+			r["advances"] = flt(typed.get(r["employee"]))
+			r["net"] = round(r["gross"] - r["advances"], 2)
+	from xpos.xpos_restaurant.owner import is_owner
+
+	return {"month": month, "rows": rows, "payroll": payroll, "is_owner": is_owner()}
 
 
 def _advance_account(company: str, create: bool = True) -> str | None:
@@ -407,44 +477,71 @@ def approve_payroll(month: str, branch: str | None = None, advances=None) -> dic
 		frappe.throw(_("Nothing to pay this month."))
 	if data["payroll"] and data["payroll"].status == "Approved":
 		frappe.throw(_("This month is already approved."))
+	from xpos.xpos_restaurant.owner import is_owner
+
 	company = _company()
+	gross = sum(r["gross"] for r in data["rows"])
+	advances = sum(r["advances"] for r in data["rows"])
+	row_fields = ("employee", "employee_name", "hours", "overtime_hours", "rate", "gross", "advances", "net")
+	rows = [{k: r[k] for k in row_fields} for r in data["rows"]]
+	doc = frappe.get_doc("Staff Payroll", data["payroll"].name) if data["payroll"] else frappe.get_doc(
+		{"doctype": "Staff Payroll", "month": month, "branch": branch or "", "company": company}
+	)
+	doc.set("rows", rows)
+	doc.total_net = round(gross - advances, 2)
+	if not is_owner():
+		# The branch manager prepares the month; the owner approves and pays.
+		doc.status = "Prepared"
+		doc.prepared_by = frappe.session.user
+		doc.flags.ignore_permissions = True
+		doc.save()
+		return {"name": doc.name, "status": doc.status, "total_net": doc.total_net}
+
 	abbr = frappe.get_cached_value("Company", company, "abbr")
 	salary_account = frappe.db.get_value("Account", {"company": company, "account_name": "Salary", "is_group": 0}, "name") or frappe.db.get_value(
 		"Account", {"company": company, "root_type": "Expense", "is_group": 0}, "name"
 	)
 	payable = frappe.db.get_value("Account", {"company": company, "account_name": "Payroll Payable", "is_group": 0}, "name") or f"Payroll Payable - {abbr}"
 	advance_account = _advance_account(company)
-	gross = sum(r["gross"] for r in data["rows"])
-	advances = sum(r["advances"] for r in data["rows"])
+	# The salary expense goes on each branch's cost center (from its tills).
+	by_cc: dict[str, float] = {}
+	for r in data["rows"]:
+		for b, amount in (r.get("by_branch") or {}).items():
+			cc = _branch_cost_center(b) or ""
+			by_cc[cc] = by_cc.get(cc, 0) + amount
+	lines = [
+		{"account": salary_account, "debit_in_account_currency": round(v, 2), **({"cost_center": cc} if cc else {})}
+		for cc, v in by_cc.items()
+		if round(v, 2)
+	]
+	diff = round(gross - sum(x["debit_in_account_currency"] for x in lines), 2)
+	if diff and lines:
+		lines[0]["debit_in_account_currency"] = round(lines[0]["debit_in_account_currency"] + diff, 2)
+	if round(gross - advances, 2):
+		lines.append({"account": payable, "credit_in_account_currency": round(gross - advances, 2)})
+	if advances:
+		lines.append({"account": advance_account, "credit_in_account_currency": advances, "user_remark": _("Advances taken off")})
 	je = frappe.get_doc(
 		{
 			"doctype": "Journal Entry",
 			"company": company,
 			"posting_date": min(getdate(nowdate()), get_last_day(getdate(f"{month}-01"))),
-			"user_remark": _("Salaries {0}").format(month),
-			"accounts": [{"account": salary_account, "debit_in_account_currency": gross}]
-			+ [{"account": payable, "credit_in_account_currency": round(gross - advances, 2)}]
-			+ [
-				{"account": advance_account, "credit_in_account_currency": advances, "user_remark": _("Advances taken off")}
-			]
-			if advances
-			else [],
+			"user_remark": _("Salaries {0}").format(month) + (f" — {branch}" if branch else ""),
+			"accounts": lines,
 		}
 	)
 	je.flags.ignore_permissions = True
 	je.insert()
 	je.submit()
-	doc = frappe.get_doc(
-		{
-			"doctype": "Staff Payroll",
-			"month": month,
-			"branch": branch or "",
-			"company": company,
-			"status": "Approved",
-			"rows": data["rows"],
-			"total_net": round(gross - advances, 2),
-			"journal_entry": je.name,
-		}
-	)
-	doc.insert(ignore_permissions=True)
-	return {"name": doc.name, "journal_entry": je.name, "total_net": doc.total_net}
+	doc.status = "Approved"
+	doc.approved_by = frappe.session.user
+	doc.journal_entry = je.name
+	doc.flags.ignore_permissions = True
+	doc.save()
+	return {"name": doc.name, "status": doc.status, "journal_entry": je.name, "total_net": doc.total_net}
+
+
+def _branch_cost_center(branch: str | None) -> str | None:
+	if not branch:
+		return None
+	return frappe.db.get_value("POS Profile", {"xpos_branch": branch, "disabled": 0}, "cost_center", order_by="creation asc")

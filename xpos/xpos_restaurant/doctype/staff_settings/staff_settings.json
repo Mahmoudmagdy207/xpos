@@ -7,7 +7,7 @@
  "owner": "Administrator",
  "modified_by": "Administrator",
  "creation": "2026-12-17 13:30:00.000000",
- "modified": "2026-12-17 20:25:00.000000",
+ "modified": "2026-12-21 13:30:00.000000",
  "field_order": [
   "min_overtime_minutes",
   "overtime_multiplier",
@@ -16,7 +16,9 @@
   "meal_expiry_enabled",
   "meal_expiry_time",
   "attendance_section",
-  "skip_phone_location"
+  "skip_phone_location",
+  "payroll_section",
+  "salary_cost_split"
  ],
  "fields": [
   {
@@ -67,6 +69,19 @@
    "label": "Don't check the phone's location",
    "default": "0",
    "description": "Leave off: staff clock in only inside the circle set on the map (Attendance place)."
+  },
+  {
+   "fieldname": "payroll_section",
+   "fieldtype": "Section Break",
+   "label": "Salaries"
+  },
+  {
+   "fieldname": "salary_cost_split",
+   "fieldtype": "Select",
+   "label": "Salary cost of staff who work in more than one branch",
+   "options": "Home branch\nBy hours",
+   "default": "Home branch",
+   "description": "Home branch: all on the employee's own branch. By hours: split on the branches by the hours clocked in each."
   }
  ],
  "permissions": [

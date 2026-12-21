@@ -30,6 +30,14 @@
 					</label>
 					<input v-model="mealSettings.meal_expiry_time" type="time" dir="ltr" class="field w-32" :disabled="!mealSettings.meal_expiry_enabled" @change="saveMealSettings" />
 				</div>
+				<div v-if="branchList.length > 1" class="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 text-sm">
+					<b>💰 {{ __("Salary of staff who work in more than one branch") }}</b>
+					<select v-model="mealSettings.salary_cost_split" class="field w-auto" :disabled="!mealSettings.is_owner" @change="saveMealSettings">
+						<option value="Home branch">{{ __("All on their own branch") }}</option>
+						<option value="By hours">{{ __("Split on the branches by hours") }}</option>
+					</select>
+					<span v-if="!mealSettings.is_owner" class="text-xs text-muted-foreground">{{ __("The owner chooses this.") }}</span>
+				</div>
 				<div v-if="punchApi" class="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 text-sm">
 					<b>🖐️ {{ __("Fingerprints (iVMS)") }}</b>
 					<span class="text-muted-foreground" dir="ltr">{{ punch.folder || __("No folder chosen") }}</span>
@@ -44,6 +52,11 @@
 					<label class="col">{{ __("Name") }}<input v-model.trim="edit.first_name" class="field" /></label>
 					<label class="col">{{ __("Phone") }}<input v-model.trim="edit.cell_number" dir="ltr" class="field" /></label>
 					<label class="col">{{ __("Branch") }}<input v-model.trim="edit.branch" list="branches" class="field" /></label>
+					<label v-if="edit.name && edit.from_branch && edit.branch !== edit.from_branch" class="col">
+						{{ __("Moved from {0} on", [edit.from_branch]) }}
+						<input v-model="edit.transfer_date" type="date" class="field" />
+						<span class="text-xs text-muted-foreground">{{ __("Moving to another branch needs the owner.") }}</span>
+					</label>
 					<div v-if="branchList.length > 1" class="col">
 						{{ __("Also works at") }}
 						<div class="flex flex-wrap gap-2 pt-1">
@@ -78,7 +91,7 @@
 							<td>{{ e.has_pin ? "✓" : "—" }}</td>
 							<td>{{ mealItems.find((i) => i.name === e.xpos_meal_item)?.item_name || e.xpos_meal_item || "—" }}</td>
 							<td>{{ __(e.status) }}</td>
-							<td><button class="btn-ghost" @click="edit = { ...e, pin: '', other_branches: [...(e.other_branches || [])] }">{{ __("Edit") }}</button></td>
+							<td><button class="btn-ghost" @click="edit = { ...e, pin: '', other_branches: [...(e.other_branches || [])], from_branch: e.branch, transfer_date: today }">{{ __("Edit") }}</button></td>
 						</tr>
 					</tbody>
 				</table>
@@ -141,6 +154,9 @@
 				<div class="flex flex-wrap items-center gap-2">
 					<input v-model="month" type="month" class="field w-44" @change="load" />
 					<span v-if="payroll?.status === 'Approved'" class="rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-800">{{ __("Approved") }}</span>
+					<span v-else-if="payroll?.status === 'Prepared'" class="rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-800">
+						{{ isOwner ? __("Prepared by the manager — waiting for your approval") : __("Sent to the owner for approval") }}
+					</span>
 				</div>
 				<table class="tbl">
 					<thead><tr><th>{{ __("Name") }}</th><th>{{ __("Hours") }}</th><th>{{ __("Staff overtime") }}</th><th>{{ __("Hourly rate") }}</th><th>{{ __("Gross") }}</th><th>{{ __("Advances") }}</th><th>{{ __("Net") }}</th></tr></thead>
@@ -160,7 +176,7 @@
 					</tfoot>
 				</table>
 				<button v-if="monthRows.length && payroll?.status !== 'Approved'" class="btn-primary" :disabled="busy" @click="approveMonth">
-					{{ __("Approve the month's salaries") }}
+					{{ isOwner ? __("Approve the month's salaries") : payroll?.status === "Prepared" ? __("Update and send again") : __("Send the month to the owner") }}
 				</button>
 			</section>
 		</main>
@@ -197,6 +213,7 @@ const pendingCount = ref(0);
 const month = ref(new Date().toISOString().slice(0, 7));
 const monthRows = ref<Row[]>([]);
 const payroll = ref<Row | null>(null);
+const isOwner = ref(false);
 const advances = reactive<Record<string, number>>({});
 const mealItems = ref<Row[]>([]);
 // Several branches: the admin picks one (or all); remembered with the control panel.
@@ -209,7 +226,13 @@ function onBranch() {
 	load();
 }
 const punchApi = window.electronAPI?.punches;
-const mealSettings = ref<{ meal_expiry_enabled: number; meal_expiry_time: string }>({ meal_expiry_enabled: 0, meal_expiry_time: "07:00" });
+const mealSettings = ref<{ meal_expiry_enabled: number; meal_expiry_time: string; salary_cost_split?: string; is_owner?: boolean }>({
+	meal_expiry_enabled: 0,
+	meal_expiry_time: "07:00",
+	salary_cost_split: "Home branch",
+	is_owner: false,
+});
+const today = new Date().toISOString().slice(0, 10);
 async function saveMealSettings() {
 	await run(async () => {
 		mealSettings.value = (await call("xpos.api.staff.save_settings", { ...mealSettings.value })) || mealSettings.value;
@@ -258,9 +281,11 @@ async function load() {
 		}
 		if (tab.value === "today") dayRows.value = (await call<Row[]>("xpos.api.staff.get_day", { day: day.value, branch: branch.value })) || [];
 		if (tab.value === "month") {
-			const m = await call<{ rows: Row[]; payroll: Row | null }>("xpos.api.staff.get_month", { month: month.value, branch: branch.value });
+			const m = await call<{ rows: Row[]; payroll: Row | null; is_owner?: boolean }>("xpos.api.staff.get_month", { month: month.value, branch: branch.value });
 			monthRows.value = m?.rows || [];
 			payroll.value = m?.payroll || null;
+			isOwner.value = !!m?.is_owner;
+			if (payroll.value) for (const r of monthRows.value) advances[r.employee] = Number(r.advances) || 0;
 		}
 	});
 }
@@ -289,8 +314,8 @@ async function decide(o: Row, status: string) {
 async function approveMonth() {
 	busy.value = true;
 	await run(async () => {
-		const r = await call<{ total_net: number }>("xpos.api.staff.approve_payroll", { month: month.value, branch: branch.value, advances: JSON.stringify(advances) });
-		showSuccess(__("Salaries approved: {0}", [money(r.total_net)]));
+		const r = await call<{ total_net: number; status: string }>("xpos.api.staff.approve_payroll", { month: month.value, branch: branch.value, advances: JSON.stringify(advances) });
+		showSuccess(r.status === "Prepared" ? __("Sent to the owner: {0}", [money(r.total_net)]) : __("Salaries approved: {0}", [money(r.total_net)]));
 		await load();
 	});
 	busy.value = false;

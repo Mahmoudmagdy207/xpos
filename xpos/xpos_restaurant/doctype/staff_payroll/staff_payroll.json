@@ -7,7 +7,7 @@
  "owner": "Administrator",
  "modified_by": "Administrator",
  "creation": "2026-12-17 14:15:00.000000",
- "modified": "2026-12-17 14:15:00.000000",
+ "modified": "2026-12-21 13:30:00.000000",
  "field_order": [
   "month",
   "branch",
@@ -15,7 +15,9 @@
   "status",
   "rows",
   "total_net",
-  "journal_entry"
+  "journal_entry",
+  "prepared_by",
+  "approved_by"
  ],
  "fields": [
   {
@@ -42,7 +44,7 @@
   {
    "fieldname": "status",
    "fieldtype": "Select",
-   "options": "Draft\nApproved",
+   "options": "Draft\nPrepared\nApproved",
    "default": "Draft",
    "label": "Status",
    "in_list_view": 1
@@ -65,6 +67,20 @@
    "fieldtype": "Link",
    "options": "Journal Entry",
    "label": "Journal Entry",
+   "read_only": 1
+  },
+  {
+   "fieldname": "prepared_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Prepared by",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Approved by",
    "read_only": 1
   }
  ],

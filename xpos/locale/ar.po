@@ -11005,3 +11005,66 @@ msgstr "متوسط آخر ٤ أسابيع"
 
 msgid "Only a manager can see the dashboard."
 msgstr "لوحة المتابعة للمدير بس."
+
+msgid "Moved from {0} on"
+msgstr "اتنقل من {0} بتاريخ"
+
+msgid "Moving to another branch needs the owner."
+msgstr "نقل الموظف لفرع تاني محتاج الأونر."
+
+msgid "Salary of staff who work in more than one branch"
+msgstr "مرتب الموظف اللي بيشتغل في أكتر من فرع"
+
+msgid "All on their own branch"
+msgstr "كله على فرعه الأصلي"
+
+msgid "Split on the branches by hours"
+msgstr "يتقسم على الفروع حسب الساعات"
+
+msgid "The owner chooses this."
+msgstr "الأونر بس اللي يغيّر ده."
+
+msgid "Prepared by the manager — waiting for your approval"
+msgstr "المدير جهّزه — مستني موافقتك"
+
+msgid "Sent to the owner for approval"
+msgstr "اتبعت للأونر يوافق"
+
+msgid "Update and send again"
+msgstr "عدّل وابعت تاني"
+
+msgid "Send the month to the owner"
+msgstr "ابعت الشهر للأونر"
+
+msgid "Sent to the owner: {0}"
+msgstr "اتبعت للأونر: {0}"
+
+msgid "Moving an employee to another branch needs the owner."
+msgstr "نقل الموظف لفرع تاني محتاج الأونر."
+
+msgid "Moved from {0} to {1} on {2}"
+msgstr "اتنقل من {0} لـ {1} بتاريخ {2}"
+
+msgid "Only the owner changes how salaries are split on branches."
+msgstr "الأونر بس اللي يغيّر طريقة تقسيم المرتبات على الفروع."
+
+msgid "Salary cost of staff who work in more than one branch"
+msgstr "تكلفة مرتب الموظف اللي بيشتغل في أكتر من فرع"
+
+msgid "Home branch"
+msgstr "الفرع الأصلي"
+
+msgid "By hours"
+msgstr "حسب الساعات"
+
+msgid "Salaries"
+msgstr "المرتبات"
+
+msgid "Prepared"
+msgstr "متجهّز"
+
+msgid "Prepared by"
+msgstr "جهّزه"
+
+msgid "Approved by"
+msgstr "وافق عليه"
