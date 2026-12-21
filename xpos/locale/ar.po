@@ -11299,3 +11299,6 @@ msgstr "رقمه في الفرع"
 
 msgid "Back to sign in"
 msgstr "رجوع لتسجيل الدخول"
+
+msgid "Delete {0} ({1})? Its key stops now. Set up again, it comes back as a new device."
+msgstr "تمسح {0} ({1})؟ مفتاحه هيقف دلوقتي. لو اتسطب تاني هيرجع كجهاز جديد."

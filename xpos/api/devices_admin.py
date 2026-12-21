@@ -135,12 +135,14 @@ def _code(name: str) -> str:
 
 @frappe.whitelist(methods=["POST"])
 def remove_device(name: str) -> dict:
-	"""Take a computer off the list (owner only): its key stops at once. Kept, not deleted, so
-	linking a computer "as POS02" later brings back the same code, branch and receipt numbers."""
+	"""Delete a computer (owner only): its key stops at once and it leaves the Devices list. Set up
+	again, it comes back as a new device. Its past sales and shifts keep their numbers."""
 	_guard()
 	d = frappe.get_doc("POS Device", name)
-	d.db_set({"xpos_archived": 1, "status": "Blocked"})
 	till = f"till-{frappe.scrub(d.name).replace('_', '-')}@kak.local"
 	if frappe.db.exists("User", till):
+		# Kept (disabled), not deleted: its past records still point at it.
 		frappe.db.set_value("User", till, "enabled", 0)
+	frappe.cache.delete_value(f"xpos_device:{d.device_id}")
+	frappe.delete_doc("POS Device", name, ignore_permissions=True, force=True)
 	return {"ok": True}
