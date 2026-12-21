@@ -11233,3 +11233,18 @@ msgstr "تخرج من غير ما تحفظ؟"
 
 msgid "Only a manager can set the minimum stock."
 msgstr "المدير بس اللي يحدد الحد الأدنى."
+
+msgid "The owner or admin signs in once to link this computer. The password is not saved on it."
+msgstr "الأونر أو الأدمن بيدخل مرة واحدة عشان يربط الجهاز ده. الباسورد مش بيتحفظ عليه."
+
+msgid "Owner or admin email"
+msgstr "إيميل الأونر أو الأدمن"
+
+msgid "Check and choose the device"
+msgstr "اتأكد واختار الجهاز"
+
+msgid "Sign in with email and password instead"
+msgstr "ادخل بالإيميل والباسورد بدل كده"
+
+msgid "Advanced: use an API key"
+msgstr "متقدم: استخدم API Key"

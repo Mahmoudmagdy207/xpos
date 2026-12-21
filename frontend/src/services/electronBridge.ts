@@ -11,6 +11,11 @@ export interface ElectronAPI {
 		uploadNow: () => Promise<PunchStatus["last"]>;
 	};
 	isFirstRun: () => Promise<boolean>;
+	linkDevice: (
+		usr: string,
+		pwd: string,
+		opts?: { list?: boolean; replace?: string },
+	) => Promise<{ ok: boolean; error?: string; code?: string; choices?: unknown[] }>;
 	testErpNext: (config: {
 		url: string;
 		apiKey?: string;

@@ -243,19 +243,53 @@
 								class="mt-1"
 							/>
 						</div>
-						<div>
-							<label class="text-sm font-medium text-foreground">API Key</label>
-							<Input v-model="config.apiKey" placeholder="API Key" class="mt-1" />
-						</div>
-						<div>
-							<label class="text-sm font-medium text-foreground">API Secret</label>
-							<Input
-								v-model="config.apiSecret"
-								type="password"
-								placeholder="API Secret"
-								class="mt-1"
-							/>
-						</div>
+						<template v-if="!useApiKey">
+							<p class="text-xs text-muted-foreground">
+								{{ __("The owner or admin signs in once to link this computer. The password is not saved on it.") }}
+							</p>
+							<div>
+								<label class="text-sm font-medium text-foreground">{{ __("Owner or admin email") }}</label>
+								<Input v-model="link.usr" dir="ltr" autocomplete="off" class="mt-1" />
+							</div>
+							<div>
+								<label class="text-sm font-medium text-foreground">{{ __("Password") }}</label>
+								<Input v-model="link.pwd" type="password" autocomplete="new-password" class="mt-1" />
+							</div>
+							<div v-if="link.checked" class="space-y-2" data-testid="wizard-link-choices">
+								<p class="text-sm font-bold">{{ __("Which cashier device is this computer?") }}</p>
+								<label
+									v-for="c in link.choices"
+									:key="c.name"
+									class="flex cursor-pointer items-center gap-2 rounded-lg border p-2 text-sm"
+									:class="link.pick === c.name ? 'border-primary bg-primary/5' : 'border-border'"
+								>
+									<input v-model="link.pick" type="radio" :value="c.name" />
+									<b dir="ltr">{{ c.code }}</b>
+									<span class="flex-1 truncate">{{ c.device_name }}</span>
+									<span v-if="c.branch" class="text-xs">🏪 {{ c.branch }}</span>
+								</label>
+								<label
+									class="flex cursor-pointer items-center gap-2 rounded-lg border p-2 text-sm"
+									:class="link.pick === '' ? 'border-primary bg-primary/5' : 'border-border'"
+								>
+									<input v-model="link.pick" type="radio" value="" />
+									<b>{{ __("A new device") }}</b>
+								</label>
+							</div>
+						</template>
+						<template v-else>
+							<div>
+								<label class="text-sm font-medium text-foreground">API Key</label>
+								<Input v-model="config.apiKey" placeholder="API Key" class="mt-1" />
+							</div>
+							<div>
+								<label class="text-sm font-medium text-foreground">API Secret</label>
+								<Input v-model="config.apiSecret" type="password" placeholder="API Secret" class="mt-1" />
+							</div>
+						</template>
+						<button type="button" class="text-xs text-muted-foreground underline" @click="useApiKey = !useApiKey; erpTestResult = null">
+							{{ useApiKey ? __("Sign in with email and password instead") : __("Advanced: use an API key") }}
+						</button>
 						<div>
 							<label class="text-sm font-medium text-foreground">Hub API Port</label>
 							<Input
@@ -272,7 +306,7 @@
 							<Button size="sm" variant="outline" @click="testErpNext" :disabled="testingErp">
 								<Loader2 v-if="testingErp" class="w-4 h-4 me-1 animate-spin" />
 								<Globe v-else class="w-4 h-4 me-1" />
-								Test ERPNext Connection
+								{{ useApiKey ? "Test ERPNext Connection" : __("Check and choose the device") }}
 							</Button>
 							<span
 								v-if="erpTestResult !== null"
@@ -511,6 +545,7 @@ import { ref, reactive, computed } from "vue";
 import { useRouter } from "vue-router";
 import { toast } from "vue-sonner";
 import { markSetupComplete } from "@/router/index";
+import { __ } from "@/lib/translate";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -551,6 +586,11 @@ const config = reactive({
 	hubUrl: "",
 	tillId: "TILL-01",
 });
+
+// Linking by the owner's sign-in: the computer gets its own key (POS01, POS02...) from the server.
+interface LinkChoice { name: string; code: string; device_name: string; branch: string; this: boolean }
+const useApiKey = ref(false);
+const link = reactive({ usr: "", pwd: "", checked: false, choices: [] as LinkChoice[], pick: "" });
 
 const testingDb = ref(false);
 const dbTestResult = ref<boolean | null>(null);
@@ -633,6 +673,26 @@ async function testErpNext() {
 	testingErp.value = true;
 	erpTestResult.value = null;
 	erpTestError.value = "";
+	if (!useApiKey.value) {
+		try {
+			const api = window.electronAPI!;
+			const db = await api.db.reinit({ host: config.dbHost, port: config.dbPort, user: config.dbUser, password: config.dbPassword, database: config.dbName });
+			if (!db.success) throw new Error(`Database: ${db.error}`);
+			await api.setServerUrl(config.erpUrl.trim().replace(/\/$/, ""));
+			const res = await api.linkDevice(link.usr.trim(), link.pwd, { list: true });
+			if (!res.ok) throw new Error(res.error === "invalid" ? __("Wrong email or password.") : res.error === "offline" ? __("Can't reach the server.") : res.error || "failed");
+			link.choices = ((res.choices || []) as LinkChoice[]).filter((c) => !(c as unknown as { removed?: number }).removed || c.this);
+			link.pick = link.choices.find((c) => c.this)?.name || "";
+			link.checked = true;
+			erpTestResult.value = true;
+		} catch (err) {
+			erpTestResult.value = false;
+			erpTestError.value = err instanceof Error ? err.message : "Connection failed";
+		} finally {
+			testingErp.value = false;
+		}
+		return;
+	}
 	try {
 		const result = await window.electronAPI!.testErpNext({
 			url: config.erpUrl,
@@ -684,8 +744,18 @@ async function completeSetup() {
 
 		if (config.role === "hub") {
 			await api.setServerUrl(config.erpUrl);
-			if (config.apiKey) await api.db.setMeta("api_key", config.apiKey);
-			if (config.apiSecret) await api.db.setMeta("api_secret", config.apiSecret);
+			if (useApiKey.value) {
+				if (config.apiKey) await api.db.setMeta("api_key", config.apiKey);
+				if (config.apiSecret) await api.db.setMeta("api_secret", config.apiSecret);
+			} else {
+				const chosen = link.choices.find((c) => c.name === link.pick);
+				const res = await api.linkDevice(link.usr.trim(), link.pwd, chosen && !chosen.this ? { replace: chosen.name } : {});
+				if (!res.ok) {
+					setupError.value = res.error === "invalid" ? __("Wrong email or password.") : res.error || "Linking failed";
+					return;
+				}
+				link.pwd = "";
+			}
 		} else {
 			await api.db.setMeta("hub_url", config.hubUrl);
 		}
