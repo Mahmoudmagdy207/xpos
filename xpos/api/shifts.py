@@ -435,7 +435,8 @@ def close_shift(opening_shift: str, closing_details: str | list[dict] | None):
 
 	from xpos.api.delivery import assert_no_out_orders
 
-	assert_no_out_orders(opening.pos_profile, opening.user)
+	if not frappe.flags.get("xpos_force_close"):
+		assert_no_out_orders(opening.pos_profile, opening.user)
 
 	closing_details = json.loads(closing_details) if isinstance(closing_details, str) else closing_details
 	doctype = get_invoice_type()
@@ -926,3 +927,9 @@ def desktop_shift_matches(name: str, pos_profile: str) -> bool:
 	if (me.startswith("till-") and me.endswith("@kak.local")) or me == "Administrator":
 		return True  # the computer's own key, not a cashier: can't tell who is working
 	return False
+
+
+@frappe.whitelist()
+def shift_status(name: str) -> str:
+	"""Open/Closed — a till asks, so it notices a shift the owner closed from the web."""
+	return frappe.db.get_value("POS Opening Shift", name, "status") or ""

@@ -248,6 +248,34 @@ export const usePosStore = defineStore("pos", () => {
 		isReady.value = true;
 	}
 
+	// The owner can close a shift from the web (e.g. left open on a computer that was off). The till
+	// looks every 2 minutes and, once its sales are up, closes it here too and asks for a new one.
+	let shiftWatch: ReturnType<typeof setInterval> | undefined;
+	function watchShiftClosedOnServer(): void {
+		if (!isElectron() || shiftWatch) return;
+		const check = async () => {
+			const local = posOpeningShift.value?.name;
+			if (!local || !navigator.onLine) return;
+			try {
+				const api = window.electronAPI!;
+				const server = await api.serverShiftName?.(String(local));
+				if (!server) return;
+				const status = await call<string>("xpos.api.shifts.shift_status", { name: server });
+				if (status !== "Closed") return;
+				if (Number((await api.db.countPendingInvoices?.()) || 0) > 0) return; // sales first
+				await api.db.closePosShift(String(local));
+				clearShiftState();
+				showOpeningDialog.value = true;
+				const { showInfo } = await import("@/services/api");
+				showInfo(__("This shift was closed from the web. Open a new shift to go on."));
+			} catch {
+				/* offline or older server: try again later */
+			}
+		};
+		shiftWatch = setInterval(() => void check(), 120_000);
+		setTimeout(() => void check(), 15_000);
+	}
+
 	async function checkExistingShift(): Promise<void> {
 		isLoading.value = true;
 		showOpeningDialog.value = false;
@@ -264,6 +292,7 @@ export const usePosStore = defineStore("pos", () => {
 				if (result) {
 					applyShiftState(result);
 					refreshReceiptContext(result.pos_profile?.name || "");
+					watchShiftClosedOnServer();
 
 					import("@/stores/settingsStore").then(({ useSettingsStore }) => {
 						const settingsStore = useSettingsStore();

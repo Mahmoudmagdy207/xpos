@@ -10891,3 +10891,30 @@ msgstr "الأوردر ده خرج مع طيار خلاص."
 
 msgid "This order already went to the kitchen, so it can't be cancelled here."
 msgstr "الأوردر ده اتبعت للمطبخ، فمينفعش يتلغي من هنا."
+
+msgid "Open shifts"
+msgstr "الشيفتات المفتوحة"
+
+msgid "No open shifts."
+msgstr "مفيش شيفتات مفتوحة."
+
+msgid "invoices"
+msgstr "فاتورة"
+
+msgid "Close shift"
+msgstr "اقفل الشيفت"
+
+msgid "Closing from here takes the drawer as what the sales say (no count). Use it for a shift left open on a computer that is off; the till notices it within minutes."
+msgstr "القفل من هنا بيعتبر الدرج زي ما المبيعات بتقول (من غير عدّ). استخدمه لشيفت فاضل مفتوح على جهاز مقفول، والكاشير بياخد خبر في خلال دقايق."
+
+msgid "Close {0}'s shift without a drawer count?"
+msgstr "تقفل شيفت {0} من غير عدّ الدرج؟"
+
+msgid "Shift closed"
+msgstr "الشيفت اتقفل"
+
+msgid "This shift was closed from the web. Open a new shift to go on."
+msgstr "الشيفت ده اتقفل من الويب. افتح شيفت جديد عشان تكمّل."
+
+msgid "Closed from the web by {0} without a drawer count."
+msgstr "اتقفل من الويب بواسطة {0} من غير عدّ الدرج."

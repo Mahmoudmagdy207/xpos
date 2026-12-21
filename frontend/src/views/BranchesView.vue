@@ -76,6 +76,22 @@
 				<p class="text-xs text-muted-foreground">{{ __("Offer: in the pricing rule pick the branch's till under 'POS Profile'. Profit: filter the report by the branch's cost center.") }}</p>
 			</section>
 
+			<!-- Open shifts: see every open till shift, and close one left open from here -->
+			<section class="card space-y-2" data-testid="open-shifts">
+				<b>🕒 {{ __("Open shifts") }} ({{ openShifts.length }})</b>
+				<p v-if="!openShifts.length" class="text-sm text-muted-foreground">{{ __("No open shifts.") }}</p>
+				<div v-for="sh in openShifts" :key="sh.name" class="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2 text-sm">
+					<b class="flex-1">{{ sh.user_name }}</b>
+					<span class="chip">🏪 {{ sh.branch || sh.pos_profile }}</span>
+					<span class="text-muted-foreground">{{ __("Since") }} {{ String(sh.period_start_date).slice(0, 16) }}</span>
+					<span class="text-muted-foreground">{{ sh.invoices }} {{ __("invoices") }} · {{ money(sh.total) }}</span>
+					<button v-if="data.general" class="btn-danger" :disabled="busy" @click="forceClose(sh)">{{ __("Close shift") }}</button>
+				</div>
+				<p v-if="data.general && openShifts.length" class="text-xs text-muted-foreground">
+					{{ __("Closing from here takes the drawer as what the sales say (no count). Use it for a shift left open on a computer that is off; the till notices it within minutes.") }}
+				</p>
+			</section>
+
 			<!-- Devices and keys: stop a stolen phone or a laptop that left, at once -->
 			<section v-if="data.general" class="card space-y-3">
 				<b>🔐 {{ __("Devices and keys") }}</b>
@@ -170,9 +186,30 @@ async function run(fn: () => Promise<void>) {
 	}
 }
 
+interface OpenShift {
+	name: string;
+	pos_profile: string;
+	branch: string;
+	user: string;
+	user_name: string;
+	period_start_date: string;
+	invoices: number;
+	total: number;
+}
+const openShifts = ref<OpenShift[]>([]);
+const forceClose = (sh: OpenShift) => {
+	if (!window.confirm(__("Close {0}'s shift without a drawer count?", [sh.user_name]))) return;
+	return run(async () => {
+		await call("xpos.api.branches.force_close_shift", { name: sh.name });
+		showSuccess(__("Shift closed"));
+		openShifts.value = (await call<OpenShift[]>("xpos.api.branches.get_open_shifts")) || [];
+	});
+};
+
 async function load() {
 	await run(async () => {
 		data.value = (await call<Overview>("xpos.api.branches.get_overview")) || data.value;
+		openShifts.value = (await call<OpenShift[]>("xpos.api.branches.get_open_shifts")) || [];
 		if (!form.copy_from) form.copy_from = data.value.profiles[0] || "";
 		if (data.value.general) {
 			managers.value = (await call<Manager[]>("xpos.api.branches.get_branch_managers")) || [];
@@ -220,6 +257,8 @@ onMounted(load);
 .col { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .btn { border-radius: 10px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); padding: 7px 14px; font-weight: 600; }
 .btn:disabled { opacity: .5; }
+.btn-danger { border-radius: 10px; border: 1px solid #fca5a5; color: #b91c1c; padding: 5px 12px; font-weight: 600; }
+.btn-danger:disabled { opacity: .5; }
 .btn-ghost { border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 6px 12px; text-decoration: none; color: inherit; }
 .chip { border-radius: 999px; background: hsl(var(--muted)); padding: 2px 8px; }
 .chip.bad { background: #fee2e2; color: #b91c1c; }

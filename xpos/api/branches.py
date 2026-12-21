@@ -246,3 +246,65 @@ def set_manager_branches(user: str, branches) -> dict:
 				).insert(ignore_permissions=True)
 	frappe.clear_cache(user=user)
 	return {"ok": True}
+
+
+# ------------------------------------------------------------------ open shifts (owner's view)
+
+
+@frappe.whitelist()
+def get_open_shifts() -> list[dict]:
+	"""Every open till shift the user may see (a branch manager: their branches), with its sales."""
+	_guard()
+	from xpos.xpos_restaurant.branches import profile_branch
+
+	mine = user_branches()
+	rows = frappe.get_all(
+		"POS Opening Shift",
+		filters={"status": "Open", "docstatus": 1},
+		fields=["name", "pos_profile", "user", "period_start_date"],
+		order_by="period_start_date asc",
+	)
+	out = []
+	for r in rows:
+		r.branch = profile_branch(r.pos_profile) or ""
+		if mine is not None and r.branch not in mine:
+			continue
+		r.user_name = frappe.db.get_value("User", r.user, "full_name") or r.user
+		sales = frappe.db.sql(
+			"""SELECT COUNT(*), COALESCE(SUM(grand_total), 0) FROM `tabSales Invoice`
+			WHERE docstatus = 1 AND pos_opening_shift = %s""",
+			r.name,
+		)[0]
+		r.invoices, r.total = cint(sales[0]), flt(sales[1])
+		r.period_start_date = str(r.period_start_date)
+		out.append(r)
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def force_close_shift(name: str) -> dict:
+	"""Close a till's shift from the web (owner/admin): e.g. a shift left open on a computer that
+	is off or gone. Nothing is counted, so the drawer is taken as what the sales say it should be."""
+	_guard(general=True)
+	from xpos.api.shifts import CLOSING_INVOICE_FIELDS, close_shift, get_shift_expected_amounts, get_shift_invoices
+	from xpos.api.utilities import get_invoice_type
+
+	opening = frappe.get_doc("POS Opening Shift", name)
+	if opening.status != "Open":
+		frappe.throw(_("This shift is already closed."))
+	doctype = get_invoice_type()
+	invoices = get_shift_invoices(opening, doctype, CLOSING_INVOICE_FIELDS)
+	expected = get_shift_expected_amounts(opening, doctype, invoices)
+	modes = {d.mode_of_payment for d in opening.balance_details} | set(expected)
+	details = [
+		{"mode_of_payment": m, "closing_amount": flt((expected.get(m) or {}).get("amount", 0))} for m in modes
+	]
+	frappe.flags.xpos_force_close = True
+	try:
+		result = close_shift(name, details)
+	finally:
+		frappe.flags.xpos_force_close = False
+	opening.add_comment(
+		"Comment", _("Closed from the web by {0} without a drawer count.").format(frappe.session.user)
+	)
+	return {"name": result.get("name")}
