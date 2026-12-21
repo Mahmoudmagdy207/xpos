@@ -79,3 +79,23 @@ def branch_cost_center(doc, method=None):
 		row.cost_center = cc
 	for row in doc.get("taxes") or []:  # the delivery fee too
 		row.cost_center = cc
+
+
+def allow_short_stock_for_sales():
+	"""A sale made at the till is already served: a shortage in the store (a recipe material not
+	received yet, a count off) must never stop it from being recorded - an offline sale would
+	otherwise be lost. While ``frappe.flags.xpos_sale`` is set, ERPNext lets the stock go below
+	zero; the shortage then shows on the dashboard until the store is corrected."""
+	from erpnext.stock import stock_ledger
+
+	if getattr(stock_ledger.is_negative_stock_allowed, "_xpos", False):
+		return
+	original = stock_ledger.is_negative_stock_allowed
+
+	def is_negative_stock_allowed(*, item_code=None):
+		if frappe.flags.get("xpos_sale"):
+			return True
+		return original(item_code=item_code)
+
+	is_negative_stock_allowed._xpos = True
+	stock_ledger.is_negative_stock_allowed = is_negative_stock_allowed

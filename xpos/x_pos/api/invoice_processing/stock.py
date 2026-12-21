@@ -141,6 +141,11 @@ def _should_block(pos_profile):
 	allow_negative = cint(frappe.db.get_single_value("Stock Settings", "allow_negative_stock") or 0)
 	if allow_negative:
 		return False
+	# A sale uploaded by a cashier computer already happened (often offline): record it anyway.
+	from xpos.xpos_restaurant.devices import desktop_code
+
+	if desktop_code():
+		return False
 
 	block_sale = None
 	if pos_profile:

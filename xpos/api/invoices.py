@@ -965,7 +965,7 @@ def create_invoice(data: str | dict, local_id: str | None = None):
 			"customer_name": invoice_doc.customer_name,
 		}
 
-	invoice_doc.submit()
+	_submit_sale(invoice_doc)
 	allocate_customer_credit(invoice_doc, customer_credit)
 	if customer_credit:
 		invoice_doc.reload()
@@ -1205,13 +1205,25 @@ def submit_fiscalized_draft(doc) -> dict:
 	return _build_invoice_response(doc)
 
 
+def _submit_sale(doc):
+	"""Submit a till sale even if the store is short of a material (see allow_short_stock_for_sales)."""
+	from xpos.xpos_restaurant.branches import allow_short_stock_for_sales
+
+	allow_short_stock_for_sales()
+	frappe.flags.xpos_sale = True
+	try:
+		doc.submit()
+	finally:
+		frappe.flags.xpos_sale = False
+
+
 def _submit_invoice_job(invoice_name: str, doctype: str = "Sales Invoice"):
 	"""Background job to submit an invoice."""
 	user = frappe.session.user
 	try:
 		doc = frappe.get_doc(doctype, invoice_name)
 		enforce_stock_availability(doc)
-		doc.submit()
+		_submit_sale(doc)
 		frappe.db.commit()
 	except Exception as e:
 		frappe.db.rollback()
