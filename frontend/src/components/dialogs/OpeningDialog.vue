@@ -2,6 +2,16 @@
 	<div
 		class="fixed inset-0 bg-linear-to-br from-primary via-primary/90 to-primary/95 z-50 flex flex-col items-center overflow-y-auto p-4"
 	>
+		<!-- Signed in by mistake, or with the wrong user: go back to sign-in without opening a shift. -->
+		<button
+			type="button"
+			class="absolute top-4 start-4 flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-white/25"
+			data-testid="opening-back"
+			@click="authStore.logout()"
+		>
+			<LogOut class="h-4 w-4" />
+			{{ __("Back to sign in") }}
+		</button>
 		<div class="w-full max-w-md animate-in fade-in zoom-in-95 duration-300 my-auto">
 			<div class="text-center mb-8">
 				<img
@@ -143,13 +153,15 @@ import { Button } from "@/components/ui/button";
 import { NumberInput } from "@/components/ui/number-input";
 import { Card, CardContent } from "@/components/ui/card";
 import { TooltipWrapper } from "@/components/ui/tooltip";
-import { Loader2, Lock, RefreshCw } from "lucide-vue-next";
+import { Loader2, Lock, LogOut, RefreshCw } from "lucide-vue-next";
+import { useAuthStore } from "@/stores/authStore";
 import { useSyncStatus } from "@/composables/useSyncStatus";
 import { isElectron } from "@/services/electronBridge";
 import __ from "@/lib/translate";
 import { Select } from "../ui/select";
 import { useBranding } from "@/composables/useBranding";
 
+const authStore = useAuthStore();
 const isElectronMode = isElectron();
 const { logoLight } = useBranding();
 

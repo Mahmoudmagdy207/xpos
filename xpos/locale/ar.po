@@ -11296,3 +11296,6 @@ msgstr "فيه فرع تاني كوده {0}."
 
 msgid "Number in its branch"
 msgstr "رقمه في الفرع"
+
+msgid "Back to sign in"
+msgstr "رجوع لتسجيل الدخول"
