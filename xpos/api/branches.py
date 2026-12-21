@@ -276,6 +276,15 @@ def get_open_shifts() -> list[dict]:
 			r.name,
 		)[0]
 		r.invoices, r.total = cint(sales[0]), flt(sales[1])
+		r.device = frappe.db.get_value("POS Opening Shift", r.name, "xpos_device") if frappe.get_meta(
+			"POS Opening Shift"
+		).has_field("xpos_device") else ""
+		if not r.device and frappe.get_meta("Sales Invoice").has_field("xpos_receipt_no"):
+			# Older shifts: the computer shows in the receipt numbers of its sales (POS02-15).
+			no = frappe.db.get_value(
+				"Sales Invoice", {"pos_opening_shift": r.name, "xpos_receipt_no": ["like", "POS%"]}, "xpos_receipt_no"
+			)
+			r.device = str(no).rsplit("-", 1)[0] if no else ""
 		r.period_start_date = str(r.period_start_date)
 		out.append(r)
 	return out

@@ -138,6 +138,16 @@
 		</template>
 		<!-- Restaurant: WhatsApp orders waiting, as in the web POS header. -->
 		<div class="flex-1" @click.self="closeAll"></div>
+		<!-- Which computer and who is working: POS02 · محمد -->
+		<div
+			v-if="posStore.isShiftOpen"
+			class="me-2 hidden items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2 py-1 text-xs font-semibold sm:flex"
+			data-testid="till-identity"
+		>
+			<span v-if="posStore.deviceCode" dir="ltr">💻 {{ posStore.deviceCode }}</span>
+			<span v-if="posStore.deviceCode" class="text-muted-foreground">·</span>
+			<span>👤 {{ authStore.userFullName || authStore.userName }}</span>
+		</div>
 		<WebOrdersButton v-if="posStore.profileName" class="me-1 scale-90" />
 		<WebOrdersButton kind="phone" v-if="posStore.profileName" class="me-1 scale-90" />
 	</div>

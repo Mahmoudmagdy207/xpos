@@ -325,6 +325,17 @@ def _invoice_item_fields() -> list[dict]:
 
 def get_restaurant_fields() -> dict:
 	fields = {
+		"POS Opening Shift": [
+			{
+				# Which cashier computer opened it (POS02): shown in the owner's open-shifts list.
+				"fieldname": "xpos_device",
+				"fieldtype": "Data",
+				"label": "Cashier device",
+				"insert_after": "pos_profile",
+				"read_only": 1,
+				"in_list_view": 1,
+			},
+		],
 		"Delivery Charges": [
 			{
 				"fieldname": "xpos_zone",

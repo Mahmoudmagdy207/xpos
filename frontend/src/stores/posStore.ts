@@ -606,6 +606,17 @@ export const usePosStore = defineStore("pos", () => {
 		}
 	}
 
+	/** This cashier computer's code (POS02), shown at the top of the till. */
+	const deviceCode = ref<string>(
+		(() => {
+			try {
+				return localStorage.getItem("xpos_device_code") || "";
+			} catch {
+				return "";
+			}
+		})(),
+	);
+
 	/** Cache the receipt layout so a sale made offline can still be printed. */
 	async function refreshReceiptContext(profileName: string): Promise<void> {
 		if (!isOnline() || !profileName) return;
@@ -616,6 +627,14 @@ export const usePosStore = defineStore("pos", () => {
 				print_format: defaultPrintFormat.value,
 			});
 			await cacheReceiptContext(profileName, ctx);
+			if (ctx?.device_code) {
+				deviceCode.value = ctx.device_code;
+				try {
+					localStorage.setItem("xpos_device_code", ctx.device_code);
+				} catch {
+					/* storage blocked */
+				}
+			}
 		} catch (error) {
 			console.warn("[XPOS] Failed to cache receipt context:", error);
 		}
@@ -640,6 +659,7 @@ export const usePosStore = defineStore("pos", () => {
 	return {
 		reloadLocalProfile,
 		refreshReceiptContext,
+		deviceCode,
 		closingShiftName: serverShiftForClosing,
 		isLoading,
 		isReady,

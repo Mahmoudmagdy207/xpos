@@ -10942,3 +10942,9 @@ msgstr "اختار القديم لو الكمبيوتر ده بيحل مكانه
 
 msgid "Next"
 msgstr "التالي"
+
+msgid "Web / unknown"
+msgstr "ويب / غير معروف"
+
+msgid "Cashier device"
+msgstr "جهاز الكاشير"

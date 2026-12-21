@@ -820,6 +820,10 @@ def create_opening_shift(data: str | dict, local_id: str | None = None) -> dict:
 			},
 		)
 
+	if new_shift.meta.has_field("xpos_device"):
+		from xpos.xpos_restaurant.devices import desktop_code
+
+		new_shift.xpos_device = desktop_code()
 	new_shift.insert(ignore_permissions=True)
 
 	return {"name": new_shift.name}

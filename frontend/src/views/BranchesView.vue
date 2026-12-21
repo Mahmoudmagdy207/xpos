@@ -82,7 +82,9 @@
 				<p v-if="!openShifts.length" class="text-sm text-muted-foreground">{{ __("No open shifts.") }}</p>
 				<div v-for="sh in openShifts" :key="sh.name" class="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2 text-sm">
 					<b class="flex-1">{{ sh.user_name }}</b>
-					<span class="chip">🏪 {{ sh.branch || sh.pos_profile }}</span>
+					<span class="chip">🏪 {{ __("Branch") }}: {{ sh.branch || "—" }}</span>
+					<span class="chip">🧾 {{ __("Till") }}: {{ sh.pos_profile }}</span>
+					<span class="chip" dir="ltr">💻 {{ sh.device || __("Web / unknown") }}</span>
 					<span class="text-muted-foreground">{{ __("Since") }} {{ String(sh.period_start_date).slice(0, 16) }}</span>
 					<span class="text-muted-foreground">{{ sh.invoices }} {{ __("invoices") }} · {{ money(sh.total) }}</span>
 					<button v-if="data.general" class="btn-danger" :disabled="busy" @click="forceClose(sh)">{{ __("Close shift") }}</button>
@@ -204,6 +206,7 @@ interface OpenShift {
 	period_start_date: string;
 	invoices: number;
 	total: number;
+	device?: string;
 }
 const openShifts = ref<OpenShift[]>([]);
 const forceClose = (sh: OpenShift) => {
