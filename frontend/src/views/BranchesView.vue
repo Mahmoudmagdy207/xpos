@@ -172,7 +172,7 @@ const setDevice = (d: Device, allow: number) => {
 	});
 };
 const removeDevice = (d: Device) => {
-	if (!confirm(__("Delete {0} ({1})? Its key stops now. Set up again, it comes back as a new device.", [d.device_name, d.code || d.name]))) return;
+	if (!confirm(__("Delete {0} ({1})? Its key stops now. When a computer is set up again you can pick {1} to bring back its code, branch and receipt numbers.", [d.device_name, d.code || d.name]))) return;
 	return run(async () => {
 		await call("xpos.api.devices_admin.remove_device", { name: d.name });
 		showSuccess(__("Removed"));

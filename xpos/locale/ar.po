@@ -11302,3 +11302,9 @@ msgstr "رجوع لتسجيل الدخول"
 
 msgid "Delete {0} ({1})? Its key stops now. Set up again, it comes back as a new device."
 msgstr "تمسح {0} ({1})؟ مفتاحه هيقف دلوقتي. لو اتسطب تاني هيرجع كجهاز جديد."
+
+msgid "Deleted — bring back"
+msgstr "محذوف — رجّعه"
+
+msgid "Delete {0} ({1})? Its key stops now. When a computer is set up again you can pick {1} to bring back its code, branch and receipt numbers."
+msgstr "تمسح {0} ({1})؟ مفتاحه هيقف دلوقتي. لما تسطّب جهاز تاني تقدر تختار {1} عشان ترجّع كوده وفرعه وترقيم فواتيره."

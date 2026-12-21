@@ -401,3 +401,8 @@ def enforce_desktop():
 			else _("This computer is waiting for the owner to approve it (Devices list).")
 		)
 	_touch(device, device_id, _header("X-XPOS-Acting-User") or frappe.session.user)
+
+
+def device_list_condition(user=None, doctype=None) -> str:
+	"""Deleted computers (kept only so they can be brought back) stay out of the desk lists."""
+	return "ifnull(`tabPOS Device`.`xpos_archived`, 0) = 0"

@@ -156,6 +156,10 @@ after_uninstall = "xpos.uninstall.after_uninstall"
 # Permissions
 # -----------
 
+permission_query_conditions = {
+	"POS Device": "xpos.xpos_restaurant.devices.device_list_condition",
+}
+
 # permission_query_conditions = {
 # 	"Event": "frappe.desk.doctype.event.event.get_permission_query_conditions",
 # }

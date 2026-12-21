@@ -267,6 +267,7 @@
 									<b dir="ltr">{{ c.code }}</b>
 									<span class="flex-1 truncate">{{ c.device_name }}</span>
 									<span v-if="c.branch" class="text-xs">🏪 {{ c.branch }}</span>
+									<span v-if="c.removed" class="rounded bg-amber-100 px-1.5 text-[11px] text-amber-800">{{ __("Deleted — bring back") }}</span>
 								</label>
 								<label
 									class="flex cursor-pointer items-center gap-2 rounded-lg border p-2 text-sm"
@@ -588,7 +589,7 @@ const config = reactive({
 });
 
 // Linking by the owner's sign-in: the computer gets its own key (POS01, POS02...) from the server.
-interface LinkChoice { name: string; code: string; device_name: string; branch: string; this: boolean }
+interface LinkChoice { name: string; code: string; device_name: string; branch: string; this: boolean; removed?: number }
 const useApiKey = ref(false);
 const link = reactive({ usr: "", pwd: "", checked: false, choices: [] as LinkChoice[], pick: "" });
 
@@ -681,7 +682,7 @@ async function testErpNext() {
 			await api.setServerUrl(config.erpUrl.trim().replace(/\/$/, ""));
 			const res = await api.linkDevice(link.usr.trim(), link.pwd, { list: true });
 			if (!res.ok) throw new Error(res.error === "invalid" ? __("Wrong email or password.") : res.error === "offline" ? __("Can't reach the server.") : res.error || "failed");
-			link.choices = ((res.choices || []) as LinkChoice[]).filter((c) => !(c as unknown as { removed?: number }).removed || c.this);
+			link.choices = (res.choices || []) as LinkChoice[];
 			link.pick = link.choices.find((c) => c.this)?.name || "";
 			link.checked = true;
 			erpTestResult.value = true;
