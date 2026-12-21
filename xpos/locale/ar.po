@@ -11866,3 +11866,78 @@ msgstr "اكتب باسورد للمستخدم الجديد."
 
 msgid "This user can't be changed here."
 msgstr "المستخدم ده مايتغيرش من هنا."
+
+msgid "Shifts & staff rules"
+msgstr "الورديات وقواعد الموظفين"
+
+msgid "Staff rules"
+msgstr "قواعد الموظفين"
+
+msgid "A branch with its own shifts uses them; the others use the shifts for every branch. Special days (Ramadan, a holiday) replace the normal shifts on those days."
+msgstr "الفرع اللي ليه ورديات خاصة بيستخدمها، والباقي بيستخدم ورديات كل الفروع. الأيام الخاصة (رمضان، عيد) بتحل محل الورديات العادية في الأيام دي."
+
+msgid "New shift"
+msgstr "وردية جديدة"
+
+msgid "Shift name"
+msgstr "اسم الوردية"
+
+msgid "Only on special days"
+msgstr "في أيام خاصة بس"
+
+msgid "From day"
+msgstr "من يوم"
+
+msgid "To day"
+msgstr "لحد يوم"
+
+msgid "Each employee's meal is set on their card in Staff. It waits for the cashier when they clock in."
+msgstr "وجبة كل موظف بتتحدد من كارته في الموظفين، وبتستنى عند الكاشير أول ما يبصم دخول."
+
+msgid "Handed over by"
+msgstr "سلّمها"
+
+msgid "Clocking and overtime"
+msgstr "البصمة والأوفر تايم"
+
+msgid "Overtime counts after (minutes)"
+msgstr "الأوفر تايم بيتحسب بعد (دقيقة)"
+
+msgid "One overtime hour is paid as (hours)"
+msgstr "ساعة الأوفر تايم بتتحسب بـ (ساعة)"
+
+msgid "Clock-in counts within (hours) of a shift start"
+msgstr "البصمة بتتحسب لو في خلال (ساعات) من بداية الوردية"
+
+msgid "Don't check the attendance phone's location (the phone stays in the branch)"
+msgstr "ماتتأكدش من مكان موبايل البصمة (الموبايل ثابت في الفرع)"
+
+msgid "Salaries and leave"
+msgstr "المرتبات والإجازات"
+
+msgid "Delete the shift {0}?"
+msgstr "تمسح الوردية {0}؟"
+
+msgid "Only a manager can open this screen."
+msgstr "الشاشة دي للمدير بس."
+
+msgid "Write the shift's name."
+msgstr "اكتب اسم الوردية."
+
+msgid "A shift for every branch is set by the owner."
+msgstr "وردية كل الفروع الأونر بس اللي يحددها."
+
+msgid "Write the start and end time."
+msgstr "اكتب وقت البداية والنهاية."
+
+msgid "There is already a shift called {0}."
+msgstr "فيه وردية اسمها {0}."
+
+msgid "Only the owner deletes a shift."
+msgstr "الأونر بس اللي يمسح وردية."
+
+msgid "Staff already clocked into this shift: change its times instead."
+msgstr "فيه موظفين بصموا على الوردية دي: غيّر مواعيدها بدل ما تمسحها."
+
+msgid "Only the owner changes the staff rules."
+msgstr "الأونر بس اللي يغيّر قواعد الموظفين."

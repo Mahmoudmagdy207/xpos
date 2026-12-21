@@ -160,10 +160,11 @@
    "show_arrow": 0,
    "child": 1,
    "label": "Shifts",
-   "link_type": "DocType",
+   "link_type": "URL",
    "type": "Link",
+   "url": "/desk/xpos-screen/staff-setup/shifts",
    "idx": 10,
-   "link_to": "Shift Type"
+   "link_to": null
   },
   {
    "collapsible": 1,
@@ -220,10 +221,11 @@
    "show_arrow": 0,
    "child": 1,
    "label": "Staff Meals",
-   "link_type": "DocType",
+   "link_type": "URL",
    "type": "Link",
-   "link_to": "Staff Meal",
-   "idx": 14
+   "url": "/desk/xpos-screen/staff-setup/meals",
+   "idx": 14,
+   "link_to": null
   },
   {
    "collapsible": 1,
@@ -267,10 +269,11 @@
    "show_arrow": 0,
    "child": 1,
    "label": "Staff Settings",
-   "link_type": "DocType",
+   "link_type": "URL",
    "type": "Link",
-   "link_to": "Staff Settings",
-   "idx": 17
+   "url": "/desk/xpos-screen/staff-setup/rules",
+   "idx": 17,
+   "link_to": null
   },
   {
    "child": 0,
@@ -823,7 +826,7 @@
    "idx": 52
   }
  ],
- "modified": "2026-12-22 02:50:00.000000",
+ "modified": "2026-12-22 03:10:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant",

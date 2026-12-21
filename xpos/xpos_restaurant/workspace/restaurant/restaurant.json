@@ -19,7 +19,7 @@
  "is_hidden": 0,
  "label": "Restaurant",
  "links": [],
- "modified": "2026-12-22 02:50:00.000000",
+ "modified": "2026-12-22 03:10:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant",
@@ -405,11 +405,12 @@
   },
   {
    "label": "Staff Meals",
-   "type": "DocType",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "Staff Meal",
-   "doc_view": "List"
+   "link_to": "",
+   "doc_view": "",
+   "url": "/desk/xpos-screen/staff-setup/meals"
   },
   {
    "label": "Branches",
@@ -422,19 +423,21 @@
   },
   {
    "label": "Staff Settings",
-   "type": "DocType",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "Staff Settings",
-   "doc_view": ""
+   "link_to": "",
+   "doc_view": "",
+   "url": "/desk/xpos-screen/staff-setup/rules"
   },
   {
    "label": "Shifts",
-   "type": "DocType",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "Shift Type",
-   "doc_view": "List"
+   "link_to": "",
+   "doc_view": "",
+   "url": "/desk/xpos-screen/staff-setup/shifts"
   },
   {
    "label": "Attendance place",
