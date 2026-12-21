@@ -7,7 +7,7 @@
  "owner": "Administrator",
  "modified_by": "Administrator",
  "creation": "2026-12-17 14:15:00.000000",
- "modified": "2026-12-17 14:15:00.000000",
+ "modified": "2026-12-21 13:45:00.000000",
  "field_order": [
   "employee",
   "employee_name",
@@ -15,6 +15,9 @@
   "overtime_hours",
   "rate",
   "gross",
+  "leave_days",
+  "bonus",
+  "deductions",
   "advances",
   "net"
  ],
@@ -56,6 +59,22 @@
    "fieldtype": "Currency",
    "label": "Gross",
    "in_list_view": 1
+  },
+  {
+   "fieldname": "leave_days",
+   "fieldtype": "Float",
+   "label": "Paid leave days",
+   "in_list_view": 0
+  },
+  {
+   "fieldname": "bonus",
+   "fieldtype": "Currency",
+   "label": "Bonus"
+  },
+  {
+   "fieldname": "deductions",
+   "fieldtype": "Currency",
+   "label": "Deductions"
   },
   {
    "fieldname": "advances",

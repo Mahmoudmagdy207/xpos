@@ -385,8 +385,8 @@ def get_month(month: str | None = None, branch: str | None = None) -> dict:
 	if scope:
 		filters["branch"] = scope
 	rows = []
-	advance_account = _advance_account(_company(), create=False)
 	mode = _split_mode()
+	leave_hours = flt(frappe.db.get_single_value("Staff Settings", "leave_day_hours")) or 8
 	for emp in frappe.get_all("Employee", filters=filters, fields=["name", "employee_name", "branch", "xpos_hourly_rate"]):
 		shifts = _shifts_of(emp.name, start, end)
 		minutes = sum(r["minutes"] for r in shifts)
@@ -404,11 +404,14 @@ def get_month(month: str | None = None, branch: str | None = None) -> dict:
 			fields=["approved_minutes", "multiplier"],
 		)
 		ot_hours = sum(flt(o.approved_minutes) / 60 * (flt(o.multiplier) or 1) for o in ot)
-		advances = _advances(emp.name, start, end, advance_account)
+		req = _approved_requests(emp.name, start, end)
+		advances = req["Advance"]
 		rate = flt(emp.xpos_hourly_rate)
 		hours = round(minutes / 60, 2)
-		gross = round((hours + ot_hours) * rate, 2)
-		if not minutes and not ot_hours and not advances:
+		leave_days = req["Paid leave"]
+		leave_pay = round(leave_days * leave_hours * rate, 2)
+		gross = round((hours + ot_hours) * rate + leave_pay + req["Bonus"], 2)
+		if not minutes and not ot_hours and not advances and not gross and not req["Deduction"]:
 			continue
 		rows.append(
 			{
@@ -419,8 +422,11 @@ def get_month(month: str | None = None, branch: str | None = None) -> dict:
 				"overtime_hours": round(ot_hours, 2),
 				"rate": rate,
 				"gross": gross,
+				"leave_days": leave_days,
+				"bonus": req["Bonus"],
+				"deductions": req["Deduction"],
 				"advances": advances,
-				"net": round(gross - advances, 2),
+				"net": round(gross - advances - req["Deduction"], 2),
 				"by_branch": {b: round(gross * m / minutes, 2) for b, m in by_branch.items()} if minutes else {emp.branch or "": gross},
 			}
 		)
@@ -431,8 +437,9 @@ def get_month(month: str | None = None, branch: str | None = None) -> dict:
 		# The owner sees what the manager typed.
 		typed = dict(frappe.get_all("Staff Payroll Row", filters={"parent": payroll.name}, fields=["employee", "advances"], as_list=True))
 		for r in rows:
-			r["advances"] = flt(typed.get(r["employee"]))
-			r["net"] = round(r["gross"] - r["advances"], 2)
+			if r["employee"] in typed:
+				r["advances"] = flt(typed.get(r["employee"]))
+			r["net"] = round(r["gross"] - r["advances"] - r["deductions"], 2)
 	from xpos.xpos_restaurant.owner import is_owner
 
 	return {"month": month, "rows": rows, "payroll": payroll, "is_owner": is_owner()}
@@ -454,10 +461,134 @@ def _advance_account(company: str, create: bool = True) -> str | None:
 	return name
 
 
-def _advances(employee: str, start, end, account: str | None) -> float:
-	"""Advances are typed by the manager on the month screen (cash given from the drawer is booked
-	to the advances account with the "سلف الموظفين" payout)."""
-	return 0.0
+def _approved_requests(employee: str, start, end) -> dict:
+	"""Approved advances, deductions, bonuses (amounts) and paid leave (days) in the month."""
+	out = {"Advance": 0.0, "Deduction": 0.0, "Bonus": 0.0, "Paid leave": 0.0}
+	for kind, amount, days in frappe.get_all(
+		"Staff Request",
+		filters={"employee": employee, "status": "Approved", "date": ["between", [start, end]]},
+		fields=["kind", "amount", "days"],
+		as_list=True,
+	):
+		out[kind] = out.get(kind, 0) + (flt(days) if kind == "Paid leave" else flt(amount))
+	return out
+
+
+# ------------------------------------------------------------------ advances, deductions, bonuses, leave
+
+
+REQUEST_KINDS = ("Advance", "Deduction", "Bonus", "Paid leave")
+
+
+def leave_balance(employee: str, year: int | None = None) -> dict:
+	year = year or getdate(nowdate()).year
+	allowed = cint(frappe.db.get_single_value("Staff Settings", "leave_days_per_year") or 21)
+	used = flt(
+		frappe.db.sql(
+			"""SELECT COALESCE(SUM(days), 0) FROM `tabStaff Request` WHERE employee = %s AND kind = 'Paid leave'
+			AND status = 'Approved' AND YEAR(date) = %s""",
+			(employee, year),
+		)[0][0]
+	)
+	return {"allowed": allowed, "used": used, "left": round(allowed - used, 2)}
+
+
+@frappe.whitelist()
+def get_requests(status: str | None = None, branch: str | None = None) -> dict:
+	_guard()
+	from xpos.xpos_restaurant.owner import is_owner
+
+	filters = {"status": status} if status else {}
+	scope = _scope(branch)
+	if scope:
+		filters["branch"] = scope
+	rows = frappe.get_all(
+		"Staff Request",
+		filters=filters,
+		fields=["name", "employee", "employee_name", "branch", "date", "kind", "amount", "days", "reason", "status", "requested_by", "decided_by"],
+		order_by="creation desc",
+		limit_page_length=300,
+	)
+	return {"rows": rows, "is_owner": is_owner()}
+
+
+@frappe.whitelist()
+def get_leave_balances(branch: str | None = None) -> list[dict]:
+	_guard()
+	scope = _scope(branch)
+	emps = frappe.get_all("Employee", filters={"status": "Active", **({"branch": scope} if scope else {})}, fields=["name", "employee_name", "branch"])
+	return [{**e, **leave_balance(e.name)} for e in emps]
+
+
+@frappe.whitelist(methods=["POST"])
+def add_request(employee: str, kind: str, amount=0, days=0, date: str | None = None, reason: str | None = None) -> dict:
+	"""The manager records it; advances, deductions and bonuses wait for the owner, leave is
+	recorded straight away if the employee has the days left."""
+	_guard()
+	from xpos.xpos_restaurant.branches import check_branch
+	from xpos.xpos_restaurant.owner import is_owner
+
+	if kind not in REQUEST_KINDS:
+		frappe.throw(_("Choose the kind."))
+	branch = frappe.db.get_value("Employee", employee, "branch")
+	if branch is None and not frappe.db.exists("Employee", employee):
+		frappe.throw(_("Choose the employee."))
+	check_branch(branch)
+	amount, days = flt(amount), flt(days)
+	if kind == "Paid leave":
+		if days <= 0:
+			frappe.throw(_("Write the number of days."))
+		left = leave_balance(employee, getdate(date or nowdate()).year)["left"]
+		if days > left:
+			frappe.throw(_("Only {0} leave days are left.").format(left))
+		amount = 0
+	elif amount <= 0:
+		frappe.throw(_("Write the amount."))
+	auto = kind == "Paid leave" or is_owner()
+	doc = frappe.get_doc(
+		{
+			"doctype": "Staff Request",
+			"employee": employee,
+			"branch": branch,
+			"date": getdate(date or nowdate()),
+			"kind": kind,
+			"amount": amount,
+			"days": days,
+			"reason": (reason or "").strip(),
+			"status": "Approved" if auto else "Pending",
+			"requested_by": frappe.session.user,
+			"decided_by": frappe.session.user if auto else None,
+		}
+	)
+	doc.insert(ignore_permissions=True)
+	return {"name": doc.name, "status": doc.status}
+
+
+@frappe.whitelist(methods=["POST"])
+def decide_request(name: str, status: str) -> dict:
+	_guard()
+	from xpos.xpos_restaurant.owner import is_owner
+
+	if not is_owner():
+		frappe.throw(_("Only the owner approves this."), frappe.PermissionError)
+	if status not in ("Approved", "Rejected"):
+		frappe.throw(_("Choose approve or reject."))
+	doc = frappe.get_doc("Staff Request", name)
+	if doc.status != "Pending" and doc.kind != "Paid leave":
+		frappe.throw(_("This was already decided."))
+	if _in_approved_month(doc):
+		frappe.throw(_("This month's salaries are already approved."))
+	doc.status = status
+	doc.decided_by = frappe.session.user
+	doc.save(ignore_permissions=True)
+	return {"name": doc.name, "status": doc.status}
+
+
+def _in_approved_month(doc) -> bool:
+	month = str(doc.date)[:7]
+	return bool(
+		frappe.db.exists("Staff Payroll", {"month": month, "branch": ["in", [doc.branch or "", ""]], "status": "Approved"})
+	)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -471,8 +602,10 @@ def approve_payroll(month: str, branch: str | None = None, advances=None) -> dic
 	data = get_month(month, branch)
 	typed = frappe.parse_json(advances) if isinstance(advances, str) else (advances or {})
 	for r in data["rows"]:
-		r["advances"] = round(min(max(flt(typed.get(r["employee"])), 0), r["gross"]), 2)
-		r["net"] = round(r["gross"] - r["advances"], 2)
+		if r["employee"] in typed:
+			r["advances"] = round(max(flt(typed.get(r["employee"])), 0), 2)
+		r["advances"] = round(min(r["advances"], max(r["gross"] - r["deductions"], 0)), 2)
+		r["net"] = round(r["gross"] - r["deductions"] - r["advances"], 2)
 	if not data["rows"]:
 		frappe.throw(_("Nothing to pay this month."))
 	if data["payroll"] and data["payroll"].status == "Approved":
@@ -482,13 +615,14 @@ def approve_payroll(month: str, branch: str | None = None, advances=None) -> dic
 	company = _company()
 	gross = sum(r["gross"] for r in data["rows"])
 	advances = sum(r["advances"] for r in data["rows"])
-	row_fields = ("employee", "employee_name", "hours", "overtime_hours", "rate", "gross", "advances", "net")
+	deductions = sum(r["deductions"] for r in data["rows"])
+	row_fields = ("employee", "employee_name", "hours", "overtime_hours", "rate", "gross", "leave_days", "bonus", "deductions", "advances", "net")
 	rows = [{k: r[k] for k in row_fields} for r in data["rows"]]
 	doc = frappe.get_doc("Staff Payroll", data["payroll"].name) if data["payroll"] else frappe.get_doc(
 		{"doctype": "Staff Payroll", "month": month, "branch": branch or "", "company": company}
 	)
 	doc.set("rows", rows)
-	doc.total_net = round(gross - advances, 2)
+	doc.total_net = round(gross - deductions - advances, 2)
 	if not is_owner():
 		# The branch manager prepares the month; the owner approves and pays.
 		doc.status = "Prepared"
@@ -517,8 +651,11 @@ def approve_payroll(month: str, branch: str | None = None, advances=None) -> dic
 	diff = round(gross - sum(x["debit_in_account_currency"] for x in lines), 2)
 	if diff and lines:
 		lines[0]["debit_in_account_currency"] = round(lines[0]["debit_in_account_currency"] + diff, 2)
-	if round(gross - advances, 2):
-		lines.append({"account": payable, "credit_in_account_currency": round(gross - advances, 2)})
+	if deductions:
+		cc = _branch_cost_center(branch) or (lines[0].get("cost_center") if lines else None)
+		lines.append({"account": salary_account, "credit_in_account_currency": round(deductions, 2), "user_remark": _("Deductions"), **({"cost_center": cc} if cc else {})})
+	if round(gross - deductions - advances, 2):
+		lines.append({"account": payable, "credit_in_account_currency": round(gross - deductions - advances, 2)})
 	if advances:
 		lines.append({"account": advance_account, "credit_in_account_currency": advances, "user_remark": _("Advances taken off")})
 	je = frappe.get_doc(

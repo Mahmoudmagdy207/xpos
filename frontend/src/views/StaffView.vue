@@ -12,7 +12,7 @@
 			<div class="flex-1" />
 			<nav class="flex gap-1 rounded-xl bg-muted p-1 text-sm">
 				<button v-for="t in tabs" :key="t.id" class="rounded-lg px-3 py-1.5 font-semibold" :class="tab === t.id ? 'bg-card shadow text-primary' : 'text-muted-foreground'" @click="tab = t.id; load()">
-					{{ __(t.label) }}<span v-if="t.id === 'overtime' && pendingCount" class="ms-1 rounded-full bg-destructive px-1.5 text-[11px] text-white">{{ pendingCount }}</span>
+					{{ __(t.label) }}<span v-if="t.id === 'overtime' && pendingCount" class="ms-1 rounded-full bg-destructive px-1.5 text-[11px] text-white">{{ pendingCount }}</span><span v-if="t.id === 'requests' && reqPending" class="ms-1 rounded-full bg-destructive px-1.5 text-[11px] text-white">{{ reqPending }}</span>
 				</button>
 			</nav>
 		</header>
@@ -149,6 +149,64 @@
 				</div>
 			</section>
 
+			<!-- Advances, deductions, bonuses and leave -->
+			<section v-if="tab === 'requests'" class="mx-auto max-w-5xl space-y-3">
+				<div class="card grid gap-2 sm:grid-cols-6">
+					<label class="col sm:col-span-2">{{ __("Employee") }}
+						<select v-model="newReq.employee" class="field">
+							<option value="">—</option>
+							<option v-for="e in balances" :key="e.name" :value="e.name">{{ e.employee_name }}</option>
+						</select>
+					</label>
+					<label class="col">{{ __("Kind") }}
+						<select v-model="newReq.kind" class="field">
+							<option v-for="k in KINDS" :key="k.id" :value="k.id">{{ k.icon }} {{ __(k.label) }}</option>
+						</select>
+					</label>
+					<label v-if="newReq.kind === 'Paid leave'" class="col">{{ __("Days") }}<input v-model.number="newReq.days" type="number" min="0.5" step="0.5" class="field" /></label>
+					<label v-else class="col">{{ __("Amount") }}<input v-model.number="newReq.amount" type="number" min="0" class="field" /></label>
+					<label class="col">{{ __("Date") }}<input v-model="newReq.date" type="date" class="field" /></label>
+					<label class="col">{{ __("Reason") }}<input v-model.trim="newReq.reason" class="field" /></label>
+					<div class="flex items-center gap-2 sm:col-span-6">
+						<button class="btn-primary" :disabled="busy || !newReq.employee" @click="addRequest">{{ __("Save") }}</button>
+						<span class="text-xs text-muted-foreground">{{ isOwner ? __("You are the owner: it is approved straight away.") : __("Advances, deductions and bonuses wait for the owner's approval. Leave is recorded straight away.") }}</span>
+					</div>
+				</div>
+
+				<table class="tbl">
+					<thead><tr><th>{{ __("Employee") }}</th><th>{{ __("Kind") }}</th><th>{{ __("Amount") }}</th><th>{{ __("Date") }}</th><th>{{ __("Reason") }}</th><th>{{ __("Status") }}</th><th></th></tr></thead>
+					<tbody>
+						<tr v-for="r in requests" :key="r.name">
+							<td><b>{{ r.employee_name }}</b> <span class="text-xs text-muted-foreground">{{ r.branch }}</span></td>
+							<td>{{ kindOf(r.kind).icon }} {{ __(kindOf(r.kind).label) }}</td>
+							<td>{{ r.kind === "Paid leave" ? `${r.days} ${__("days")}` : money(r.amount) }}</td>
+							<td>{{ r.date }}</td>
+							<td class="text-xs">{{ r.reason }}</td>
+							<td>
+								<span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="r.status === 'Approved' ? 'bg-green-100 text-green-800' : r.status === 'Rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'">{{ __(r.status) }}</span>
+							</td>
+							<td class="whitespace-nowrap">
+								<template v-if="isOwner && r.status === 'Pending'">
+									<button class="btn-primary !px-2 !py-1 text-xs" :disabled="busy" @click="decideRequest(r, 'Approved')">✓ {{ __("Approve") }}</button>
+									<button class="btn-ghost !px-2 !py-1 text-xs" :disabled="busy" @click="decideRequest(r, 'Rejected')">✕ {{ __("Reject") }}</button>
+								</template>
+								<button v-else-if="isOwner && r.kind === 'Paid leave' && r.status === 'Approved'" class="btn-ghost !px-2 !py-1 text-xs" :disabled="busy" @click="decideRequest(r, 'Rejected')">✕ {{ __("Cancel") }}</button>
+							</td>
+						</tr>
+					</tbody>
+				</table>
+
+				<div class="card">
+					<b class="text-sm">🌴 {{ __("Leave balance this year") }}</b>
+					<table class="tbl mt-2">
+						<thead><tr><th>{{ __("Employee") }}</th><th>{{ __("Allowed") }}</th><th>{{ __("Taken") }}</th><th>{{ __("Left") }}</th></tr></thead>
+						<tbody>
+							<tr v-for="b in balances" :key="b.name"><td>{{ b.employee_name }}</td><td>{{ b.allowed }}</td><td>{{ b.used }}</td><td class="font-bold" :class="b.left <= 0 ? 'text-red-600' : 'text-green-700'">{{ b.left }}</td></tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+
 			<!-- Month & payroll -->
 			<section v-if="tab === 'month'" class="mx-auto max-w-5xl space-y-3">
 				<div class="flex flex-wrap items-center gap-2">
@@ -159,20 +217,23 @@
 					</span>
 				</div>
 				<table class="tbl">
-					<thead><tr><th>{{ __("Name") }}</th><th>{{ __("Hours") }}</th><th>{{ __("Staff overtime") }}</th><th>{{ __("Hourly rate") }}</th><th>{{ __("Gross") }}</th><th>{{ __("Advances") }}</th><th>{{ __("Net") }}</th></tr></thead>
+					<thead><tr><th>{{ __("Name") }}</th><th>{{ __("Hours") }}</th><th>{{ __("Staff overtime") }}</th><th>{{ __("Hourly rate") }}</th><th>{{ __("Paid leave") }}</th><th>{{ __("Bonus") }}</th><th>{{ __("Gross") }}</th><th>{{ __("Deductions") }}</th><th>{{ __("Advances") }}</th><th>{{ __("Net") }}</th></tr></thead>
 					<tbody>
 						<tr v-for="r in monthRows" :key="r.employee">
 							<td><b>{{ r.employee_name }}</b></td>
 							<td>{{ r.hours }}</td>
 							<td>{{ r.overtime_hours }}</td>
 							<td>{{ money(r.rate) }}</td>
+							<td>{{ r.leave_days || "" }}</td>
+							<td>{{ r.bonus ? money(r.bonus) : "" }}</td>
 							<td>{{ money(r.gross) }}</td>
+							<td>{{ r.deductions ? money(r.deductions) : "" }}</td>
 							<td><input v-model.number="advances[r.employee]" type="number" min="0" class="field w-24" :disabled="payroll?.status === 'Approved'" /></td>
-							<td class="font-bold">{{ money(r.gross - (advances[r.employee] || 0)) }}</td>
+							<td class="font-bold">{{ money(r.gross - (r.deductions || 0) - (advances[r.employee] || 0)) }}</td>
 						</tr>
 					</tbody>
 					<tfoot v-if="monthRows.length">
-						<tr class="font-bold"><td colspan="4">{{ __("Staff total") }}</td><td>{{ money(sum('gross')) }}</td><td>{{ money(totalAdvances) }}</td><td>{{ money(sum('gross') - totalAdvances) }}</td></tr>
+						<tr class="font-bold"><td colspan="6">{{ __("Staff total") }}</td><td>{{ money(sum('gross')) }}</td><td>{{ money(sum('deductions')) }}</td><td>{{ money(totalAdvances) }}</td><td>{{ money(sum('gross') - sum('deductions') - totalAdvances) }}</td></tr>
 					</tfoot>
 				</table>
 				<button v-if="monthRows.length && payroll?.status !== 'Approved'" class="btn-primary" :disabled="busy" @click="approveMonth">
@@ -198,6 +259,7 @@ const posStore = usePosStore();
 const tabs = [
 	{ id: "today", label: "Today" },
 	{ id: "overtime", label: "Staff overtime" },
+	{ id: "requests", label: "Advances & leave" },
 	{ id: "month", label: "Month & salaries" },
 	{ id: "people", label: "Employees" },
 ];
@@ -214,6 +276,38 @@ const month = ref(new Date().toISOString().slice(0, 7));
 const monthRows = ref<Row[]>([]);
 const payroll = ref<Row | null>(null);
 const isOwner = ref(false);
+const requests = ref<Row[]>([]);
+const balances = ref<Row[]>([]);
+const reqPending = computed(() => requests.value.filter((r) => r.status === "Pending").length);
+const KINDS = [
+	{ id: "Advance", label: "Advance", icon: "💵" },
+	{ id: "Deduction", label: "Deduction", icon: "➖" },
+	{ id: "Bonus", label: "Bonus", icon: "🎁" },
+	{ id: "Paid leave", label: "Paid leave", icon: "🌴" },
+];
+const kindOf = (k: string) => KINDS.find((x) => x.id === k) || { icon: "", label: k };
+const newReq = reactive({ employee: "", kind: "Advance", amount: 0, days: 1, date: new Date().toISOString().slice(0, 10), reason: "" });
+
+async function addRequest() {
+	busy.value = true;
+	await run(async () => {
+		const r = await call<{ status: string }>("xpos.api.staff.add_request", { ...newReq });
+		showSuccess(r.status === "Pending" ? __("Sent to the owner for approval") : __("Saved"));
+		newReq.amount = 0;
+		newReq.reason = "";
+		await load();
+	});
+	busy.value = false;
+}
+
+async function decideRequest(r: Row, status: string) {
+	busy.value = true;
+	await run(async () => {
+		await call("xpos.api.staff.decide_request", { name: r.name, status });
+		await load();
+	});
+	busy.value = false;
+}
 const advances = reactive<Record<string, number>>({});
 const mealItems = ref<Row[]>([]);
 // Several branches: the admin picks one (or all); remembered with the control panel.
@@ -285,7 +379,14 @@ async function load() {
 			monthRows.value = m?.rows || [];
 			payroll.value = m?.payroll || null;
 			isOwner.value = !!m?.is_owner;
-			if (payroll.value) for (const r of monthRows.value) advances[r.employee] = Number(r.advances) || 0;
+			for (const k of Object.keys(advances)) delete advances[k];
+			for (const r of monthRows.value) advances[r.employee] = Number(r.advances) || 0;
+		}
+		const rq = await call<{ rows: Row[]; is_owner: boolean }>("xpos.api.staff.get_requests", { branch: branch.value });
+		requests.value = rq?.rows || [];
+		isOwner.value = !!rq?.is_owner;
+		if (tab.value === "requests") {
+			balances.value = (await call<Row[]>("xpos.api.staff.get_leave_balances", { branch: branch.value })) || [];
 		}
 	});
 }

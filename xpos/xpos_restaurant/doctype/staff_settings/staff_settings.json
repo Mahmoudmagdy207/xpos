@@ -7,7 +7,7 @@
  "owner": "Administrator",
  "modified_by": "Administrator",
  "creation": "2026-12-17 13:30:00.000000",
- "modified": "2026-12-21 13:30:00.000000",
+ "modified": "2026-12-21 13:45:00.000000",
  "field_order": [
   "min_overtime_minutes",
   "overtime_multiplier",
@@ -18,7 +18,9 @@
   "attendance_section",
   "skip_phone_location",
   "payroll_section",
-  "salary_cost_split"
+  "salary_cost_split",
+  "leave_days_per_year",
+  "leave_day_hours"
  ],
  "fields": [
   {
@@ -82,6 +84,18 @@
    "options": "Home branch\nBy hours",
    "default": "Home branch",
    "description": "Home branch: all on the employee's own branch. By hours: split on the branches by the hours clocked in each."
+  },
+  {
+   "fieldname": "leave_days_per_year",
+   "fieldtype": "Int",
+   "label": "Paid leave days a year",
+   "default": "21"
+  },
+  {
+   "fieldname": "leave_day_hours",
+   "fieldtype": "Float",
+   "label": "Hours paid for a leave day",
+   "default": "8"
   }
  ],
  "permissions": [

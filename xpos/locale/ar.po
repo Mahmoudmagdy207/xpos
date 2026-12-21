@@ -11068,3 +11068,78 @@ msgstr "جهّزه"
 
 msgid "Approved by"
 msgstr "وافق عليه"
+
+msgid "Advances & leave"
+msgstr "السلف والإجازات"
+
+msgid "Advance"
+msgstr "سلفة"
+
+msgid "Deduction"
+msgstr "خصم"
+
+msgid "Bonus"
+msgstr "مكافأة"
+
+msgid "Paid leave"
+msgstr "إجازة مدفوعة"
+
+msgid "Kind"
+msgstr "النوع"
+
+msgid "Reason"
+msgstr "السبب"
+
+msgid "You are the owner: it is approved straight away."
+msgstr "إنت الأونر: هيتعتمد على طول."
+
+msgid "Advances, deductions and bonuses wait for the owner's approval. Leave is recorded straight away."
+msgstr "السلف والخصومات والمكافآت مستنية موافقة الأونر. الإجازة بتتسجل على طول."
+
+msgid "Leave balance this year"
+msgstr "رصيد الإجازات السنة دي"
+
+msgid "Allowed"
+msgstr "المسموح"
+
+msgid "Taken"
+msgstr "اتاخد"
+
+msgid "Deductions"
+msgstr "الخصومات"
+
+msgid "Choose the kind."
+msgstr "اختار النوع."
+
+msgid "Choose the employee."
+msgstr "اختار الموظف."
+
+msgid "Write the number of days."
+msgstr "اكتب عدد الأيام."
+
+msgid "Only {0} leave days are left."
+msgstr "فاضل له {0} يوم إجازة بس."
+
+msgid "Write the amount."
+msgstr "اكتب المبلغ."
+
+msgid "Only the owner approves this."
+msgstr "الأونر بس اللي يوافق على ده."
+
+msgid "This was already decided."
+msgstr "ده اتحدد قبل كده."
+
+msgid "This month's salaries are already approved."
+msgstr "مرتبات الشهر ده اتعتمدت خلاص."
+
+msgid "Paid leave days a year"
+msgstr "أيام الإجازة المدفوعة في السنة"
+
+msgid "Hours paid for a leave day"
+msgstr "ساعات يوم الإجازة المدفوعة"
+
+msgid "Staff Request"
+msgstr "طلبات الموظفين"
+
+msgid "Employee"
+msgstr "الموظف"
