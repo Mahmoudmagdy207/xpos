@@ -21,14 +21,42 @@
 			<label class="mb-1 block text-sm font-medium">{{ __("Admin email") }}</label>
 			<input v-model.trim="usr" dir="ltr" autocomplete="off" class="field" />
 			<label class="mb-1 mt-3 block text-sm font-medium">{{ __("Password") }}</label>
-			<input v-model="pwd" dir="ltr" type="password" autocomplete="new-password" class="field" @keyup.enter="link" />
+			<input v-model="pwd" dir="ltr" type="password" autocomplete="new-password" class="field" @keyup.enter="next" />
+
+			<!-- Step 2 (owner): which device is this computer? -->
+			<div v-if="choices.length" class="mt-4 space-y-2" data-testid="link-choices">
+				<p class="text-sm font-bold">{{ __("Which cashier device is this computer?") }}</p>
+				<label
+					v-for="c in choices"
+					:key="c.name"
+					class="flex cursor-pointer items-center gap-2 rounded-lg border p-2 text-sm"
+					:class="pick === c.name ? 'border-primary bg-primary/5' : 'border-border'"
+				>
+					<input v-model="pick" type="radio" :value="c.name" />
+					<b dir="ltr">{{ c.code }}</b>
+					<span class="flex-1 truncate">{{ c.device_name }}</span>
+					<span v-if="c.branch" class="text-xs">🏪 {{ c.branch }}</span>
+					<span v-if="c.this" class="text-xs text-green-700">{{ __("this computer") }}</span>
+					<span v-else-if="c.removed" class="text-xs text-muted-foreground">{{ __("removed") }}</span>
+				</label>
+				<label
+					class="flex cursor-pointer items-center gap-2 rounded-lg border p-2 text-sm"
+					:class="pick === '' ? 'border-primary bg-primary/5' : 'border-border'"
+				>
+					<input v-model="pick" type="radio" value="" />
+					<b>{{ __("A new device") }}</b>
+				</label>
+				<p class="text-xs text-muted-foreground">
+					{{ __("Pick the old one when this computer replaces it or was installed again: it keeps its code, branch and receipt numbers.") }}
+				</p>
+			</div>
 
 			<p v-if="message" class="mt-3 rounded-lg p-2 text-sm" :class="ok ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'">
 				{{ message }}
 			</p>
 
-			<button class="btn-primary mt-4 w-full" :disabled="busy || !usr || !pwd" @click="link">
-				{{ busy ? __("Linking...") : __("Link and restart") }}
+			<button class="btn-primary mt-4 w-full" :disabled="busy || !usr || !pwd" @click="next">
+				{{ busy ? __("Linking...") : choices.length || listed ? __("Link and restart") : __("Next") }}
 			</button>
 		</main>
 	</div>
@@ -51,15 +79,54 @@ onMounted(async () => {
 	serverUrl.value = (await getApiBaseUrl()) || "";
 });
 
+interface Choice {
+	name: string;
+	code: string;
+	device_name: string;
+	branch: string;
+	removed: number;
+	this: boolean;
+}
+const choices = ref<Choice[]>([]);
+const pick = ref("");
+const listed = ref(false);
+
+type LinkApi = {
+	linkDevice: (
+		u: string,
+		p: string,
+		o?: { list?: boolean; replace?: string },
+	) => Promise<{ ok: boolean; error?: string; choices?: Choice[] }>;
+	relaunch: () => Promise<void>;
+};
+
+async function next() {
+	if (listed.value) return link();
+	busy.value = true;
+	message.value = "";
+	try {
+		const res = await (window.electronAPI as unknown as LinkApi).linkDevice(usr.value, pwd.value, { list: true });
+		if (!res.ok) {
+			ok.value = false;
+			message.value = res.error === "invalid" ? __("Wrong email or password.") : __("Can't reach the server.");
+			return;
+		}
+		listed.value = true;
+		choices.value = res.choices || [];
+		pick.value = choices.value.find((c) => c.this)?.name || "";
+		if (!choices.value.length) await link(); // only the owner chooses; others link as this computer
+	} finally {
+		busy.value = false;
+	}
+}
+
 async function link() {
 	busy.value = true;
 	message.value = "";
-	const api = window.electronAPI as unknown as {
-		linkDevice: (u: string, p: string) => Promise<{ ok: boolean; error?: string }>;
-		relaunch: () => Promise<void>;
-	};
+	const api = window.electronAPI as unknown as LinkApi;
 	try {
-		const result = await api.linkDevice(usr.value, pwd.value);
+		const chosen = choices.value.find((c) => c.name === pick.value);
+		const result = await api.linkDevice(usr.value, pwd.value, chosen && !chosen.this ? { replace: chosen.name } : {});
 		pwd.value = "";
 		ok.value = result.ok;
 		if (result.ok) {

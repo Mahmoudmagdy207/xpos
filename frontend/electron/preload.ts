@@ -16,8 +16,12 @@ for (const channel of SYNC_DATA_CHANNELS) {
 contextBridge.exposeInMainWorld("electronAPI", {
 	isFirstRun: (): Promise<boolean> => ipcRenderer.invoke("app:is-first-run"),
 	relaunch: (): Promise<void> => ipcRenderer.invoke("app:relaunch"),
-	linkDevice: (usr: string, pwd: string): Promise<{ ok: boolean; error?: string }> =>
-		ipcRenderer.invoke("device:link", usr, pwd),
+	linkDevice: (
+		usr: string,
+		pwd: string,
+		opts?: { list?: boolean; replace?: string },
+	): Promise<{ ok: boolean; error?: string; code?: string; choices?: unknown[] }> =>
+		ipcRenderer.invoke("device:link", usr, pwd, opts),
 	testErpNext: (config: {
 		url: string;
 		apiKey?: string;

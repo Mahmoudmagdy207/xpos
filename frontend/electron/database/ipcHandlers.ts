@@ -892,7 +892,7 @@ export function registerDbHandlers(): void {
 
 	// Link this computer: a manager signs in once, the server gives this till its own read-only key.
 	// The key goes straight into the local settings; nobody sees or copies it.
-	ipcMain.handle("device:link", async (_e, usr: string, pwd: string) => {
+	ipcMain.handle("device:link", async (_e, usr: string, pwd: string, opts?: { list?: boolean; replace?: string }) => {
 		const serverUrl = (await getMeta("server_url"))?.replace(/\/$/, "");
 		if (!serverUrl) return { ok: false, error: "offline" };
 		const { machineId, machineName } = await import("../machineId");
@@ -919,9 +919,28 @@ export function registerDbHandlers(): void {
 		const login = await send("POST", "/api/method/login", JSON.stringify({ usr, pwd }));
 		if (login.status !== 200) return { ok: false, error: login.status === 0 ? "offline" : "invalid" };
 		const cookie = login.cookies.join("; ");
-		const res = await send("GET", "/api/method/xpos.xpos_restaurant.device_key.provision_desktop_key", undefined, cookie);
+		if (opts?.list) {
+			// Step 1: which device is this computer? (a new one, or POS02 again after a reinstall)
+			const list = await send("GET", "/api/method/xpos.xpos_restaurant.device_key.desktop_link_choices", undefined, cookie);
+			void send("GET", "/api/method/logout", undefined, cookie);
+			try {
+				return { ok: list.status === 200, choices: JSON.parse(list.text).message || [] };
+			} catch {
+				return { ok: true, choices: [] };
+			}
+		}
+		const query = opts?.replace ? `?replace=${encodeURIComponent(opts.replace)}` : "";
+		const res = await send(
+			"GET",
+			`/api/method/xpos.xpos_restaurant.device_key.provision_desktop_key${query}`,
+			undefined,
+			cookie,
+		);
 		void send("GET", "/api/method/logout", undefined, cookie);
-		let data: { message?: { api_key?: string; api_secret?: string }; _server_messages?: string } = {};
+		let data: {
+			message?: { api_key?: string; api_secret?: string; code?: string; last_receipt?: number };
+			_server_messages?: string;
+		} = {};
 		try {
 			data = JSON.parse(res.text);
 		} catch {
@@ -939,7 +958,19 @@ export function registerDbHandlers(): void {
 		}
 		await setMeta("api_key", key.api_key);
 		await setMeta("api_secret", key.api_secret);
-		return { ok: true };
+		if (key.code) await setMeta("device_code", key.code);
+		// Go on numbering after the last receipt the server has from this device (a reinstalled
+		// computer starts from 1 otherwise and would print POS02-1 again).
+		const last = Number(key.last_receipt || 0);
+		if (last > 0) {
+			const row = await queryOne<{ m: number }>("SELECT COALESCE(MAX(`id`), 0) AS m FROM `pending_invoices`").catch(
+				() => null,
+			);
+			if (Number(row?.m || 0) < last) {
+				await execute(`ALTER TABLE \`pending_invoices\` AUTO_INCREMENT = ${Math.floor(last) + 1}`).catch(() => undefined);
+			}
+		}
+		return { ok: true, code: key.code };
 	});
 
 	ipcMain.handle("db:verify-password", async (_e, username: string, password: string) => {

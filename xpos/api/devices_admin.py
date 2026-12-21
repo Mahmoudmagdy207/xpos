@@ -31,7 +31,13 @@ def get_devices() -> dict:
 	fields = ["name", "device_name", "device_id", "status", "last_user", "last_seen", "requested_at", "xpos_branch"]
 	if frappe.get_meta("POS Device").has_field("xpos_device_kind"):
 		fields.append("xpos_device_kind")
-	rows = frappe.get_all("POS Device", fields=fields, order_by="last_seen desc", ignore_permissions=True)
+	rows = frappe.get_all(
+		"POS Device",
+		filters={"xpos_archived": 0} if frappe.get_meta("POS Device").has_field("xpos_archived") else {},
+		fields=fields,
+		order_by="last_seen desc",
+		ignore_permissions=True,
+	)
 	out = {"desktop": [], "attendance": [], "cashier": []}
 	for d in rows:
 		kind = _kind(d)
@@ -45,6 +51,7 @@ def get_devices() -> dict:
 			{
 				"name": d.name,
 				"device_name": d.device_name or d.name,
+				"code": _code(d.name) if kind == "desktop" else "",
 				"status": d.status,
 				"branch": d.get("xpos_branch"),
 				"last_seen": str(d.last_seen or d.requested_at or ""),
@@ -111,4 +118,22 @@ def set_device_branch(name: str, branch: str | None = None) -> dict:
 		frappe.throw(_("Branch {0} not found").format(branch))
 	d = frappe.get_doc("POS Device", name)
 	d.db_set("xpos_branch", branch or None)
+	return {"ok": True}
+
+
+def _code(name: str) -> str:
+	digits = "".join(c for c in name or "" if c.isdigit()).lstrip("0")
+	return f"POS{int(digits):02d}" if digits else ""
+
+
+@frappe.whitelist(methods=["POST"])
+def remove_device(name: str) -> dict:
+	"""Take a computer off the list (owner only): its key stops at once. Kept, not deleted, so
+	linking a computer "as POS02" later brings back the same code, branch and receipt numbers."""
+	_guard()
+	d = frappe.get_doc("POS Device", name)
+	d.db_set({"xpos_archived": 1, "status": "Blocked"})
+	till = f"till-{frappe.scrub(d.name).replace('_', '-')}@kak.local"
+	if frappe.db.exists("User", till):
+		frappe.db.set_value("User", till, "enabled", 0)
 	return {"ok": True}

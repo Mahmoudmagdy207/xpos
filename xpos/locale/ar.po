@@ -10918,3 +10918,27 @@ msgstr "الشيفت ده اتقفل من الويب. افتح شيفت جديد
 
 msgid "Closed from the web by {0} without a drawer count."
 msgstr "اتقفل من الويب بواسطة {0} من غير عدّ الدرج."
+
+msgid "Removed"
+msgstr "اتمسح"
+
+msgid "Remove {0} from the list? Its key stops now. Linking a computer as {1} later brings it back."
+msgstr "تمسح {0} من القايمة؟ مفتاحه هيقف دلوقتي. ولو ربطت جهاز على إنه {1} بعد كده هيرجع."
+
+msgid "Which cashier device is this computer?"
+msgstr "الكمبيوتر ده أنهي جهاز كاشير؟"
+
+msgid "this computer"
+msgstr "الجهاز ده"
+
+msgid "removed"
+msgstr "ممسوح"
+
+msgid "A new device"
+msgstr "جهاز جديد"
+
+msgid "Pick the old one when this computer replaces it or was installed again: it keeps its code, branch and receipt numbers."
+msgstr "اختار القديم لو الكمبيوتر ده بيحل مكانه أو اتسطب تاني: هياخد نفس الكود والفرع وترقيم الفواتير."
+
+msgid "Next"
+msgstr "التالي"

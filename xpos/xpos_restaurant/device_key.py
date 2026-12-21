@@ -14,6 +14,7 @@ site. Now a till uses the key of a small "device" user with the XPOS Device role
 """
 
 import frappe
+from frappe.utils import cint
 from frappe import _
 
 DEVICE_ROLE = "XPOS Device"
@@ -140,7 +141,16 @@ def provision_desktop_key():
 	if not raw:
 		frappe.throw(_("Open this from the X POS desktop app."), frappe.PermissionError)
 	device_id = _clean_id("desk-" + "".join(c for c in raw if c.isalnum())[:64])
+	replace = frappe.form_dict.get("replace")
+	from xpos.xpos_restaurant.owner import is_owner
+
+	if replace and is_owner():
+		_take_over(replace, device_id)
 	device = _device(device_id)
+	if device and device.get("status") == "Pending" and is_owner():
+		# The owner is the one linking it: that is the approval.
+		frappe.db.set_value("POS Device", {"device_id": device_id}, {"status": "Approved", "approved_by": frappe.session.user})
+		device = _device(device_id)
 	if not device or device.get("status") != "Approved":
 		frappe.throw(_("This computer is waiting for the owner to approve it (Devices list)."), frappe.PermissionError)
 
@@ -169,4 +179,60 @@ def provision_desktop_key():
 	user.enabled = 1
 	user.save(ignore_permissions=True)
 	frappe.db.commit()
-	return {"api_key": user.api_key, "api_secret": secret, "user": email}
+	from xpos.api.devices_admin import _code
+
+	code = _code(device_name)
+	last = 0
+	if code and frappe.get_meta("Sales Invoice").has_field("xpos_receipt_no"):
+		for (no,) in frappe.db.sql(
+			"SELECT xpos_receipt_no FROM `tabSales Invoice` WHERE xpos_receipt_no LIKE %s", f"{code}-%"
+		):
+			last = max(last, cint(str(no).rsplit("-", 1)[-1]))
+	return {"api_key": user.api_key, "api_secret": secret, "user": email, "code": code, "last_receipt": last}
+
+
+def _take_over(target: str, device_id: str) -> None:
+	"""This computer becomes the device ``target`` (e.g. POS02 on a new or reinstalled computer):
+	same code, branch and till user. A record the computer made for itself is dropped."""
+	if not frappe.db.exists("POS Device", target):
+		frappe.throw(_("Device {0} not found").format(target))
+	own = frappe.db.get_value("POS Device", {"device_id": device_id}, "name")
+	if own and own != target:
+		frappe.delete_doc("POS Device", own, ignore_permissions=True, force=True)
+	updates = {"device_id": device_id, "status": "Approved", "approved_by": frappe.session.user}
+	if frappe.get_meta("POS Device").has_field("xpos_archived"):
+		updates["xpos_archived"] = 0
+	frappe.db.set_value("POS Device", target, updates)
+
+
+@frappe.whitelist()
+def desktop_link_choices() -> list[dict]:
+	"""Computers this one can be linked as (shown after the admin signs in on the till)."""
+	from xpos.api.devices_admin import _code
+	from xpos.xpos_restaurant.devices import DESKTOP_ID_HEADER, _clean_id
+	from xpos.xpos_restaurant.owner import is_owner
+
+	if not is_owner():
+		return []
+	raw = (frappe.get_request_header(DESKTOP_ID_HEADER) or "").strip()
+	mine = _clean_id("desk-" + "".join(c for c in raw if c.isalnum())[:64]) if raw else ""
+	rows = frappe.get_all(
+		"POS Device",
+		filters={"device_id": ["like", "desk-%"]},
+		fields=["name", "device_name", "device_id", "xpos_branch", "last_seen", "status"]
+		+ (["xpos_archived"] if frappe.get_meta("POS Device").has_field("xpos_archived") else []),
+		order_by="name asc",
+		ignore_permissions=True,
+	)
+	return [
+		{
+			"name": r.name,
+			"code": _code(r.name),
+			"device_name": r.device_name,
+			"branch": r.xpos_branch or "",
+			"last_seen": str(r.last_seen or ""),
+			"removed": cint(r.get("xpos_archived")),
+			"this": r.device_id == mine,
+		}
+		for r in rows
+	]

@@ -100,7 +100,7 @@
 					<div class="text-sm font-semibold">{{ grp.icon }} {{ __(grp.label) }} ({{ devices[grp.key].length }})</div>
 					<p v-if="!devices[grp.key].length" class="text-xs text-muted-foreground">—</p>
 					<div v-for="d in devices[grp.key]" :key="d.name" class="flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm">
-						<b class="min-w-40">{{ d.device_name }}</b>
+						<b v-if="d.code" class="chip" dir="ltr">{{ d.code }}</b><b class="min-w-40">{{ d.device_name }}</b>
 						<select v-if="grp.key === 'desktop'" class="field" :value="d.branch || ''" :disabled="busy" @change="setDeviceBranch(d, ($event.target as HTMLSelectElement).value)">
 							<option value="">{{ __("Every branch") }}</option>
 							<option v-for="b in data.branches" :key="b.branch" :value="b.branch">🏪 {{ b.branch }}</option>
@@ -113,6 +113,7 @@
 						<div class="flex-1" />
 						<button v-if="d.status === 'Blocked' || d.key === false || d.status === 'Pending'" class="btn-ghost" :disabled="busy" @click="setDevice(d, 1)">{{ d.status === "Pending" ? __("Approve") : __("Allow again") }}</button>
 						<button v-else class="btn-ghost danger" :disabled="busy" @click="setDevice(d, 0)">{{ __("Stop this device") }}</button>
+						<button v-if="grp.key === 'desktop'" class="btn-ghost danger" :disabled="busy" @click="removeDevice(d)">🗑 {{ __("Remove") }}</button>
 					</div>
 				</div>
 			</section>
@@ -147,7 +148,7 @@ interface Manager { user: string; full_name: string; branches: string[] }
 
 const data = ref<Overview>({ branches: [], general: false, profiles: [], unassigned: [], currency: "" });
 const managers = ref<Manager[]>([]);
-interface Device { name: string; device_name: string; status: string; branch?: string; last_seen: string; last_user?: string; key?: boolean | null }
+interface Device { name: string; code?: string; device_name: string; status: string; branch?: string; last_seen: string; last_user?: string; key?: boolean | null }
 const devices = ref<Record<"desktop" | "attendance" | "cashier", Device[]>>({ desktop: [], attendance: [], cashier: [] });
 const deviceGroups = [
 	{ key: "desktop" as const, icon: "💻", label: "Cashier computers" },
@@ -159,6 +160,14 @@ const setDevice = (d: Device, allow: number) => {
 	return run(async () => {
 		await call("xpos.api.devices_admin.set_device", { name: d.name, allow });
 		showSuccess(__("Saved"));
+		devices.value = (await call("xpos.api.devices_admin.get_devices")) || devices.value;
+	});
+};
+const removeDevice = (d: Device) => {
+	if (!confirm(__("Remove {0} from the list? Its key stops now. Linking a computer as {1} later brings it back.", [d.device_name, d.code || d.name]))) return;
+	return run(async () => {
+		await call("xpos.api.devices_admin.remove_device", { name: d.name });
+		showSuccess(__("Removed"));
 		devices.value = (await call("xpos.api.devices_admin.get_devices")) || devices.value;
 	});
 };
