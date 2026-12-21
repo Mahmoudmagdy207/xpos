@@ -332,6 +332,8 @@ const shiftClosed = ref(false);
 const closedShiftName = ref("");
 const summary = ref<ClosingSummary | null>(null);
 const closingDetails = ref<ClosingDetail[]>([]);
+/** Expected amounts worked out on this device when closing offline (kept even on a blind count). */
+const expectedOffline = ref<Record<string, { amount: number }> | null>(null);
 
 const blind = computed(() => !!summary.value?.blind_closing);
 
@@ -412,7 +414,21 @@ onMounted(async () => {
 		if (data) closingDetails.value = buildClosingDetails(data);
 	} catch (error) {
 		if (isNetworkError(error)) {
-			// Server unreachable: count blind now, the result comes when the closing is sent.
+			// Server unreachable: work the totals out from the sales kept on this device.
+			const local = await posStore.localShiftSummary().catch(() => null);
+			if (local) {
+				posStore.offlineInvoiceCount = local.total_invoices;
+				const data = { ...(local as unknown as ClosingSummary), blind_closing: !!Number((posStore.posProfile as Record<string, unknown> | null)?.hide_expected_amount) && !hasPermission("view_expected_amount"), offline: true };
+				if (data.blind_closing) {
+					data.payment_modes = Object.fromEntries(
+						Object.entries(local.expected_amounts).map(([m, v]) => [m, { currency: v.currency }]),
+					);
+				}
+				summary.value = data;
+				expectedOffline.value = local.expected_amounts;
+				closingDetails.value = buildClosingDetails(data);
+				return;
+			}
 			const modes: Record<string, { currency: string }> = {};
 			for (const m of posStore.paymentMethods) {
 				modes[m.mode_of_payment] = { currency: m.pos_tender_currency || posStore.invoiceCurrency };
@@ -453,7 +469,10 @@ async function handleCloseShift() {
 	closeError.value = "";
 
 	try {
-		const result = (await posStore.closeShift(closingDetails.value)) as { name?: string } | undefined;
+		const details = expectedOffline.value
+			? closingDetails.value.map((d) => ({ ...d, expected_amount: expectedOffline.value?.[d.mode_of_payment]?.amount ?? d.expected_amount }))
+			: closingDetails.value;
+		const result = (await posStore.closeShift(details)) as { name?: string } | undefined;
 		closedShiftName.value = result?.name || "";
 		shiftClosed.value = true;
 		showSuccess(__("Shift closed successfully!"));

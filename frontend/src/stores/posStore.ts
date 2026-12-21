@@ -14,6 +14,7 @@ import {
 	type ShiftCheckResult,
 	type OpeningData,
 	type ShiftSummary,
+	type ShiftModeTotal,
 	type PrintFormat,
 	type TaxDetail,
 	type PrintSettings,
@@ -29,6 +30,8 @@ export const usePosStore = defineStore("pos", () => {
 	const isCashier = ref(true);
 	const currentView = ref("pos");
 	const posOpeningShift = ref<POSOpeningShift | null>(null);
+	/** Sales counted in the last offline closing (for its result slip). */
+	const offlineInvoiceCount = ref(0);
 	const posProfile = ref<POSProfile | null>(null);
 	const company = ref<Company | null>(null);
 	const stockSettings = ref<StockSettings>({});
@@ -529,6 +532,71 @@ export const usePosStore = defineStore("pos", () => {
 		return name;
 	}
 
+	/**
+	 * The shift's totals worked out on this device, for closing without internet: the opening
+	 * float plus every sale of this shift kept here (sent or not), so the cashier still sees what
+	 * the drawer should hold and the shortage or overage after closing.
+	 */
+	async function localShiftSummary(): Promise<ShiftSummary | null> {
+		const shift = posOpeningShift.value;
+		if (!shift?.name) return null;
+		const { getPendingInvoices } = await import("@/services/dbBridge");
+		const rows = ((await getPendingInvoices().catch(() => [])) || []) as Record<string, unknown>[];
+		const cash = cashModeOfPayment.value;
+		const cur = String(posProfile.value?.currency || "");
+		const add = (bag: Record<string, ShiftModeTotal>, mode: string, amount: number) => {
+			bag[mode] = { amount: Math.round(((bag[mode]?.amount || 0) + amount) * 100) / 100, currency: cur };
+		};
+		const opening: Record<string, ShiftModeTotal> = {};
+		for (const d of shift.balance_details || []) add(opening, d.mode_of_payment, Number(d.opening_amount) || 0);
+		const paid: Record<string, ShiftModeTotal> = {};
+		let grand = 0;
+		let net = 0;
+		let returns = 0;
+		const invoices: ShiftSummary["invoices"] = [];
+		for (const row of rows) {
+			let data: unknown = row.data;
+			try {
+				while (typeof data === "string") data = JSON.parse(data);
+			} catch {
+				continue;
+			}
+			const inv = (data || {}) as Record<string, any>;
+			const of = String(inv.pos_opening_shift || inv.pos_opening_shift_local_id || "");
+			if (of !== String(shift.name) || ["deleted", "cancelled"].includes(String(row.status))) continue;
+			for (const p of inv.payments || []) add(paid, String(p.mode_of_payment), Number(p.amount) || 0);
+			if (Number(inv.change_amount)) add(paid, cash, -Number(inv.change_amount));
+			grand += Number(inv.grand_total ?? row.grand_total) || 0;
+			net += Number(inv.net_total ?? inv.grand_total) || 0;
+			if (inv.is_return) returns++;
+			invoices.push({
+				name: String(row.local_id || row.id),
+				customer: String(inv.customer || ""),
+				customer_name: String(inv.customer_name || row.customer_name || ""),
+				grand_total: Number(inv.grand_total ?? row.grand_total) || 0,
+				is_return: !!inv.is_return,
+			});
+		}
+		const expected: Record<string, ShiftModeTotal> = {};
+		for (const [m, v] of Object.entries(opening)) add(expected, m, v.amount);
+		for (const [m, v] of Object.entries(paid)) add(expected, m, v.amount);
+		if (!Object.keys(expected).length) add(expected, cash, 0);
+		return {
+			net_total: net,
+			grand_total: grand,
+			total_invoices: invoices.length,
+			returns_count: returns,
+			payment_summary: paid,
+			opening_balances: opening,
+			expected_amounts: expected,
+			tax_summary: [],
+			pos_profile: String(shift.pos_profile || ""),
+			company: String(shift.company || ""),
+			invoices,
+			offline: true,
+		} as ShiftSummary;
+	}
+
 	async function fetchClosingData(): Promise<ShiftSummary | undefined> {
 		if (!posOpeningShift.value?.name) return;
 		try {
@@ -565,7 +633,24 @@ export const usePosStore = defineStore("pos", () => {
 					closing_details: closingDetails,
 				});
 				if (isElectron()) await window.electronAPI!.db.closePosShift(String(posOpeningShift.value.name));
-				shiftCloseResult.value = { offline: true, name: queued.local_id };
+				// Show the shortage/overage now, worked out on this device (the server checks it again
+				// when the closing is sent).
+				const rows = (closingDetails as Record<string, any>[]).map((d) => ({
+					mode_of_payment: d.mode_of_payment,
+					currency: d.currency,
+					closing_amount: Number(d.closing_amount) || 0,
+					difference: Math.round(((Number(d.closing_amount) || 0) - (Number(d.expected_amount) || 0)) * 100) / 100,
+				}));
+				shiftCloseResult.value = {
+					offline: true,
+					name: queued.local_id,
+					reconciliation: rows,
+					total_difference: rows.reduce((a, r) => a + r.difference, 0),
+					total_counted: rows.reduce((a, r) => a + r.closing_amount, 0),
+					total_invoices: offlineInvoiceCount.value,
+					pos_profile: posProfile.value?.name,
+					posting_date: new Date().toISOString().slice(0, 10),
+				};
 				resetAfterClose();
 				return { name: queued.local_id, offline: true };
 			}
@@ -735,6 +820,8 @@ export const usePosStore = defineStore("pos", () => {
 		allowOutstandingSettlement,
 		printBackupReceipt,
 		cashModeOfPayment,
+		localShiftSummary,
+		offlineInvoiceCount,
 		giftCards,
 		giftCardMode,
 		purchaseTaxes,
