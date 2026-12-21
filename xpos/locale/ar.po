@@ -11779,3 +11779,90 @@ msgstr "التقارير للمدير بس."
 
 msgid "Choose a year or less."
 msgstr "اختار سنة أو أقل."
+
+msgid "Cashier permissions"
+msgstr "صلاحيات الكاشير"
+
+msgid "More settings"
+msgstr "إعدادات تانية"
+
+msgid "New user"
+msgstr "مستخدم جديد"
+
+msgid "Job"
+msgstr "الوظيفة"
+
+msgid "Last active"
+msgstr "آخر دخول"
+
+msgid "What each cashier profile may do. Changes apply to the cashiers within a minute."
+msgstr "الكاشير يقدر يعمل إيه حسب نوع صلاحيته. التغيير بيوصل للكاشير في خلال دقيقة."
+
+msgid "users"
+msgstr "مستخدم"
+
+msgid "Email (the sign-in name)"
+msgstr "الإيميل (اسم الدخول)"
+
+msgid "Owner"
+msgstr "الأونر"
+
+msgid "Branch manager"
+msgstr "مدير فرع"
+
+msgid "Sees and changes everything in every branch."
+msgstr "بيشوف ويغيّر كل حاجة في كل الفروع."
+
+msgid "Runs their branch: stock, staff, expenses, reports. Can't change the menu or users."
+msgstr "بيدير فرعه: المخزن والموظفين والمصروفات والتقارير. مايقدرش يغيّر المنيو ولا المستخدمين."
+
+msgid "Sells on the tills of their branch."
+msgstr "بيبيع على كاشير فرعه."
+
+msgid "Sees the kitchen screen of their branch only."
+msgstr "بيشوف شاشة مطبخ فرعه بس."
+
+msgid "Branches (none = every branch)"
+msgstr "الفروع (ولا واحد = كل الفروع)"
+
+msgid "New password (leave empty to keep it)"
+msgstr "باسورد جديد (سيبه فاضي عشان يفضل زي ما هو)"
+
+msgid "Can sign in"
+msgstr "يقدر يدخل"
+
+msgid "Cashier settings"
+msgstr "إعدادات الكاشير"
+
+msgid "Tills: payment methods, receipt, tables, order types"
+msgstr "أجهزة الكاشير: طرق الدفع والفاتورة والترابيزات وأنواع الأوردر"
+
+msgid "Grill, fryer, drinks..."
+msgstr "الشواية، القلاية، المشروبات..."
+
+msgid "Tables and floors of each branch"
+msgstr "ترابيزات وأدوار كل فرع"
+
+msgid "Online orders by WhatsApp"
+msgstr "الأوردرات الأونلاين بالواتساب"
+
+msgid "Only the owner manages users."
+msgstr "الأونر بس اللي يدير المستخدمين."
+
+msgid "Choose what this person does."
+msgstr "اختار وظيفته."
+
+msgid "Write the name."
+msgstr "اكتب الاسم."
+
+msgid "Write the email (it is the sign-in name)."
+msgstr "اكتب الإيميل (ده اسم الدخول)."
+
+msgid "You can't remove your own owner access."
+msgstr "مينفعش تشيل صلاحية الأونر من نفسك."
+
+msgid "Write a password for the new user."
+msgstr "اكتب باسورد للمستخدم الجديد."
+
+msgid "This user can't be changed here."
+msgstr "المستخدم ده مايتغيرش من هنا."

@@ -16,6 +16,7 @@ const XPOS_SCREENS = {
 	purchases: __("Purchases"),
 	cash: __("Expenses & cash"),
 	"sales-reports": __("Sales & profit"),
+	"admin-settings": __("Settings"),
 };
 
 frappe.pages["xpos-screen"].on_page_load = function (wrapper) {

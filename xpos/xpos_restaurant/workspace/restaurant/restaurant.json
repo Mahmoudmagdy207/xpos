@@ -19,7 +19,7 @@
  "is_hidden": 0,
  "label": "Restaurant",
  "links": [],
- "modified": "2026-12-22 02:30:00.000000",
+ "modified": "2026-12-22 02:50:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant",
@@ -315,11 +315,12 @@
   },
   {
    "label": "Users",
-   "type": "DocType",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "User",
-   "doc_view": "List"
+   "link_to": "",
+   "doc_view": "",
+   "url": "/desk/xpos-screen/admin-settings/users"
   },
   {
    "label": "Devices",
@@ -332,11 +333,12 @@
   },
   {
    "label": "Cashier Permissions",
-   "type": "DocType",
+   "type": "URL",
    "color": "Grey",
    "doctype": "Workspace Shortcut",
-   "link_to": "POS Role",
-   "doc_view": "List"
+   "link_to": "",
+   "doc_view": "",
+   "url": "/desk/xpos-screen/admin-settings/roles"
   },
   {
    "label": "Cashier Settings",
