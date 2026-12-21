@@ -19,6 +19,7 @@ const XPOS_SCREENS = {
 	"admin-settings": __("Settings"),
 	"staff-setup": __("Shifts & staff rules"),
 	"other-settings": __("Other settings"),
+	"offers": __("Offers"),
 };
 
 frappe.pages["xpos-screen"].on_page_load = function (wrapper) {

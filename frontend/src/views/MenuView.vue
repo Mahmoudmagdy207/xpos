@@ -70,6 +70,19 @@
 						</div>
 					</div>
 
+					<div v-if="(data.branches || []).length > 1" class="card space-y-2">
+						<b class="text-sm">🏪 {{ __("A different price in a branch") }}</b>
+						<p class="text-xs text-muted-foreground">{{ __("The other branches sell at the price above.") }}</p>
+						<div v-for="(bp, i) in form.branch_prices" :key="i" class="flex flex-wrap items-center gap-2">
+							<select v-model="bp.branch" class="field w-auto" :disabled="!data.can_edit">
+								<option v-for="b in data.branches" :key="b" :value="b" :disabled="form.branch_prices.some((x, j) => j !== i && x.branch === b)">{{ b }}</option>
+							</select>
+							<input v-model.number="bp.price" type="number" min="0" step="any" class="field w-28" :disabled="!data.can_edit" />
+							<button v-if="data.can_edit" class="btn-ghost !py-1 text-xs text-red-600" @click="form.branch_prices.splice(i, 1)">✕</button>
+						</div>
+						<button v-if="data.can_edit && form.branch_prices.length < data.branches.length" class="btn-ghost !py-1 text-xs" @click="addBranchPrice">＋ {{ __("Price for a branch") }}</button>
+					</div>
+
 					<div class="card space-y-2">
 						<b class="text-sm">🧂 {{ __("Extras the cashier asks for") }}</b>
 						<div class="flex flex-wrap gap-2">
@@ -181,8 +194,9 @@ interface RecipeLine { label: string; item: string; qty: number | null }
 type Row = Record<string, any>;
 
 const tab = ref<"items" | "extras">(new URLSearchParams(location.search).get("tab") === "extras" ? "extras" : "items");
-const data = ref<{ can_edit: boolean; groups: string[]; items: MenuItem[]; materials: Material[]; modifier_groups: Row[] }>({
+const data = ref<{ can_edit: boolean; groups: string[]; items: MenuItem[]; materials: Material[]; modifier_groups: Row[]; branches: string[] }>({
 	can_edit: false,
+	branches: [],
 	groups: [],
 	items: [],
 	materials: [],
@@ -205,6 +219,7 @@ const emptyForm = () => ({
 	active: true,
 	modifiers: [] as string[],
 	recipe: [] as RecipeLine[],
+	branch_prices: [] as { branch: string; price: number }[],
 });
 const form = reactive(emptyForm());
 const grp = reactive<Row>({ name: "", isNew: false, group_name: "", min_select: 0, max_select: 0, options: [], used_by: [] });
@@ -248,6 +263,7 @@ function fillForm(d: Row) {
 		active: !d.disabled,
 		modifiers: [...(d.modifiers || [])],
 		recipe: (d.recipe || []).map((r: Row) => ({ label: `${r.item_name} — ${r.item}`, item: r.item, qty: r.qty })),
+		branch_prices: (d.branch_prices || []).map((r: Row) => ({ branch: r.branch, price: r.price })),
 	});
 }
 async function openItem(item: string) {
@@ -257,6 +273,10 @@ async function openItem(item: string) {
 	} catch (e) {
 		fail(e);
 	}
+}
+function addBranchPrice() {
+	const free = (data.value.branches || []).find((b: string) => !form.branch_prices.some((x) => x.branch === b));
+	if (free) form.branch_prices.push({ branch: free, price: form.price || 0 });
 }
 function newItem() {
 	Object.assign(form, emptyForm(), { isNew: true, group: groupFilter.value, recipe: [{ label: "", item: "", qty: null }] });
@@ -275,6 +295,7 @@ async function saveItem() {
 				disabled: form.active ? 0 : 1,
 				modifiers: form.modifiers,
 				recipe: form.recipe.filter((r) => r.item).map((r) => ({ item: r.item, qty: r.qty || 0 })),
+				branch_prices: form.branch_prices.filter((r) => r.branch),
 			}),
 		});
 		fillForm(d || {});

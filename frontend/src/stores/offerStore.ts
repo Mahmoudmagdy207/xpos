@@ -35,9 +35,8 @@ export const useOfferStore = defineStore("offers", () => {
 				customer: customer || "",
 			});
 			offers.value = result || [];
-			if (offers.value.length > 0) {
-				cacheOffers(posProfile, offers.value).catch(() => {});
-			}
+			// Cached even when empty, so an offer that ended doesn't come back without internet.
+			cacheOffers(posProfile, offers.value).catch(() => {});
 			return offers.value;
 		} catch (error) {
 			if (isNetworkError(error)) {

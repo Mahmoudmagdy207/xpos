@@ -209,7 +209,12 @@ doc_events = {
 		"before_submit": "xpos.xpos_restaurant.owner.reconciliation_submit",
 		"before_cancel": "xpos.xpos_restaurant.owner.no_cancel",
 	},
-	"Item Price": {"validate": "xpos.xpos_restaurant.owner.price_change", "on_trash": "xpos.xpos_restaurant.owner.price_change"},
+	"Item Price": {
+		"validate": "xpos.xpos_restaurant.owner.price_change",
+		"after_insert": "xpos.xpos_restaurant.branch_prices.sync_price",
+		"on_update": "xpos.xpos_restaurant.branch_prices.sync_price",
+		"on_trash": ["xpos.xpos_restaurant.owner.price_change", "xpos.xpos_restaurant.branch_prices.remove_price"],
+	},
 	"Product Bundle": {"validate": "xpos.xpos_restaurant.owner.recipe_change", "on_trash": "xpos.xpos_restaurant.owner.recipe_change"},
 	"Sales Invoice": {
 		"before_validate": "xpos.xpos_restaurant.branches.branch_cost_center",
@@ -239,7 +244,7 @@ doc_events = {
 		"after_insert": "xpos.x_pos.api.customer.after_insert",
 	},
 	"POS Profile": {
-		"validate": "xpos.api.print_formats.validate_print_format_rules",
+		"validate": ["xpos.api.print_formats.validate_print_format_rules", "xpos.xpos_restaurant.branch_prices.till_price_list"],
 		"on_update": "xpos.xpos_restaurant.devices.clear_rules_cache",
 	},
 }

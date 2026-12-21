@@ -10,6 +10,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
+from xpos.xpos_restaurant.branch_prices import get_branch_prices, set_branch_prices, sync_price
 from xpos.xpos_restaurant.owner import is_owner
 
 VIEW_ROLES = {"System Manager", "Restaurant Manager", "Restaurant Owner"}
@@ -34,9 +35,10 @@ def _can_edit():
 
 
 def price_list() -> str:
-	"""The tills' price list (the first till's), where menu prices live."""
-	pl = frappe.db.get_value("POS Profile", {"disabled": 0}, "selling_price_list", order_by="creation asc")
-	return pl or frappe.db.get_single_value("Selling Settings", "selling_price_list") or "Standard Selling"
+	"""The main price list, where menu prices live (branches with their own prices copy it)."""
+	from xpos.xpos_restaurant.branch_prices import main_list
+
+	return main_list()
 
 
 def _menu_root() -> str:
@@ -82,6 +84,7 @@ def get_menu() -> dict:
 	))
 	return {
 		"can_edit": _may_edit(),
+		"branches": frappe.get_all("Branch", pluck="name", order_by="name asc"),
 		"price_list": pl,
 		"groups": groups,
 		"items": [
@@ -130,6 +133,7 @@ def get_item(item: str) -> dict:
 		"price": flt(frappe.db.get_value("Item Price", {"item_code": item, "price_list": price_list(), "selling": 1}, "price_list_rate")),
 		"modifiers": [r.modifier_group for r in (doc.get("xpos_modifier_groups") or [])],
 		"recipe": recipe,
+		"branch_prices": get_branch_prices(doc.name),
 	}
 
 
@@ -178,6 +182,8 @@ def save_item(data) -> dict:
 	doc.save()
 
 	_set_price(doc.name, flt(data.get("price")))
+	if "branch_prices" in data:
+		set_branch_prices(doc.name, data.get("branch_prices") or [])
 	_set_recipe(doc, data.get("recipe") or [])
 	return get_item(doc.name)
 
@@ -195,6 +201,7 @@ def _set_price(item: str, price: float):
 	existing = frappe.db.get_value("Item Price", {"item_code": item, "price_list": pl, "selling": 1}, "name")
 	if existing:
 		frappe.db.set_value("Item Price", existing, "price_list_rate", price)
+		sync_price(frappe.get_doc("Item Price", existing))  # branches without their own price follow
 	elif price:
 		frappe.get_doc({"doctype": "Item Price", "item_code": item, "price_list": pl, "price_list_rate": price, "selling": 1}).insert(
 			ignore_permissions=True

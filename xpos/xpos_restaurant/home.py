@@ -69,6 +69,7 @@ LINK_AREAS = [
 	("/desk/xpos-screen/branches", None),
 	("/desk/xpos-screen/menu", "menu"),
 	("/desk/xpos-screen/stop-items", "stop"),
+	("/desk/xpos-screen/offers", "menu"),
 	("/desk/xpos-screen/stock", "stock"),
 	("/desk/xpos-screen/min-stock", "stock"),
 	("/desk/xpos-screen/purchases", "purchases"),

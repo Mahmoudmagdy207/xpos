@@ -12319,3 +12319,189 @@ msgstr "الرمز بعد المبلغ"
 
 msgid "Restaurant Staff"
 msgstr "موظف مطعم"
+
+msgid "New offer"
+msgstr "عرض جديد"
+
+msgid "Only the owner changes the offers."
+msgstr "الأونر بس اللي يغيّر العروض."
+
+msgid "Only a manager can open the offers."
+msgstr "العروض للمدير بس."
+
+msgid "The cashier picks it"
+msgstr "الكاشير بيختاره"
+
+msgid "Stop"
+msgstr "وقّف"
+
+msgid "No offers."
+msgstr "مفيش عروض."
+
+msgid "Offer name"
+msgstr "اسم العرض"
+
+msgid "e.g. Wings week, Friday 10%"
+msgstr "مثلاً: أسبوع الوينجز، الجمعة 10%"
+
+msgid "Free item"
+msgstr "صنف ببلاش"
+
+msgid "Bill discount"
+msgstr "خصم على الفاتورة"
+
+msgid "On an item"
+msgstr "على صنف"
+
+msgid "On a whole menu group"
+msgstr "على مجموعة منيو كاملة"
+
+msgid "Menu group"
+msgstr "مجموعة المنيو"
+
+msgid "Percent off"
+msgstr "نسبة خصم"
+
+msgid "Amount off each"
+msgstr "مبلغ خصم على الواحدة"
+
+msgid "Offer price"
+msgstr "سعر العرض"
+
+msgid "Percent"
+msgstr "النسبة"
+
+msgid "Amount off"
+msgstr "مبلغ الخصم"
+
+msgid "New price"
+msgstr "السعر الجديد"
+
+msgid "From a quantity of (optional)"
+msgstr "من كمية (اختياري)"
+
+msgid "When the customer buys"
+msgstr "لما العميل يشتري"
+
+msgid "They get free"
+msgstr "ياخد ببلاش"
+
+msgid "How many free"
+msgstr "كام واحدة ببلاش"
+
+msgid "Percent off the bill"
+msgstr "نسبة الخصم على الفاتورة"
+
+msgid "When the bill reaches (optional)"
+msgstr "لما الفاتورة توصل (اختياري)"
+
+msgid "To day (optional)"
+msgstr "لحد يوم (اختياري)"
+
+msgid "Applies by itself (otherwise the cashier picks it)"
+msgstr "يتطبق لوحده (غير كده الكاشير يختاره)"
+
+msgid "Running"
+msgstr "شغّال"
+
+msgid "Starts later"
+msgstr "هيبدأ بعدين"
+
+msgid "Ended"
+msgstr "خلص"
+
+msgid "Running and coming"
+msgstr "الشغالة والجاية"
+
+msgid "group"
+msgstr "مجموعة"
+
+msgid "{0}% off the bill when it reaches {1}"
+msgstr "خصم {0}% على الفاتورة لما توصل {1}"
+
+msgid "{0}% off every bill"
+msgstr "خصم {0}% على كل فاتورة"
+
+msgid "Buy {0} {1} → get {2} {3} free"
+msgstr "اشتري {0} {1} ← خد {2} {3} ببلاش"
+
+msgid "(from {0})"
+msgstr "(من {0})"
+
+msgid "{0} at {1}"
+msgstr "{0} بـ {1}"
+
+msgid "{0} off {1}"
+msgstr "خصم {0} على {1}"
+
+msgid "{0}% off {1}"
+msgstr "خصم {0}% على {1}"
+
+msgid "Delete the offer {0}?"
+msgstr "تمسح العرض {0}؟"
+
+msgid "It was used in invoices, so it was stopped instead."
+msgstr "العرض ده اتستخدم في فواتير، فاتوقف بدل ما يتمسح."
+
+msgid "Started"
+msgstr "اشتغل"
+
+msgid "Write the offer's name."
+msgstr "اكتب اسم العرض."
+
+msgid "Choose the kind of offer."
+msgstr "اختار نوع العرض."
+
+msgid "{0} has no till yet."
+msgstr "{0} لسه مفيهوش كاشير."
+
+msgid "The end date is before the start date."
+msgstr "تاريخ النهاية قبل البداية."
+
+msgid "There is already an offer called {0}."
+msgstr "فيه عرض اسمه {0}."
+
+msgid "Write the discount percent (1 to 100)."
+msgstr "اكتب نسبة الخصم (من 1 لـ 100)."
+
+msgid "Choose the menu group."
+msgstr "اختار مجموعة المنيو."
+
+msgid "Write the discount."
+msgstr "اكتب الخصم."
+
+msgid "Choose the free item."
+msgstr "اختار الصنف اللي ببلاش."
+
+msgid "Write how many are free."
+msgstr "اكتب كام واحدة ببلاش."
+
+msgid "{0}% off the bill from {1}"
+msgstr "خصم {0}% على الفاتورة من {1}"
+
+msgid "Buy {0} {1}, get {2} {3} free"
+msgstr "اشتري {0} {1} وخد {2} {3} ببلاش"
+
+msgid "{0} on {1}"
+msgstr "{0} على {1}"
+
+msgid "A different price in a branch"
+msgstr "سعر مختلف في فرع"
+
+msgid "The other branches sell at the price above."
+msgstr "باقي الفروع بتبيع بالسعر اللي فوق."
+
+msgid "Price for a branch"
+msgstr "سعر لفرع"
+
+msgid "The price can't be below zero."
+msgstr "السعر مينفعش يبقى أقل من صفر."
+
+msgid "Prices of branch"
+msgstr "أسعار فرع"
+
+msgid "Copies the price list"
+msgstr "نسخة من قائمة الأسعار"
+
+msgid "Branch's own price"
+msgstr "سعر خاص بالفرع"

@@ -424,6 +424,9 @@ def setup_restaurant():
 		)
 	create_custom_fields(get_custom_fields(), ignore_validate=True, update=True)
 	create_custom_fields(get_restaurant_fields(), ignore_validate=True, update=True)
+	from xpos.xpos_restaurant.branch_prices import custom_fields as branch_price_fields
+
+	create_custom_fields(branch_price_fields(), ignore_validate=True, update=True)
 	setup_manager_role()
 	setup_dashboard()
 
