@@ -114,6 +114,13 @@ def custom_fields() -> dict:
 				"description": "Staff can clock in only within this distance of the branch.",
 				"insert_after": "xpos_lng",
 			},
+			{
+				"fieldname": "xpos_code",
+				"fieldtype": "Data",
+				"label": "Branch code",
+				"description": "Short code before each cashier device's number: BR01-POS01.",
+				"insert_after": "xpos_radius",
+			},
 			{"fieldname": "xpos_phone", "fieldtype": "Data", "label": "Branch phone (on the receipt)", "insert_after": "xpos_radius"},
 			{"fieldname": "xpos_address", "fieldtype": "Small Text", "label": "Branch address (on the receipt)", "insert_after": "xpos_phone"},
 		],

@@ -52,6 +52,7 @@
 						<span class="chip" :class="b.has_place ? '' : 'bad'">{{ b.has_place ? "✓" : "✕" }} {{ __("Attendance place") }}</span>
 					</div>
 					<div class="flex flex-wrap items-end gap-2 text-sm">
+						<label class="flex flex-col text-xs">🏷️ {{ __("Branch code") }}<input v-model.trim="b.code" dir="ltr" class="field w-20 uppercase" /></label>
 						<label class="flex flex-col text-xs">📞 {{ __("Phone on the receipt") }}<input v-model.trim="b.phone" dir="ltr" class="field w-40" /></label>
 						<label class="flex flex-1 flex-col text-xs">📍 {{ __("Address on the receipt") }}<input v-model.trim="b.address" class="field" /></label>
 						<button class="btn-ghost text-xs" :disabled="busy" @click="saveContact(b)">{{ __("Save") }}</button>
@@ -149,7 +150,7 @@ import { formatWithGivenSymbol } from "@/composables/useCurrency";
 import { __ } from "@/lib/translate";
 
 interface Till { name: string; warehouse: string; cost_center: string; cashiers: number }
-interface Branch { branch: string; tills: Till[]; sales_today: number; open_shifts: number; staff: number; zones: number; drivers: number; has_place: boolean; phone?: string; address?: string }
+interface Branch { branch: string; tills: Till[]; sales_today: number; open_shifts: number; staff: number; zones: number; drivers: number; has_place: boolean; phone?: string; address?: string; code?: string }
 interface Overview { branches: Branch[]; general: boolean; profiles: string[]; unassigned: string[]; currency: string }
 interface Manager { user: string; full_name: string; branches: string[] }
 
@@ -193,7 +194,7 @@ const money = (v: number) => formatWithGivenSymbol(data.value.currency, v || 0);
 async function saveContact(b: Record<string, any>) {
 	busy.value = true;
 	try {
-		await call("xpos.api.branches.set_branch_contact", { branch: b.branch, phone: b.phone, address: b.address });
+		await call("xpos.api.branches.set_branch_contact", { branch: b.branch, phone: b.phone, address: b.address, code: b.code });
 		showSuccess(__("Saved"));
 	} catch (e) {
 		error.value = e instanceof Error ? e.message : String(e);

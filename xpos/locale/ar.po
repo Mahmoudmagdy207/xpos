@@ -11281,3 +11281,18 @@ msgstr "متوقف في الفروع"
 
 msgid "Set from the Stop items screen: the tills of these branches can't sell it."
 msgstr "بيتظبط من شاشة إيقاف الأصناف: كاشير الفروع دي مايقدرش يبيعه."
+
+msgid "Branch code"
+msgstr "كود الفرع"
+
+msgid "Short code before each cashier device's number: BR01-POS01."
+msgstr "كود قصير قبل رقم كل جهاز كاشير: BR01-POS01."
+
+msgid "Only the owner changes the branch code."
+msgstr "الأونر بس اللي يغيّر كود الفرع."
+
+msgid "Another branch has the code {0}."
+msgstr "فيه فرع تاني كوده {0}."
+
+msgid "Number in its branch"
+msgstr "رقمه في الفرع"

@@ -20,7 +20,8 @@
   "approved_at",
   "hardware_id",
   "user_agent",
-  "ip_address"
+  "ip_address",
+  "xpos_pos_no"
  ],
  "fields": [
   {
@@ -129,10 +130,17 @@
    "fieldtype": "Data",
    "label": "IP Address",
    "read_only": 1
+  },
+  {
+   "fieldname": "xpos_pos_no",
+   "fieldtype": "Int",
+   "label": "Number in its branch",
+   "read_only": 1,
+   "description": "POS01, POS02... inside the branch; the code is the branch code + this (BR01-POS01)."
   }
  ],
  "links": [],
- "modified": "2026-12-21 11:30:00.000000",
+ "modified": "2026-12-21 16:40:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "POS Device",

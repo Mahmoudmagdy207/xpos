@@ -50,6 +50,7 @@ def get_overview() -> dict:
 			{
 				"branch": b,
 				"phone": place.get("xpos_phone") or "",
+				"code": _branch_code(b),
 				"address": place.get("xpos_address") or "",
 				"tills": [
 					{
@@ -158,14 +159,30 @@ def _first_branch_for(profile: str, exclude: str) -> str | None:
 
 
 @frappe.whitelist(methods=["POST"])
-def set_branch_contact(branch: str, phone: str | None = None, address: str | None = None) -> dict:
-	"""The phone and address this branch prints on its receipts."""
+def set_branch_contact(branch: str, phone: str | None = None, address: str | None = None, code: str | None = None) -> dict:
+	"""The phone and address this branch prints on its receipts, and its code (owner)."""
 	_guard()
 	from xpos.xpos_restaurant.branches import check_branch
 
 	check_branch(branch)
-	frappe.db.set_value("Branch", branch, {"xpos_phone": (phone or "").strip(), "xpos_address": (address or "").strip()})
+	values = {"xpos_phone": (phone or "").strip(), "xpos_address": (address or "").strip()}
+	code = "".join(c for c in (code or "").upper() if c.isalnum())[:8]
+	if code and code != _branch_code(branch):
+		from xpos.xpos_restaurant.owner import is_owner
+
+		if not is_owner():
+			frappe.throw(_("Only the owner changes the branch code."), frappe.PermissionError)
+		if frappe.db.exists("Branch", {"xpos_code": code, "name": ["!=", branch]}):
+			frappe.throw(_("Another branch has the code {0}.").format(code))
+		values["xpos_code"] = code
+	frappe.db.set_value("Branch", branch, values)
 	return {"ok": True}
+
+
+def _branch_code(branch: str) -> str:
+	from xpos.xpos_restaurant.devices import branch_code
+
+	return branch_code(branch)
 
 
 @frappe.whitelist(methods=["POST"])

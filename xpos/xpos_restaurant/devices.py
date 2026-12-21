@@ -309,13 +309,56 @@ def desktop_branch() -> str | None:
 
 
 def desktop_code() -> str:
-	"""A short code for the desktop till making this request (DEV-00002 -> POS02), printed before
-	its offline receipt numbers so two tills in one branch never print the same number."""
+	"""The code of the desktop till making this request (BR01-POS02), printed before its offline
+	receipt numbers so two tills never print the same number."""
 	raw = _header(DESKTOP_ID_HEADER)
 	if not raw:
 		return ""
 	device_id = _clean_id("desk-" + "".join(c for c in raw if c.isalnum())[:64])
 	name = frappe.db.get_value("POS Device", {"device_id": device_id}, "name") or ""
+	return device_code(name)
+
+
+def branch_code(branch: str | None) -> str:
+	"""BR01, BR02... in the order the branches were made (kept once given; the owner may change it)."""
+	if not branch or not frappe.get_meta("Branch").has_field("xpos_code"):
+		return ""
+	code = frappe.db.get_value("Branch", branch, "xpos_code")
+	if code:
+		return code
+	taken = set(frappe.get_all("Branch", filters={"xpos_code": ["is", "set"]}, pluck="xpos_code"))
+	order = frappe.get_all("Branch", order_by="creation asc", pluck="name")
+	n = (order.index(branch) + 1) if branch in order else len(order) + 1
+	while f"BR{n:02d}" in taken:
+		n += 1
+	code = f"BR{n:02d}"
+	frappe.db.set_value("Branch", branch, "xpos_code", code, update_modified=False)
+	return code
+
+
+def _next_pos_no(branch: str, skip: str | None = None) -> int:
+	used = frappe.get_all("POS Device", filters={"xpos_branch": branch, "name": ["!=", skip or ""]}, pluck="xpos_pos_no")
+	n = 1
+	while n in {int(u or 0) for u in used}:
+		n += 1
+	return n
+
+
+def device_code(name: str | None) -> str:
+	"""BR01-POS01 for a computer tied to a branch (numbered inside the branch); POS01 (from the
+	record's number) until it has a branch."""
+	if not name:
+		return ""
+	meta = frappe.get_meta("POS Device")
+	if meta.has_field("xpos_branch") and meta.has_field("xpos_pos_no"):
+		d = frappe.db.get_value("POS Device", name, ["xpos_branch", "xpos_pos_no"], as_dict=True) or {}
+		if d.get("xpos_branch"):
+			no = int(d.get("xpos_pos_no") or 0)
+			if not no:
+				no = _next_pos_no(d["xpos_branch"], skip=name)
+				frappe.db.set_value("POS Device", name, "xpos_pos_no", no, update_modified=False)
+			prefix = branch_code(d["xpos_branch"])
+			return f"{prefix}-POS{no:02d}" if prefix else f"POS{no:02d}"
 	digits = "".join(c for c in name if c.isdigit()).lstrip("0")
 	return f"POS{int(digits):02d}" if digits else ""
 

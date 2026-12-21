@@ -117,13 +117,20 @@ def set_device_branch(name: str, branch: str | None = None) -> dict:
 	if branch and not frappe.db.exists("Branch", branch):
 		frappe.throw(_("Branch {0} not found").format(branch))
 	d = frappe.get_doc("POS Device", name)
-	d.db_set("xpos_branch", branch or None)
-	return {"ok": True}
+	if (d.get("xpos_branch") or None) != (branch or None):
+		# A new branch numbers the computer again inside it (BR02-POS01).
+		d.db_set("xpos_branch", branch or None)
+		if d.meta.has_field("xpos_pos_no"):
+			from xpos.xpos_restaurant.devices import _next_pos_no
+
+			d.db_set("xpos_pos_no", _next_pos_no(branch, skip=name) if branch else 0)
+	return {"ok": True, "code": _code(name)}
 
 
 def _code(name: str) -> str:
-	digits = "".join(c for c in name or "" if c.isdigit()).lstrip("0")
-	return f"POS{int(digits):02d}" if digits else ""
+	from xpos.xpos_restaurant.devices import device_code
+
+	return device_code(name)
 
 
 @frappe.whitelist(methods=["POST"])
