@@ -147,7 +147,16 @@ def provision_desktop_key():
 	if replace and is_owner():
 		_take_over(replace, device_id)
 	device = _device(device_id)
-	if device and device.get("status") == "Pending" and is_owner():
+	removed = (
+		device
+		and frappe.get_meta("POS Device").has_field("xpos_archived")
+		and cint(frappe.db.get_value("POS Device", {"device_id": device_id}, "xpos_archived"))
+	)
+	if device and (device.get("status") == "Pending" or removed) and is_owner():
+		# The owner is the one linking it (a new computer, or one removed and set up again): that
+		# is the approval.
+		if removed:
+			frappe.db.set_value("POS Device", {"device_id": device_id}, "xpos_archived", 0)
 		# The owner is the one linking it: that is the approval.
 		frappe.db.set_value("POS Device", {"device_id": device_id}, {"status": "Approved", "approved_by": frappe.session.user})
 		device = _device(device_id)
