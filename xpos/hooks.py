@@ -184,6 +184,7 @@ extend_doctype_class = {
 # Hook on document methods and events
 
 doc_events = {
+	"Item": {"validate": "xpos.xpos_restaurant.menu.hide_raw_material"},
 	"Journal Entry": {
 		"before_insert": "xpos.api.customer_credit.read_latest_before_spend",
 		"before_validate": "xpos.api.customer_credit.read_latest_before_spend",

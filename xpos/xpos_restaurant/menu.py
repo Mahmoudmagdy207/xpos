@@ -152,6 +152,20 @@ def load_menu(menu: str = "kak", price_list: str | None = None, company: str | N
 	return {"items": count, "groups": len(data["groups"]), "price_list": price_list}
 
 
+def hide_raw_material(doc, method=None):
+	"""A stock item that isn't sold (a raw material) never shows on the till's item grid."""
+	if doc.meta.has_field("xpos_hide_in_pos") and not doc.get("is_sales_item") and not doc.get("xpos_hide_in_pos"):
+		doc.xpos_hide_in_pos = 1
+
+
+def hide_raw_materials() -> None:
+	"""Materials added before the rule above (modified, so the desktop tills pull the change)."""
+	if not frappe.get_meta("Item").has_field("xpos_hide_in_pos"):
+		return
+	for code in frappe.get_all("Item", filters={"is_sales_item": 0, "xpos_hide_in_pos": 0}, pluck="name"):
+		frappe.db.set_value("Item", code, "xpos_hide_in_pos", 1, update_modified=True)
+
+
 def mark_hidden_items(menu: str = "kak") -> None:
 	"""Keep option-only items (menu groups marked hidden) off the POS item grid."""
 	if not frappe.get_meta("Item").has_field("xpos_hide_in_pos"):

@@ -456,6 +456,10 @@ def setup_restaurant():
 
 	mark_hidden_items()
 
+	from xpos.xpos_restaurant.menu import hide_raw_materials
+
+	hide_raw_materials()
+
 
 MANAGER_ROLE = "Restaurant Manager"
 MANAGER_PROFILE_ROLES = (

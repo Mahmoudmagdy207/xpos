@@ -406,6 +406,7 @@ def add_material(item_name: str, uom: str) -> dict:
 			"is_sales_item": 0,
 			"is_purchase_item": 1,
 			"include_item_in_manufacturing": 1,
+			"xpos_hide_in_pos": 1,
 		}
 	)
 	doc.flags.ignore_permissions = True
