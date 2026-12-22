@@ -353,3 +353,61 @@ def get_document(name: str) -> dict:
 		]
 		return {"name": name, "kind": "Count", "date": str(doc.posting_date), "note": "", "lines": lines}
 	frappe.throw(_("Not found."))
+
+
+# ---- New raw material (from the stock, purchases and recipe screens) ----------------------------
+
+# Units offered on the screens: (unit, label). Only those that exist on the site are shown.
+MATERIAL_UNITS = [("Kg", "Kilo"), ("Gram", "Gram"), ("Litre", "Litre"), ("Millilitre", "Millilitre"), ("Nos", "Piece"), ("Box", "Box")]
+
+
+def _may_add_material() -> bool:
+	from xpos.xpos_restaurant.access import job_of
+	from xpos.xpos_restaurant.owner import is_owner
+
+	if is_owner():
+		return True
+	job = job_of()
+	if job is not None:
+		return any(job["areas"].get(a) == "edit" for a in ("stock", "purchases", "menu"))
+	return bool(ROLES & set(frappe.get_roles()))
+
+
+@frappe.whitelist()
+def get_material_units() -> list[dict]:
+	return [{"uom": u, "label": _(label)} for u, label in MATERIAL_UNITS if frappe.db.exists("UOM", u)]
+
+
+@frappe.whitelist(methods=["POST"])
+def add_material(item_name: str, uom: str) -> dict:
+	"""A new raw material (a stock item that isn't sold), ready for recipes, purchases and stock."""
+	if not _may_add_material():
+		frappe.throw(_("Only a manager can add materials."), frappe.PermissionError)
+	item_name = " ".join((item_name or "").split())
+	if not item_name:
+		frappe.throw(_("Write the material's name."))
+	if uom not in {u for u, _l in MATERIAL_UNITS} or not frappe.db.exists("UOM", uom):
+		frappe.throw(_("Choose the unit."))
+	same = frappe.db.get_value("Item", {"item_name": item_name, "is_stock_item": 1, "disabled": 0}, ["name", "stock_uom"], as_dict=True)
+	if same:
+		frappe.throw(_("There is already a material called {0} ({1}).").format(item_name, same.name))
+	group = "Raw Material" if frappe.db.exists("Item Group", "Raw Material") else frappe.db.get_value("Item Group", {"is_group": 0}, "name")
+	n = frappe.db.count("Item", {"name": ["like", "RM-%"]}) + 1
+	while frappe.db.exists("Item", f"RM-{n:04d}"):
+		n += 1
+	doc = frappe.get_doc(
+		{
+			"doctype": "Item",
+			"item_code": f"RM-{n:04d}",
+			"item_name": item_name,
+			"item_group": group,
+			"stock_uom": uom,
+			"is_stock_item": 1,
+			"is_sales_item": 0,
+			"is_purchase_item": 1,
+			"include_item_in_manufacturing": 1,
+		}
+	)
+	doc.flags.ignore_permissions = True
+	doc.insert()
+	return {"item": doc.name, "item_name": doc.item_name, "uom": doc.stock_uom, "rate": 0}

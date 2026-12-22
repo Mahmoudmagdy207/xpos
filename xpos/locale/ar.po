@@ -12505,3 +12505,39 @@ msgstr "نسخة من قائمة الأسعار"
 
 msgid "Branch's own price"
 msgstr "سعر خاص بالفرع"
+
+msgid "New material"
+msgstr "خامة جديدة"
+
+msgid "Material name, e.g. Chicken breast"
+msgstr "اسم الخامة، مثلاً صدور فراخ"
+
+msgid "Kilo"
+msgstr "كيلو"
+
+msgid "Gram"
+msgstr "جرام"
+
+msgid "Litre"
+msgstr "لتر"
+
+msgid "Millilitre"
+msgstr "مللي"
+
+msgid "Piece"
+msgstr "قطعة"
+
+msgid "Box"
+msgstr "علبة"
+
+msgid "Only a manager can add materials."
+msgstr "المدير بس اللي يضيف خامات."
+
+msgid "Write the material's name."
+msgstr "اكتب اسم الخامة."
+
+msgid "Choose the unit."
+msgstr "اختار الوحدة."
+
+msgid "There is already a material called {0} ({1})."
+msgstr "فيه خامة اسمها {0} ({1})."

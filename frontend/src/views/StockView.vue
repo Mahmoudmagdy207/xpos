@@ -93,6 +93,7 @@
 				</datalist>
 				<div class="flex flex-wrap items-center gap-2">
 					<button class="btn-ghost" @click="addLine">＋ {{ __("Add a material") }}</button>
+					<MaterialQuickAdd v-if="tab === 'receive' || tab === 'count'" @added="onNewMaterial" />
 					<button v-if="tab === 'count'" class="btn-ghost" @click="fillCount">{{ __("Fill all materials of this branch") }}</button>
 				</div>
 				<input v-model.trim="note" class="field w-full" :placeholder="tab === 'waste' ? __('Reason (required)') : __('Note (optional)')" />
@@ -176,6 +177,7 @@
 import { computed, onMounted, ref } from "vue";
 import { call } from "@/services/api";
 import { __ } from "@/lib/translate";
+import MaterialQuickAdd, { type NewMaterial } from "@/components/MaterialQuickAdd.vue";
 
 interface Item { item: string; item_name: string; uom: string; group: string; rate: number }
 interface Line { label: string; item: string; qty: number | null; rate: number | null }
@@ -244,6 +246,17 @@ function blank(): Line {
 }
 function addLine() {
 	lines.value.push(blank());
+}
+function onNewMaterial(m: NewMaterial) {
+	const it: Item = { item: m.item, item_name: m.item_name, uom: m.uom, group: "", rate: 0 };
+	ctx.value.items.push(it);
+	let row = lines.value.find((l) => !l.item);
+	if (!row) {
+		addLine();
+		row = lines.value[lines.value.length - 1];
+	}
+	row.item = it.item;
+	row.label = label(it);
 }
 function pickItem(r: Line) {
 	const it = ctx.value.items.find((i) => label(i) === r.label || i.item === r.label || i.item_name === r.label);

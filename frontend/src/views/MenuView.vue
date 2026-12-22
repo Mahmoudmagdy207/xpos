@@ -124,7 +124,10 @@
 							</tbody>
 						</table>
 						<datalist id="menu-materials"><option v-for="m in data.materials" :key="m.item" :value="matLabel(m)" /></datalist>
-						<button v-if="data.can_edit" class="btn-ghost" @click="form.recipe.push({ label: '', item: '', qty: null })">＋ {{ __("Add a material") }}</button>
+						<div class="flex flex-wrap items-start gap-2">
+							<button v-if="data.can_edit" class="btn-ghost" @click="form.recipe.push({ label: '', item: '', qty: null })">＋ {{ __("Add a material") }}</button>
+							<MaterialQuickAdd v-if="data.can_edit" @added="onNewMaterial" />
+						</div>
 						<p v-if="!form.recipe.length" class="text-xs text-amber-700">⚠️ {{ __("No recipe: selling it won't take anything from the store.") }}</p>
 					</div>
 
@@ -187,6 +190,7 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { call } from "@/services/api";
 import { __ } from "@/lib/translate";
+import MaterialQuickAdd, { type NewMaterial } from "@/components/MaterialQuickAdd.vue";
 
 interface Material { item: string; item_name: string; uom: string; rate: number }
 interface MenuItem { item: string; item_name: string; group: string; image: string; disabled: number; price: number; cost: number; has_recipe: boolean }
@@ -242,6 +246,16 @@ function fail(e: unknown) {
 function flash() {
 	saved.value = true;
 	setTimeout(() => (saved.value = false), 2500);
+}
+function onNewMaterial(m: NewMaterial) {
+	data.value.materials.push({ item: m.item, item_name: m.item_name, uom: m.uom, rate: 0 } as Material);
+	let row = form.recipe.find((r) => !r.item);
+	if (!row) {
+		form.recipe.push({ label: "", item: "", qty: null });
+		row = form.recipe[form.recipe.length - 1];
+	}
+	row.item = m.item;
+	row.label = `${m.item_name} — ${m.item}`;
 }
 function pickMaterial(r: RecipeLine) {
 	const m = data.value.materials.find((x) => matLabel(x) === r.label || x.item === r.label || x.item_name === r.label);

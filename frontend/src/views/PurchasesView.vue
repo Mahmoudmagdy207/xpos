@@ -83,7 +83,10 @@
 					</tbody>
 				</table>
 				<datalist id="pur-materials"><option v-for="m in ctx.materials" :key="m.item" :value="label(m)" /></datalist>
-				<button class="btn-ghost" @click="inv.rows.push(blankRow())">＋ {{ __("Add a material") }}</button>
+				<div class="flex flex-wrap items-start gap-2">
+					<button class="btn-ghost" @click="inv.rows.push(blankRow())">＋ {{ __("Add a material") }}</button>
+					<MaterialQuickAdd @added="onNewMaterial" />
+				</div>
 				<div class="card grid items-end gap-2 sm:grid-cols-4">
 					<div class="text-sm">{{ __("Invoice total") }}<div class="text-xl font-extrabold">{{ money(invTotal) }}</div></div>
 					<label class="col">{{ __("Paid now") }}<input v-model.number="inv.paid" type="number" min="0" step="any" class="field" /></label>
@@ -163,6 +166,7 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { call } from "@/services/api";
 import { __ } from "@/lib/translate";
+import MaterialQuickAdd, { type NewMaterial } from "@/components/MaterialQuickAdd.vue";
 
 type Row = Record<string, any>;
 interface Line { label: string; item: string; qty: number | null; rate: number | null }
@@ -195,6 +199,16 @@ const okMsg = ref("");
 
 const money = (v: number) => Number(v || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
 const label = (m: Row) => `${m.item_name} — ${m.item}`;
+function onNewMaterial(m: NewMaterial) {
+	ctx.value.materials.push({ ...m });
+	let row = inv.rows.find((r) => !r.item);
+	if (!row) {
+		inv.rows.push(blankRow());
+		row = inv.rows[inv.rows.length - 1];
+	}
+	row.item = m.item;
+	row.label = label(m);
+}
 const itemOf = (code: string) => ctx.value.materials.find((m) => m.item === code);
 const invTotal = computed(() => inv.rows.reduce((a, r) => a + (r.qty || 0) * (r.rate || 0), 0));
 const shownSuppliers = computed(() => {
