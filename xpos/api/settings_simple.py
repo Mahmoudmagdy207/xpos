@@ -78,7 +78,16 @@ def get_users() -> dict:
 		"branches": frappe.get_all("Branch", pluck="name", order_by="name asc"),
 		"pos_roles": frappe.get_all("POS Role", pluck="name") if frappe.db.exists("DocType", "POS Role") else [],
 		"jobs": frappe.get_all("Staff Job", pluck="name", order_by="name asc") if frappe.db.exists("DocType", "Staff Job") else [],
+		"job_branches": _job_branches(),
 	}
+
+
+def _job_branches() -> dict:
+	if not frappe.db.exists("DocType", "Staff Job"):
+		return {}
+	from xpos.xpos_restaurant.access import parse
+
+	return {j.name: parse(j.access).get("branches") or [] for j in frappe.get_all("Staff Job", fields=["name", "access"])}
 
 
 def _job_roles(job: str) -> list[str]:
@@ -150,6 +159,12 @@ def save_user(data) -> dict:
 	if not full_name:
 		frappe.throw(_("Write the name."))
 	branches = [b for b in (data.get("branches") or []) if frappe.db.exists("Branch", b)]
+	if kind == "job" and job:
+		from xpos.xpos_restaurant.access import parse as parse_job
+
+		fixed = parse_job(frappe.db.get_value("Staff Job", job, "access")).get("branches")
+		if fixed:
+			branches = [b for b in fixed if frappe.db.exists("Branch", b)]  # a job made for some branches
 	if kind in ("manager", "cashier", "kitchen") and not branches and kind != "manager":
 		frappe.throw(_("Choose the branch."))
 	email = (data.get("user") or data.get("email") or "").strip()
@@ -236,6 +251,7 @@ def get_jobs() -> dict:
 		"powers": [{"key": k, "label": label} for k, label in POWERS],
 		"limits": [{"key": k, "label": label} for k, label in LIMITS],
 		"templates": job_templates(),
+		"branches": frappe.get_all("Branch", pluck="name", order_by="name asc"),
 		"pos_roles": frappe.get_all("POS Role", pluck="name") if frappe.db.exists("DocType", "POS Role") else [],
 	}
 
@@ -343,7 +359,16 @@ def save_job(data) -> dict:
 		doc.job_name = title
 	doc.job_name = title
 	doc.access = json.dumps(
-		parse({"areas": data.get("areas") or {}, "powers": data.get("powers") or [], "limits": data.get("limits") or {}}), ensure_ascii=False
+		parse(
+			{
+				"areas": data.get("areas") or {},
+				"powers": data.get("powers") or [],
+				"limits": data.get("limits") or {},
+				"menu_scope": data.get("menu_scope"),
+				"branches": [b for b in (data.get("branches") or []) if frappe.db.exists("Branch", b)],
+			}
+		),
+		ensure_ascii=False,
 	)
 	pos_role = data.get("pos_role") or None
 	doc.pos_role = pos_role if pos_role and frappe.db.exists("POS Role", pos_role) else None
@@ -356,6 +381,12 @@ def save_job(data) -> dict:
 		u.flags.ignore_permissions = True
 		u.save()
 		branches = frappe.get_all("User Permission", filters={"user": user, "allow": "Branch"}, pluck="for_value")
+		fixed = parse(doc.access).get("branches")
+		if fixed:
+			from xpos.api.branches import apply_branch_permissions
+
+			branches = [b for b in fixed if frappe.db.exists("Branch", b)]
+			apply_branch_permissions(user, branches)
 		_set_job_tills(user, doc.name, branches)
 		frappe.clear_cache(user=user)
 	_forget_jobs()

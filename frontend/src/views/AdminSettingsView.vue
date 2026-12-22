@@ -49,6 +49,8 @@
 					<div class="flex flex-wrap items-center gap-2">
 						<b>🧩 {{ j.name }}</b>
 						<span class="text-xs text-muted-foreground">· {{ j.users }} {{ __("users") }}</span>
+						<span v-if="(j.branches || []).length" class="chip">🏪 {{ j.branches.join("، ") }}</span>
+						<span v-if="j.menu_scope === 'branch'" class="chip">🍔 {{ __("Menu: own branch") }}</span>
 						<div class="ms-auto flex gap-1">
 							<button class="btn-ghost !py-1 text-xs" @click="editJob(j)">✏️ {{ __("Edit") }}</button>
 							<button class="btn-ghost !py-1 text-xs" @click="copyJob(j)">⧉ {{ __("Copy") }}</button>
@@ -100,6 +102,18 @@
 					<label v-if="job.areas.pos === 'edit' && jobs.pos_roles.length" class="col">{{ __("Cashier permissions") }}
 						<select v-model="job.pos_role" class="field"><option v-for="r in jobs.pos_roles" :key="r" :value="r">{{ r }}</option></select>
 					</label>
+					<div class="space-y-1">
+						<div class="text-sm font-bold">🏪 {{ __("Branches of this job") }}</div>
+						<p class="text-xs text-muted-foreground">{{ __("Choose branches to make a job for those branches only (everyone in it works there). None = you choose the branches per user.") }}</p>
+						<div class="flex flex-wrap gap-1">
+							<button v-for="b in jobs.branches" :key="b" type="button" class="chip !text-sm" :class="job.branches.includes(b) ? 'ok' : ''" @click="toggleJobBranch(b)">{{ job.branches.includes(b) ? "✓ " : "" }}{{ b }}</button>
+						</div>
+					</div>
+					<div class="space-y-1">
+						<div class="text-sm font-bold">🍔 {{ __("Menu changes") }}</div>
+						<label class="flex items-center gap-2 text-sm"><input v-model="job.menu_scope" type="radio" value="all" /> {{ __("On the whole menu (every branch)") }}</label>
+						<label class="flex items-center gap-2 text-sm"><input v-model="job.menu_scope" type="radio" value="branch" /> {{ __("In their branches only: a price becomes the branch's price, turning an item off stops it in the branch, a new item shows in the branch only") }}</label>
+					</div>
 					<div class="space-y-1">
 						<div class="text-sm font-bold">💰 {{ __("Money limits") }}</div>
 						<p class="text-xs text-muted-foreground">{{ __("Above a limit it isn't refused: it waits for your approval (Approvals tab). Empty = no limit.") }}</p>
@@ -221,7 +235,10 @@
 					</select>
 					<span v-if="!data.jobs.length" class="text-[11px]">{{ __("Make a job first from the Jobs tab.") }}</span>
 				</label>
-				<div v-if="form.kind !== 'owner'" class="col">{{ form.kind === "manager" || form.kind === "job" ? __("Branches (none = every branch)") : __("Branch") }}
+				<p v-if="form.kind === 'job' && (data.job_branches?.[form.job] || []).length" class="text-xs text-muted-foreground">
+					🏪 {{ __("This job is for") }}: <b>{{ (data.job_branches?.[form.job] || []).join("، ") }}</b>
+				</p>
+				<div v-if="form.kind !== 'owner' && !(form.kind === 'job' && (data.job_branches?.[form.job] || []).length)" class="col">{{ form.kind === "manager" || form.kind === "job" ? __("Branches (none = every branch)") : __("Branch") }}
 					<div class="flex flex-wrap gap-1">
 						<label v-for="b in data.branches" :key="b" class="flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-sm" :class="form.branches.includes(b) ? 'border-primary bg-primary/10 text-primary' : 'border-border'">
 							<input v-model="form.branches" type="checkbox" :value="b" class="hidden" />{{ form.branches.includes(b) ? "✓ " : "" }}{{ b }}
@@ -275,8 +292,14 @@ const MORE = [
 ];
 const params = new URLSearchParams(location.search);
 const tab = ref(TABS.some((t) => t.id === params.get("tab")) ? String(params.get("tab")) : "users");
-const data = ref<{ users: Row[]; branches: string[]; pos_roles: string[]; jobs: string[] }>({ users: [], branches: [], pos_roles: [], jobs: [] });
-const jobs = ref<{ rows: Row[]; areas: Row[]; powers: Row[]; limits: Row[]; templates: Row[]; pos_roles: string[] }>({
+const data = ref<{ users: Row[]; branches: string[]; pos_roles: string[]; jobs: string[]; job_branches?: Record<string, string[]> }>({
+	users: [],
+	branches: [],
+	pos_roles: [],
+	jobs: [],
+});
+const jobs = ref<{ rows: Row[]; areas: Row[]; powers: Row[]; limits: Row[]; templates: Row[]; pos_roles: string[]; branches: string[] }>({
+	branches: [],
 	rows: [],
 	areas: [],
 	powers: [],
@@ -379,10 +402,25 @@ function newJob(template?: Row) {
 		powers: [],
 		limits: blankLimits(template?.limits),
 		pos_role: defaultRole,
+		branches: [],
+		menu_scope: "all",
 	};
 }
+function toggleJobBranch(b: string) {
+	const l: string[] = job.value!.branches;
+	job.value!.branches = l.includes(b) ? l.filter((x) => x !== b) : [...l, b];
+}
 function editJob(j: Row) {
-	job.value = { old_name: j.name, name: j.name, areas: { ...blankLevels(), ...j.areas }, powers: [...j.powers], limits: blankLimits(j.limits), pos_role: j.pos_role || jobs.value.pos_roles[0] || "" };
+	job.value = {
+		old_name: j.name,
+		name: j.name,
+		areas: { ...blankLevels(), ...j.areas },
+		powers: [...j.powers],
+		limits: blankLimits(j.limits),
+		pos_role: j.pos_role || jobs.value.pos_roles[0] || "",
+		branches: [...(j.branches || [])],
+		menu_scope: j.menu_scope || "all",
+	};
 }
 function copyJob(j: Row) {
 	editJob(j);

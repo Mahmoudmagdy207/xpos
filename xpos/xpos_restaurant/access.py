@@ -67,7 +67,10 @@ SECTION_PARTS = {
 }
 
 # Extra powers a branch manager doesn't have.
-POWERS = [("cancel", "Cancel saved documents")]
+POWERS = [
+	("cancel", "Cancel saved documents"),
+	("any_device", "Sell from any device or browser (no device approval)"),
+]
 POWER_KEYS = {p[0] for p in POWERS}
 
 # Money limits: above them the action waits for the owner's approval (0 = no limit).
@@ -119,7 +122,9 @@ def parse(raw) -> dict:
 		except (TypeError, ValueError):
 			value = 0
 		limits[key] = max(0.0, value)
-	return {"areas": areas, "powers": powers, "limits": limits}
+	scope = "branch" if data.get("menu_scope") == "branch" else "all"
+	branches = [b for b in (data.get("branches") or []) if isinstance(b, str) and b]
+	return {"areas": areas, "powers": powers, "limits": limits, "menu_scope": scope, "branches": branches}
 
 
 def job_of(user: str | None = None) -> dict | None:
@@ -185,6 +190,17 @@ def limit(key: str, user: str | None = None) -> float:
 def has_power(power: str, user: str | None = None) -> bool:
 	job = job_of(user)
 	return bool(job and power in job["powers"])
+
+
+def menu_branches(user: str | None = None) -> list[str] | None:
+	"""For a job whose menu changes stay in its own branches: those branches. None: every branch
+	(the owner, the fixed kinds, or a job that changes the menu everywhere)."""
+	job = job_of(user)
+	if not job or job.get("menu_scope") != "branch":
+		return None
+	from xpos.xpos_restaurant.branches import user_branches
+
+	return user_branches(user)
 
 
 def forget() -> None:

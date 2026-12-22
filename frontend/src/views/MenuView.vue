@@ -70,7 +70,8 @@
 						</div>
 					</div>
 
-					<div v-if="(data.branches || []).length > 1" class="card space-y-2">
+					<p v-if="data.scope?.length" class="rounded-lg bg-muted p-2 text-xs">🏪 {{ __("Your changes stay in") }}: <b>{{ data.scope.join("، ") }}</b> — {{ __("the price is your branch's price, and turning an item off stops it in your branch only.") }}</p>
+					<div v-if="(data.branches || []).length > 1 && !data.scope?.length" class="card space-y-2">
 						<b class="text-sm">🏪 {{ __("A different price in a branch") }}</b>
 						<p class="text-xs text-muted-foreground">{{ __("The other branches sell at the price above.") }}</p>
 						<div v-for="(bp, i) in form.branch_prices" :key="i" class="flex flex-wrap items-center gap-2">
@@ -203,6 +204,7 @@ const data = ref<{
 	can_edit: boolean;
 	can?: Record<string, boolean>;
 	show_costs?: boolean;
+	scope?: string[] | null;
 	groups: string[];
 	items: MenuItem[];
 	materials: Material[];

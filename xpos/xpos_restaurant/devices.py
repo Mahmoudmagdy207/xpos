@@ -30,6 +30,34 @@ COOKIE_MAX_AGE = 10 * 365 * 24 * 3600
 
 # What an unapproved device may still call: signing in and out, asking for approval, the language
 # switch and the bare minimum the POS shell needs to show the approval screen.
+# The calls that sell on the POS (a job's other calls aren't held to the device / hours rules).
+POS_METHODS = (
+	"xpos.x_pos.",
+	"xpos.api.invoices",
+	"xpos.api.shifts",
+	"xpos.api.items",
+	"xpos.api.payments",
+	"xpos.api.tender",
+	"xpos.api.customers",
+	"xpos.api.customer_credit",
+	"xpos.api.gift_cards",
+	"xpos.api.cash_movements",
+	"xpos.api.sales_orders",
+	"xpos.api.offers.",
+	"xpos.api.profiles",
+	"xpos.api.bundles",
+	"xpos.api.price_check",
+	"xpos.api.pricing_rules",
+	"xpos.api.exchange",
+	"xpos.api.taxes",
+	"xpos.api.staff_meals",
+	"xpos.api.sync",
+	"xpos.api.restaurant.",
+)
+
+# Restaurant-page screens that call a POS module (counting the drawer from the desk).
+DESK_METHODS = {"xpos.api.restaurant.count_drawer", "xpos.api.restaurant.get_drawer_count_shifts"}
+
 ALLOWED_METHODS = {
 	"login",
 	"logout",
@@ -78,6 +106,10 @@ def _rules_for(user: str) -> dict | None:
 					rules["device"] = True
 				if row.xpos_open_from and row.xpos_open_to:
 					rules["hours"] = (str(row.xpos_open_from), str(row.xpos_open_to))
+		from xpos.xpos_restaurant.access import has_power
+
+		if has_power("any_device", user):
+			rules.pop("device", None)  # the owner let this job sell from any browser
 	frappe.cache.set_value(key, rules, expires_in_sec=60)
 	return rules or None
 
@@ -148,6 +180,12 @@ def enforce(*args, **kwargs):
 	is_api = path.startswith("/api/")
 	# The POS page itself must load to show the approval screen; the desk does not.
 	if not is_api and not path.startswith(("/desk", "/app")):
+		return
+	# Someone in a job the owner made works on the restaurant page from anywhere; only selling
+	# (the POS calls) keeps the device and hours rules.
+	from xpos.xpos_restaurant.access import job_of
+
+	if job_of(user) and (not is_api or method in DESK_METHODS or not (method or "").startswith(POS_METHODS)):
 		return
 
 	if rules.get("hours") and not within_hours(*rules["hours"]):

@@ -64,6 +64,17 @@ def get_menu_stops(branch: str | None = None) -> dict:
 	return {"branches": branches, "branch": branch, "rows": rows}
 
 
+def set_stops(item: str, stop: list[str] | set[str], start: list[str] | set[str] = ()) -> None:
+	"""Stop an item in some branches and sell it again in others (callers check the rights)."""
+	current = set(_branches_of(frappe.db.get_value("Item", item, "xpos_stopped_branches")))
+	current = (current | set(stop)) - set(start)
+	frappe.db.set_value("Item", item, "xpos_stopped_branches", "\n".join(sorted(current)), update_modified=False)
+
+
+def stopped_in(item: str) -> set[str]:
+	return set(_branches_of(frappe.db.get_value("Item", item, "xpos_stopped_branches")))
+
+
 @frappe.whitelist(methods=["POST"])
 def set_item_stopped(item: str, branch: str, stopped: int | str = 1) -> dict:
 	_guard(True)

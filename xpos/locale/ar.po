@@ -12709,3 +12709,33 @@ msgstr "اتحفظ باسم"
 
 msgid "Why (when refused)"
 msgstr "السبب (لو اترفض)"
+
+msgid "Branches of this job"
+msgstr "فروع الوظيفة"
+
+msgid "Choose branches to make a job for those branches only (everyone in it works there). None = you choose the branches per user."
+msgstr "اختار فروع لو الوظيفة لفروع معيّنة بس (كل اللي عليها بيشتغلوا فيها). من غير اختيار = تختار الفروع لكل مستخدم."
+
+msgid "Menu changes"
+msgstr "تعديلات المنيو"
+
+msgid "On the whole menu (every branch)"
+msgstr "على المنيو كله (كل الفروع)"
+
+msgid "In their branches only: a price becomes the branch's price, turning an item off stops it in the branch, a new item shows in the branch only"
+msgstr "على فروعه بس: السعر بيبقى سعر الفرع، وقفل الصنف بيوقفه في الفرع، والصنف الجديد بيظهر في الفرع بس"
+
+msgid "Menu: own branch"
+msgstr "المنيو: فرعه بس"
+
+msgid "This job is for"
+msgstr "الوظيفة دي لـ"
+
+msgid "Your changes stay in"
+msgstr "تعديلاتك بتبقى في"
+
+msgid "the price is your branch's price, and turning an item off stops it in your branch only."
+msgstr "السعر هو سعر فرعك، وقفل الصنف بيوقفه في فرعك بس."
+
+msgid "Sell from any device or browser (no device approval)"
+msgstr "يبيع من أي جهاز أو متصفح (من غير موافقة على الجهاز)"

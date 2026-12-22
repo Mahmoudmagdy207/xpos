@@ -108,6 +108,7 @@ def get_menu() -> dict:
 		"can_edit": _may_edit(),
 		"can": {p.split("_", 1)[1]: _may_edit(p) for p in MENU_PARTS},
 		"show_costs": _show_costs(),
+		"scope": _scope(),
 		"branches": frappe.get_all("Branch", pluck="name", order_by="name asc"),
 		"price_list": pl,
 		"groups": groups,
@@ -158,7 +159,50 @@ def get_item(item: str) -> dict:
 		"modifiers": [r.modifier_group for r in (doc.get("xpos_modifier_groups") or [])],
 		"recipe": recipe,
 		"branch_prices": get_branch_prices(doc.name),
+		**_scoped_view(doc),
 	}
+
+
+def _scope() -> list[str] | None:
+	"""The branches a job's menu changes stay in (None: the menu itself, every branch)."""
+	from xpos.xpos_restaurant.access import menu_branches
+
+	return menu_branches()
+
+
+def _scoped_view(doc) -> dict:
+	"""For a job that changes the menu in its own branches: price and on/off as its branch sees them."""
+	scope = _scope()
+	if not scope:
+		return {}
+	from xpos.api.stopped_items import stopped_in
+
+	own = {r["branch"]: r["price"] for r in get_branch_prices(doc.name)}
+	base = flt(frappe.db.get_value("Item Price", {"item_code": doc.name, "price_list": price_list(), "selling": 1}, "price_list_rate"))
+	stopped = stopped_in(doc.name)
+	return {
+		"scope": scope,
+		"price": own.get(scope[0], base),
+		"disabled": 1 if cint(doc.disabled) or all(b in stopped for b in scope) else 0,
+		"branch_prices": [],
+	}
+
+
+def _save_in_branches(item: str, data, may_prices: bool, may_items: bool, scope: list[str], new: bool) -> None:
+	"""A branch-only job: price → its branches' price; on/off → stopped in its branches."""
+	from xpos.api.stopped_items import set_stops
+
+	if may_prices and not new:
+		others = [r for r in get_branch_prices(item) if r["branch"] not in scope]
+		set_branch_prices(item, others + [{"branch": b, "price": flt(data.get("price"))} for b in scope])
+	if may_items:
+		if cint(data.get("disabled")):
+			set_stops(item, scope)
+		else:
+			set_stops(item, [], scope)
+		if new:  # a new item from a branch shows only in that branch until the owner opens it
+			others = [b for b in frappe.get_all("Branch", pluck="name") if b not in scope]
+			set_stops(item, others)
 
 
 def _group(name: str) -> str:
@@ -181,6 +225,13 @@ def save_item(data) -> dict:
 	existing = data.get("item") and frappe.db.exists("Item", data.get("item"))
 	if not existing and not may_items:
 		frappe.throw(_("Your job doesn't include adding menu items."), frappe.PermissionError)
+	scope = _scope()
+	if scope and existing:
+		# Changes stay in this job's branches: the item itself (name, group...) stays as it is.
+		_save_in_branches(data.get("item"), data, may_prices, may_items, scope, new=False)
+		if may_recipes:
+			_set_recipe(frappe.get_doc("Item", data.get("item")), data.get("recipe") or [])
+		return get_item(data.get("item"))
 	if existing and not may_items:
 		# Only the parts this job may change; the item itself stays as it is.
 		if may_prices:
@@ -210,7 +261,7 @@ def save_item(data) -> dict:
 	doc.item_name = name
 	doc.item_group = group
 	doc.description = (data.get("description") or "").strip() or name
-	doc.disabled = cint(data.get("disabled"))
+	doc.disabled = 0 if scope else cint(data.get("disabled"))
 	if "image" in data:
 		doc.image = data.get("image") or None
 	if doc.meta.has_field("xpos_modifier_groups"):
@@ -220,10 +271,12 @@ def save_item(data) -> dict:
 
 	if may_prices:
 		_set_price(doc.name, flt(data.get("price")))
-		if "branch_prices" in data:
+		if "branch_prices" in data and not scope:
 			set_branch_prices(doc.name, data.get("branch_prices") or [])
 	if may_recipes:
 		_set_recipe(doc, data.get("recipe") or [])
+	if scope:
+		_save_in_branches(doc.name, data, False, True, scope, new=True)
 	return get_item(doc.name)
 
 
@@ -277,6 +330,12 @@ def _set_recipe(item_doc, rows):
 @frappe.whitelist(methods=["POST"])
 def set_item_active(item: str, active: int) -> dict:
 	_can('menu_items')
+	scope = _scope()
+	if scope:
+		from xpos.api.stopped_items import set_stops
+
+		set_stops(item, [], scope) if cint(active) else set_stops(item, scope)
+		return {"ok": True, "branches": scope}
 	frappe.db.set_value("Item", item, "disabled", 0 if cint(active) else 1)
 	return {"ok": True}
 
