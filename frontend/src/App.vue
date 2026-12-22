@@ -84,7 +84,7 @@
 			close-button
 			:dir="isRtl ? 'rtl' : 'ltr'"
 		/>
-		<DeviceGate v-if="deviceGate.reason" />
+		<DeviceGate v-if="deviceGate.reason && !embedded" />
 		<LanguageToggle />
 		<ErrorInspector v-model:open="showErrorInspector" />
 		<Transition name="fade">
@@ -170,6 +170,7 @@
 </template>
 
 <script setup lang="ts">
+import { isEmbedded } from "@/services/embed";
 import UpdateBanner from "@/components/UpdateBanner.vue";
 import {
 	kitchenEnabled,
@@ -396,6 +397,9 @@ const theme = ref<"light" | "dark" | "system">("system");
 const systemPrefersDark = ref(window.matchMedia("(prefers-color-scheme: dark)").matches);
 
 // Inside the desk, a manager screen takes the desk's own light/dark look.
+// A screen shown inside the restaurant page (desk), not the POS.
+const embedded = isEmbedded();
+
 function deskTheme(): "light" | "dark" | null {
 	try {
 		const t = new URLSearchParams(location.search).get("theme") || window.parent?.document?.documentElement?.getAttribute("data-theme");

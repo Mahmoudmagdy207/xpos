@@ -108,7 +108,9 @@ router.beforeEach(async (to, _from, next) => {
 		return;
 	}
 	if (to.meta.requiresAdmin === true && (isElectron() || !authStore.canManagePermissions)) {
-		next({ name: "pos" });
+		// Inside the desk the POS never opens in place of a screen this user can't use.
+		if (isEmbedded()) next(false);
+		else next({ name: "pos" });
 		return;
 	}
 

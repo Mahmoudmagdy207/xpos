@@ -121,6 +121,8 @@
 			try {
 				path = new URL(href, location.origin).pathname;
 			} catch (e) {}
+			// Sidebar links carry the workspace: /desk/restaurant/xpos-screen/... → /desk/xpos-screen/...
+			path = decodeURIComponent(path).replace(/^\/(desk|app)\/[^/]+\/xpos-screen\//, "/desk/xpos-screen/");
 			const rule = (hide.rules || []).find(([u]) => path === u || path.startsWith(u + "/"));
 			return rule ? !rule[1] : false;
 		};

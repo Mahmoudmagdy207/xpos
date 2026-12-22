@@ -139,6 +139,8 @@ def _set_tills(user: str, branches: list[str], pos_role: str | None):
 			doc.set("applicable_for_users", [r for r in doc.applicable_for_users if r.user != user])
 			changed = True
 		if changed:
+			# A user deleted from the desk leaves its row behind, and then the till can't be saved.
+			doc.set("applicable_for_users", [r for r in doc.applicable_for_users if frappe.db.exists("User", r.user)])
 			doc.flags.ignore_permissions = True
 			doc.save()
 
