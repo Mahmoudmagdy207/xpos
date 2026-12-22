@@ -4411,7 +4411,7 @@ msgstr "اسم العرض"
 #: xpos/x_pos/sidebar/promotions_&_offers/promotions_&_offers.json
 #: xpos/x_pos/workspace/promotions_&_offers/promotions_&_offers.json
 msgid "Offers"
-msgstr ""
+msgstr "العروض"
 
 #. Label of a Card Break in the X POS Workspace
 #: xpos/x_pos/workspace/x_pos/x_pos.json

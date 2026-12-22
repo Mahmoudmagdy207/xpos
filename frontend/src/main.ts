@@ -63,8 +63,16 @@ if (!isElectron() && import.meta.env.PROD) {
 		);
 	});
 	// Currency symbols arrive with the first sync; refresh them whenever a sync finishes.
-	window.electronAPI?.onSyncComplete?.(() => {
-		import("@/stores/posStore").then(({ usePosStore }) => usePosStore().reloadLocalProfile());
+	window.electronAPI?.onSyncComplete?.((summary) => {
+		import("@/stores/posStore").then(async ({ usePosStore }) => {
+			const pos = usePosStore();
+			await pos.reloadLocalProfile();
+			// New prices / items show on the till without closing and opening the app.
+			if (summary?.pulled && pos.profileName) {
+				const { useItemStore } = await import("@/stores/itemStore");
+				await useItemStore().fetchItems(pos.profileName);
+			}
+		});
 		import("@/composables/useCurrency").then(({ resetCurrencyCache, primeCurrencyCache }) => {
 			resetCurrencyCache();
 			return primeCurrencyCache();

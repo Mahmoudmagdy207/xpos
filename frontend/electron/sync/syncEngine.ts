@@ -808,6 +808,34 @@ async function runPushCycle(): Promise<void> {
 	}
 }
 
+// Menu changes (prices, items, a till's price list) reach the till within a minute instead of
+// waiting for the full sync every few minutes.
+const QUICK_DOCTYPES = ["Price List", "POS Profile", "Item", "Item Price"];
+let quickPullId: ReturnType<typeof setInterval> | null = null;
+
+async function runQuickMenuPull(): Promise<void> {
+	if (syncState.isSyncing || !isOnline()) return;
+	syncState.isSyncing = true;
+	let pulled = 0;
+	try {
+		const tables = SYNC_TABLES.filter((t) => QUICK_DOCTYPES.includes(t.doctype) && t.direction !== "push").sort(
+			(a, b) => a.pullOrder - b.pullOrder,
+		);
+		for (const table of tables) {
+			if (!isOnline()) break;
+			try {
+				pulled += await pullTable(table);
+			} catch (error) {
+				log.warn(`Quick pull failed for ${table.label}: ${error instanceof Error ? error.message : String(error)}`);
+			}
+		}
+	} finally {
+		syncState.isSyncing = false;
+		emitToRenderer("sync-status", { phase: "idle" });
+	}
+	if (pulled > 0) emitToRenderer("sync-complete", { pulled, pushed: 0, deleted: 0 });
+}
+
 export async function runSyncCyclePublic(): Promise<void> {
 	await runSyncCycle();
 }
@@ -908,12 +936,19 @@ function startPeriodicSync(): void {
 			runPushCycle();
 		}
 	}, SYNC_DEFAULTS.pushIntervalMs);
+
+	if (quickPullId) clearInterval(quickPullId);
+	quickPullId = setInterval(() => void runQuickMenuPull(), 60_000);
 }
 
 export function stopSyncEngine(): void {
 	if (syncIntervalId) {
 		clearInterval(syncIntervalId);
 		syncIntervalId = null;
+	}
+	if (quickPullId) {
+		clearInterval(quickPullId);
+		quickPullId = null;
 	}
 	if (pushIntervalId) {
 		clearInterval(pushIntervalId);

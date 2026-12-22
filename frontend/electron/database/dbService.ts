@@ -340,7 +340,11 @@ async function runMigrations(): Promise<void> {
 		["max_discount_percentage_allowed", "DECIMAL(10,4) NOT NULL DEFAULT 0"],
 		["hide_expected_amount", "TINYINT(1) NOT NULL DEFAULT 0"],
 		["use_customer_credit", "TINYINT(1) NOT NULL DEFAULT 0"],
+		["auto_fetch_coupons_gifts", "TINYINT(1) NOT NULL DEFAULT 0"],
+		["xpos_currency_symbol", "VARCHAR(20) DEFAULT NULL"],
+		["xpos_symbol_on_right", "TINYINT(1) NOT NULL DEFAULT 0"],
 	];
+	let addedProfileColumn = false;
 	for (const [col, typedef] of posProfileMigrations) {
 		try {
 			const [existing] = await db.execute<RowDataPacket[]>(
@@ -350,10 +354,16 @@ async function runMigrations(): Promise<void> {
 			if ((existing as RowDataPacket[]).length === 0) {
 				await db.execute(`ALTER TABLE \`pos_profiles\` ADD COLUMN \`${col}\` ${typedef}`);
 				log.info(`Migration: added pos_profiles.${col}`);
+				addedProfileColumn = true;
 			}
 		} catch (err) {
 			log.warn(`Migration for pos_profiles.${col} failed`, err);
 		}
+	}
+
+	// A new till column is only filled by pulling the tills again from the start.
+	if (addedProfileColumn) {
+		await db.execute("DELETE FROM `sync_meta` WHERE `key` = 'last_sync_pos_profiles'").catch(() => null);
 	}
 
 	const posUserMigrations: [string, string][] = [
