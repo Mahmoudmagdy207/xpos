@@ -32,7 +32,8 @@
 				</div>
 			</div>
 
-			<OpeningDialog v-else-if="posStore.showOpeningDialog" />
+			<!-- A restaurant-page screen inside the desk isn't the POS: never ask to open a shift there. -->
+			<OpeningDialog v-else-if="posStore.showOpeningDialog && !embedded" />
 
 			<DefaultLayout v-else-if="posStore.isReady">
 				<router-view v-slot="{ Component }">
