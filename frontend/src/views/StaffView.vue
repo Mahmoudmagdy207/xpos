@@ -11,7 +11,7 @@
 			</select>
 			<div class="flex-1" />
 			<nav class="flex gap-1 rounded-xl bg-muted p-1 text-sm">
-				<button v-for="t in tabs" :key="t.id" class="rounded-lg px-3 py-1.5 font-semibold" :class="tab === t.id ? 'bg-card shadow text-primary' : 'text-muted-foreground'" @click="tab = t.id; load()">
+				<button v-for="t in shownTabs" :key="t.id" class="rounded-lg px-3 py-1.5 font-semibold" :class="tab === t.id ? 'bg-card shadow text-primary' : 'text-muted-foreground'" @click="tab = t.id; load()">
 					{{ __(t.label) }}<span v-if="t.id === 'overtime' && pendingCount" class="ms-1 rounded-full bg-destructive px-1.5 text-[11px] text-white">{{ pendingCount }}</span><span v-if="t.id === 'requests' && reqPending" class="ms-1 rounded-full bg-destructive px-1.5 text-[11px] text-white">{{ reqPending }}</span>
 				</button>
 			</nav>
@@ -342,6 +342,7 @@ import { formatWithGivenSymbol } from "@/composables/useCurrency";
 import { mediaUrl, type PunchStatus } from "@/services/electronBridge";
 import { usePosStore } from "@/stores/posStore";
 import { __ } from "@/lib/translate";
+import { canDo, loadJobAccess } from "@/composables/useJobAccess";
 
 type Row = Record<string, any>;
 const posStore = usePosStore();
@@ -354,6 +355,10 @@ const tabs = [
 	{ id: "people", label: "Employees" },
 	{ id: "reports", label: "Reports" },
 ];
+// Tabs a job (made by the owner) doesn't include are hidden; the server checks again.
+const TAB_PART: Record<string, string | string[]> = { today: "attendance", punches: "attendance", overtime: "attendance", requests: ["requests", "requests_approve"], month: "payroll", people: "staff_info", reports: "staff_reports" };
+const shownTabs = computed(() => tabs.filter((t) => canDo(TAB_PART[t.id])));
+
 const tab = ref("today");
 const error = ref("");
 const busy = ref(false);
@@ -545,6 +550,8 @@ async function approveMonth() {
 }
 
 onMounted(async () => {
+	await loadJobAccess();
+	if (!shownTabs.value.some((t) => t.id === tab.value) && shownTabs.value[0]) tab.value = shownTabs.value[0].id;
 	try {
 		branchList.value = (await call<string[]>("xpos.api.staff.get_branches")) || [];
 	} catch {

@@ -4,7 +4,7 @@
 			<div class="text-lg font-extrabold">💰 {{ __("Expenses & cash") }}</div>
 			<nav class="ms-auto flex flex-wrap gap-1 rounded-xl bg-muted p-1 text-sm">
 				<button
-					v-for="t in TABS"
+					v-for="t in shownTabs"
 					:key="t.id"
 					class="rounded-lg px-3 py-1.5 font-semibold"
 					:class="tab === t.id ? 'bg-card text-primary shadow' : 'text-muted-foreground'"
@@ -143,6 +143,7 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { call } from "@/services/api";
 import { __ } from "@/lib/translate";
+import { canDo, loadJobAccess } from "@/composables/useJobAccess";
 
 type Row = Record<string, any>;
 const TABS = [
@@ -154,6 +155,10 @@ const TABS = [
 ];
 const today = new Date().toISOString().slice(0, 10);
 const params = new URLSearchParams(location.search);
+// Tabs a job (made by the owner) doesn't include are hidden; the server checks again.
+const TAB_PART: Record<string, string | string[]> = { add: "expenses", expenses: "expenses", book: "cash_book", closings: "closings", counts: "closings" };
+const shownTabs = computed(() => TABS.filter((t) => canDo(TAB_PART[t.id])));
+
 const tab = ref(TABS.some((t) => t.id === params.get("tab")) ? String(params.get("tab")) : "add");
 const ctx = ref<{ branches: string[]; modes: Row[]; expense_accounts: Row[] }>({ branches: [], modes: [], expense_accounts: [] });
 const branch = ref("");
@@ -206,7 +211,7 @@ async function saveExpense() {
 			date: exp.date,
 			note: exp.note,
 		});
-		okMsg.value = `✓ ${__("Saved")} (${r.name}) · ${money(exp.amount)}`;
+		okMsg.value = r?.pending ? `⏳ ${r.message}` : `✓ ${__("Saved")} (${r.name}) · ${money(exp.amount)}`;
 		Object.assign(exp, { kind: "", amount: 0, note: "" });
 		ctx.value = (await call<typeof ctx.value>("xpos.api.cash_simple.get_cash_context")) || ctx.value;
 	} catch (e) {
@@ -217,6 +222,8 @@ async function saveExpense() {
 }
 
 onMounted(async () => {
+	await loadJobAccess();
+	if (!shownTabs.value.some((t) => t.id === tab.value) && shownTabs.value[0]) tab.value = shownTabs.value[0].id;
 	try {
 		ctx.value = (await call<typeof ctx.value>("xpos.api.cash_simple.get_cash_context")) || ctx.value;
 		const saved = localStorage.getItem("xpos_admin_branch") || "";

@@ -117,6 +117,9 @@ def get_dashboard() -> dict:
 	from xpos.xpos_restaurant.access import require
 
 	require("dashboard", False, lambda: bool(MANAGER_ROLES & set(frappe.get_roles())), _("Only a manager can see the dashboard."))
+	from xpos.xpos_restaurant.access import can_see
+
+	show_costs = can_see("costs")
 	today = getdate(nowdate())
 	days7 = [add_days(today, -i) for i in range(6, -1, -1)]
 	weeks4 = [add_days(today, -7 * i) for i in range(1, 5)]
@@ -137,7 +140,7 @@ def get_dashboard() -> dict:
 				"sales": sales,
 				"orders": orders,
 				"avg_order": sales / orders if orders else 0,
-				"profit": _profit(ccs, today),
+				"profit": _profit(ccs, today) if show_costs else None,
 				"compare": {"yesterday": yesterday, "last_week": last_week, "avg4": avg4},
 				"now": _now(b, profiles, whs),
 				"days": [_sales(profiles, d)[0] for d in days7],

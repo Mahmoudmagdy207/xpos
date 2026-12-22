@@ -45,35 +45,66 @@
 			<!-- Jobs the owner makes -->
 			<section v-if="tab === 'jobs'" class="mx-auto max-w-4xl space-y-3">
 				<p class="text-sm text-muted-foreground">{{ __("Make a job of your own (accountant, supervisor…): choose what it sees and changes. Then give it to a user from Users, with their branches.") }}</p>
-				<div v-for="j in jobs.rows" :key="j.name" class="card flex flex-wrap items-center gap-2">
-					<b>🧩 {{ j.name }}</b>
-					<span class="text-xs text-muted-foreground">· {{ j.users }} {{ __("users") }}</span>
-					<span class="w-full text-xs text-muted-foreground">
-						<template v-for="a in jobs.areas" :key="a.key"><span v-if="j.areas[a.key] !== 'none'" class="me-2">{{ j.areas[a.key] === "edit" ? "✏️" : "👁" }} {{ __(a.label) }}</span></template>
-					</span>
-					<div class="ms-auto flex gap-1">
-						<button class="btn-ghost !py-1 text-xs" @click="editJob(j)">✏️ {{ __("Edit") }}</button>
-						<button v-if="!j.users" class="btn-ghost !py-1 text-xs text-red-600" @click="removeJob(j)">🗑</button>
+				<div v-for="j in jobs.rows" :key="j.name" class="card space-y-1">
+					<div class="flex flex-wrap items-center gap-2">
+						<b>🧩 {{ j.name }}</b>
+						<span class="text-xs text-muted-foreground">· {{ j.users }} {{ __("users") }}</span>
+						<div class="ms-auto flex gap-1">
+							<button class="btn-ghost !py-1 text-xs" @click="editJob(j)">✏️ {{ __("Edit") }}</button>
+							<button class="btn-ghost !py-1 text-xs" @click="copyJob(j)">⧉ {{ __("Copy") }}</button>
+							<button class="btn-ghost !py-1 text-xs" @click="openActivity(j)">📜 {{ __("Activity") }}</button>
+							<button v-if="!j.users" class="btn-ghost !py-1 text-xs text-red-600" @click="removeJob(j)">🗑</button>
+						</div>
+					</div>
+					<div class="text-xs text-muted-foreground">
+						<template v-for="a in jobs.areas" :key="a.key"><span v-if="j.areas[a.key] !== 'none'" class="me-2 inline-block">{{ j.areas[a.key] === "edit" ? "✏️" : "👁" }} {{ __(a.label) }}</span></template>
+					</div>
+					<div v-if="Object.values(j.limits || {}).some((v) => Number(v) > 0)" class="text-xs text-amber-700">
+						💰 <template v-for="l in jobs.limits" :key="l.key"><span v-if="j.limits[l.key]" class="me-2">{{ __(l.label) }}: {{ j.limits[l.key] }}</span></template>
 					</div>
 				</div>
-				<button class="btn-primary !py-1.5 text-sm" @click="newJob">＋ {{ __("New job") }}</button>
+				<div class="flex flex-wrap items-center gap-2">
+					<button class="btn-primary !py-1.5 text-sm" @click="newJob()">＋ {{ __("New job") }}</button>
+					<span class="text-xs text-muted-foreground">{{ __("or start from") }}</span>
+					<button v-for="t in jobs.templates" :key="t.key" class="btn-ghost !py-1 text-xs" @click="newJob(t)">📋 {{ t.name }}</button>
+				</div>
 
 				<div v-if="job" class="card space-y-3">
 					<label class="col">{{ __("Job name") }}<input v-model.trim="job.name" class="field" :placeholder="__('e.g. Accountant, Hall supervisor')" /></label>
+					<div class="flex flex-wrap gap-1 text-xs">
+						<span class="text-muted-foreground">{{ __("Set everything to") }}:</span>
+						<button class="chip" @click="setAll('none')">{{ __("No") }}</button>
+						<button class="chip" @click="setAll('view')">👁 {{ __("View") }}</button>
+						<button class="chip" @click="setAll('edit')">✏️ {{ __("View and change") }}</button>
+					</div>
 					<table class="tbl">
 						<thead><tr><th>{{ __("Part") }}</th><th class="text-center">{{ __("No") }}</th><th class="text-center">👁 {{ __("View") }}</th><th class="text-center">✏️ {{ __("View and change") }}</th></tr></thead>
 						<tbody>
-							<tr v-for="a in jobs.areas" :key="a.key">
-								<td>{{ __(a.label) }}</td>
-								<td v-for="lv in ['none', 'view', 'edit']" :key="lv" class="text-center">
-									<input v-if="a.levels.includes(lv)" v-model="job.areas[a.key]" type="radio" :name="`lv-${a.key}`" :value="lv" />
-								</td>
-							</tr>
+							<template v-for="sec in sections" :key="sec">
+								<tr class="sec"><td colspan="4"><b>{{ __(sec) }}</b>
+									<span class="ms-2 text-xs font-normal">
+										<button class="underline" @click="setSection(sec, 'none')">{{ __("No") }}</button> ·
+										<button class="underline" @click="setSection(sec, 'view')">{{ __("View") }}</button> ·
+										<button class="underline" @click="setSection(sec, 'edit')">{{ __("Change") }}</button>
+									</span>
+								</td></tr>
+								<tr v-for="a in jobs.areas.filter((x) => x.section === sec)" :key="a.key">
+									<td class="ps-4">{{ __(a.label) }}</td>
+									<td v-for="lv in ['none', 'view', 'edit']" :key="lv" class="text-center">
+										<input v-if="a.levels.includes(lv)" v-model="job.areas[a.key]" type="radio" :name="`lv-${a.key}`" :value="lv" />
+									</td>
+								</tr>
+							</template>
 						</tbody>
 					</table>
 					<label v-if="job.areas.pos === 'edit' && jobs.pos_roles.length" class="col">{{ __("Cashier permissions") }}
 						<select v-model="job.pos_role" class="field"><option v-for="r in jobs.pos_roles" :key="r" :value="r">{{ r }}</option></select>
 					</label>
+					<div class="space-y-1">
+						<div class="text-sm font-bold">💰 {{ __("Money limits") }}</div>
+						<p class="text-xs text-muted-foreground">{{ __("Above a limit it isn't refused: it waits for your approval (Approvals tab). Empty = no limit.") }}</p>
+						<label v-for="l in jobs.limits" :key="l.key" class="row">{{ __(l.label) }}<input v-model.number="job.limits[l.key]" type="number" min="0" class="field w-32" :placeholder="__('No limit')" /></label>
+					</div>
 					<div>
 						<div class="mb-1 text-sm text-muted-foreground">{{ __("Extra powers (a branch manager doesn't have them)") }}</div>
 						<label v-for="p in jobs.powers" :key="p.key" class="flex items-center gap-2 text-sm">
@@ -86,6 +117,57 @@
 						<button class="btn-ghost" @click="job = null">{{ __("Cancel") }}</button>
 					</div>
 				</div>
+
+				<div v-if="activity" class="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4" @click.self="activity = null">
+					<div class="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-card p-4">
+						<div class="mb-2 flex items-center gap-2">
+							<b>📜 {{ activity.job }}</b>
+							<select v-model.number="activity.days" class="field ms-auto w-auto" @change="loadActivity">
+								<option :value="1">{{ __("Today") }}</option>
+								<option :value="7">{{ __("7 days") }}</option>
+								<option :value="30">{{ __("30 days") }}</option>
+							</select>
+							<button @click="activity = null">✕</button>
+						</div>
+						<table class="tbl">
+							<thead><tr><th>{{ __("When") }}</th><th>{{ __("Who") }}</th><th>{{ __("What") }}</th><th>{{ __("Amount") }}</th></tr></thead>
+							<tbody>
+								<tr v-for="a in activity.rows" :key="a.doctype + a.name" :class="a.cancelled ? 'opacity-50 line-through' : ''">
+									<td class="text-xs" dir="ltr">{{ a.when }}</td>
+									<td>{{ a.who }}</td>
+									<td>{{ a.what }} <a class="text-xs text-muted-foreground underline" :href="`/desk/${slug(a.doctype)}/${encodeURIComponent(a.name)}`" target="_top">{{ a.name }}</a></td>
+									<td>{{ a.amount != null ? Math.round(a.amount).toLocaleString("en-US") : "" }}</td>
+								</tr>
+							</tbody>
+						</table>
+						<p v-if="!activity.rows.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+					</div>
+				</div>
+			</section>
+
+			<!-- Owner's approvals -->
+			<section v-if="tab === 'approvals'" class="mx-auto max-w-3xl space-y-3">
+				<div class="flex flex-wrap gap-1 rounded-xl bg-muted p-1 text-sm">
+					<button v-for="st in ['Pending', 'Approved', 'Rejected', 'All']" :key="st" class="rounded-lg px-3 py-1" :class="apprStatus === st ? 'bg-card font-bold text-primary shadow' : 'text-muted-foreground'" @click="apprStatus = st; load()">
+						{{ __(APPR_LABEL[st]) }}
+					</button>
+				</div>
+				<div v-for="a in approvals" :key="a.name" class="card space-y-1">
+					<div class="flex flex-wrap items-center gap-2">
+						<b>{{ __(a.kind) }}</b>
+						<span class="chip" :class="a.status === 'Approved' ? 'ok' : a.status === 'Rejected' ? 'bad' : 'warn'">{{ __(APPR_LABEL[a.status]) }}</span>
+						<b class="ms-auto">{{ Math.round(a.amount).toLocaleString("en-US") }}</b>
+					</div>
+					<div class="text-sm">{{ a.details }}</div>
+					<div class="text-xs text-muted-foreground">👤 {{ a.requested_by_name }} · 🏪 {{ a.branch || "—" }} · <span dir="ltr">{{ a.creation }}</span></div>
+					<div v-if="a.result" class="text-xs text-green-700">✓ {{ a.result }}</div>
+					<div v-if="a.reason" class="text-xs text-red-700">✕ {{ a.reason }}</div>
+					<div v-if="a.status === 'Pending'" class="flex gap-2 pt-1">
+						<button class="btn-primary !py-1.5 text-sm" :disabled="busy" @click="decide(a, 1)">✓ {{ __("Approve") }}</button>
+						<button class="btn-ghost text-red-600" :disabled="busy" @click="decide(a, 0)">✕ {{ __("Refuse") }}</button>
+					</div>
+				</div>
+				<p v-if="!approvals.length" class="text-sm text-muted-foreground">{{ __("Nothing to approve.") }}</p>
 			</section>
 
 			<!-- Cashier permissions -->
@@ -171,6 +253,7 @@ type Row = Record<string, any>;
 const TABS = [
 	{ id: "users", label: "Users", icon: "👥" },
 	{ id: "jobs", label: "Jobs", icon: "🧩" },
+	{ id: "approvals", label: "Approvals", icon: "✅" },
 	{ id: "roles", label: "Cashier permissions", icon: "🔐" },
 	{ id: "more", label: "More settings", icon: "🧩" },
 ];
@@ -193,8 +276,21 @@ const MORE = [
 const params = new URLSearchParams(location.search);
 const tab = ref(TABS.some((t) => t.id === params.get("tab")) ? String(params.get("tab")) : "users");
 const data = ref<{ users: Row[]; branches: string[]; pos_roles: string[]; jobs: string[] }>({ users: [], branches: [], pos_roles: [], jobs: [] });
-const jobs = ref<{ rows: Row[]; areas: Row[]; powers: Row[]; pos_roles: string[] }>({ rows: [], areas: [], powers: [], pos_roles: [] });
+const jobs = ref<{ rows: Row[]; areas: Row[]; powers: Row[]; limits: Row[]; templates: Row[]; pos_roles: string[] }>({
+	rows: [],
+	areas: [],
+	powers: [],
+	limits: [],
+	templates: [],
+	pos_roles: [],
+});
 const job = ref<Row | null>(null);
+const sections = computed(() => [...new Set(jobs.value.areas.map((a) => a.section as string))]);
+const activity = ref<{ job: string; days: number; rows: Row[] } | null>(null);
+const approvals = ref<Row[]>([]);
+const apprStatus = ref("Pending");
+const APPR_LABEL: Record<string, string> = { Pending: "Waiting", Approved: "Approved", Rejected: "Refused", All: "All" };
+const slug = (doctype: string) => doctype.toLowerCase().replace(/ /g, "-");
 const roles = ref<Row[]>([]);
 const search = ref("");
 const form = ref<Row | null>(null);
@@ -225,6 +321,8 @@ async function load() {
 	try {
 		if (tab.value === "users") data.value = (await call<typeof data.value>("xpos.api.settings_simple.get_users")) || data.value;
 		if (tab.value === "jobs") jobs.value = (await call<typeof jobs.value>("xpos.api.settings_simple.get_jobs")) || jobs.value;
+		if (tab.value === "approvals")
+			approvals.value = ((await call<Row>("xpos.xpos_restaurant.approvals.get_approvals", { status: apprStatus.value })) || {}).rows || [];
 		if (tab.value === "roles") roles.value = (await call<Row[]>("xpos.api.settings_simple.get_cashier_roles")) || [];
 	} catch (e) {
 		error.value = e instanceof Error ? e.message : String(e);
@@ -262,13 +360,71 @@ async function saveUser() {
 	}
 }
 
-function newJob() {
+function blankLevels(): Record<string, string> {
 	const areas: Record<string, string> = {};
 	for (const a of jobs.value.areas) areas[a.key] = "none";
-	job.value = { old_name: "", name: "", areas, powers: [], pos_role: jobs.value.pos_roles.includes("Cashier") ? "Cashier" : jobs.value.pos_roles[0] || "" };
+	return areas;
+}
+function blankLimits(src?: Row): Record<string, number | null> {
+	const out: Record<string, number | null> = {};
+	for (const l of jobs.value.limits) out[l.key] = src && Number(src[l.key]) > 0 ? Number(src[l.key]) : null;
+	return out;
+}
+function newJob(template?: Row) {
+	const defaultRole = jobs.value.pos_roles.includes("Cashier") ? "Cashier" : jobs.value.pos_roles[0] || "";
+	job.value = {
+		old_name: "",
+		name: template ? template.name : "",
+		areas: { ...blankLevels(), ...(template?.areas || {}) },
+		powers: [],
+		limits: blankLimits(template?.limits),
+		pos_role: defaultRole,
+	};
 }
 function editJob(j: Row) {
-	job.value = { old_name: j.name, name: j.name, areas: { ...j.areas }, powers: [...j.powers], pos_role: j.pos_role || jobs.value.pos_roles[0] || "" };
+	job.value = { old_name: j.name, name: j.name, areas: { ...blankLevels(), ...j.areas }, powers: [...j.powers], limits: blankLimits(j.limits), pos_role: j.pos_role || jobs.value.pos_roles[0] || "" };
+}
+function copyJob(j: Row) {
+	editJob(j);
+	job.value!.old_name = "";
+	job.value!.name = `${j.name} ${__("copy")}`;
+}
+function setAll(level: string) {
+	for (const a of jobs.value.areas) job.value!.areas[a.key] = a.levels.includes(level) ? level : level === "edit" && a.levels.includes("view") ? "view" : "none";
+}
+function setSection(sec: string, level: string) {
+	for (const a of jobs.value.areas.filter((x) => x.section === sec))
+		job.value!.areas[a.key] = a.levels.includes(level) ? level : level === "edit" && a.levels.includes("view") ? "view" : "none";
+}
+async function openActivity(j: Row) {
+	activity.value = { job: j.name, days: 7, rows: [] };
+	await loadActivity();
+}
+async function loadActivity() {
+	if (!activity.value) return;
+	try {
+		activity.value.rows = (await call<Row[]>("xpos.api.settings_simple.get_job_activity", { job: activity.value.job, days: activity.value.days })) || [];
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	}
+}
+async function decide(a: Row, approve: number) {
+	let reason = "";
+	if (!approve) {
+		reason = prompt(__("Why? (the person who asked will see it)")) || "";
+	} else if (!confirm(__("Approve and save it now?"))) return;
+	busy.value = true;
+	error.value = "";
+	okMsg.value = "";
+	try {
+		const r = await call<Row>("xpos.xpos_restaurant.approvals.decide", { name: a.name, approve, reason });
+		okMsg.value = approve ? `✓ ${__("Approved")} (${r?.result || ""})` : `✕ ${__("Refused")}`;
+		await load();
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	} finally {
+		busy.value = false;
+	}
 }
 async function saveJob() {
 	if (!job.value) return;
@@ -320,7 +476,11 @@ onMounted(load);
 .card { border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--card)); padding: 12px 14px; }
 .chip { border-radius: 999px; padding: 1px 8px; font-size: 12px; white-space: nowrap; background: hsl(var(--muted)); }
 .chip.bad { background: rgb(254 226 226); color: rgb(153 27 27); }
+.chip.ok { background: rgb(220 252 231); color: rgb(22 101 52); }
+.chip.warn { background: rgb(254 243 199); color: rgb(146 64 14); }
 .tbl { width: 100%; font-size: 14px; border-collapse: collapse; background: hsl(var(--card)); }
 .tbl th { text-align: start; font-size: 12px; color: hsl(var(--muted-foreground)); padding: 8px; border-bottom: 1px solid hsl(var(--border)); }
 .tbl td { padding: 6px 8px; border-bottom: 1px solid hsl(var(--border)); }
+.tbl tr.sec td { background: hsl(var(--muted)); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
 </style>

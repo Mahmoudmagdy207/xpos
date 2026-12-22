@@ -43,8 +43,11 @@ def manager_only(user: str | None = None) -> bool:
 def _limited(power: str) -> bool:
 	if not manager_only():
 		return False
-	from xpos.xpos_restaurant.access import has_power
+	from xpos.xpos_restaurant.access import has_power, level
 
+	part = {"stock_count": "stock_count", "pay_suppliers": "supplier_pay"}.get(power)
+	if part:
+		return level(part) != "edit"
 	return not has_power(power)
 
 
@@ -71,18 +74,18 @@ def payment_submit(doc, method=None):
 
 
 def price_change(doc, method=None):
-	if doc.get("selling") and manager_only() and not _menu_editor():
+	if doc.get("selling") and manager_only() and not _menu_editor("menu_prices"):
 		_stop(_("Changing selling prices"))
 
 
-def _menu_editor() -> bool:
+def _menu_editor(part: str) -> bool:
 	from xpos.xpos_restaurant.access import level
 
-	return level("menu") == "edit"
+	return level(part) == "edit"
 
 
 def recipe_change(doc, method=None):
-	if manager_only() and not _menu_editor():
+	if manager_only() and not _menu_editor("menu_recipes"):
 		_stop(_("Changing recipes"))
 
 

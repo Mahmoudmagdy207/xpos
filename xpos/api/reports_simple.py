@@ -15,7 +15,7 @@ def _hm(t) -> str:
 	return f"{int(parts[0]):02d}:{parts[1][:2]}" if len(parts) > 1 else str(t)
 
 
-def _guard(write: bool = False):
+def _guard(write: bool = False, part=None):
 	from xpos.xpos_restaurant.access import require
 
 	def legacy():
@@ -23,7 +23,7 @@ def _guard(write: bool = False):
 			frappe.throw(_("Only a manager can see the reports."), frappe.PermissionError)
 		return True
 
-	require('reports', write, legacy)
+	require(part or 'reports', write, legacy)
 
 
 def _company() -> str:
@@ -53,13 +53,13 @@ def _cost_centers(branch: str | None) -> list[str]:
 
 @frappe.whitelist()
 def get_report_context() -> dict:
-	_guard()
+	_guard(False, ['reports'])
 	return {"branches": visible_branches()}
 
 
 @frappe.whitelist()
 def get_invoices(branch: str | None = None, from_date: str | None = None, to_date: str | None = None, search: str | None = None) -> dict:
-	_guard()
+	_guard(False, 'sales_reports')
 	start, end = _dates(from_date, to_date)
 	filters = {"docstatus": 1, "posting_date": ["between", [start, end]], "pos_profile": ["in", _profiles(branch)]}
 	fields = ["name", "posting_date", "posting_time", "customer_name", "grand_total", "is_return", "pos_profile", "owner"]
@@ -95,7 +95,7 @@ def get_invoices(branch: str | None = None, from_date: str | None = None, to_dat
 
 @frappe.whitelist()
 def get_invoice(name: str) -> dict:
-	_guard()
+	_guard(False, 'sales_reports')
 	doc = frappe.get_doc("Sales Invoice", name)
 	if doc.pos_profile not in _profiles(None):
 		frappe.throw(_("Not allowed."), frappe.PermissionError)
@@ -115,7 +115,7 @@ def get_invoice(name: str) -> dict:
 @frappe.whitelist()
 def get_items(branch: str | None = None, from_date: str | None = None, to_date: str | None = None) -> dict:
 	"""Each item sold: quantity, sales, what its materials cost (from the stock taken), profit."""
-	_guard()
+	_guard(False, 'sales_reports')
 	start, end = _dates(from_date, to_date)
 	args = {"s": start, "e": end, "p": _profiles(branch)}
 	sales = frappe.db.sql(
@@ -158,6 +158,12 @@ def get_items(branch: str | None = None, from_date: str | None = None, to_date: 
 			}
 		)
 	rows.sort(key=lambda x: -x["amount"])
+	from xpos.xpos_restaurant.access import can_see
+
+	if not can_see("costs"):  # this job sees what sold, not what it cost
+		for r in rows:
+			r["cost"] = r["profit"] = 0
+		return {"rows": rows, "total": round(sum(r["amount"] for r in rows), 2), "cost": 0, "profit": 0, "hide_costs": 1}
 	return {
 		"rows": rows,
 		"total": round(sum(r["amount"] for r in rows), 2),
@@ -169,7 +175,7 @@ def get_items(branch: str | None = None, from_date: str | None = None, to_date: 
 @frappe.whitelist()
 def get_profit_and_loss(from_date: str | None = None, to_date: str | None = None) -> dict:
 	"""For each branch: sales, cost of materials, gross profit, each kind of expense, net profit."""
-	_guard()
+	_guard(False, 'costs')
 	start, end = _dates(from_date, to_date)
 	company = _company()
 	out = []
@@ -209,7 +215,7 @@ def get_profit_and_loss(from_date: str | None = None, to_date: str | None = None
 @frappe.whitelist()
 def get_trend(from_date: str | None = None, to_date: str | None = None) -> dict:
 	"""Sales of each day for each branch."""
-	_guard()
+	_guard(False, 'sales_reports')
 	to_date = getdate(to_date or nowdate())
 	from_date = getdate(from_date or add_days(to_date, -29))
 	if date_diff(to_date, from_date) > 370:
@@ -231,7 +237,7 @@ def get_trend(from_date: str | None = None, to_date: str | None = None) -> dict:
 
 @frappe.whitelist()
 def get_kitchen_tickets(branch: str | None = None, from_date: str | None = None, to_date: str | None = None) -> list[dict]:
-	_guard()
+	_guard(False, 'sales_reports')
 	start, end = _dates(from_date, to_date)
 	rows = frappe.get_all(
 		"Kitchen Order",

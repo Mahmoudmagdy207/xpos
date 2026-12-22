@@ -56,9 +56,9 @@
 						<div class="text-2xl font-extrabold text-blue-600">{{ view.orders }}</div>
 						<div class="mt-1 text-xs text-muted-foreground">{{ __("Average order") }}: {{ money(view.orders ? view.sales / view.orders : 0) }}</div>
 					</div>
-					<div class="card">
+					<div v-if="!hideProfit" class="card">
 						<div class="text-xs text-muted-foreground">{{ __("Rough profit today") }}</div>
-						<div class="text-2xl font-extrabold" :class="view.profit < 0 ? 'text-red-600' : 'text-emerald-700'">{{ money(view.profit) }}</div>
+						<div class="text-2xl font-extrabold" :class="(view.profit ?? 0) < 0 ? 'text-red-600' : 'text-emerald-700'">{{ money(view.profit ?? 0) }}</div>
 						<div class="mt-1 text-xs text-muted-foreground">{{ __("Sales minus the cost of the materials in the recipes") }}</div>
 					</div>
 				</div>
@@ -149,7 +149,7 @@ interface Branch {
 	sales: number;
 	orders: number;
 	avg_order: number;
-	profit: number;
+	profit: number | null;
 	compare: { yesterday: number; last_week: number; avg4: number };
 	now: Now;
 	days: number[];
@@ -175,6 +175,9 @@ const money = (v: number) =>
 	`${Math.round(Number(v || 0)).toLocaleString("en-US")} ${symbolFor(data.value.currency) || data.value.currency}`;
 const short = (v: number) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : String(Math.round(v)));
 
+// A job without "costs and profit" gets no profit from the server.
+const hideProfit = computed(() => (data.value.branches || []).some((b: Branch) => b.profit === null));
+
 function sum(list: Branch[]): Branch {
 	const z = (k: (b: Branch) => number) => list.reduce((a, b) => a + k(b), 0);
 	return {
@@ -182,7 +185,7 @@ function sum(list: Branch[]): Branch {
 		sales: z((b) => b.sales),
 		orders: z((b) => b.orders),
 		avg_order: 0,
-		profit: z((b) => b.profit),
+		profit: z((b) => b.profit || 0),
 		compare: {
 			yesterday: z((b) => b.compare.yesterday),
 			last_week: z((b) => b.compare.last_week),

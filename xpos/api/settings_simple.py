@@ -8,7 +8,7 @@ owner manages users.
 
 import frappe
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, flt
 
 from xpos.xpos_restaurant.owner import is_owner
 
@@ -225,17 +225,95 @@ def _set_job_tills(user: str, job: str, branches: list[str]):
 @frappe.whitelist()
 def get_jobs() -> dict:
 	_guard()
-	from xpos.xpos_restaurant.access import AREAS, POWERS, parse
+	from xpos.xpos_restaurant.access import LIMITS, PARTS, POWERS, parse
 
 	rows = []
 	for j in frappe.get_all("Staff Job", fields=["name", "access", "pos_role"], order_by="name asc"):
 		rows.append({"name": j.name, "pos_role": j.pos_role or "", "users": frappe.db.count("User", {"xpos_job": j.name}), **parse(j.access)})
 	return {
 		"rows": rows,
-		"areas": [{"key": k, "label": label, "levels": list(levels)} for k, label, levels in AREAS],
+		"areas": [{"key": k, "label": label, "levels": list(levels), "section": section} for k, label, levels, section in PARTS],
 		"powers": [{"key": k, "label": label} for k, label in POWERS],
+		"limits": [{"key": k, "label": label} for k, label in LIMITS],
+		"templates": job_templates(),
 		"pos_roles": frappe.get_all("POS Role", pluck="name") if frappe.db.exists("DocType", "POS Role") else [],
 	}
+
+
+def job_templates() -> list[dict]:
+	"""Ready jobs to start from (the owner changes anything after)."""
+	from xpos.xpos_restaurant.access import PARTS
+
+	def every(level_for):
+		return {k: level_for(k, levels) for k, _l, levels, _s in PARTS}
+
+	def top(_k, levels):
+		return levels[-1]
+
+	full = every(top)
+	full.update({"stock_count": "none", "supplier_pay": "none", "requests_approve": "none", "menu_prices": "none", "menu_recipes": "view", "costs": "none"})
+	accountant = every(lambda k, levels: "none")
+	for k in ("dashboard", "purchase_invoices", "suppliers", "supplier_statement", "expenses", "cash_book", "closings", "sales_reports", "costs", "payroll", "staff_reports", "stock_balance"):
+		accountant[k] = "view"
+	for k in ("purchase_invoices", "suppliers", "expenses"):
+		accountant[k] = "edit"
+	storekeeper = every(lambda k, levels: "none")
+	for k, lvl in {"stock_balance": "view", "stock_receive": "edit", "stock_transfer": "edit", "stock_waste": "edit", "min_stock": "edit", "purchase_invoices": "edit", "suppliers": "view", "menu_recipes": "view"}.items():
+		storekeeper[k] = lvl
+	hall = every(lambda k, levels: "none")
+	for k, lvl in {"pos": "edit", "tables": "edit", "drawer": "edit", "kitchen": "view", "stop": "edit", "attendance": "view", "shifts": "view", "requests": "edit"}.items():
+		hall[k] = lvl
+	return [
+		{"key": "branch_manager", "name": _("Full branch manager"), "areas": full, "limits": {"expense_once": 1000, "waste_day": 500}},
+		{"key": "accountant", "name": _("Accountant"), "areas": accountant, "limits": {}},
+		{"key": "storekeeper", "name": _("Storekeeper"), "areas": storekeeper, "limits": {"purchase_once": 5000, "waste_day": 300}},
+		{"key": "hall", "name": _("Hall supervisor"), "areas": hall, "limits": {}},
+	]
+
+
+@frappe.whitelist()
+def get_job_activity(job: str, days: int = 7) -> list[dict]:
+	"""What the people in this job saved lately (expenses, purchases, stock, offers, requests...)."""
+	_guard()
+	from frappe.utils import add_days, nowdate
+
+	users = frappe.get_all("User", filters={"xpos_job": job}, pluck="name")
+	if not users:
+		return []
+	names = {u.name: u.full_name for u in frappe.get_all("User", filters={"name": ["in", users]}, fields=["name", "full_name"])}
+	since = add_days(nowdate(), -max(1, min(cint(days) or 7, 90)))
+	kinds = [
+		("Journal Entry", _("Expense"), "total_debit"),
+		("Purchase Invoice", _("Supplier invoice"), "grand_total"),
+		("Payment Entry", _("Payment"), "paid_amount"),
+		("Stock Entry", _("Stock"), "total_outgoing_value"),
+		("Stock Reconciliation", _("Stock count"), None),
+		("Staff Request", _("Advance / leave"), None),
+		("POS Offer", _("Offer"), None),
+		("Staff Approval", _("Asked for approval"), "amount"),
+	]
+	out = []
+	for doctype, label, amount_field in kinds:
+		if not frappe.db.exists("DocType", doctype):
+			continue
+		fields = ["name", "owner", "creation", "docstatus"] + ([amount_field] if amount_field else [])
+		for r in frappe.get_all(doctype, filters={"owner": ["in", users], "creation": [">=", since]}, fields=fields, order_by="creation desc", limit_page_length=100):
+			extra = ""
+			if doctype == "Stock Entry":
+				extra = frappe.db.get_value("Stock Entry", r.name, "purpose") or ""
+			out.append(
+				{
+					"when": str(r.creation)[:16],
+					"who": names.get(r.owner, r.owner),
+					"what": label + (f" ({_(extra)})" if extra else ""),
+					"name": r.name,
+					"doctype": doctype,
+					"amount": flt(r.get(amount_field)) if amount_field else None,
+					"cancelled": r.docstatus == 2,
+				}
+			)
+	out.sort(key=lambda x: x["when"], reverse=True)
+	return out[:300]
 
 
 @frappe.whitelist(methods=["POST"])
@@ -264,7 +342,9 @@ def save_job(data) -> dict:
 		doc = frappe.new_doc("Staff Job")
 		doc.job_name = title
 	doc.job_name = title
-	doc.access = json.dumps(parse({"areas": data.get("areas") or {}, "powers": data.get("powers") or []}), ensure_ascii=False)
+	doc.access = json.dumps(
+		parse({"areas": data.get("areas") or {}, "powers": data.get("powers") or [], "limits": data.get("limits") or {}}), ensure_ascii=False
+	)
 	pos_role = data.get("pos_role") or None
 	doc.pos_role = pos_role if pos_role and frappe.db.exists("POS Role", pos_role) else None
 	doc.flags.ignore_permissions = True

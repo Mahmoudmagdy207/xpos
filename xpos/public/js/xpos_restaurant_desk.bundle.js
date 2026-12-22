@@ -115,13 +115,14 @@
 	function apply() {
 		const hide = window.frappe?.boot?.xpos_hide;
 		if (!hide) return;
+		// Longest matching address decides (stock/count before stock).
 		const blocked = (href) => {
 			let path = href;
 			try {
 				path = new URL(href, location.origin).pathname;
 			} catch (e) {}
-			if (hide.allowed.some((u) => path === u || path.startsWith(u + "/"))) return false;
-			return hide.urls.some((u) => path === u || path.startsWith(u + "/"));
+			const rule = (hide.rules || []).find(([u]) => path === u || path.startsWith(u + "/"));
+			return rule ? !rule[1] : false;
 		};
 		document.querySelectorAll(".body-sidebar a[href], .layout-side-section a[href], .sidebar-item-container a[href]").forEach((a) => {
 			if (!blocked(a.getAttribute("href"))) return;

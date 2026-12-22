@@ -53,64 +53,94 @@ def on_login(login_manager):
 		frappe.local.flags.home_page = home.lstrip("/") if home.startswith("/") else f"desk/{home}"
 
 
-# Which sidebar links and shortcuts each part of the restaurant page covers (for jobs).
+# Which part of a job each sidebar link / shortcut needs (None: the owner's only). The most
+# specific address wins (stock/count before stock).
 LINK_AREAS = [
-	("/desk/xpos-screen/dashboard", "dashboard"),
-	("/xpos/pos", "pos"),
-	("/xpos/tables", "pos"),
-	("/xpos/kitchen", "kitchen"),
-	("/desk/xpos-screen/drawer-count", "drawer"),
-	("/desk/xpos-screen/staff-setup", "staff"),
-	("/desk/xpos-screen/staff", "staff"),
-	("/desk/xpos-screen/attendance-place", "staff"),
-	("/desk/xpos-screen/drivers-report", "delivery"),
+	("/desk/xpos-screen/dashboard", ["dashboard"]),
+	("/xpos/pos", ["pos"]),
+	("/xpos/tables", ["pos"]),
+	("/xpos/kitchen", ["kitchen"]),
+	("/desk/xpos-screen/drawer-count", ["drawer"]),
+	("/desk/xpos-screen/staff", ["staff"]),
+	("/desk/xpos-screen/attendance-place", ["attendance"]),
+	("/desk/xpos-screen/staff-setup", ["shifts"]),
+	("/desk/xpos-screen/staff-setup/rules", None),
+	("/desk/xpos-screen/drivers-report", ["delivery"]),
 	("/desk/xpos-screen/delivery-zones", None),
 	("/desk/xpos-screen/receipt-design", None),
 	("/desk/xpos-screen/branches", None),
-	("/desk/xpos-screen/menu", "menu"),
-	("/desk/xpos-screen/stop-items", "stop"),
-	("/desk/xpos-screen/offers", "menu"),
-	("/desk/xpos-screen/stock", "stock"),
-	("/desk/xpos-screen/min-stock", "stock"),
-	("/desk/xpos-screen/purchases", "purchases"),
-	("/desk/xpos-screen/cash", "cash"),
-	("/desk/xpos-screen/sales-reports", "reports"),
+	("/desk/xpos-screen/menu", ["menu"]),
+	("/desk/xpos-screen/menu/extras", ["menu_modifiers"]),
+	("/desk/xpos-screen/stop-items", ["stop"]),
+	("/desk/xpos-screen/offers", ["offers"]),
+	("/desk/xpos-screen/stock", ["stock", "stock_count"]),
+	("/desk/xpos-screen/stock/receive", ["stock_receive"]),
+	("/desk/xpos-screen/stock/transfer", ["stock_transfer"]),
+	("/desk/xpos-screen/stock/waste", ["stock_waste"]),
+	("/desk/xpos-screen/stock/count", ["stock_count"]),
+	("/desk/xpos-screen/stock/balance", ["stock_balance"]),
+	("/desk/xpos-screen/stock/moves", ["stock_balance"]),
+	("/desk/xpos-screen/min-stock", ["min_stock"]),
+	("/desk/xpos-screen/purchases", ["purchases", "supplier_pay"]),
+	("/desk/xpos-screen/purchases/suppliers", ["suppliers", "supplier_statement"]),
+	("/desk/xpos-screen/purchases/invoice", ["purchase_invoices"]),
+	("/desk/xpos-screen/purchases/pay", ["supplier_pay"]),
+	("/desk/xpos-screen/cash", ["cash"]),
+	("/desk/xpos-screen/cash/add", ["expenses"]),
+	("/desk/xpos-screen/cash/expenses", ["expenses"]),
+	("/desk/xpos-screen/cash/book", ["cash_book"]),
+	("/desk/xpos-screen/cash/closings", ["closings"]),
+	("/desk/xpos-screen/cash/counts", ["closings"]),
+	("/desk/xpos-screen/sales-reports", ["reports"]),
+	("/desk/xpos-screen/sales-reports/pl", ["costs"]),
+	("/desk/xpos-screen/sales-reports/invoices", ["sales_reports"]),
+	("/desk/xpos-screen/sales-reports/items", ["sales_reports"]),
+	("/desk/xpos-screen/sales-reports/trend", ["sales_reports"]),
+	("/desk/xpos-screen/sales-reports/kitchen", ["sales_reports"]),
 	("/desk/xpos-screen/admin-settings", None),
-	("/desk/xpos-screen/other-settings/tables", "tables"),
 	("/desk/xpos-screen/other-settings", None),
+	("/desk/xpos-screen/other-settings/tables", ["tables"]),
 ]
 
 
-def hidden_links(user: str | None = None) -> list[str]:
-	"""URL starts the user's job doesn't include (None: show everything)."""
-	from xpos.xpos_restaurant.access import job_of
+def link_rules(user: str | None = None) -> list | None:
+	"""[[address, shown]] for a user with a job (None: everything shows)."""
+	from xpos.xpos_restaurant.access import job_of, level
 
-	job = job_of(user)
-	if not job:
-		return []
-	hidden = []
-	for url, area in LINK_AREAS:
-		if area is None or job["areas"].get(area, "none") == "none":
-			hidden.append(url)
-	# A more specific allowed link wins over a hidden prefix (other-settings/tables).
-	allowed = [u for u, a in LINK_AREAS if a and job["areas"].get(a, "none") != "none"]
-	return [h for h in hidden if h not in allowed]
+	if not job_of(user):
+		return None
+	rules = []
+	for url, parts in LINK_AREAS:
+		shown = bool(parts) and any((level(p, user) or "none") != "none" for p in parts)
+		rules.append([url, shown])
+	return sorted(rules, key=lambda r: -len(r[0]))
+
+
+def _rule_for(rules: list, url: str):
+	for u, shown in rules:
+		if url == u or url.startswith(u + "/"):
+			return shown
+	return True
+
+
+def hidden_links(user: str | None = None) -> list[str]:
+	rules = link_rules(user)
+	return [u for u, shown in rules if not shown] if rules else []
 
 
 def extend_bootinfo(bootinfo):
 	bootinfo.xpos_home = home_for()
-	hide = hidden_links()
-	if hide:
+	rules = link_rules()
+	if rules:
 		import json
 
-		shortcuts = []
+		labels = []
 		try:
 			ws = json.load(open(frappe.get_app_path("xpos", "xpos_restaurant", "workspace", "restaurant", "restaurant.json")))
 			for sc in ws.get("shortcuts") or []:
 				url = sc.get("url") or ""
-				if url and any(url.startswith(h) for h in hide):
-					shortcuts.append(frappe._(sc.get("label")))
+				if url and not _rule_for(rules, url):
+					labels.append(frappe._(sc.get("label")))
 		except Exception:
 			pass
-		allowed = [u for u, a in LINK_AREAS if a and u not in hide]
-		bootinfo.xpos_hide = {"urls": hide, "allowed": allowed, "labels": shortcuts}
+		bootinfo.xpos_hide = {"rules": rules, "labels": labels}

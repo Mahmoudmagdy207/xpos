@@ -6,7 +6,7 @@
 				<button class="rounded-lg px-3 py-1.5 font-semibold" :class="tab === 'items' ? 'bg-card text-primary shadow' : 'text-muted-foreground'" @click="tab = 'items'">
 					{{ __("Menu items") }}
 				</button>
-				<button class="rounded-lg px-3 py-1.5 font-semibold" :class="tab === 'extras' ? 'bg-card text-primary shadow' : 'text-muted-foreground'" @click="tab = 'extras'">
+				<button v-if="canDo('menu_modifiers')" class="rounded-lg px-3 py-1.5 font-semibold" :class="tab === 'extras' ? 'bg-card text-primary shadow' : 'text-muted-foreground'" @click="tab = 'extras'">
 					{{ __("Extras") }}
 				</button>
 			</nav>
@@ -25,7 +25,7 @@
 							<option value="">{{ __("All categories") }}</option>
 							<option v-for="g in usedGroups" :key="g" :value="g">{{ g }}</option>
 						</select>
-						<button v-if="data.can_edit" class="btn-primary !px-3 !py-1.5 text-sm" data-testid="menu-new" @click="newItem">＋ {{ __("New") }}</button>
+						<button v-if="can('items')" class="btn-primary !px-3 !py-1.5 text-sm" data-testid="menu-new" @click="newItem">＋ {{ __("New") }}</button>
 					</div>
 				</div>
 				<div class="flex-1 overflow-y-auto px-2 pb-24">
@@ -55,18 +55,18 @@
 						<label class="group relative flex h-32 w-32 flex-none cursor-pointer items-center justify-center overflow-hidden rounded-xl bg-muted">
 							<img v-if="form.image" :src="form.image" class="h-full w-full object-cover" alt="" />
 							<span v-else class="text-center text-xs text-muted-foreground">📷<br />{{ __("Picture") }}</span>
-							<input v-if="data.can_edit" type="file" accept="image/*" class="hidden" :disabled="!form.item" @change="onPicture" />
-							<span v-if="data.can_edit && form.item" class="absolute inset-x-0 bottom-0 bg-black/50 py-0.5 text-center text-[11px] text-white opacity-0 group-hover:opacity-100">{{ __("Change") }}</span>
+							<input v-if="can('items')" type="file" accept="image/*" class="hidden" :disabled="!form.item" @change="onPicture" />
+							<span v-if="can('items') && form.item" class="absolute inset-x-0 bottom-0 bg-black/50 py-0.5 text-center text-[11px] text-white opacity-0 group-hover:opacity-100">{{ __("Change") }}</span>
 						</label>
 						<div class="grid min-w-64 flex-1 gap-2 sm:grid-cols-2">
-							<label class="col sm:col-span-2">{{ __("Name") }}<input v-model.trim="form.item_name" class="field" :disabled="!data.can_edit" /></label>
+							<label class="col sm:col-span-2">{{ __("Name") }}<input v-model.trim="form.item_name" class="field" :disabled="!can('items')" /></label>
 							<label class="col">{{ __("Category") }}
-								<input v-model.trim="form.group" list="menu-groups" class="field" :disabled="!data.can_edit" :placeholder="__('Choose or write a new one')" />
+								<input v-model.trim="form.group" list="menu-groups" class="field" :disabled="!can('items')" :placeholder="__('Choose or write a new one')" />
 								<datalist id="menu-groups"><option v-for="g in data.groups" :key="g" :value="g" /></datalist>
 							</label>
-							<label class="col">{{ __("Price") }}<input v-model.number="form.price" type="number" min="0" step="any" class="field" :disabled="!data.can_edit" /></label>
-							<label class="col sm:col-span-2">{{ __("Description (optional)") }}<input v-model.trim="form.description" class="field" :disabled="!data.can_edit" /></label>
-							<label class="flex items-center gap-2 text-sm"><input v-model="form.active" type="checkbox" :disabled="!data.can_edit" /> {{ __("On the menu (the cashiers can sell it)") }}</label>
+							<label class="col">{{ __("Price") }}<input v-model.number="form.price" type="number" min="0" step="any" class="field" :disabled="!can('prices')" /></label>
+							<label class="col sm:col-span-2">{{ __("Description (optional)") }}<input v-model.trim="form.description" class="field" :disabled="!can('items')" /></label>
+							<label class="flex items-center gap-2 text-sm"><input v-model="form.active" type="checkbox" :disabled="!can('items')" /> {{ __("On the menu (the cashiers can sell it)") }}</label>
 						</div>
 					</div>
 
@@ -74,13 +74,13 @@
 						<b class="text-sm">🏪 {{ __("A different price in a branch") }}</b>
 						<p class="text-xs text-muted-foreground">{{ __("The other branches sell at the price above.") }}</p>
 						<div v-for="(bp, i) in form.branch_prices" :key="i" class="flex flex-wrap items-center gap-2">
-							<select v-model="bp.branch" class="field w-auto" :disabled="!data.can_edit">
+							<select v-model="bp.branch" class="field w-auto" :disabled="!can('prices')">
 								<option v-for="b in data.branches" :key="b" :value="b" :disabled="form.branch_prices.some((x, j) => j !== i && x.branch === b)">{{ b }}</option>
 							</select>
-							<input v-model.number="bp.price" type="number" min="0" step="any" class="field w-28" :disabled="!data.can_edit" />
-							<button v-if="data.can_edit" class="btn-ghost !py-1 text-xs text-red-600" @click="form.branch_prices.splice(i, 1)">✕</button>
+							<input v-model.number="bp.price" type="number" min="0" step="any" class="field w-28" :disabled="!can('prices')" />
+							<button v-if="can('prices')" class="btn-ghost !py-1 text-xs text-red-600" @click="form.branch_prices.splice(i, 1)">✕</button>
 						</div>
-						<button v-if="data.can_edit && form.branch_prices.length < data.branches.length" class="btn-ghost !py-1 text-xs" @click="addBranchPrice">＋ {{ __("Price for a branch") }}</button>
+						<button v-if="can('prices') && form.branch_prices.length < data.branches.length" class="btn-ghost !py-1 text-xs" @click="addBranchPrice">＋ {{ __("Price for a branch") }}</button>
 					</div>
 
 					<div class="card space-y-2">
@@ -92,7 +92,7 @@
 								class="flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-sm"
 								:class="form.modifiers.includes(m.name) ? 'border-primary bg-primary/10 text-primary' : 'border-border'"
 							>
-								<input v-model="form.modifiers" type="checkbox" :value="m.name" class="hidden" :disabled="!data.can_edit" />
+								<input v-model="form.modifiers" type="checkbox" :value="m.name" class="hidden" :disabled="!can('items')" />
 								{{ form.modifiers.includes(m.name) ? "✓" : "" }} {{ m.group_name }}
 							</label>
 						</div>
@@ -102,8 +102,8 @@
 					<div class="card space-y-2">
 						<div class="flex items-center gap-2">
 							<b class="text-sm">🥘 {{ __("Recipe: the materials one portion uses") }}</b>
-							<span class="ms-auto text-sm">{{ __("Cost") }}: <b>{{ money(recipeCost) }}</b></span>
-							<span v-if="form.price" class="rounded-full px-2 py-0.5 text-xs font-bold" :class="margin >= 60 ? 'bg-green-100 text-green-800' : margin >= 40 ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800'">
+							<span v-if="data.show_costs !== false" class="ms-auto text-sm">{{ __("Cost") }}: <b>{{ money(recipeCost) }}</b></span>
+							<span v-if="form.price && data.show_costs !== false" class="rounded-full px-2 py-0.5 text-xs font-bold" :class="margin >= 60 ? 'bg-green-100 text-green-800' : margin >= 40 ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800'">
 								{{ __("Profit") }} {{ margin }}%
 							</span>
 						</div>
@@ -112,21 +112,21 @@
 							<tbody>
 								<tr v-for="(r, i) in form.recipe" :key="i">
 									<td>
-										<input v-model="r.label" list="menu-materials" class="field w-full" :disabled="!data.can_edit" :placeholder="__('Type to search')" @change="pickMaterial(r)" />
+										<input v-model="r.label" list="menu-materials" class="field w-full" :disabled="!can('recipes')" :placeholder="__('Type to search')" @change="pickMaterial(r)" />
 									</td>
 									<td class="whitespace-nowrap">
-										<input v-model.number="r.qty" type="number" min="0" step="any" class="field w-24" :disabled="!data.can_edit" />
+										<input v-model.number="r.qty" type="number" min="0" step="any" class="field w-24" :disabled="!can('recipes')" />
 										<span class="ms-1 text-xs text-muted-foreground">{{ materialOf(r.item)?.uom }}</span>
 									</td>
 									<td class="text-sm">{{ money((r.qty || 0) * (materialOf(r.item)?.rate || 0)) }}</td>
-									<td><button v-if="data.can_edit" class="text-red-600" @click="form.recipe.splice(i, 1)">✕</button></td>
+									<td><button v-if="can('recipes')" class="text-red-600" @click="form.recipe.splice(i, 1)">✕</button></td>
 								</tr>
 							</tbody>
 						</table>
 						<datalist id="menu-materials"><option v-for="m in data.materials" :key="m.item" :value="matLabel(m)" /></datalist>
 						<div class="flex flex-wrap items-start gap-2">
-							<button v-if="data.can_edit" class="btn-ghost" @click="form.recipe.push({ label: '', item: '', qty: null })">＋ {{ __("Add a material") }}</button>
-							<MaterialQuickAdd v-if="data.can_edit" @added="onNewMaterial" />
+							<button v-if="can('recipes')" class="btn-ghost" @click="form.recipe.push({ label: '', item: '', qty: null })">＋ {{ __("Add a material") }}</button>
+							<MaterialQuickAdd v-if="can('recipes')" @added="onNewMaterial" />
 						</div>
 						<p v-if="!form.recipe.length" class="text-xs text-amber-700">⚠️ {{ __("No recipe: selling it won't take anything from the store.") }}</p>
 					</div>
@@ -142,7 +142,7 @@
 		<!-- Extras groups -->
 		<div v-if="tab === 'extras'" class="flex min-h-0 flex-1">
 			<aside class="w-72 flex-none overflow-y-auto border-e border-border bg-card/50 p-3 pb-24">
-				<button v-if="data.can_edit" class="btn-primary mb-2 w-full !py-1.5 text-sm" @click="newGroup">＋ {{ __("New extras group") }}</button>
+				<button v-if="can('modifiers')" class="btn-primary mb-2 w-full !py-1.5 text-sm" @click="newGroup">＋ {{ __("New extras group") }}</button>
 				<button
 					v-for="m in data.modifier_groups"
 					:key="m.name"
@@ -157,25 +157,25 @@
 				<p v-if="!grp.name && !grp.isNew" class="mt-10 text-center text-muted-foreground">{{ __("Choose a group, or add a new one (Size, Sauces, Remove...).") }}</p>
 				<div v-else class="mx-auto max-w-2xl space-y-3">
 					<div class="card grid gap-2 sm:grid-cols-3">
-						<label class="col sm:col-span-3">{{ __("Group name") }}<input v-model.trim="grp.group_name" class="field" :disabled="!data.can_edit" /></label>
-						<label class="col">{{ __("Must choose at least") }}<input v-model.number="grp.min_select" type="number" min="0" class="field" :disabled="!data.can_edit" /></label>
-						<label class="col">{{ __("Can choose up to") }}<input v-model.number="grp.max_select" type="number" min="0" class="field" :disabled="!data.can_edit" /></label>
+						<label class="col sm:col-span-3">{{ __("Group name") }}<input v-model.trim="grp.group_name" class="field" :disabled="!can('modifiers')" /></label>
+						<label class="col">{{ __("Must choose at least") }}<input v-model.number="grp.min_select" type="number" min="0" class="field" :disabled="!can('modifiers')" /></label>
+						<label class="col">{{ __("Can choose up to") }}<input v-model.number="grp.max_select" type="number" min="0" class="field" :disabled="!can('modifiers')" /></label>
 						<p class="text-xs text-muted-foreground sm:col-span-3">{{ __("0 and 0: optional, as many as they like. 1 and 1: must pick exactly one (like a size).") }}</p>
 					</div>
 					<table class="tbl">
 						<thead><tr><th>{{ __("Choice") }}</th><th>{{ __("Extra price") }}</th><th>{{ __("Default") }}</th><th></th></tr></thead>
 						<tbody>
 							<tr v-for="(o, i) in grp.options" :key="i">
-								<td><input v-model.trim="o.option_name" class="field w-full" :disabled="!data.can_edit" /></td>
-								<td><input v-model.number="o.price" type="number" min="0" step="any" class="field w-28" :disabled="!data.can_edit" /></td>
-								<td><input v-model="o.is_default" type="checkbox" :true-value="1" :false-value="0" :disabled="!data.can_edit" /></td>
-								<td><button v-if="data.can_edit" class="text-red-600" @click="grp.options.splice(i, 1)">✕</button></td>
+								<td><input v-model.trim="o.option_name" class="field w-full" :disabled="!can('modifiers')" /></td>
+								<td><input v-model.number="o.price" type="number" min="0" step="any" class="field w-28" :disabled="!can('modifiers')" /></td>
+								<td><input v-model="o.is_default" type="checkbox" :true-value="1" :false-value="0" :disabled="!can('modifiers')" /></td>
+								<td><button v-if="can('modifiers')" class="text-red-600" @click="grp.options.splice(i, 1)">✕</button></td>
 							</tr>
 						</tbody>
 					</table>
-					<button v-if="data.can_edit" class="btn-ghost" @click="grp.options.push({ option_name: '', price: 0, item: '', is_default: 0 })">＋ {{ __("Add a choice") }}</button>
+					<button v-if="can('modifiers')" class="btn-ghost" @click="grp.options.push({ option_name: '', price: 0, item: '', is_default: 0 })">＋ {{ __("Add a choice") }}</button>
 					<p v-if="grp.used_by?.length" class="text-xs text-muted-foreground">{{ __("Used by {0} items", [grp.used_by.length]) }}</p>
-					<div v-if="data.can_edit" class="flex items-center gap-3">
+					<div v-if="can('modifiers')" class="flex items-center gap-3">
 						<button class="btn-primary" :disabled="busy || !grp.group_name" @click="saveGroup">{{ __("Save") }}</button>
 						<span v-if="saved" class="text-sm text-green-700">✓ {{ __("Saved") }}</span>
 					</div>
@@ -190,6 +190,7 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { call } from "@/services/api";
 import { __ } from "@/lib/translate";
+import { canDo, loadJobAccess } from "@/composables/useJobAccess";
 import MaterialQuickAdd, { type NewMaterial } from "@/components/MaterialQuickAdd.vue";
 
 interface Material { item: string; item_name: string; uom: string; rate: number }
@@ -198,7 +199,16 @@ interface RecipeLine { label: string; item: string; qty: number | null }
 type Row = Record<string, any>;
 
 const tab = ref<"items" | "extras">(new URLSearchParams(location.search).get("tab") === "extras" ? "extras" : "items");
-const data = ref<{ can_edit: boolean; groups: string[]; items: MenuItem[]; materials: Material[]; modifier_groups: Row[]; branches: string[] }>({
+const data = ref<{
+	can_edit: boolean;
+	can?: Record<string, boolean>;
+	show_costs?: boolean;
+	groups: string[];
+	items: MenuItem[];
+	materials: Material[];
+	modifier_groups: Row[];
+	branches: string[];
+}>({
 	can_edit: false,
 	branches: [],
 	groups: [],
@@ -288,6 +298,9 @@ async function openItem(item: string) {
 		fail(e);
 	}
 }
+/** May this user change that part of the menu (items, prices, recipes, modifiers)? */
+const can = (part: string) => (data.value.can ? !!data.value.can[part] : data.value.can_edit);
+
 function addBranchPrice() {
 	const free = (data.value.branches || []).find((b: string) => !form.branch_prices.some((x) => x.branch === b));
 	if (free) form.branch_prices.push({ branch: free, price: form.price || 0 });
@@ -382,6 +395,8 @@ async function saveGroup() {
 }
 
 onMounted(async () => {
+	await loadJobAccess();
+	if (tab.value === "extras" && !canDo("menu_modifiers")) tab.value = "items";
 	try {
 		await loadMenu();
 	} catch (e) {

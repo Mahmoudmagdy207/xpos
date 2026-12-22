@@ -4,7 +4,7 @@
 			<div class="text-lg font-extrabold">🚚 {{ __("Purchases") }}</div>
 			<nav class="ms-auto flex flex-wrap gap-1 rounded-xl bg-muted p-1 text-sm">
 				<button
-					v-for="t in TABS"
+					v-for="t in shownTabs"
 					:key="t.id"
 					class="rounded-lg px-3 py-1.5 font-semibold"
 					:class="tab === t.id ? 'bg-card text-primary shadow' : 'text-muted-foreground'"
@@ -166,6 +166,7 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { call } from "@/services/api";
 import { __ } from "@/lib/translate";
+import { canDo, loadJobAccess } from "@/composables/useJobAccess";
 import MaterialQuickAdd, { type NewMaterial } from "@/components/MaterialQuickAdd.vue";
 
 type Row = Record<string, any>;
@@ -178,6 +179,10 @@ const TABS = [
 ];
 const today = new Date().toISOString().slice(0, 10);
 const params = new URLSearchParams(location.search);
+// Tabs a job (made by the owner) doesn't include are hidden; the server checks again.
+const TAB_PART: Record<string, string | string[]> = { suppliers: ["suppliers", "supplier_statement"], invoice: "purchase_invoices", pay: "supplier_pay" };
+const shownTabs = computed(() => TABS.filter((t) => canDo(TAB_PART[t.id])));
+
 const tab = ref(TABS.some((t) => t.id === params.get("tab")) ? String(params.get("tab")) : "suppliers");
 const ctx = ref<{ suppliers: Row[]; branches: Row[]; materials: Row[]; modes: Row[]; total_owed: number }>({
 	suppliers: [],
@@ -287,7 +292,7 @@ const saveInvoice = () =>
 			note: inv.note,
 		});
 		Object.assign(inv, { supplier: "", bill_no: "", rows: [blankRow(), blankRow(), blankRow()], paid: 0, note: "" });
-		return `✓ ${__("Saved")} (${r.name}) · ${money(r.total)}`;
+		return r?.pending ? `⏳ ${r.message}` : `✓ ${__("Saved")} (${r.name}) · ${money(r.total)}`;
 	});
 const savePay = () =>
 	run(async () => {
@@ -323,7 +328,11 @@ async function openInvoice(name: string) {
 	}
 }
 
-onMounted(load);
+onMounted(async () => {
+	await loadJobAccess();
+	if (!shownTabs.value.some((t) => t.id === tab.value) && shownTabs.value[0]) tab.value = shownTabs.value[0].id;
+	await load();
+});
 </script>
 
 <style scoped>

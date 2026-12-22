@@ -8,7 +8,7 @@
 			<span v-else-if="branch" class="text-sm text-muted-foreground">🏪 {{ branch }}</span>
 			<nav class="ms-auto flex flex-wrap gap-1 rounded-xl bg-muted p-1 text-sm">
 				<button
-					v-for="t in TABS"
+					v-for="t in shownTabs"
 					:key="t.id"
 					class="rounded-lg px-3 py-1.5 font-semibold"
 					:class="tab === t.id ? 'bg-card text-primary shadow' : 'text-muted-foreground'"
@@ -30,17 +30,17 @@
 				<div class="flex flex-wrap items-center gap-2">
 					<input v-model.trim="search" class="field w-56" :placeholder="__('Search')" />
 					<label class="flex items-center gap-1 text-sm"><input v-model="onlyLow" type="checkbox" /> {{ __("Running low only") }}</label>
-					<span class="ms-auto text-sm">{{ __("Stock value") }}: <b>{{ money(balance.total_value) }}</b></span>
+					<span v-if="!balance.hide_costs" class="ms-auto text-sm">{{ __("Stock value") }}: <b>{{ money(balance.total_value) }}</b></span>
 				</div>
 				<table class="tbl">
-					<thead><tr><th>{{ __("Material") }}</th><th>{{ __("Group") }}</th><th>{{ __("In stock") }}</th><th>{{ __("Minimum") }}</th><th>{{ __("Value") }}</th></tr></thead>
+					<thead><tr><th>{{ __("Material") }}</th><th>{{ __("Group") }}</th><th>{{ __("In stock") }}</th><th>{{ __("Minimum") }}</th><th v-if="!balance.hide_costs">{{ __("Value") }}</th></tr></thead>
 					<tbody>
 						<tr v-for="r in shownBalance" :key="r.item" :class="isLow(r) ? 'low' : ''">
 							<td><b>{{ r.item_name }}</b></td>
 							<td class="text-xs text-muted-foreground">{{ r.group }}</td>
 							<td :class="isLow(r) ? 'font-bold text-red-600' : 'font-semibold'">{{ num(r.qty) }} <span class="text-xs text-muted-foreground">{{ r.uom }}</span></td>
 							<td class="text-muted-foreground">{{ r.min ? num(r.min) : "—" }}</td>
-							<td>{{ money(r.value) }}</td>
+							<td v-if="!balance.hide_costs">{{ money(r.value) }}</td>
 						</tr>
 					</tbody>
 				</table>
@@ -177,6 +177,7 @@
 import { computed, onMounted, ref } from "vue";
 import { call } from "@/services/api";
 import { __ } from "@/lib/translate";
+import { canDo, loadJobAccess } from "@/composables/useJobAccess";
 import MaterialQuickAdd, { type NewMaterial } from "@/components/MaterialQuickAdd.vue";
 
 interface Item { item: string; item_name: string; uom: string; group: string; rate: number }
@@ -200,10 +201,14 @@ const FORM_HELP: Record<string, string> = {
 const SAVE_LABEL: Record<string, string> = { receive: "Save the receipt", transfer: "Send the goods", waste: "Save the waste", count: "Save the count" };
 
 const params = new URLSearchParams(location.search);
+// Tabs a job (made by the owner) doesn't include are hidden; the server checks again.
+const TAB_PART: Record<string, string | string[]> = { balance: "stock_balance", receive: "stock_receive", transfer: "stock_transfer", waste: "stock_waste", count: "stock_count", moves: "stock_balance" };
+const shownTabs = computed(() => TABS.filter((t) => canDo(TAB_PART[t.id])));
+
 const tab = ref(TABS.some((t) => t.id === params.get("tab")) ? String(params.get("tab")) : "balance");
 const ctx = ref<{ branches: Row[]; all_branches: Row[]; items: Item[] }>({ branches: [], all_branches: [], items: [] });
 const branch = ref(localStorage.getItem("xpos_admin_branch") || "");
-const balance = ref<{ rows: Row[]; total_value: number }>({ rows: [], total_value: 0 });
+const balance = ref<{ rows: Row[]; total_value: number; hide_costs?: number }>({ rows: [], total_value: 0 });
 const moves = ref<Row[]>([]);
 const recent = ref<Row[]>([]);
 const doc = ref<Row | null>(null);
@@ -333,8 +338,11 @@ async function save() {
 			args.branch = branch.value;
 		}
 		const r = await call<Row>(`xpos.api.stock_simple.${method}`, args);
-		okMsg.value =
-			tab.value === "count" && !r?.name ? __("Everything matched: nothing changed.") : `✓ ${__("Saved")} (${r?.name || ""})`;
+		okMsg.value = r?.pending
+			? `⏳ ${r.message}`
+			: tab.value === "count" && !r?.name
+				? __("Everything matched: nothing changed.")
+				: `✓ ${__("Saved")} (${r?.name || ""})`;
 		resetForm();
 		await load();
 	} catch (e) {
@@ -353,6 +361,8 @@ async function openDoc(name: string) {
 }
 
 onMounted(async () => {
+	await loadJobAccess();
+	if (!shownTabs.value.some((t) => t.id === tab.value) && shownTabs.value[0]) tab.value = shownTabs.value[0].id;
 	loading.value = true;
 	try {
 		ctx.value = (await call<typeof ctx.value>("xpos.api.stock_simple.get_stock_context")) || ctx.value;

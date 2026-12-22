@@ -22,10 +22,23 @@ def _can_view():
 	require("menu", False, lambda: bool(VIEW_ROLES & set(frappe.get_roles())), _("Only a manager can open the menu."))
 
 
-def _may_edit() -> bool:
+def _may_edit(part: str | None = None) -> bool:
+	"""The owner edits everything; a job edits the parts it was given (part None: any of them)."""
 	from xpos.xpos_restaurant.access import can_edit
 
-	return can_edit("menu", is_owner())
+	owner = is_owner()
+	if part:
+		return can_edit(part, owner)
+	return any(can_edit(p, owner) for p in MENU_PARTS)
+
+
+def _can(part: str) -> None:
+	_can_view()
+	if not _may_edit(part):
+		frappe.throw(_("Only the owner changes the menu."), frappe.PermissionError)
+
+
+MENU_PARTS = ("menu_items", "menu_prices", "menu_recipes", "menu_modifiers")
 
 
 def _can_edit():
@@ -45,7 +58,15 @@ def _menu_root() -> str:
 	return frappe.db.get_value("Item Group", {"is_group": 1, "parent_item_group": ["in", ["", None]]}, "name") or "All Item Groups"
 
 
+def _show_costs() -> bool:
+	from xpos.xpos_restaurant.access import can_see
+
+	return can_see("costs")
+
+
 def _costs(material_codes: set[str]) -> dict[str, float]:
+	if not _show_costs():
+		return {}  # this job doesn't see costs
 	if not material_codes:
 		return {}
 	return {
@@ -57,6 +78,7 @@ def _costs(material_codes: set[str]) -> dict[str, float]:
 @frappe.whitelist()
 def get_menu() -> dict:
 	_can_view()
+	show_costs = _show_costs()
 	pl = price_list()
 	items = frappe.get_all(
 		"Item",
@@ -84,6 +106,8 @@ def get_menu() -> dict:
 	))
 	return {
 		"can_edit": _may_edit(),
+		"can": {p.split("_", 1)[1]: _may_edit(p) for p in MENU_PARTS},
+		"show_costs": _show_costs(),
 		"branches": frappe.get_all("Branch", pluck="name", order_by="name asc"),
 		"price_list": pl,
 		"groups": groups,
@@ -101,7 +125,7 @@ def get_menu() -> dict:
 			for i in items
 		],
 		"materials": [
-			{"item": m.name, "item_name": m.item_name, "uom": m.stock_uom, "rate": flt(m.valuation_rate)} for m in materials
+			{"item": m.name, "item_name": m.item_name, "uom": m.stock_uom, "rate": flt(m.valuation_rate) if show_costs else 0} for m in materials
 		],
 		"modifier_groups": frappe.get_all(
 			"Item Modifier Group", filters={"disabled": 0}, fields=["name", "group_name"], order_by="sort_order asc, group_name asc"
@@ -153,6 +177,19 @@ def save_item(data) -> dict:
 	"""Create or update a menu item with its price, extras and recipe."""
 	_can_edit()
 	data = frappe.parse_json(data) if isinstance(data, str) else frappe._dict(data or {})
+	may_items, may_prices, may_recipes = _may_edit("menu_items"), _may_edit("menu_prices"), _may_edit("menu_recipes")
+	existing = data.get("item") and frappe.db.exists("Item", data.get("item"))
+	if not existing and not may_items:
+		frappe.throw(_("Your job doesn't include adding menu items."), frappe.PermissionError)
+	if existing and not may_items:
+		# Only the parts this job may change; the item itself stays as it is.
+		if may_prices:
+			_set_price(data.get("item"), flt(data.get("price")))
+			if "branch_prices" in data:
+				set_branch_prices(data.get("item"), data.get("branch_prices") or [])
+		if may_recipes:
+			_set_recipe(frappe.get_doc("Item", data.get("item")), data.get("recipe") or [])
+		return get_item(data.get("item"))
 	name = (data.get("item_name") or "").strip()
 	if not name:
 		frappe.throw(_("Write the item's name."))
@@ -181,10 +218,12 @@ def save_item(data) -> dict:
 	doc.flags.ignore_permissions = True
 	doc.save()
 
-	_set_price(doc.name, flt(data.get("price")))
-	if "branch_prices" in data:
-		set_branch_prices(doc.name, data.get("branch_prices") or [])
-	_set_recipe(doc, data.get("recipe") or [])
+	if may_prices:
+		_set_price(doc.name, flt(data.get("price")))
+		if "branch_prices" in data:
+			set_branch_prices(doc.name, data.get("branch_prices") or [])
+	if may_recipes:
+		_set_recipe(doc, data.get("recipe") or [])
 	return get_item(doc.name)
 
 
@@ -237,7 +276,7 @@ def _set_recipe(item_doc, rows):
 
 @frappe.whitelist(methods=["POST"])
 def set_item_active(item: str, active: int) -> dict:
-	_can_edit()
+	_can('menu_items')
 	frappe.db.set_value("Item", item, "disabled", 0 if cint(active) else 1)
 	return {"ok": True}
 
@@ -261,7 +300,7 @@ def get_modifier_group(name: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def save_modifier_group(data) -> dict:
 	"""An extras group (Size, Sauces, Remove...) with its choices and their extra price."""
-	_can_edit()
+	_can('menu_modifiers')
 	data = frappe.parse_json(data) if isinstance(data, str) else frappe._dict(data or {})
 	title = (data.get("group_name") or "").strip()
 	if not title:
@@ -295,7 +334,7 @@ def upload_image(item: str, data_url: str) -> dict:
 	"""A picture for the menu item (sent as a data URL, shrunk by the browser first)."""
 	import base64
 
-	_can_edit()
+	_can('menu_items')
 	if not frappe.db.exists("Item", item):
 		frappe.throw(_("Save the item first."))
 	if not data_url or "," not in data_url:

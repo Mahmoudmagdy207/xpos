@@ -4,7 +4,7 @@
 			<div class="text-lg font-extrabold">📈 {{ __("Sales & profit") }}</div>
 			<nav class="ms-auto flex flex-wrap gap-1 rounded-xl bg-muted p-1 text-sm">
 				<button
-					v-for="t in TABS"
+					v-for="t in shownTabs"
 					:key="t.id"
 					class="rounded-lg px-3 py-1.5 font-semibold"
 					:class="tab === t.id ? 'bg-card text-primary shadow' : 'text-muted-foreground'"
@@ -60,20 +60,22 @@
 			<section v-if="tab === 'items'" class="mx-auto max-w-6xl space-y-2">
 				<div class="grid gap-2 sm:grid-cols-3">
 					<div class="card"><div class="text-xs text-muted-foreground">{{ __("Sales") }}</div><div class="text-xl font-extrabold">{{ money(items.total) }}</div></div>
-					<div class="card"><div class="text-xs text-muted-foreground">{{ __("Cost of materials") }}</div><div class="text-xl font-extrabold">{{ money(items.cost) }}</div></div>
-					<div class="card"><div class="text-xs text-muted-foreground">{{ __("Profit") }}</div><div class="text-xl font-extrabold text-green-700">{{ money(items.profit) }}</div></div>
+					<div v-if="!items.hide_costs" class="card"><div class="text-xs text-muted-foreground">{{ __("Cost of materials") }}</div><div class="text-xl font-extrabold">{{ money(items.cost) }}</div></div>
+					<div v-if="!items.hide_costs" class="card"><div class="text-xs text-muted-foreground">{{ __("Profit") }}</div><div class="text-xl font-extrabold text-green-700">{{ money(items.profit) }}</div></div>
 				</div>
 				<table class="tbl">
-					<thead><tr><th>{{ __("Item") }}</th><th>{{ __("Category") }}</th><th>{{ __("Sold") }}</th><th>{{ __("Sales") }}</th><th>{{ __("Cost") }}</th><th>{{ __("Profit") }}</th><th>%</th></tr></thead>
+					<thead><tr><th>{{ __("Item") }}</th><th>{{ __("Category") }}</th><th>{{ __("Sold") }}</th><th>{{ __("Sales") }}</th><template v-if="!items.hide_costs"><th>{{ __("Cost") }}</th><th>{{ __("Profit") }}</th><th>%</th></template></tr></thead>
 					<tbody>
 						<tr v-for="r in items.rows" :key="r.item">
 							<td><b>{{ r.item_name }}</b></td>
 							<td class="text-xs text-muted-foreground">{{ r.group }}</td>
 							<td>{{ r.qty }}</td>
 							<td>{{ money(r.amount) }}</td>
-							<td>{{ money(r.cost) }}</td>
-							<td class="font-semibold">{{ money(r.profit) }}</td>
-							<td><span class="chip" :class="r.margin >= 60 ? 'ok' : r.margin >= 40 ? 'warn' : 'bad'">{{ r.margin }}%</span></td>
+							<template v-if="!items.hide_costs">
+								<td>{{ money(r.cost) }}</td>
+								<td class="font-semibold">{{ money(r.profit) }}</td>
+								<td><span class="chip" :class="r.margin >= 60 ? 'ok' : r.margin >= 40 ? 'warn' : 'bad'">{{ r.margin }}%</span></td>
+							</template>
 						</tr>
 					</tbody>
 				</table>
@@ -154,6 +156,7 @@
 import { computed, onMounted, ref } from "vue";
 import { call } from "@/services/api";
 import { __ } from "@/lib/translate";
+import { canDo, loadJobAccess } from "@/composables/useJobAccess";
 
 type Row = Record<string, any>;
 const TABS = [
@@ -172,6 +175,10 @@ const PERIODS = [
 const COLORS = ["#2563eb", "#16a34a", "#ea580c", "#9333ea", "#dc2626", "#0891b2"];
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const params = new URLSearchParams(location.search);
+// Tabs a job (made by the owner) doesn't include are hidden; the server checks again.
+const TAB_PART: Record<string, string | string[]> = { invoices: "sales_reports", items: "sales_reports", pl: "costs", trend: "sales_reports", kitchen: "sales_reports" };
+const shownTabs = computed(() => TABS.filter((t) => canDo(TAB_PART[t.id])));
+
 const tab = ref(TABS.some((t) => t.id === params.get("tab")) ? String(params.get("tab")) : "invoices");
 const branches = ref<string[]>([]);
 const branch = ref("");
@@ -180,7 +187,7 @@ const fromDate = ref(iso(new Date()));
 const toDate = ref(iso(new Date()));
 const search = ref("");
 const inv = ref<{ rows: Row[]; total: number; count: number }>({ rows: [], total: 0, count: 0 });
-const items = ref<{ rows: Row[]; total: number; cost: number; profit: number }>({ rows: [], total: 0, cost: 0, profit: 0 });
+const items = ref<{ rows: Row[]; total: number; cost: number; profit: number; hide_costs?: number }>({ rows: [], total: 0, cost: 0, profit: 0 });
 const pl = ref<{ branches: Row[] }>({ branches: [] });
 const trend = ref<{ days: string[]; series: { branch: string; values: number[] }[] }>({ days: [], series: [] });
 const kitchen = ref<Row[]>([]);
@@ -246,6 +253,8 @@ async function openInvoice(name: string) {
 }
 
 onMounted(async () => {
+	await loadJobAccess();
+	if (!shownTabs.value.some((t) => t.id === tab.value) && shownTabs.value[0]) tab.value = shownTabs.value[0].id;
 	try {
 		branches.value = ((await call<Row>("xpos.api.reports_simple.get_report_context")) || {}).branches || [];
 		if (tab.value === "trend") setPeriod("month");

@@ -12,31 +12,85 @@ from frappe import _
 
 JOB_ROLE = "Restaurant Staff"
 
-# (key, label, levels the part offers)
-AREAS = [
-	("dashboard", "Dashboard", ("none", "view")),
-	("pos", "Sell on the cashier", ("none", "edit")),
-	("kitchen", "Kitchen screen", ("none", "view")),
-	("drawer", "Count the drawer", ("none", "edit")),
-	("tables", "Tables", ("none", "view", "edit")),
-	("menu", "Menu, prices and modifiers", ("none", "view", "edit")),
-	("stop", "Stop items", ("none", "view", "edit")),
-	("stock", "Stock", ("none", "view", "edit")),
-	("purchases", "Purchases and suppliers", ("none", "view", "edit")),
-	("cash", "Expenses and cash", ("none", "view", "edit")),
-	("reports", "Sales and profit reports", ("none", "view")),
-	("staff", "Staff, attendance and shifts", ("none", "view", "edit")),
-	("delivery", "Drivers report", ("none", "view")),
-]
-AREA_KEYS = {a[0] for a in AREAS}
+V = ("none", "view")
+E = ("none", "edit")
+VE = ("none", "view", "edit")
 
-# Things a branch manager can't do; a job can be given them one by one.
-POWERS = [
-	("pay_suppliers", "Pay suppliers"),
-	("stock_count", "Stock count (change quantities by hand)"),
-	("cancel", "Cancel saved documents"),
+# Parts of the restaurant page a job can be given: (key, label, levels, section).
+PARTS = [
+	("dashboard", "Dashboard", V, "Selling"),
+	("pos", "Sell on the cashier", E, "Selling"),
+	("kitchen", "Kitchen screen", V, "Selling"),
+	("drawer", "Count the drawer", E, "Selling"),
+	("tables", "Tables", VE, "Selling"),
+	("delivery", "Drivers report", V, "Selling"),
+	("menu_items", "Menu items (names, groups, pictures, on/off)", VE, "Menu"),
+	("menu_prices", "Prices (and branch prices)", E, "Menu"),
+	("menu_recipes", "Recipes", VE, "Menu"),
+	("menu_modifiers", "Modifiers", VE, "Menu"),
+	("offers", "Offers", VE, "Menu"),
+	("stop", "Stop items", VE, "Menu"),
+	("stock_balance", "Stock balance and movements", V, "Stock"),
+	("stock_receive", "Receive stock", E, "Stock"),
+	("stock_transfer", "Transfer between branches", E, "Stock"),
+	("stock_waste", "Waste", E, "Stock"),
+	("stock_count", "Stock count (change quantities by hand)", E, "Stock"),
+	("min_stock", "Minimum stock", VE, "Stock"),
+	("purchase_invoices", "Supplier invoices", VE, "Purchases"),
+	("suppliers", "Suppliers", VE, "Purchases"),
+	("supplier_pay", "Pay suppliers", E, "Purchases"),
+	("supplier_statement", "Supplier statement", V, "Purchases"),
+	("expenses", "Expenses", VE, "Expenses and cash"),
+	("cash_book", "Cash book", V, "Expenses and cash"),
+	("closings", "Shift closings and drawer counts", V, "Expenses and cash"),
+	("staff_info", "Employees", VE, "Staff"),
+	("attendance", "Attendance, punches and overtime", VE, "Staff"),
+	("requests", "Advances and leave (ask)", VE, "Staff"),
+	("requests_approve", "Approve advances and leave", E, "Staff"),
+	("payroll", "Month and salaries", VE, "Staff"),
+	("shifts", "Shifts and staff meals", VE, "Staff"),
+	("staff_reports", "Staff reports", V, "Staff"),
+	("sales_reports", "Sales reports", V, "Reports"),
+	("costs", "Costs and profit (item cost, stock value, profit)", V, "Reports"),
 ]
+PART_KEYS = {p[0] for p in PARTS}
+LEVELS = {p[0]: p[2] for p in PARTS}
+
+# The older, bigger parts (jobs saved before, and checks that ask for a whole section).
+SECTION_PARTS = {
+	"menu": ["menu_items", "menu_prices", "menu_recipes", "menu_modifiers", "offers"],
+	"stock": ["stock_balance", "stock_receive", "stock_transfer", "stock_waste", "min_stock"],
+	"purchases": ["purchase_invoices", "suppliers", "supplier_statement"],
+	"cash": ["expenses", "cash_book", "closings"],
+	"reports": ["sales_reports", "costs"],
+	"staff": ["staff_info", "attendance", "requests", "requests_approve", "payroll", "shifts", "staff_reports"],
+}
+
+# Extra powers a branch manager doesn't have.
+POWERS = [("cancel", "Cancel saved documents")]
 POWER_KEYS = {p[0] for p in POWERS}
+
+# Money limits: above them the action waits for the owner's approval (0 = no limit).
+LIMITS = [
+	("expense_once", "Highest expense at a time"),
+	("expense_day", "Highest expenses in a day"),
+	("purchase_once", "Highest supplier invoice"),
+	("waste_day", "Highest waste in a day (cost)"),
+]
+LIMIT_KEYS = {k for k, _l in LIMITS}
+
+RANK = {"none": 0, "view": 1, "edit": 2}
+
+
+def _fit(part: str, level: str) -> str:
+	levels = LEVELS[part]
+	if level in levels:
+		return level
+	if level == "edit" and "view" in levels:
+		return "view"
+	if level == "view" and levels == E:
+		return "none"
+	return "none"
 
 
 def parse(raw) -> dict:
@@ -44,13 +98,28 @@ def parse(raw) -> dict:
 		data = json.loads(raw) if isinstance(raw, str) else (raw or {})
 	except ValueError:
 		data = {}
-	areas = data.get("areas") or {}
-	clean = {}
-	for key, _label, levels in AREAS:
-		level = areas.get(key) or "none"
-		clean[key] = level if level in levels else ("view" if level == "edit" and "view" in levels else "none")
-	powers = [p for p in data.get("powers") or [] if p in POWER_KEYS]
-	return {"areas": clean, "powers": powers}
+	given = dict(data.get("areas") or {})
+	old_powers = set(data.get("powers") or [])
+	# A job saved with the older big parts: each one gives its new smaller parts.
+	for section, parts in SECTION_PARTS.items():
+		if section in given:
+			lvl = given.pop(section)
+			for p in parts:
+				given.setdefault(p, lvl)
+	if "pay_suppliers" in old_powers and given.get("purchase_invoices") == "edit":
+		given.setdefault("supplier_pay", "edit")
+	if "stock_count" in old_powers and given.get("stock_receive") == "edit":
+		given.setdefault("stock_count", "edit")
+	areas = {key: _fit(key, given.get(key) or "none") for key in LEVELS}
+	powers = [p for p in old_powers if p in POWER_KEYS]
+	limits = {}
+	for key in LIMIT_KEYS:
+		try:
+			value = float((data.get("limits") or {}).get(key) or 0)
+		except (TypeError, ValueError):
+			value = 0
+		limits[key] = max(0.0, value)
+	return {"areas": areas, "powers": powers, "limits": limits}
 
 
 def job_of(user: str | None = None) -> dict | None:
@@ -73,26 +142,44 @@ def job_of(user: str | None = None) -> dict | None:
 
 
 def level(area: str, user: str | None = None) -> str | None:
+	"""The job's level for a part, or for a whole section (its highest part). None: no job."""
 	job = job_of(user)
-	return None if job is None else job["areas"].get(area, "none")
+	if job is None:
+		return None
+	if area in SECTION_PARTS:
+		return max((job["areas"].get(p, "none") for p in SECTION_PARTS[area]), key=RANK.get)
+	return job["areas"].get(area, "none")
 
 
-def require(area: str, write: bool = False, legacy_ok=None, message: str | None = None) -> None:
+def require(area, write: bool = False, legacy_ok=None, message: str | None = None) -> None:
 	"""Stop the call unless the user may use this part (edit for write=True).
 
+	area: a part, a section, or a list of them (any one is enough).
 	legacy_ok: callable deciding for users without a job (the old role check)."""
-	lvl = level(area)
-	if lvl is None:
+	keys = area if isinstance(area, (list, tuple)) else [area]
+	levels = [level(k) for k in keys]
+	if levels[0] is None:
 		if legacy_ok is not None and not legacy_ok():
 			frappe.throw(message or _("Only a manager can open this screen."), frappe.PermissionError)
 		return
-	if lvl == "none" or (write and lvl != "edit"):
-		frappe.throw(_("Your job doesn't include this.") if lvl == "none" else _("Your job can view this but not change it."), frappe.PermissionError)
+	best = max(levels, key=RANK.get)
+	if best == "none" or (write and best != "edit"):
+		frappe.throw(_("Your job doesn't include this.") if best == "none" else _("Your job can view this but not change it."), frappe.PermissionError)
 
 
 def can_edit(area: str, default: bool) -> bool:
 	lvl = level(area)
 	return default if lvl is None else lvl == "edit"
+
+
+def can_see(area: str, default: bool = True) -> bool:
+	lvl = level(area)
+	return default if lvl is None else lvl != "none"
+
+
+def limit(key: str, user: str | None = None) -> float:
+	job = job_of(user)
+	return float(job["limits"].get(key) or 0) if job else 0.0
 
 
 def has_power(power: str, user: str | None = None) -> bool:
@@ -113,7 +200,13 @@ def is_job_user(user: str | None = None) -> bool:
 def my_access() -> dict:
 	"""What the signed-in user's job allows (the desk hides the rest of the sidebar)."""
 	job = job_of()
-	return {"job": job["name"], "areas": job["areas"]} if job else {"job": None}
+	if not job:
+		return {"job": None}
+	return {
+		"job": job["name"],
+		"areas": job["areas"],
+		"sections": {sec: level(sec) for sec in SECTION_PARTS},
+	}
 
 
 # Lists ERPNext itself reads while the simple screens save (read only; saving goes through the
@@ -138,6 +231,9 @@ READ_DOCTYPES = [
 	"Employee",
 	"Shift Type",
 	"POS Profile",
+	# Something inside the restaurant's own module, or ERPNext keeps the Restaurant page closed.
+	"Restaurant Table",
+	"Kitchen Station",
 ]
 
 

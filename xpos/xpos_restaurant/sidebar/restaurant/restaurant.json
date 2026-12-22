@@ -774,11 +774,27 @@
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "child": 1,
+   "label": "Approvals",
+   "link_type": "URL",
+   "type": "Link",
+   "url": "/desk/xpos-screen/admin-settings/approvals",
+   "idx": 49,
+   "link_to": null
+  },
+  {
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "indent": 0,
+   "keep_closed": 0,
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "child": 1,
    "label": "Cashier Permissions",
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/admin-settings/roles",
-   "idx": 49,
+   "idx": 50,
    "link_to": null
   },
   {
@@ -794,7 +810,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/other-settings/tills",
-   "idx": 50,
+   "idx": 51,
    "link_to": null
   },
   {
@@ -810,7 +826,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/other-settings/kitchen",
-   "idx": 51,
+   "idx": 52,
    "link_to": null
   },
   {
@@ -826,7 +842,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/other-settings/tables",
-   "idx": 52,
+   "idx": 53,
    "link_to": null
   },
   {
@@ -842,11 +858,11 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/other-settings/whatsapp",
-   "idx": 53,
+   "idx": 54,
    "link_to": null
   }
  ],
- "modified": "2026-12-22 04:00:00.000000",
+ "modified": "2026-12-22 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant",

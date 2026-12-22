@@ -25,7 +25,7 @@ KIND_LABELS = {
 }
 
 
-def _guard(write: bool = False):
+def _guard(write: bool = False, part=None):
 	from xpos.xpos_restaurant.access import require
 
 	def legacy():
@@ -33,7 +33,7 @@ def _guard(write: bool = False):
 			frappe.throw(_("Only a manager can use the stock screen."), frappe.PermissionError)
 		return True
 
-	require('stock', write, legacy)
+	require(part or 'stock', write, legacy)
 
 
 def _company() -> str:
@@ -77,7 +77,7 @@ def _rows(rows) -> list[dict]:
 @frappe.whitelist()
 def get_stock_context() -> dict:
 	"""Branches (with their store) and the materials to pick from."""
-	_guard()
+	_guard(False, ['stock'])
 	branches = [{"branch": b, "store": branch_store(b)} for b in visible_branches()]
 	all_branches = [{"branch": b, "store": branch_store(b)} for b in frappe.get_all("Branch", pluck="name", order_by="name asc")]
 	items = frappe.get_all(
@@ -99,7 +99,7 @@ def get_stock_context() -> dict:
 
 @frappe.whitelist()
 def get_balance(branch: str) -> dict:
-	_guard()
+	_guard(False, ['stock_balance', 'stock_count', 'stock_transfer', 'stock_waste', 'stock_receive'])
 	wh = _store(branch)
 	bins = {
 		b.item_code: b
@@ -132,6 +132,12 @@ def get_balance(branch: str) -> dict:
 				"min": flt(mins.get(i.name)),
 			}
 		)
+	from xpos.xpos_restaurant.access import can_see
+
+	if not can_see("costs"):  # this job sees quantities, not money
+		for r in rows:
+			r["value"] = r["rate"] = 0
+		return {"branch": branch, "store": wh, "rows": rows, "total_value": 0, "hide_costs": 1}
 	return {"branch": branch, "store": wh, "rows": rows, "total_value": round(sum(r["value"] for r in rows), 2)}
 
 
@@ -169,14 +175,14 @@ def _entry(purpose: str, rows: list[dict], source: str | None, target: str | Non
 @frappe.whitelist(methods=["POST"])
 def receive(branch: str, rows, note: str | None = None) -> dict:
 	"""Goods that came into the branch store (with their cost per unit)."""
-	_guard(True)
+	_guard(True, 'stock_receive')
 	return _entry("Material Receipt", _rows(rows), None, _store(branch), note)
 
 
 @frappe.whitelist(methods=["POST"])
 def transfer(from_branch: str, to_branch: str, rows, note: str | None = None) -> dict:
 	"""Move goods from this branch's store to another branch's store."""
-	_guard(True)
+	_guard(True, 'stock_transfer')
 	source = _store(from_branch)
 	if not to_branch or not frappe.db.exists("Branch", to_branch) or to_branch == from_branch:
 		frappe.throw(_("Choose the other branch."))
@@ -189,16 +195,31 @@ def transfer(from_branch: str, to_branch: str, rows, note: str | None = None) ->
 @frappe.whitelist(methods=["POST"])
 def waste(branch: str, rows, note: str | None = None) -> dict:
 	"""Goods thrown away or used outside sales (spoiled, staff use...)."""
-	_guard(True)
+	_guard(True, 'stock_waste')
 	if not (note or "").strip():
 		frappe.throw(_("Write the reason."))
-	return _entry("Material Issue", _rows(rows), _store(branch), None, note)
+	rows = _rows(rows)
+	store = _store(branch)
+	from xpos.xpos_restaurant.approvals import check as needs_owner
+
+	value = 0.0
+	for r in rows:
+		rate = flt(frappe.db.get_value("Bin", {"item_code": r["item"], "warehouse": store}, "valuation_rate")) or flt(
+			frappe.db.get_value("Item", r["item"], "valuation_rate")
+		)
+		value += flt(r["qty"]) * rate
+	pending = needs_owner(
+		"waste", value, branch, "xpos.api.stock_simple.waste", {"branch": branch, "rows": rows, "note": note}, note.strip()
+	)
+	if pending:
+		return pending
+	return _entry("Material Issue", rows, store, None, note)
 
 
 @frappe.whitelist(methods=["POST"])
 def count(branch: str, rows, note: str | None = None) -> dict:
 	"""What was actually found in the store: the balance becomes this (only the counted materials)."""
-	_guard(True)
+	_guard(True, 'stock_count')
 	wh = _store(branch)
 	rows = _rows(rows)
 	doc = frappe.get_doc(
@@ -236,7 +257,10 @@ def count(branch: str, rows, note: str | None = None) -> dict:
 @frappe.whitelist()
 def get_movements(branch: str, from_date: str | None = None, to_date: str | None = None, item: str | None = None) -> list[dict]:
 	"""Every in and out of the branch store, newest first."""
-	_guard()
+	_guard(False, 'stock_balance')
+	from xpos.xpos_restaurant.access import can_see
+
+	show_costs = can_see("costs")
 	wh = _store(branch)
 	to_date = getdate(to_date or nowdate())
 	from_date = getdate(from_date or add_days(to_date, -6))
@@ -278,7 +302,7 @@ def get_movements(branch: str, from_date: str | None = None, to_date: str | None
 				"item_name": names.get(r.item_code, r.item_code),
 				"qty": flt(r.actual_qty),
 				"after": flt(r.qty_after_transaction),
-				"value": round(flt(r.stock_value_difference), 2),
+				"value": round(flt(r.stock_value_difference), 2) if show_costs else 0,
 				"kind": kind,
 				"doc": r.voucher_no,
 			}
@@ -289,7 +313,7 @@ def get_movements(branch: str, from_date: str | None = None, to_date: str | None
 @frappe.whitelist()
 def get_recent(branch: str) -> list[dict]:
 	"""The last receipts, transfers, waste and counts of this branch."""
-	_guard()
+	_guard(False, ['stock'])
 	wh = _store(branch)
 	entries = frappe.db.sql(
 		"""SELECT DISTINCT se.name, se.purpose, se.posting_date, se.owner, se.remarks, se.total_incoming_value,
@@ -337,7 +361,7 @@ def get_recent(branch: str) -> list[dict]:
 @frappe.whitelist()
 def get_document(name: str) -> dict:
 	"""The lines of one receipt / transfer / waste / count."""
-	_guard()
+	_guard(False, ['stock'])
 	if frappe.db.exists("Stock Entry", name):
 		doc = frappe.get_doc("Stock Entry", name)
 		lines = [

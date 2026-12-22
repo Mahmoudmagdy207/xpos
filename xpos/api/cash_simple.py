@@ -14,7 +14,7 @@ from xpos.xpos_restaurant.branches import branch_profiles, check_branch, user_br
 ROLES = {"System Manager", "Restaurant Manager", "Restaurant Owner", "Accounts Manager", "Accounts User"}
 
 
-def _guard(write: bool = False):
+def _guard(write: bool = False, part=None):
 	from xpos.xpos_restaurant.access import require
 
 	def legacy():
@@ -22,7 +22,7 @@ def _guard(write: bool = False):
 			frappe.throw(_("Only a manager can use this screen."), frappe.PermissionError)
 		return True
 
-	require('cash', write, legacy)
+	require(part or 'cash', write, legacy)
 
 
 def _company() -> str:
@@ -63,7 +63,7 @@ def _modes() -> list[dict]:
 
 @frappe.whitelist()
 def get_cash_context() -> dict:
-	_guard()
+	_guard(False, ['cash'])
 	company = _company()
 	expense_accounts = frappe.get_all(
 		"Account",
@@ -100,12 +100,24 @@ def _expense_account(company: str, account: str) -> str:
 @frappe.whitelist(methods=["POST"])
 def add_expense(branch: str, account: str, amount: float, mode: str, date: str | None = None, note: str | None = None) -> dict:
 	"""An expense paid from a cash box / payment method, on the branch's cost center."""
-	_guard(True)
+	_guard(True, 'expenses')
 	check_branch(branch)
 	amount = flt(amount)
 	if amount <= 0:
 		frappe.throw(_("Write the amount."))
 	company = _company()
+	from xpos.xpos_restaurant.approvals import check as needs_owner
+
+	pending = needs_owner(
+		"expense",
+		amount,
+		branch,
+		"xpos.api.cash_simple.add_expense",
+		{"branch": branch, "account": account, "amount": amount, "mode": mode, "date": date, "note": note},
+		f"{account} · {mode}" + (f" · {note}" if note else ""),
+	)
+	if pending:
+		return pending
 	account = _expense_account(company, account)
 	paid_from = frappe.db.get_value("Mode of Payment Account", {"parent": mode, "company": company}, "default_account")
 	if not paid_from:
@@ -132,7 +144,7 @@ def add_expense(branch: str, account: str, amount: float, mode: str, date: str |
 @frappe.whitelist()
 def get_expenses(branch: str | None = None, from_date: str | None = None, to_date: str | None = None) -> list[dict]:
 	"""Expenses recorded here and the drawers' expenses, newest first."""
-	_guard()
+	_guard(False, 'expenses')
 	start, end = _dates(from_date, to_date)
 	company = _company()
 	ccs = None
@@ -171,7 +183,7 @@ def get_expenses(branch: str | None = None, from_date: str | None = None, to_dat
 @frappe.whitelist()
 def get_cash_book(mode: str, from_date: str | None = None, to_date: str | None = None) -> dict:
 	"""Every in and out of one cash box / payment method, with the balance after each."""
-	_guard()
+	_guard(False, 'cash_book')
 	company = _company()
 	account = frappe.db.get_value("Mode of Payment Account", {"parent": mode, "company": company}, "default_account")
 	if not account:
@@ -219,7 +231,7 @@ def get_cash_book(mode: str, from_date: str | None = None, to_date: str | None =
 @frappe.whitelist()
 def get_closings(branch: str | None = None, from_date: str | None = None, to_date: str | None = None) -> list[dict]:
 	"""Closed shifts with what was expected, counted, and over/short for each payment method."""
-	_guard()
+	_guard(False, 'closings')
 	start, end = _dates(from_date, to_date)
 	profiles = _profiles(branch)
 	filters = {"docstatus": 1, "posting_date": ["between", [start, end]]}
@@ -257,7 +269,7 @@ def get_closings(branch: str | None = None, from_date: str | None = None, to_dat
 @frappe.whitelist()
 def get_drawer_counts(branch: str | None = None, from_date: str | None = None, to_date: str | None = None) -> list[dict]:
 	"""Surprise drawer counts during shifts."""
-	_guard()
+	_guard(False, 'closings')
 	start, end = _dates(from_date, to_date)
 	profiles = _profiles(branch)
 	filters = {"count_time": ["between", [f"{start} 00:00:00", f"{end} 23:59:59"]]}

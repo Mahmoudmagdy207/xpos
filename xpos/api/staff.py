@@ -14,7 +14,7 @@ from xpos.xpos_restaurant import staff as S
 ADVANCE_ACCOUNT = "سلف الموظفين"
 
 
-def _guard(write: bool = False):
+def _guard(write: bool = False, part=None):
 	from xpos.xpos_restaurant.access import require
 
 	def legacy():
@@ -24,7 +24,7 @@ def _guard(write: bool = False):
 			frappe.throw(_("Only a manager can see staff."), frappe.PermissionError)
 		return True
 
-	require('staff', write, legacy)
+	require(part or 'staff', write, legacy)
 
 
 def _scope(branch: str | None):
@@ -49,7 +49,7 @@ def _company() -> str:
 
 @frappe.whitelist()
 def get_employees(branch: str | None = None) -> list[dict]:
-	_guard()
+	_guard(False, ['staff'])
 	scope = _scope(branch)
 	rows = frappe.get_all(
 		"Employee",
@@ -70,7 +70,7 @@ def get_employees(branch: str | None = None) -> list[dict]:
 
 @frappe.whitelist(methods=["POST"])
 def save_employee(data) -> dict:
-	_guard(True)
+	_guard(True, 'staff_info')
 	data = frappe.parse_json(data) if isinstance(data, str) else data
 	name = data.get("name")
 	doc = frappe.get_doc("Employee", name) if name else frappe.new_doc("Employee")
@@ -168,7 +168,7 @@ def _split_mode() -> str:
 
 @frappe.whitelist()
 def get_branches() -> list[str]:
-	_guard()
+	_guard(False, ['staff'])
 	from xpos.xpos_restaurant.branches import visible_branches
 
 	return visible_branches()
@@ -176,7 +176,7 @@ def get_branches() -> list[str]:
 
 @frappe.whitelist()
 def get_branch_places() -> list[dict]:
-	_guard()
+	_guard(False, 'attendance')
 	from xpos.xpos_restaurant.branches import visible_branches
 
 	return frappe.get_all(
@@ -190,7 +190,7 @@ def get_branch_places() -> list[dict]:
 @frappe.whitelist(methods=["POST"])
 def save_branch_place(branch: str, lat, lng, radius=200) -> dict:
 	"""Where the branch staff may clock in (set on the map)."""
-	_guard(True)
+	_guard(True, 'attendance')
 	_scope(branch)
 	if not frappe.db.exists("Branch", branch):
 		frappe.throw(_("Choose the branch."))
@@ -201,7 +201,7 @@ def save_branch_place(branch: str, lat, lng, radius=200) -> dict:
 
 @frappe.whitelist()
 def get_settings() -> dict:
-	_guard()
+	_guard(False, ['staff'])
 	s = frappe.get_single("Staff Settings")
 	from xpos.xpos_restaurant.owner import is_owner
 
@@ -215,7 +215,7 @@ def get_settings() -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def save_settings(meal_expiry_enabled=0, meal_expiry_time: str | None = None, salary_cost_split: str | None = None) -> dict:
-	_guard(True)
+	_guard(True, 'staff_info')
 	s = frappe.get_single("Staff Settings")
 	if salary_cost_split and salary_cost_split != (s.get("salary_cost_split") or "Home branch"):
 		from xpos.xpos_restaurant.owner import is_owner
@@ -239,7 +239,7 @@ def save_settings(meal_expiry_enabled=0, meal_expiry_time: str | None = None, sa
 
 @frappe.whitelist()
 def get_meal_items() -> list[dict]:
-	_guard()
+	_guard(False, ['staff'])
 	return frappe.get_all(
 		"Item",
 		filters={"disabled": 0, "is_sales_item": 1},
@@ -304,7 +304,7 @@ def _shifts_of(employee: str, start, end) -> list[dict]:
 @frappe.whitelist()
 def get_day(day: str | None = None, branch: str | None = None) -> list[dict]:
 	"""Who is in, who came late, who left, who is missing."""
-	_guard()
+	_guard(False, 'attendance')
 	day = getdate(day or nowdate())
 	filters = {"status": "Active"}
 	scope = _scope(branch)
@@ -341,7 +341,7 @@ def get_day(day: str | None = None, branch: str | None = None) -> list[dict]:
 
 @frappe.whitelist()
 def get_overtime(status: str = "Pending", branch: str | None = None) -> list[dict]:
-	_guard()
+	_guard(False, 'attendance')
 	filters = {"status": status} if status else {}
 	scope = _scope(branch)
 	if scope:
@@ -357,7 +357,7 @@ def get_overtime(status: str = "Pending", branch: str | None = None) -> list[dic
 
 @frappe.whitelist(methods=["POST"])
 def decide_overtime(name: str, status: str, approved_minutes=None, multiplier=None) -> dict:
-	_guard(True)
+	_guard(True, 'attendance')
 	if status not in ("Approved", "Rejected"):
 		frappe.throw(_("Choose approve or reject."))
 	doc = frappe.get_doc("Staff Overtime", name)
@@ -383,7 +383,7 @@ def _month_bounds(month: str):
 @frappe.whitelist()
 def get_month(month: str | None = None, branch: str | None = None) -> dict:
 	"""Per employee: paid hours, approved overtime, advances given in the month, gross and net."""
-	_guard()
+	_guard(False, 'payroll')
 	month = month or nowdate()[:7]
 	start, end = _month_bounds(month)
 	filters = {"status": ["in", ["Active", "Left"]]}
@@ -501,7 +501,7 @@ def leave_balance(employee: str, year: int | None = None) -> dict:
 
 @frappe.whitelist()
 def get_requests(status: str | None = None, branch: str | None = None) -> dict:
-	_guard()
+	_guard(False, ['requests', 'requests_approve'])
 	from xpos.xpos_restaurant.owner import is_owner
 
 	filters = {"status": status} if status else {}
@@ -520,7 +520,7 @@ def get_requests(status: str | None = None, branch: str | None = None) -> dict:
 
 @frappe.whitelist()
 def get_leave_balances(branch: str | None = None) -> list[dict]:
-	_guard()
+	_guard(False, ['requests', 'requests_approve', 'payroll'])
 	scope = _scope(branch)
 	emps = frappe.get_all("Employee", filters={"status": "Active", **({"branch": scope} if scope else {})}, fields=["name", "employee_name", "branch"])
 	return [{**e, **leave_balance(e.name)} for e in emps]
@@ -530,7 +530,7 @@ def get_leave_balances(branch: str | None = None) -> list[dict]:
 def add_request(employee: str, kind: str, amount=0, days=0, date: str | None = None, reason: str | None = None) -> dict:
 	"""The manager records it; advances, deductions and bonuses wait for the owner, leave is
 	recorded straight away if the employee has the days left."""
-	_guard(True)
+	_guard(True, 'requests')
 	from xpos.xpos_restaurant.branches import check_branch
 	from xpos.xpos_restaurant.owner import is_owner
 
@@ -572,7 +572,7 @@ def add_request(employee: str, kind: str, amount=0, days=0, date: str | None = N
 
 @frappe.whitelist(methods=["POST"])
 def decide_request(name: str, status: str) -> dict:
-	_guard(True)
+	_guard(True, 'requests_approve')
 	from xpos.xpos_restaurant.owner import is_owner
 
 	if not is_owner():
@@ -601,7 +601,7 @@ def _in_approved_month(doc) -> bool:
 def approve_payroll(month: str, branch: str | None = None, advances=None) -> dict:
 	"""Lock the month: salaries become an expense owed to the staff (Payroll Payable); advances the
 	manager typed are taken off (credited back to the advances account)."""
-	_guard(True)
+	_guard(True, 'payroll')
 	if isinstance(_scope(branch), list):
 		frappe.throw(_("Choose the branch first."))
 	branch = branch or (_scope(branch) or None)
@@ -706,7 +706,7 @@ def _late_minutes(sh: dict) -> int:
 @frappe.whitelist()
 def report_attendance(month: str | None = None, branch: str | None = None) -> list[dict]:
 	"""Each employee in the month: days worked, hours, times late, minutes late, leave days."""
-	_guard()
+	_guard(False, 'staff_reports')
 	month = month or nowdate()[:7]
 	start, end = _month_bounds(month)
 	scope = _scope(branch)
@@ -732,7 +732,7 @@ def report_attendance(month: str | None = None, branch: str | None = None) -> li
 @frappe.whitelist()
 def report_cost(month: str | None = None, branch: str | None = None) -> list[dict]:
 	"""Salary cost of each branch against its sales in the month."""
-	_guard()
+	_guard(False, 'staff_reports')
 	from xpos.xpos_restaurant.branches import branch_profiles, visible_branches
 
 	month = month or nowdate()[:7]
@@ -763,7 +763,7 @@ def report_cost(month: str | None = None, branch: str | None = None) -> list[dic
 @frappe.whitelist()
 def report_statement(employee: str, year: int | None = None) -> dict:
 	"""One employee's account: each month's salary, and every advance, deduction, bonus, leave and meal."""
-	_guard()
+	_guard(False, 'staff_reports')
 	from xpos.xpos_restaurant.branches import check_branch
 
 	emp = frappe.db.get_value("Employee", employee, ["name", "employee_name", "branch", "xpos_hourly_rate"], as_dict=True)
@@ -799,7 +799,7 @@ def report_statement(employee: str, year: int | None = None) -> dict:
 @frappe.whitelist()
 def report_meals(month: str | None = None, branch: str | None = None) -> list[dict]:
 	"""Staff meals of the month by branch: given, skipped, expired, and what the given ones cost."""
-	_guard()
+	_guard(False, 'staff_reports')
 	month = month or nowdate()[:7]
 	start, end = _month_bounds(month)
 	scope = _scope(branch)
@@ -816,7 +816,7 @@ def report_meals(month: str | None = None, branch: str | None = None) -> list[di
 @frappe.whitelist()
 def get_punches(date: str | None = None, branch: str | None = None, employee: str | None = None) -> list[dict]:
 	"""Every clock-in / out / permission of a day, with the photo the phone took, newest first."""
-	_guard()
+	_guard(False, 'attendance')
 	day = getdate(date or nowdate())
 	scope = _scope(branch)
 	filters = {"time": ["between", [f"{day} 00:00:00", f"{day} 23:59:59"]]}

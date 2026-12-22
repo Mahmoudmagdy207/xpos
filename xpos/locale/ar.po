@@ -1371,7 +1371,7 @@ msgstr ""
 #: frontend/src/components/errors/ErrorInspector.vue:173
 #: frontend/src/views/ReportViewerView.vue:436
 msgid "Copy"
-msgstr ""
+msgstr "نسخ"
 
 #. Label of the shape_section (Section Break) field in DocType 'XPOS Branding
 #. Settings'
@@ -2375,7 +2375,7 @@ msgstr "يجب أن يتطابق حساب هدف النفقة مع حساب ال
 #: frontend/src/components/items/CommandSearch.vue:355
 #: frontend/src/views/ExpenseView.vue:5 frontend/src/views/ExpenseView.vue:109
 msgid "Expenses"
-msgstr ""
+msgstr "المصروفات"
 
 #: frontend/src/components/dialogs/LoyaltyDialog.vue:129
 msgid "Expires"
@@ -6162,7 +6162,7 @@ msgstr ""
 #: frontend/src/views/ReportsIndexView.vue:95
 #: xpos/x_pos/workspace/x_pos/x_pos.json
 msgid "Reports"
-msgstr ""
+msgstr "التقارير"
 
 #: frontend/src/components/errors/ErrorInspector.vue:147
 msgid "Request payload"
@@ -6771,7 +6771,7 @@ msgstr ""
 #. Label of the selling (Section Break) field in DocType 'POS Profile'
 #: xpos/x_pos/custom/pos_profile.json
 msgid "Selling"
-msgstr ""
+msgstr "البيع"
 
 #: frontend/src/components/dialogs/CreateItemDialog.vue:122
 #: xpos/x_pos/report/low_qty_sales_report/low_qty_sales_report.py:81
@@ -12541,3 +12541,171 @@ msgstr "اختار الوحدة."
 
 msgid "There is already a material called {0} ({1})."
 msgstr "فيه خامة اسمها {0} ({1})."
+
+msgid "Approvals"
+msgstr "الموافقات"
+
+msgid "Menu items (names, groups, pictures, on/off)"
+msgstr "أصناف المنيو (الأسماء والأقسام والصور والتشغيل)"
+
+msgid "Prices (and branch prices)"
+msgstr "الأسعار (وأسعار الفروع)"
+
+msgid "Stock balance and movements"
+msgstr "رصيد المخزن والحركات"
+
+msgid "Transfer between branches"
+msgstr "تحويل بين الفروع"
+
+msgid "Supplier invoices"
+msgstr "فواتير الموردين"
+
+msgid "Supplier statement"
+msgstr "كشف حساب المورد"
+
+msgid "Shift closings and drawer counts"
+msgstr "تقفيلات الشيفتات وجرد الدرج"
+
+msgid "Attendance, punches and overtime"
+msgstr "الحضور والبصمات والأوفر تايم"
+
+msgid "Advances and leave (ask)"
+msgstr "السلف والإجازات (طلب)"
+
+msgid "Approve advances and leave"
+msgstr "الموافقة على السلف والإجازات"
+
+msgid "Month and salaries"
+msgstr "الشهر والمرتبات"
+
+msgid "Shifts and staff meals"
+msgstr "الورديات ووجبات الموظفين"
+
+msgid "Staff reports"
+msgstr "تقارير الموظفين"
+
+msgid "Sales reports"
+msgstr "تقارير المبيعات"
+
+msgid "Costs and profit (item cost, stock value, profit)"
+msgstr "التكلفة والربح (تكلفة الصنف، قيمة المخزن، الربح)"
+
+msgid "Highest expense at a time"
+msgstr "أقصى مصروف في المرة"
+
+msgid "Highest expenses in a day"
+msgstr "أقصى مصروفات في اليوم"
+
+msgid "Highest supplier invoice"
+msgstr "أقصى فاتورة مورد"
+
+msgid "Highest waste in a day (cost)"
+msgstr "أقصى هالك في اليوم (بالتكلفة)"
+
+msgid "Full branch manager"
+msgstr "مدير فرع كامل"
+
+msgid "Accountant"
+msgstr "محاسب"
+
+msgid "Storekeeper"
+msgstr "أمين مخزن"
+
+msgid "Hall supervisor"
+msgstr "مشرف صالة"
+
+msgid "Stock count"
+msgstr "جرد"
+
+msgid "Advance / leave"
+msgstr "سلفة / إجازة"
+
+msgid "Asked for approval"
+msgstr "طلب موافقة"
+
+msgid "Activity"
+msgstr "السجل"
+
+msgid "or start from"
+msgstr "أو ابدأ من"
+
+msgid "Set everything to"
+msgstr "خلي الكل"
+
+msgid "Money limits"
+msgstr "حدود الفلوس"
+
+msgid "Above a limit it isn't refused: it waits for your approval (Approvals tab). Empty = no limit."
+msgstr "لو عدّى الحد مش بيترفض: بيستنى موافقتك (تاب الموافقات). فاضي = من غير حد."
+
+msgid "No limit"
+msgstr "من غير حد"
+
+msgid "When"
+msgstr "إمتى"
+
+msgid "Who"
+msgstr "مين"
+
+msgid "What"
+msgstr "إيه"
+
+msgid "30 days"
+msgstr "30 يوم"
+
+msgid "Refused"
+msgstr "اترفض"
+
+msgid "Refuse"
+msgstr "ارفض"
+
+msgid "Nothing to approve."
+msgstr "مفيش حاجة مستنية موافقة."
+
+msgid "copy"
+msgstr "نسخة"
+
+msgid "Why? (the person who asked will see it)"
+msgstr "ليه؟ (اللي طلب هيشوف السبب)"
+
+msgid "Approve and save it now?"
+msgstr "توافق وتحفظها دلوقتي؟"
+
+msgid "above the limit of one expense ({0})"
+msgstr "أكتر من حد المصروف الواحد ({0})"
+
+msgid "above the day's expenses limit ({0})"
+msgstr "أكتر من حد مصروفات اليوم ({0})"
+
+msgid "above the supplier invoice limit ({0})"
+msgstr "أكتر من حد فاتورة المورد ({0})"
+
+msgid "above the day's waste limit ({0})"
+msgstr "أكتر من حد هالك اليوم ({0})"
+
+msgid "It is {0}, so it was sent to the owner to approve."
+msgstr "المبلغ {0}، فاتبعت للأونر يوافق عليه."
+
+msgid "Only the owner approves."
+msgstr "الأونر بس اللي يوافق."
+
+msgid "This can't be saved from here."
+msgstr "ده مينفعش يتحفظ من هنا."
+
+msgid "asked by {0}"
+msgstr "طلب {0}"
+
+msgid "Your job doesn't include adding menu items."
+msgstr "وظيفتك مافيهاش إضافة أصناف للمنيو."
+
+msgid "Asked by"
+msgstr "طلب"
+
+msgid "Decided by"
+msgstr "قرر"
+
+msgid "Saved as"
+msgstr "اتحفظ باسم"
+
+msgid "Why (when refused)"
+msgstr "السبب (لو اترفض)"

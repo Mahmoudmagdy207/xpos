@@ -15,7 +15,7 @@ from xpos.xpos_restaurant.branches import check_branch, visible_branches
 ROLES = {"System Manager", "Restaurant Manager", "Restaurant Owner", "Purchase Manager", "Purchase User", "Accounts Manager"}
 
 
-def _guard(write: bool = False):
+def _guard(write: bool = False, part=None):
 	from xpos.xpos_restaurant.access import require
 
 	def legacy():
@@ -23,7 +23,7 @@ def _guard(write: bool = False):
 			frappe.throw(_("Only a manager can use the purchases screen."), frappe.PermissionError)
 		return True
 
-	require('purchases', write, legacy)
+	require(part or 'purchases', write, legacy)
 
 
 def _company() -> str:
@@ -54,7 +54,7 @@ def _modes() -> list[dict]:
 
 @frappe.whitelist()
 def get_purchase_context() -> dict:
-	_guard()
+	_guard(False, ['purchases', 'supplier_pay'])
 	owed = _balances()
 	suppliers = frappe.get_all("Supplier", filters={"disabled": 0}, fields=["name", "supplier_name", "mobile_no"], order_by="supplier_name asc")
 	return {
@@ -79,7 +79,7 @@ def get_purchase_context() -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def save_supplier(name: str, phone: str | None = None, supplier: str | None = None) -> dict:
-	_guard(True)
+	_guard(True, 'suppliers')
 	name = (name or "").strip()
 	if not name:
 		frappe.throw(_("Write the supplier's name."))
@@ -167,7 +167,7 @@ def save_invoice(
 ) -> dict:
 	"""A supplier's invoice: the goods go into the branch store at these prices, and what was
 	paid now (if anything) is paid at once."""
-	_guard(True)
+	_guard(True, 'purchase_invoices')
 	if not supplier or not frappe.db.exists("Supplier", supplier):
 		frappe.throw(_("Choose the supplier."))
 	check_branch(branch)
@@ -178,6 +178,23 @@ def save_invoice(
 	items = [r for r in rows if r.get("item") and flt(r.get("qty")) > 0]
 	if not items:
 		frappe.throw(_("Add at least one material."))
+	if flt(paid) > 0:
+		from xpos.xpos_restaurant.access import require
+
+		require("supplier_pay", True)  # paying now is paying the supplier
+	from xpos.xpos_restaurant.approvals import check as needs_owner
+
+	total = sum(flt(r.get("qty")) * flt(r.get("rate")) for r in items)
+	pending = needs_owner(
+		"purchase",
+		total,
+		branch,
+		"xpos.api.purchases_simple.save_invoice",
+		{"supplier": supplier, "branch": branch, "rows": items, "bill_no": bill_no, "date": date, "paid": paid, "mode": mode, "note": note},
+		f"{supplier}" + (f" · {bill_no}" if bill_no else ""),
+	)
+	if pending:
+		return pending
 	company = _company()
 	cost_center = frappe.db.get_value("POS Profile", {"warehouse": store, "disabled": 0}, "cost_center")
 	inv = frappe.get_doc(
@@ -212,7 +229,7 @@ def save_invoice(
 
 @frappe.whitelist(methods=["POST"])
 def pay_supplier(supplier: str, amount: float, mode: str, date: str | None = None, note: str | None = None) -> dict:
-	_guard(True)
+	_guard(True, 'supplier_pay')
 	if not supplier or not frappe.db.exists("Supplier", supplier):
 		frappe.throw(_("Choose the supplier."))
 	amount = flt(amount)
@@ -224,7 +241,7 @@ def pay_supplier(supplier: str, amount: float, mode: str, date: str | None = Non
 @frappe.whitelist()
 def get_statement(supplier: str) -> dict:
 	"""Every invoice and payment with this supplier and the running balance (what we owe)."""
-	_guard()
+	_guard(False, ['supplier_statement', 'suppliers', 'supplier_pay'])
 	rows = frappe.get_all(
 		"GL Entry",
 		filters={"party_type": "Supplier", "party": supplier, "is_cancelled": 0, "company": _company()},
@@ -251,7 +268,7 @@ def get_statement(supplier: str) -> dict:
 
 @frappe.whitelist()
 def get_invoice(name: str) -> dict:
-	_guard()
+	_guard(False, ['purchase_invoices', 'supplier_statement'])
 	doc = frappe.get_doc("Purchase Invoice", name)
 	return {
 		"name": doc.name,
@@ -267,7 +284,7 @@ def get_invoice(name: str) -> dict:
 
 @frappe.whitelist()
 def get_recent_invoices() -> list[dict]:
-	_guard()
+	_guard(False, 'purchase_invoices')
 	stores = {branch_store(b): b for b in visible_branches()}
 	rows = frappe.get_all(
 		"Purchase Invoice",
