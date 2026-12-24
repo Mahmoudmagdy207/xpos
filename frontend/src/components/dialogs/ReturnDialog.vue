@@ -170,6 +170,7 @@ import { useCartStore } from "@/stores/cartStore";
 import { usePosStore } from "@/stores/posStore";
 import { useMoney } from "@/composables/useMoney";
 import { call } from "@/services/api";
+import { isNetworkError, isOnline } from "@/utils";
 import {
 	Dialog,
 	DialogContent,
@@ -247,16 +248,93 @@ async function searchInvoices() {
 		);
 		invoices.value = result?.invoices || [];
 	} catch (error) {
-		console.error("Error searching invoices:", error);
+		// No internet: the sales kept on this computer.
+		if (isNetworkError(error) || !isOnline()) invoices.value = await searchLocal(searchTerm.value);
+		else console.error("Error searching invoices:", error);
 	} finally {
 		isSearching.value = false;
 	}
+}
+
+// ---- returns without internet (desktop): from the sales kept on this computer
+const localSales = new Map<string, Record<string, any>>();
+
+function parseLocal(raw: unknown): Record<string, any> | null {
+	try {
+		let d = raw;
+		while (typeof d === "string") d = JSON.parse(d);
+		return (d || null) as Record<string, any> | null;
+	} catch {
+		return null;
+	}
+}
+
+async function searchLocal(term: string): Promise<SearchInvoice[]> {
+	const { getPendingInvoices } = await import("@/services/dbBridge");
+	const rows = ((await getPendingInvoices().catch(() => [])) || []) as Record<string, any>[];
+	const q = term.trim().toLowerCase();
+	const since = Date.now() - 14 * 86400_000;
+	const sales: { row: Record<string, any>; data: Record<string, any> }[] = [];
+	const returned = new Map<string, Map<string, number>>();
+	for (const row of rows) {
+		const data = parseLocal(row.data);
+		if (!data || ["deleted", "cancelled"].includes(String(row.status))) continue;
+		if (data.is_return) {
+			const of = String(data.return_against || "");
+			const m = returned.get(of) || new Map<string, number>();
+			for (const it of data.items || []) m.set(String(it.item_code), (m.get(String(it.item_code)) || 0) + Math.abs(Number(it.qty) || 0));
+			returned.set(of, m);
+			continue;
+		}
+		if (data.pos_profile && data.pos_profile !== posStore.profileName) continue;
+		sales.push({ row, data });
+	}
+	localSales.clear();
+	const out: SearchInvoice[] = [];
+	for (const { row, data } of sales.reverse()) {
+		const at = new Date(String(row.created_at || "").replace(" ", "T")).getTime();
+		if (at && at < since) continue;
+		const local = `LOCAL-${row.id}`;
+		const name = String(row.server_name || local);
+		const customer = String(data.customer_name || row.customer_name || "");
+		if (q && !name.toLowerCase().includes(q) && !local.toLowerCase().includes(q) && !customer.toLowerCase().includes(q) && !String(row.id).includes(q)) continue;
+		const done = new Map([...(returned.get(name) || new Map()), ...(returned.get(local) || new Map())]);
+		localSales.set(name, { ...data, __returned: done });
+		out.push({
+			name,
+			customer: String(data.customer || ""),
+			customer_name: customer,
+			posting_date: String(row.created_at || "").slice(0, 10),
+			grand_total: Number(data.grand_total ?? row.grand_total) || 0,
+		} as SearchInvoice);
+		if (out.length >= 20) break;
+	}
+	return out;
 }
 
 async function selectInvoice(invoiceName: string) {
 	const inv = invoices.value.find((i) => i.name === invoiceName);
 	if (!inv) return;
 	selectedInvoice.value = inv;
+	const local = localSales.get(invoiceName);
+	if (local) {
+		const done = (local.__returned as Map<string, number>) || new Map<string, number>();
+		const left = new Map<string, number>();
+		returnItems.value = (local.items || [])
+			.filter((it: Record<string, any>) => Number(it.qty) > 0)
+			.map((it: Record<string, any>) => {
+				const code = String(it.item_code);
+				const qty = Number(it.qty) || 0;
+				// What was already returned of this item comes off its lines in order.
+				const used = Math.min(qty, left.get(code) ?? done.get(code) ?? 0);
+				left.set(code, (left.get(code) ?? done.get(code) ?? 0) - used);
+				const max = qty - used;
+				return { item_code: code, item_name: String(it.item_name || code), rate: Number(it.rate) || 0, uom: String(it.uom || ""), stock_uom: String(it.stock_uom || it.uom || ""), max_qty: max, return_qty: max };
+			})
+			.filter((it: { max_qty: number }) => it.max_qty > 0);
+		giftCardRefunds.value = [];
+		return;
+	}
 
 	try {
 		const result = await call<{

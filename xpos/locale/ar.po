@@ -13183,3 +13183,6 @@ msgstr "اطبع تقرير الشيفت كامل عند التقفيل"
 
 msgid "Drawer count"
 msgstr "جرد الدرج"
+
+msgid "Saved on this computer: goes up when the internet is back"
+msgstr "محفوظ على الجهاز: هيترفع لما النت يرجع"

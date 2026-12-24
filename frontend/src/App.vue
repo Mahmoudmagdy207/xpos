@@ -183,6 +183,7 @@ import {
 import { refreshReceiptPrinter } from "@/services/networkPrinter";
 import { refreshDeviceRole, startScreenQueue, startScreenUploads } from "@/services/lanScreens";
 import { loadCashierRules } from "@/services/cashierRules";
+import { startOfflineActions } from "@/services/offlineActions";
 import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Toaster } from "vue-sonner";
@@ -471,6 +472,8 @@ onMounted(() => {
 	startKitchenQueue();
 	// Desktop: is this computer a kitchen / packing screen? (and the cashiers' queue to the screens)
 	startScreenQueue();
+	// Payouts / staff meals done without internet go up when it is back (desktop).
+	if (isElectron()) startOfflineActions();
 	void refreshDeviceRole().then((role) => {
 		if (!role.kind) return;
 		startScreenUploads();

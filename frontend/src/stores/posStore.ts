@@ -586,6 +586,10 @@ export const usePosStore = defineStore("pos", () => {
 		const expected: Record<string, ShiftModeTotal> = {};
 		for (const [m, v] of Object.entries(opening)) add(expected, m, v.amount);
 		for (const [m, v] of Object.entries(paid)) add(expected, m, v.amount);
+		// Payouts made without internet already left the drawer.
+		const { pendingPayoutTotal } = await import("@/services/offlineActions");
+		const payouts = pendingPayoutTotal(String(shift.name));
+		if (payouts) add(expected, cash, -payouts);
 		if (!Object.keys(expected).length) add(expected, cash, 0);
 		return {
 			net_total: net,
@@ -639,7 +643,9 @@ export const usePosStore = defineStore("pos", () => {
 				isElectron() || !serverShift
 					? await localShiftReport(snap.shift, snap.details as never, { cashier: useAuthStore().userFullName, branch: snap.branch, cash: snap.cash })
 					: await serverShiftReport(serverShift);
-			await printShiftReport(report, { blind });
+			// Always the whole report (the manager closes and takes the paper).
+			void blind;
+			await printShiftReport(report);
 		} catch (error) {
 			console.error("Full shift report failed", error);
 		}

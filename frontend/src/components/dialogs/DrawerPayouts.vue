@@ -14,6 +14,7 @@
 						<span v-if="row.remarks" class="block truncate text-xs text-muted-foreground">{{
 							row.remarks
 						}}</span>
+						<span v-if="row.pending" class="block text-xs text-amber-600">⏳ {{ __("Saved on this computer: goes up when the internet is back") }}</span>
 					</span>
 					<span class="font-semibold text-destructive">-{{ money(row.amount) }}</span>
 				</li>
@@ -70,6 +71,20 @@ import { call, showError, showSuccess } from "@/services/api";
 import { __ } from "@/lib/translate";
 import { usePosStore } from "@/stores/posStore";
 import { useMoney } from "@/composables/useMoney";
+import { isElectron } from "@/services/electronBridge";
+import { isNetworkError } from "@/utils";
+import { pendingActions, queueAction } from "@/services/offlineActions";
+
+const CTX_KEY = "xpos_payout_context";
+
+/** Payouts of this shift kept on this computer, not on the server yet. */
+function queued(): Payout[] {
+	const local = String(posStore.posOpeningShift?.name || "");
+	return pendingActions("payout", local).map((a) => {
+		const p = JSON.parse(String(a.args.payload || "{}"));
+		return { name: a.id, amount: Number(a.amount) || 0, remarks: p.reason, expense_account: p.expense_account, pending: true };
+	});
+}
 
 interface Payout {
 	name: string;
@@ -77,6 +92,7 @@ interface Payout {
 	remarks?: string;
 	expense_account?: string;
 	target_account?: string;
+	pending?: boolean;
 }
 
 const emit = defineEmits<{ changed: [] }>();
@@ -100,28 +116,39 @@ function category(acc?: string): string {
 }
 
 async function loadPayouts() {
-	const res = await call<{ data: Payout[] }>("xpos.api.cash_movements.get_shift_cash_movements", {
-		pos_opening_shift: shiftName,
-		movement_type: "Expense",
-		limit_page_length: 100,
-	});
-	payouts.value = res?.data || [];
+	let server: Payout[] = [];
+	try {
+		const res = await call<{ data: Payout[] }>("xpos.api.cash_movements.get_shift_cash_movements", {
+			pos_opening_shift: shiftName,
+			movement_type: "Expense",
+			limit_page_length: 100,
+		});
+		server = res?.data || [];
+	} catch (error) {
+		if (!isNetworkError(error)) throw error;
+	}
+	payouts.value = [...server, ...queued()];
 }
 
 async function load() {
 	const profile = posStore.posProfile?.name;
 	if (!profile) return;
 	try {
-		const ctx = await call<{
-			enable_cash_movement?: number;
-			allow_pos_expense?: number;
-			expense_accounts?: { account: string }[];
-		}>("xpos.api.cash_movements.get_cash_movement_context", { pos_profile: profile });
+		type Ctx = { enable_cash_movement?: number; allow_pos_expense?: number; expense_accounts?: { account: string }[] };
+		let ctx: Ctx | null = null;
+		try {
+			ctx = await call<Ctx>("xpos.api.cash_movements.get_cash_movement_context", { pos_profile: profile });
+			localStorage.setItem(`${CTX_KEY}:${profile}`, JSON.stringify(ctx || {}));
+		} catch (error) {
+			// No internet: what this computer last knew.
+			if (!isNetworkError(error) || !isElectron()) throw error;
+			ctx = JSON.parse(localStorage.getItem(`${CTX_KEY}:${profile}`) || "null");
+		}
 		accounts.value = (ctx?.expense_accounts || []).map((r) => r.account);
 		enabled.value = !!(ctx?.enable_cash_movement && ctx?.allow_pos_expense && accounts.value.length);
 		if (!enabled.value) return;
 		account.value = accounts.value[0];
-		shiftName = await posStore.closingShiftName();
+		shiftName = await posStore.closingShiftName().catch(() => String(posStore.posOpeningShift?.name || ""));
 		await loadPayouts();
 	} catch {
 		enabled.value = false;
@@ -132,15 +159,29 @@ async function add() {
 	if (!(amount.value > 0) || !account.value) return;
 	saving.value = true;
 	try {
-		await call("xpos.api.cash_movements.create_pos_expense", {
-			payload: JSON.stringify({
-				pos_profile: posStore.posProfile?.name,
-				pos_opening_shift: shiftName,
-				expense_account: account.value,
+		const clientId = crypto.randomUUID();
+		const payload = {
+			pos_profile: posStore.posProfile?.name,
+			pos_opening_shift: shiftName,
+			expense_account: account.value,
+			amount: amount.value,
+			reason: reason.value || category(account.value),
+			client_request_id: clientId,
+		};
+		try {
+			await call("xpos.api.cash_movements.create_pos_expense", { payload: JSON.stringify(payload) });
+		} catch (error) {
+			if (!isNetworkError(error) || !isElectron()) throw error;
+			// No internet: kept on this computer, sent (once) when the server answers.
+			queueAction({
+				kind: "payout",
+				method: "xpos.api.cash_movements.create_pos_expense",
+				args: { payload: JSON.stringify(payload) },
+				local_shift: String(posStore.posOpeningShift?.name || ""),
 				amount: amount.value,
-				reason: reason.value || category(account.value),
-			}),
-		});
+				label: payload.reason,
+			});
+		}
 		showSuccess(__("Recorded: {0} paid out", [money(amount.value)]));
 		reason.value = "";
 		amount.value = 0;

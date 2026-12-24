@@ -154,6 +154,45 @@ const resultClass = computed(() =>
 			: "bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300",
 );
 
+/** The branch asks for the full shift report at a drawer count: printed on this till. */
+async function printCountReport(res: ManagerCountResult | null) {
+	const profile = (posStore.posProfile || {}) as Record<string, any>;
+	const shift = posStore.posOpeningShift as Record<string, any> | null;
+	if (!res || !shift || !Number(profile.xpos_full_close_report)) return;
+	try {
+		const { localShiftReport, serverShiftReport, printShiftReport } = await import("@/services/shiftReportPrint");
+		const { cashierRules } = await import("@/services/cashierRules");
+		const { useAuthStore } = await import("@/stores/authStore");
+		const { isElectron } = await import("@/services/electronBridge");
+		const { hasPermission } = await import("@/services/userRights");
+		const cash = posStore.cashModeOfPayment;
+		const blind =
+			(!!Number(profile.hide_expected_amount) && !hasPermission("view_expected_amount")) ||
+			!!(cashierRules.value.restricted && cashierRules.value.no_reports);
+		// Desktop: from the sales on this computer.
+		const report = isElectron()
+			? await localShiftReport(shift as never, [{ mode_of_payment: cash, closing_amount: res.counted_amount }], { cashier: useAuthStore().userFullName, branch: String(profile.xpos_branch || ""), cash })
+			: await serverShiftReport(String(shift.name));
+		const row = report.closing.find((c) => c.mode === cash);
+		const fromServer = !isElectron();
+		report.closing = [
+			{
+				mode: cash,
+				opening: row?.opening || 0,
+				expected: row?.expected || 0,
+				counted: res.counted_amount,
+				difference: fromServer ? res.difference : row?.difference ?? res.difference,
+			},
+		];
+		report.closed = "";
+		report.closed_by = res.counted_by_name || "";
+		void blind; // always the whole report: the manager counts and takes the paper
+		await printShiftReport(report, { title: __("Drawer count") });
+	} catch (e) {
+		console.error("Drawer count report failed", e);
+	}
+}
+
 async function submit() {
 	const shift = posStore.posOpeningShift?.name;
 	if (!shift || busy.value) return;
@@ -166,6 +205,7 @@ async function submit() {
 			password: password.value,
 			counted_amount: amount.value,
 		})) as ManagerCountResult;
+		void printCountReport(result.value);
 	} catch (e) {
 		error.value = (e as Error)?.message || String(e);
 	} finally {

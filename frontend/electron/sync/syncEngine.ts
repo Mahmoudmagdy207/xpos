@@ -437,6 +437,23 @@ async function pushTable(config: SyncTableConfig): Promise<{ synced: number; fai
 				data = (parsed as Record<string, unknown>) || {};
 
 				if (pendingTable === "pending_invoices") {
+					// A return made on this computer against a sale of this computer (LOCAL-n): it goes up
+					// once that sale is on the server, against the sale's server name.
+					const localOriginal = String(data.return_against || "").match(/^LOCAL-(\d+)$/);
+					if (localOriginal) {
+						const original = await queryOne<{ server_name: string | null }>(
+							"SELECT `server_name` FROM `pending_invoices` WHERE `id` = ?",
+							[Number(localOriginal[1])],
+						).catch(() => null);
+						if (!original?.server_name) {
+							await execute(
+								`UPDATE \`${pendingTable}\` SET \`${statusField}\` = 'pending' WHERE \`${idField}\` = ?`,
+								[recordId],
+							);
+							continue;
+						}
+						data.return_against = original.server_name;
+					}
 					delete data.receipt;
 					// The receipt number this computer printed (LOCAL-n): the server stores it as POSxx-n.
 					data.xpos_local_no = recordId;

@@ -1,0 +1,114 @@
+/**
+ * Things the cashier did without internet that the server must get later (desktop program):
+ * a payout from the drawer, a staff meal handed over. Kept on this computer (localStorage, so they
+ * survive a restart) and sent, in order, when the server answers again. A payout of a shift opened
+ * without internet waits until that shift is on the server.
+ */
+import { call } from "@/services/api";
+import { isNetworkError } from "@/utils";
+
+const KEY = "xpos_offline_actions";
+
+export interface OfflineAction {
+	id: string;
+	kind: "payout" | "staff_meal";
+	method: string;
+	args: Record<string, unknown>;
+	/** The shift on this computer (a payout belongs to it). */
+	local_shift?: string;
+	amount?: number;
+	label?: string;
+	at: string;
+	errors?: number;
+	last_error?: string;
+}
+
+function read(): OfflineAction[] {
+	try {
+		return JSON.parse(localStorage.getItem(KEY) || "[]");
+	} catch {
+		return [];
+	}
+}
+function write(list: OfflineAction[]) {
+	try {
+		localStorage.setItem(KEY, JSON.stringify(list));
+	} catch {
+		/* storage full */
+	}
+}
+
+export function localNow(): string {
+	const d = new Date();
+	const p = (n: number) => String(n).padStart(2, "0");
+	return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+export function queueAction(action: Omit<OfflineAction, "id" | "at">): OfflineAction {
+	const full: OfflineAction = { ...action, id: crypto.randomUUID(), at: localNow() };
+	write([...read(), full]);
+	return full;
+}
+
+export function pendingActions(kind?: OfflineAction["kind"], localShift?: string): OfflineAction[] {
+	return read().filter((a) => (!kind || a.kind === kind) && (!localShift || a.local_shift === localShift));
+}
+
+/** Payouts of this shift still waiting for the server (they leave the drawer already). */
+export function pendingPayoutTotal(localShift: string): number {
+	return pendingActions("payout", localShift).reduce((s, a) => s + (Number(a.amount) || 0), 0);
+}
+
+let flushing = false;
+export async function flushOfflineActions(): Promise<void> {
+	if (flushing) return;
+	flushing = true;
+	try {
+		const list = read();
+		if (!list.length) return;
+		const left: OfflineAction[] = [];
+		let offline = false;
+		for (const a of list) {
+			if (offline) {
+				left.push(a);
+				continue;
+			}
+			const args = JSON.parse(JSON.stringify(a.args)) as Record<string, any>;
+			if (a.local_shift) {
+				const server = await window.electronAPI?.serverShiftName?.(a.local_shift).catch(() => null);
+				if (!server) {
+					left.push(a); // its shift is not on the server yet
+					continue;
+				}
+				if (args.payload) {
+					const payload = typeof args.payload === "string" ? JSON.parse(args.payload) : args.payload;
+					payload.pos_opening_shift = server;
+					args.payload = JSON.stringify(payload);
+				}
+			}
+			try {
+				await call(a.method, args);
+			} catch (error) {
+				if (isNetworkError(error)) {
+					offline = true;
+					left.push(a);
+				} else if ((a.errors || 0) < 20) {
+					left.push({ ...a, errors: (a.errors || 0) + 1, last_error: String((error as Error)?.message || error).slice(0, 300) });
+				}
+			}
+		}
+		// Anything added while sending stays too.
+		const added = read().slice(list.length);
+		write([...left, ...added]);
+	} finally {
+		flushing = false;
+	}
+}
+
+let timer: ReturnType<typeof setInterval> | null = null;
+export function startOfflineActions(): void {
+	if (timer) return;
+	timer = setInterval(() => void flushOfflineActions(), 60_000);
+	window.addEventListener("online", () => void flushOfflineActions());
+	void flushOfflineActions();
+}

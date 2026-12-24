@@ -48,7 +48,17 @@ const busy = ref("");
 async function give(m: StaffMeal, skip: number) {
 	busy.value = m.name;
 	try {
-		await call("xpos.api.staff_meals.give", { name: m.name, pos_profile: posStore.profileName, skip });
+		const args = { name: m.name, pos_profile: posStore.profileName, skip };
+		try {
+			await call("xpos.api.staff_meals.give", args);
+		} catch (error) {
+			const { isNetworkError } = await import("@/utils");
+			const { isElectron } = await import("@/services/electronBridge");
+			if (!isNetworkError(error) || !isElectron()) throw error;
+			// No internet: recorded on this computer, sent when the server answers.
+			const { queueAction } = await import("@/services/offlineActions");
+			queueAction({ kind: "staff_meal", method: "xpos.api.staff_meals.give", args, label: m.employee_name });
+		}
 		if (!skip) showSuccess(__("{0}'s meal handed over", [m.employee_name]));
 		emit("changed");
 		if (props.meals.length <= 1) emit("close");

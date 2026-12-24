@@ -164,6 +164,12 @@ def create_pos_expense(payload: str | dict):
 	expense_account = payload.get("expense_account")
 	remarks = payload.get("reason", "")
 	cash_account = payload.get("cash_account")
+	# A payout made on the desktop without internet is sent again until it is in: once only.
+	client_id = (payload.get("client_request_id") or "")[:140]
+	if client_id:
+		done = frappe.db.get_value("POS Cash Movement", {"client_request_id": client_id}, "name")
+		if done:
+			return frappe.get_doc("POS Cash Movement", done).as_dict()
 
 	if not pos_opening_shift:
 		frappe.throw(_("POS Opening Shift is required"))
@@ -238,6 +244,7 @@ def create_pos_expense(payload: str | dict):
 		remarks=remarks,
 		journal_entry=je.name,
 		company=company,
+		client_request_id=client_id or None,
 	)
 
 	return movement
@@ -402,6 +409,7 @@ def _create_cash_movement_record(**kwargs):
 			"expense_account": kwargs.get("expense_account"),
 			"remarks": kwargs.get("remarks"),
 			"company": kwargs.get("company"),
+			"client_request_id": kwargs.get("client_request_id"),
 			"posting_date": nowdate(),
 			"posting_time": now_datetime().strftime("%H:%M:%S"),
 			"status": "Submitted",
