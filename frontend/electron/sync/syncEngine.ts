@@ -337,6 +337,54 @@ async function detectDeletions(config: SyncTableConfig): Promise<number> {
 	return deleted;
 }
 
+/**
+ * Customers added on this computer without internet go up first (so the sales that use them can
+ * follow): the server returns the real customer, the waiting sales are pointed at it, and the
+ * local row becomes the server's. Sending twice is safe (the server knows the local id).
+ */
+async function pushLocalCustomers(): Promise<number> {
+	let done = 0;
+	const rows = await query<Record<string, unknown>>(
+		"SELECT * FROM `customers` WHERE `is_local` = 1 ORDER BY `synced_at` ASC LIMIT 50",
+	).catch(() => [] as Record<string, unknown>[]);
+	for (const row of rows) {
+		if (!isOnline()) break;
+		const localName = String(row.name);
+		try {
+			const res = await apiCall<{ name: string; customer_name?: string }>(
+				"xpos.xpos_restaurant.customer_contact.create_from_till",
+				{
+					local_id: String(row.local_id || localName),
+					customer_name: String(row.customer_name || ""),
+					mobile_no: String(row.mobile_no || ""),
+					address: String(row.xpos_delivery_address || ""),
+				},
+				{ httpMethod: "POST" },
+			);
+			if (!res?.name) continue;
+			await execute(
+				"UPDATE `pending_invoices` SET `data` = JSON_SET(`data`, '$.customer', ?) WHERE `status` <> 'synced' AND JSON_VALUE(`data`, '$.customer') = ?",
+				[res.name, localName],
+			);
+			await setMeta(`customer_map:${localName}`, res.name);
+			await execute("DELETE FROM `customers` WHERE `name` = ? AND `is_local` = 1", [localName]);
+			await execute(
+				"INSERT INTO `customers` (`name`, `customer_name`, `mobile_no`, `xpos_delivery_address`, `is_local`) VALUES (?, ?, ?, ?, 0) ON DUPLICATE KEY UPDATE `mobile_no` = COALESCE(VALUES(`mobile_no`), `mobile_no`), `xpos_delivery_address` = COALESCE(VALUES(`xpos_delivery_address`), `xpos_delivery_address`)",
+				[res.name, res.customer_name || row.customer_name || res.name, row.mobile_no || null, row.xpos_delivery_address || null],
+			);
+			done += 1;
+			log.info(`Customer added offline sent: ${localName} -> ${res.name}`);
+		} catch (error) {
+			log.warn(`Customer added offline not sent yet (${localName}): ${error instanceof Error ? error.message : String(error)}`);
+		}
+	}
+	return done;
+}
+
+export async function customerServerName(localName: string): Promise<string | null> {
+	return (await getMeta(`customer_map:${localName}`)) || null;
+}
+
 async function pushTable(config: SyncTableConfig): Promise<{ synced: number; failed: number }> {
 	if (!config.pushMethod) return { synced: 0, failed: 0 };
 
@@ -767,6 +815,7 @@ async function runSyncCycle(manual = false): Promise<void> {
 			(a, b) => a.pullOrder - b.pullOrder,
 		); // push in dependency order too
 
+		totalPushed += await pushLocalCustomers().catch(() => 0);
 		for (const table of pushTables) {
 			if (!isOnline()) break;
 			try {
@@ -806,7 +855,7 @@ async function runPushCycle(): Promise<void> {
 		(a, b) => a.pullOrder - b.pullOrder,
 	);
 
-	let totalPushed = 0;
+	let totalPushed = await pushLocalCustomers().catch(() => 0);
 
 	for (const table of pushTables) {
 		if (!isOnline()) break;
@@ -827,7 +876,8 @@ async function runPushCycle(): Promise<void> {
 
 // Menu changes (prices, items, a till's price list) reach the till within a minute instead of
 // waiting for the full sync every few minutes.
-const QUICK_DOCTYPES = ["Price List", "POS Profile", "Item", "Item Price"];
+// Customers too: one added on another computer of the branch shows here within a minute.
+const QUICK_DOCTYPES = ["Price List", "POS Profile", "Item", "Item Price", "Customer"];
 let quickPullId: ReturnType<typeof setInterval> | null = null;
 
 async function runQuickMenuPull(): Promise<void> {
@@ -859,6 +909,8 @@ export async function runSyncCyclePublic(): Promise<void> {
 
 export function initSyncEngine(context: SyncContext): void {
 	syncContext = context;
+
+	ipcMain.handle("sync:customer-server-name", async (_e, localName: string) => customerServerName(String(localName)));
 
 	ipcMain.handle("sync:server-shift-name", async (_e, localShiftId: string) =>
 		getServerShiftName(String(localShiftId)),

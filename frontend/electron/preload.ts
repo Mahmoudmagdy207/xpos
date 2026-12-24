@@ -119,6 +119,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	},
 
 	triggerSync: (): Promise<boolean> => ipcRenderer.invoke("trigger-sync"),
+	customerServerName: (localName: string): Promise<string | null> =>
+		ipcRenderer.invoke("sync:customer-server-name", localName),
 	punches: {
 		get: (): Promise<PunchStatus> => ipcRenderer.invoke("punches:get"),
 		chooseFolder: (): Promise<string | null> => ipcRenderer.invoke("punches:choose-folder"),

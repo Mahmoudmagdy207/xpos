@@ -198,6 +198,12 @@ export async function pushLocalOutOrders(): Promise<void> {
 			const server = await window.electronAPI?.serverShiftName?.(o.shift).catch(() => null);
 			if (!server) continue;
 			const data = { ...o.data, pos_opening_shift: server } as Record<string, unknown>;
+			// A customer added offline: wait until it is on the server, then use its real name.
+			if (typeof data.customer === "string" && data.customer.startsWith("local_")) {
+				const real = await window.electronAPI?.customerServerName?.(data.customer).catch(() => null);
+				if (!real) continue;
+				data.customer = real;
+			}
 			delete data.xpos_driver;
 			delete data.xpos_dispatched_at;
 			try {

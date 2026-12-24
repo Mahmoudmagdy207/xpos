@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { ref, computed, type ComputedRef } from "vue";
 import { call } from "@/services/api";
 import { usePosStore } from "@/stores/posStore";
-import { cacheCustomers, getCachedCustomers, searchCachedCustomers } from "@/services/dbBridge";
+import { addLocalCustomer, cacheCustomers, getCachedCustomers, searchCachedCustomers } from "@/services/dbBridge";
 import type {
 	Customer,
 	CustomerAddress,
@@ -11,6 +11,7 @@ import type {
 	CustomerLoyaltyInfo,
 } from "@/types/pos.types";
 import { isOnline } from "@/utils";
+import { isElectron } from "@/services/electronBridge";
 
 export const useCustomerStore = defineStore("customers", () => {
 	const customers = ref<Customer[]>([]);
@@ -41,7 +42,8 @@ export const useCustomerStore = defineStore("customers", () => {
 		try {
 			const searchText = term || searchTerm.value;
 
-			if (!isOnline() && usePosStore().useOfflineMode) {
+			// No internet (desktop keeps every customer of the branch): search this computer.
+			if (!isOnline() && (usePosStore().useOfflineMode || isElectron())) {
 				const cached = await searchCachedCustomers(searchText);
 				customers.value = cached;
 				return;
@@ -70,21 +72,8 @@ export const useCustomerStore = defineStore("customers", () => {
 			try {
 				customers.value = await searchCachedCustomers(term || searchTerm.value);
 			} catch {
-				/* nothing cached */
+				customers.value = [];
 			}
-
-			if (usePosStore().useOfflineMode) {
-				try {
-					const cached = await searchCachedCustomers(term || searchTerm.value);
-					if (cached.length > 0) {
-						customers.value = cached;
-						return;
-					}
-				} catch (cacheError) {
-					console.warn("[XPOS Offline] Failed to load cached customers:", cacheError);
-				}
-			}
-			customers.value = [];
 		} finally {
 			isLoading.value = false;
 		}
@@ -109,6 +98,24 @@ export const useCustomerStore = defineStore("customers", () => {
 	}
 
 	async function createCustomer(data: Record<string, unknown>): Promise<Customer> {
+		// Desktop without internet: kept on this computer and sent to the server when it is back.
+		if (isElectron() && !isOnline()) {
+			const address = [data.address_line1, data.city].filter((v) => v && v !== "-").join("، ");
+			const local = await addLocalCustomer({
+				customer_name: data.customer_name,
+				mobile_no: data.mobile_no || null,
+				xpos_delivery_address: address || null,
+			});
+			const result = {
+				name: local.name,
+				customer_name: String(data.customer_name || ""),
+				mobile_no: String(data.mobile_no || ""),
+				xpos_delivery_address: address,
+			} as unknown as Customer;
+			showNewCustomerForm.value = false;
+			customers.value.unshift(result);
+			return result;
+		}
 		try {
 			const result = await call<Customer>("xpos.api.customers.create_customer", data);
 			showNewCustomerForm.value = false;

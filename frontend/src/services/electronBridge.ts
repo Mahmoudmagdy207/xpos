@@ -58,6 +58,7 @@ export interface ElectronAPI {
 	onMainError: (callback: (err: { message: string; stack?: string }) => void) => () => void;
 	logs: ElectronLogsAPI;
 	triggerSync: () => Promise<boolean>;
+	customerServerName?: (localName: string) => Promise<string | null>;
 	serverShiftName?: (localShiftId: string) => Promise<string | null>;
 	apiCall?: (
 		method: string,

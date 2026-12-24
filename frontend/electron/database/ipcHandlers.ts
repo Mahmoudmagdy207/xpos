@@ -236,8 +236,8 @@ export function registerDbHandlers(): void {
 		const localId = `local_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 		await execute(
 			`INSERT INTO \`customers\` (\`name\`, \`customer_name\`, \`customer_group\`, \`territory\`,
-        \`mobile_no\`, \`email_id\`, \`default_currency\`, \`is_local\`, \`local_id\`)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+        \`mobile_no\`, \`email_id\`, \`default_currency\`, \`is_local\`, \`local_id\`, \`xpos_delivery_address\`)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
 			[
 				localId,
 				customer.customer_name,
@@ -247,6 +247,7 @@ export function registerDbHandlers(): void {
 				customer.email_id || null,
 				customer.default_currency || null,
 				localId,
+				customer.xpos_delivery_address || null,
 			],
 		);
 		return { name: localId, local_id: localId };

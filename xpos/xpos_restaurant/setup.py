@@ -404,6 +404,27 @@ def get_restaurant_fields() -> dict:
 			{"fieldname": "xpos_printer_port", "fieldtype": "Int", "label": "Printer port", "default": "9100", "insert_after": "xpos_printer_ip"},
 			{"fieldname": "xpos_paper_width", "fieldtype": "Select", "options": "80mm\n58mm", "default": "80mm", "label": "Paper width", "insert_after": "xpos_printer_port"},
 		],
+		"Customer": [
+			{
+				# The delivery address as one line, kept up to date from the customer's addresses so
+				# every cashier computer has it without internet.
+				"fieldname": "xpos_delivery_address",
+				"fieldtype": "Small Text",
+				"label": "Delivery address",
+				"insert_after": "mobile_no",
+			},
+			{
+				# The id a cashier computer gave a customer it added offline (so a resend never doubles it).
+				"fieldname": "xpos_local_id",
+				"fieldtype": "Data",
+				"label": "Local id",
+				"insert_after": "xpos_delivery_address",
+				"read_only": 1,
+				"hidden": 1,
+				"search_index": 1,
+				"no_copy": 1,
+			},
+		],
 		"POS Opening Shift": [
 			{
 				# Which cashier computer opened it (POS02): shown in the owner's open-shifts list.
@@ -508,6 +529,10 @@ def setup_restaurant():
 	from xpos.xpos_restaurant.device_key import setup as setup_device_key
 
 	setup_device_key()
+
+	from xpos.xpos_restaurant.customer_contact import backfill as backfill_addresses
+
+	backfill_addresses()
 
 	from xpos.xpos_restaurant.payment_methods import setup as setup_payment_methods
 

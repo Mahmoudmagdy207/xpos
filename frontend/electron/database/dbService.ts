@@ -371,6 +371,20 @@ async function runMigrations(): Promise<void> {
 		await db.execute("DELETE FROM `sync_meta` WHERE `key` = 'last_sync_pos_profiles'").catch(() => null);
 	}
 
+	// The customer's delivery address (shared by every computer of the branch, works offline).
+	try {
+		const [found] = await db.execute<RowDataPacket[]>(
+			"SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'customers' AND COLUMN_NAME = 'xpos_delivery_address'",
+		);
+		if ((found as RowDataPacket[]).length === 0) {
+			await db.execute("ALTER TABLE `customers` ADD COLUMN `xpos_delivery_address` TEXT DEFAULT NULL");
+			await db.execute("DELETE FROM `sync_meta` WHERE `key` = 'last_sync_customers'").catch(() => null);
+			log.info("Migration: added customers.xpos_delivery_address");
+		}
+	} catch (err) {
+		log.warn("Migration for customers.xpos_delivery_address failed", err);
+	}
+
 	// The cashier's category buttons (order, hidden) on the menu groups.
 	for (const [col, typedef] of [
 		["xpos_pos_order", "INT NOT NULL DEFAULT 0"],

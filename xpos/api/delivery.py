@@ -163,6 +163,14 @@ def _save_contact(customer: str, phone: str | None, address: str | None) -> None
 			)
 			doc.insert(ignore_permissions=True)
 			frappe.db.set_value("Customer", customer, "customer_primary_address", doc.name)
+		else:
+			# The cashier typed a new address: it becomes the customer's address.
+			current = frappe.db.get_value("Address", has_address, "address_line1") or ""
+			if address[:140] != current:
+				frappe.db.set_value("Address", has_address, {"address_line1": address[:140], "address_line2": None})
+		from xpos.xpos_restaurant.customer_contact import refresh
+
+		refresh(customer)
 
 
 @frappe.whitelist(methods=["POST"])

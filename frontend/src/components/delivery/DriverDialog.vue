@@ -182,6 +182,17 @@ watch(
 			phone.value = props.initial?.phone || "";
 			address.value = props.initial?.address || "";
 			location.value = props.initial?.location || "";
+			// The customer's phone and address as this computer keeps them.
+			if (props.customer && window.electronAPI?.db?.getCustomer) {
+				void window.electronAPI.db
+					.getCustomer(props.customer)
+					.then((c) => {
+						const row = (c || {}) as { mobile_no?: string; xpos_delivery_address?: string };
+						if (!phone.value) phone.value = row.mobile_no || "";
+						if (!address.value) address.value = row.xpos_delivery_address || "";
+					})
+					.catch(() => undefined);
+			}
 		};
 		// No internet: straight to the drivers this till keeps, without waiting on the server.
 		if (!navigator.onLine || !offlineStore.isOnline) {
