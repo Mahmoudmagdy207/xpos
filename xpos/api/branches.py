@@ -352,3 +352,101 @@ def force_close_shift(name: str) -> dict:
 		"Comment", _("Closed from the web by {0} without a drawer count.").format(frappe.session.user)
 	)
 	return {"name": result.get("name")}
+
+
+# ---- Kitchen of a branch: screen on/off, its sections and their printers ------------------------
+
+
+@frappe.whitelist()
+def get_branch_kitchen(branch: str) -> dict:
+	"""Is the kitchen used (tickets sent) and is its screen on, which sections the branch has and the
+	printer of each there."""
+	_guard()
+	from xpos.api.kitchen import _branch_rows
+	from xpos.xpos_restaurant.branches import branch_profiles, check_branch
+
+	check_branch(branch)
+	tills = branch_profiles(branch)
+	flags = [frappe.db.get_value("POS Profile", t, ["xpos_enable_kitchen", "xpos_kitchen_screen"], as_dict=True) for t in tills]
+	sections = []
+	for s in frappe.get_all(
+		"Kitchen Station",
+		filters={"disabled": 0},
+		fields=["name", "is_default", "printer_ip", "printer_port", "paper_width", "copies"],
+		order_by="is_default desc, creation asc",
+	):
+		rows = _branch_rows(s.name)
+		row = rows.get(branch) if rows else s
+		sections.append(
+			{
+				"name": s.name,
+				"is_default": s.is_default,
+				"present": 1 if (not rows or branch in rows) else 0,
+				"ip": ((row or {}).get("printer_ip") or "").strip() if row else "",
+				"port": cint((row or {}).get("printer_port")) or 9100,
+				"paper_width": (row or {}).get("paper_width") or "80mm",
+				"copies": cint((row or {}).get("copies")) or 1,
+				"groups": frappe.get_all("Kitchen Station Item Group", filters={"parent": s.name}, pluck="item_group"),
+			}
+		)
+	return {
+		"branch": branch,
+		"tills": tills,
+		"send": 1 if flags and all(cint(f.xpos_enable_kitchen) for f in flags) else 0,
+		"screen": 1 if flags and all(cint(f.xpos_kitchen_screen) for f in flags) else 0,
+		"sections": sections,
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_branch_kitchen(branch: str, data) -> dict:
+	"""Owner: the branch's kitchen settings. The first time sections are set per branch, every other
+	branch keeps what it had (each gets the section with the printer it used)."""
+	_guard(general=True)
+	from xpos.api.kitchen import _branch_rows
+	from xpos.api.restaurant import _clean_printer
+	from xpos.xpos_restaurant.branches import branch_profiles
+
+	if not frappe.db.exists("Branch", branch):
+		frappe.throw(_("Choose the branch."))
+	data = frappe._dict(frappe.parse_json(data) if isinstance(data, str) else (data or {}))
+	for till in branch_profiles(branch):
+		doc = frappe.get_doc("POS Profile", till)
+		send = 1 if cint(data.get("send")) else 0
+		doc.xpos_enable_kitchen = send
+		if send and not cint(doc.get("xpos_kot_on_payment")) and not cint(doc.get("xpos_kot_on_hold")):
+			doc.xpos_kot_on_payment = 1  # tickets go out when the order is paid
+		doc.xpos_kitchen_screen = 1 if cint(data.get("screen")) else 0
+		doc.flags.ignore_permissions = True
+		doc.save()
+
+	wanted = {s.get("name"): s for s in (data.get("sections") or []) if s.get("name")}
+	all_branches = frappe.get_all("Branch", pluck="name")
+	for name, s in wanted.items():
+		if not frappe.db.exists("Kitchen Station", name):
+			continue
+		doc = frappe.get_doc("Kitchen Station", name)
+		rows = _branch_rows(name)
+		present = cint(s.get("present"))
+		printer = _clean_printer({"ip": s.get("ip"), "port": s.get("port"), "paper_width": s.get("paper_width")})
+		if not rows:
+			if present and printer["ip"] == (doc.printer_ip or "").strip() and cint(s.get("copies") or 1) == cint(doc.copies or 1):
+				continue  # nothing changes: the section stays in every branch as before
+			for b in all_branches:  # every branch keeps the section with the printer it had
+				doc.append(
+					"branches",
+					{"branch": b, "printer_ip": doc.printer_ip, "printer_port": doc.printer_port or 9100, "paper_width": doc.paper_width or "80mm", "copies": doc.copies or 1},
+				)
+		row = next((r for r in doc.branches if r.branch == branch), None)
+		if present:
+			if not row:
+				row = doc.append("branches", {"branch": branch})
+			row.printer_ip = printer["ip"]
+			row.printer_port = printer["port"]
+			row.paper_width = printer["paper_width"]
+			row.copies = max(1, cint(s.get("copies") or 1))
+		elif row:
+			doc.remove(row)
+		doc.flags.ignore_permissions = True
+		doc.save()
+	return get_branch_kitchen(branch)

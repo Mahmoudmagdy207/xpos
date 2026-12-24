@@ -170,6 +170,7 @@
 
 				<div v-if="station" class="card space-y-2">
 					<label class="col">{{ __("Station name") }}<input v-model.trim="station.name" class="field" /></label>
+					<p class="rounded-lg bg-muted p-2 text-xs">🏪 {{ __("Which branches have this section and each one's printer: Branches → Kitchen and printers. The printer below is used only until you set the section per branch.") }}</p>
 					<label class="row">{{ __("Tickets") }}
 						<select v-model="station.print_mode" class="field w-auto">
 							<option v-for="(label, v) in PRINT_MODES" :key="v" :value="v">{{ __(label) }}</option>

@@ -49,6 +49,19 @@
 						</select>
 					</section>
 
+					<section class="rounded-xl border border-dashed border-border bg-card p-3 text-sm">
+						<label class="flex items-center gap-2 font-semibold">
+							<input v-model="localOnly" type="checkbox" :disabled="!canEdit" />
+							📌 {{ __("Save on this device only") }}
+						</label>
+						<p class="mt-1 text-xs text-muted-foreground">
+							{{ offline ? __("The server can't be reached now: what you type is saved on this computer and used for printing right away.") : __("Use it if the printers don't come from the server, or this computer needs its own. Otherwise the printers are set for the whole branch from the web (Branches → Kitchen and printers).") }}
+						</p>
+						<button v-if="hasOverrides" class="mt-2 rounded-lg border border-border px-3 py-1 text-xs" @click="clearLocal">
+							↺ {{ __("Stop using this device's printers") }}
+						</button>
+					</section>
+
 					<section
 						v-for="row in rows"
 						:key="row.key"
@@ -58,6 +71,7 @@
 						<div class="mb-3 flex items-center gap-2 font-semibold">
 							<component :is="row.key === 'receipt' ? Receipt : ChefHat" class="h-5 w-5 text-muted-foreground" />
 							{{ row.title }}
+							<span v-if="overrideFor(row)?.ip" class="ms-auto rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">📌 {{ __("This device") }}</span>
 						</div>
 						<div class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_7rem_7rem]">
 							<label class="flex flex-col gap-1 text-sm">
@@ -134,7 +148,15 @@ import { ArrowLeft, ChefHat, Printer, Receipt } from "lucide-vue-next";
 import { call, showError, showSuccess } from "@/services/api";
 import { __ } from "@/lib/translate";
 import { usePosStore } from "@/stores/posStore";
-import { canPrintToNetwork, printToNetwork, refreshReceiptPrinter } from "@/services/networkPrinter";
+import {
+	cachedReceiptPrinter,
+	canPrintToNetwork,
+	getPrinterOverrides,
+	printToNetwork,
+	refreshReceiptPrinter,
+	setPrinterOverrides,
+} from "@/services/networkPrinter";
+import { useAuthStore } from "@/stores/authStore";
 import { refreshStationCache } from "@/services/kitchen";
 import { getWindowsReceiptPrinter, setWindowsReceiptPrinter } from "@/services/electronBridge";
 
@@ -181,9 +203,44 @@ const testing = ref("");
 const canEdit = ref(false);
 const rows = ref<PrinterRow[]>([]);
 const canTest = computed(() => canPrintToNetwork());
+// "This device only": printers typed here are used by this computer before the server's —
+// for when the settings can't come from the server (or this computer needs its own).
+const localOnly = ref(false);
+const offline = ref(false);
+const hasOverrides = ref(false);
+const CAN_EDIT_KEY = "xpos_printers_can_edit";
+function refreshOverrideFlag() {
+	const o = getPrinterOverrides();
+	hasOverrides.value = !!o.receipt?.ip || Object.keys(o.stations || {}).length > 0;
+}
+function overrideFor(row: PrinterRow) {
+	const o = getPrinterOverrides();
+	return row.key === "receipt" ? o.receipt : o.stations?.[row.name || ""];
+}
+function saveLocally() {
+	const [receipt, ...stations] = rows.value;
+	const pick = (r: PrinterRow) => ({ ip: r.ip, port: r.port, paper_width: r.paper_width });
+	setPrinterOverrides({
+		receipt: receipt?.ip ? pick(receipt) : null,
+		stations: Object.fromEntries(stations.filter((r) => r.ip && r.name).map((r) => [r.name!, pick(r)])),
+	});
+	refreshOverrideFlag();
+	showSuccess(__("Saved on this device"));
+}
+function clearLocal() {
+	setPrinterOverrides(null);
+	refreshOverrideFlag();
+	showSuccess(__("This device uses the printers from the server again"));
+	void load();
+}
 
 function apply(data: PrinterSettings) {
 	canEdit.value = !!data.can_edit;
+	try {
+		localStorage.setItem(CAN_EDIT_KEY, data.can_edit ? "1" : "0");
+	} catch {
+		/* storage blocked */
+	}
 	rows.value = [
 		{ key: "receipt", title: __("Receipt printer (cashier)"), ...data.receipt },
 		...data.stations.map((s) => ({
@@ -203,11 +260,34 @@ async function load() {
 		loading.value = false;
 		return;
 	}
+	refreshOverrideFlag();
 	try {
 		apply(await call<PrinterSettings>("xpos.api.restaurant.get_printer_settings", { pos_profile: profile }));
+		offline.value = false;
 	} catch (err) {
+		// The server can't be reached: show what this device knows, to set the printers here.
+		offline.value = true;
+		localOnly.value = true;
+		const cachedStations = (() => {
+			try {
+				return JSON.parse(localStorage.getItem("xpos_kot_stations") || "[]") as Record<string, any>[];
+			} catch {
+				return [];
+			}
+		})();
+		const r = cachedReceiptPrinter();
+		apply({
+			can_edit: localStorage.getItem(CAN_EDIT_KEY) === "1" || useAuthStore().isSystemManager,
+			receipt: { ip: r?.ip || "", port: r?.port || 9100, paper_width: r?.paper_width || "80mm" },
+			stations: cachedStations.map((s) => ({ name: s.name, ip: s.printer_ip || "", port: s.printer_port || 9100, paper_width: s.paper_width || "80mm" })),
+		});
 		showError(err instanceof Error ? err.message : __("Could not load the printers."));
 	} finally {
+		// What this device already uses on top of the server's.
+		for (const row of rows.value) {
+			const own = overrideFor(row);
+			if (own?.ip) Object.assign(row, { ip: own.ip, port: own.port || 9100, paper_width: own.paper_width || row.paper_width });
+		}
 		loading.value = false;
 	}
 }
@@ -215,6 +295,10 @@ async function load() {
 async function save() {
 	const profile = posStore.posProfile?.name;
 	if (!profile) return;
+	if (localOnly.value) {
+		saveLocally();
+		return;
+	}
 	saving.value = true;
 	try {
 		const [receipt, ...stations] = rows.value;
@@ -227,10 +311,16 @@ async function save() {
 			}),
 		);
 		// Use the new printers right away for receipts and kitchen tickets.
-		await Promise.allSettled([refreshReceiptPrinter(profile), refreshStationCache()]);
+		await Promise.allSettled([refreshReceiptPrinter(profile), refreshStationCache(profile)]);
 		showSuccess(__("Printers saved"));
 	} catch (err) {
-		showError(err instanceof Error ? err.message : __("Could not save the printers."));
+		const msg = err instanceof Error ? err.message : "";
+		if (!navigator.onLine || /network|fetch|timeout|offline/i.test(msg)) {
+			// No server now: keep them on this device so printing works.
+			saveLocally();
+		} else {
+			showError(msg || __("Could not save the printers."));
+		}
 	} finally {
 		saving.value = false;
 	}

@@ -326,6 +326,15 @@ def save_station(data) -> dict:
 		valid = set(frappe.get_all("Item Group", pluck="name"))
 		doc.set("item_groups", [{"item_group": g} for g in dict.fromkeys(data.groups or []) if g in valid])
 	doc.save() if not doc.is_new() else doc.insert()
+	# A menu group belongs to one section: taken off the others.
+	mine = {r.item_group for r in doc.item_groups}
+	if mine:
+		for row in frappe.get_all(
+			"Kitchen Station Item Group",
+			filters={"parenttype": "Kitchen Station", "parent": ["!=", doc.name], "item_group": ["in", list(mine)]},
+			pluck="name",
+		):
+			frappe.db.delete("Kitchen Station Item Group", {"name": row})
 	return _station_dict(doc)
 
 

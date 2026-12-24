@@ -18,7 +18,9 @@
   "column_break_printer",
   "paper_width",
   "section_groups",
-  "item_groups"
+  "item_groups",
+  "branches_section",
+  "branches"
  ],
  "fields": [
   {
@@ -105,10 +107,22 @@
    "fieldtype": "Table MultiSelect",
    "label": "Item Groups",
    "options": "Kitchen Station Item Group"
+  },
+  {
+   "fieldname": "branches_section",
+   "fieldtype": "Section Break",
+   "label": "Branches"
+  },
+  {
+   "fieldname": "branches",
+   "fieldtype": "Table",
+   "label": "Branches and their printers",
+   "options": "Kitchen Station Branch",
+   "description": "Empty: this section is in every branch (with the printer above). Otherwise only in these branches, each with its own printer; the cashier's computer prints its tickets."
   }
  ],
  "links": [],
- "modified": "2026-12-11 19:51:11.000000",
+ "modified": "2026-12-24 11:00:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Kitchen Station",

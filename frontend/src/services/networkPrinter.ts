@@ -20,6 +20,33 @@ interface AndroidPrinterBridge {
 }
 
 const RECEIPT_KEY = "xpos_receipt_printer";
+// Printers typed on this device by a manager (Printers screen), used before the server's: for
+// when the settings can't come from the server, or this device needs its own.
+const OVERRIDE_KEY = "xpos_printer_overrides";
+
+export interface PrinterOverrides {
+	receipt?: NetworkPrinter | null;
+	stations?: Record<string, NetworkPrinter>;
+}
+
+export function getPrinterOverrides(): PrinterOverrides {
+	try {
+		return JSON.parse(localStorage.getItem(OVERRIDE_KEY) || "{}") as PrinterOverrides;
+	} catch {
+		return {};
+	}
+}
+
+export function setPrinterOverrides(value: PrinterOverrides | null): void {
+	if (!value || (!value.receipt?.ip && !Object.keys(value.stations || {}).length)) localStorage.removeItem(OVERRIDE_KEY);
+	else localStorage.setItem(OVERRIDE_KEY, JSON.stringify(value));
+}
+
+/** This device's own printer for a kitchen section, if a manager set one here. */
+export function stationOverride(name?: string | null): NetworkPrinter | null {
+	const p = name ? getPrinterOverrides().stations?.[name] : null;
+	return p?.ip ? p : null;
+}
 const pending = new Map<string, (result: { ok: boolean; error?: string }) => void>();
 
 function android(): AndroidPrinterBridge | undefined {
@@ -86,6 +113,8 @@ export function printToNetwork(html: string, printer: NetworkPrinter): Promise<b
 }
 
 export async function refreshReceiptPrinter(posProfile?: string | null): Promise<NetworkPrinter | null> {
+	const own = getPrinterOverrides().receipt;
+	if (own?.ip) return own;
 	if (!posProfile) return cachedReceiptPrinter();
 	try {
 		const printer = await call<NetworkPrinter>("xpos.api.restaurant.get_receipt_printer", {
@@ -99,6 +128,8 @@ export async function refreshReceiptPrinter(posProfile?: string | null): Promise
 }
 
 export function cachedReceiptPrinter(): NetworkPrinter | null {
+	const own = getPrinterOverrides().receipt;
+	if (own?.ip) return own;
 	try {
 		const printer = JSON.parse(localStorage.getItem(RECEIPT_KEY) || "{}") as NetworkPrinter;
 		return printer?.ip ? printer : null;

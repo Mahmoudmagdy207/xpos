@@ -71,16 +71,43 @@ def _group_station_map(stations: list[dict]) -> list[tuple[int, int, str]]:
 		for group in groups:
 			lft, rgt = frappe.db.get_value("Item Group", group, ["lft", "rgt"]) or (None, None)
 			if lft is not None:
-				ranges.append((cint(lft), cint(rgt), station["name"]))
-	ranges.sort(key=lambda r: r[1] - r[0])
-	return ranges
+				ranges.append((cint(lft), cint(rgt), station["name"], cint(station.get("is_default"))))
+	# Narrowest group first; a group claimed by the main section and another goes to the other one.
+	ranges.sort(key=lambda r: (r[1] - r[0], r[3]))
+	return [(lft, rgt, name) for lft, rgt, name, _d in ranges]
 
 
-def route_items(items: list[dict], company: str | None) -> dict[str, list[dict]]:
-	"""Split ticket rows by kitchen station, using each station's item groups."""
+def _branch_rows(station: str) -> dict[str, dict]:
+	"""{branch: its printer} for a section set per branch (empty: the section is in every branch)."""
+	if not frappe.db.exists("DocType", "Kitchen Station Branch"):
+		return {}
+	rows = frappe.get_all(
+		"Kitchen Station Branch",
+		filters={"parent": station, "parenttype": "Kitchen Station"},
+		fields=["branch", "printer_ip", "printer_port", "paper_width", "copies"],
+	)
+	return {r.branch: r for r in rows}
+
+
+def _till_branch(pos_profile: str | None) -> str | None:
+	return frappe.db.get_value("POS Profile", pos_profile, "xpos_branch") if pos_profile else None
+
+
+def stations_in_branch(company: str | None, branch: str | None) -> list[dict]:
+	"""The sections a branch has: those set for it, and those not set per branch at all."""
 	stations = _active_stations(company)
+	if not branch:
+		return stations
+	return [s for s in stations if not (rows := _branch_rows(s["name"])) or branch in rows]
+
+
+def route_items(items: list[dict], company: str | None, pos_profile: str | None = None) -> dict[str, list[dict]]:
+	"""Split ticket rows by kitchen section, using each section's item groups (the till's branch's
+	sections only; a section the branch doesn't have sends its items to the branch's main one)."""
+	stations = stations_in_branch(company, _till_branch(pos_profile))
 	if not stations:
-		stations = [_ensure_default_station(company)]
+		# No sections in this branch: one ticket on the default section, printed at the cashier.
+		stations = _active_stations(company)[:1] or [_ensure_default_station(company)]
 
 	default = next((s["name"] for s in stations if s.get("is_default")), stations[0]["name"])
 	ranges = _group_station_map(stations)
@@ -112,6 +139,32 @@ def _ticket_dict(doc) -> dict:
 		)
 		or frappe._dict()
 	)
+	rows = _branch_rows(doc.kitchen_station)
+	if rows:
+		# Set per branch: the cashier's computer prints it on this branch's printer for the section,
+		# or on the cashier's own receipt printer when the branch doesn't have the section.
+		branch = _till_branch(doc.pos_profile)
+		row = rows.get(branch)
+		if not row:
+			receipt = frappe.db.get_value(
+				"POS Profile",
+				doc.pos_profile,
+				["xpos_receipt_printer_ip", "xpos_receipt_printer_port", "xpos_receipt_paper_width"],
+				as_dict=True,
+			) or {}
+			row = frappe._dict(
+				printer_ip=receipt.get("xpos_receipt_printer_ip"),
+				printer_port=receipt.get("xpos_receipt_printer_port"),
+				paper_width=receipt.get("xpos_receipt_paper_width"),
+				copies=1,
+			)
+		station = frappe._dict(
+			print_mode="Cashier Device",
+			copies=row.copies,
+			printer_ip=(row.printer_ip or "").strip(),
+			printer_port=row.printer_port,
+			paper_width=row.paper_width,
+		)
 	return {
 		"name": doc.name,
 		"ticket_no": doc.ticket_no,
@@ -206,7 +259,7 @@ def submit_kitchen_order(data: str | dict) -> list[dict]:
 		)
 	ticket_no = ticket_no or next_ticket_no(company)
 	tickets = []
-	for station, station_rows in route_items(rows, company).items():
+	for station, station_rows in route_items(rows, company, data.pos_profile).items():
 		doc = frappe.get_doc(
 			{
 				"doctype": "Kitchen Order",
@@ -249,14 +302,41 @@ def get_sent_quantities(order_ref: str) -> list[dict]:
 
 
 @frappe.whitelist()
-def get_kitchen_stations() -> list[dict]:
+def get_kitchen_stations(pos_profile: str | None = None, branch: str | None = None) -> list[dict]:
+	"""The sections (of the till's branch when given), with the printer each prints on there and the
+	item groups it takes, so the till can route and print tickets by itself without internet."""
 	_check_kitchen_read()
-	return frappe.get_all(
+	stations = frappe.get_all(
 		"Kitchen Station",
 		filters={"disabled": 0},
 		fields=["name", "company", "is_default", "print_mode", "copies", "printer_ip", "printer_port", "paper_width"],
 		order_by="is_default desc, station_name asc",
 	)
+	if not pos_profile and not branch:
+		return stations
+	branch = branch or _till_branch(pos_profile)
+	out = []
+	for s in stations:
+		rows = _branch_rows(s.name)
+		if rows and branch not in rows:
+			continue
+		if rows:
+			r = rows[branch]
+			s.update(
+				print_mode="Cashier Device",
+				printer_ip=(r.printer_ip or "").strip(),
+				printer_port=r.printer_port,
+				paper_width=r.paper_width,
+				copies=r.copies,
+			)
+		groups = set()
+		for g in frappe.get_all("Kitchen Station Item Group", filters={"parent": s.name}, pluck="item_group"):
+			lft_rgt = frappe.db.get_value("Item Group", g, ["lft", "rgt"])
+			if lft_rgt:
+				groups.update(frappe.get_all("Item Group", filters={"lft": [">=", lft_rgt[0]], "rgt": ["<=", lft_rgt[1]]}, pluck="name"))
+		s["groups"] = sorted(groups)
+		out.append(s)
+	return out
 
 
 @frappe.whitelist()

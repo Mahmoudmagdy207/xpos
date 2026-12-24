@@ -469,7 +469,12 @@ onMounted(() => {
 	refreshStationCache().catch(() => undefined);
 	watch(
 		() => posStore.posProfile?.name,
-		(name) => name && refreshReceiptPrinter(name).catch(() => undefined),
+		(name) => {
+			if (!name) return;
+			refreshReceiptPrinter(name).catch(() => undefined);
+			// This till's branch: its sections and their printers (for printing offline too).
+			refreshStationCache(name).catch(() => undefined);
+		},
 		{ immediate: true },
 	);
 	const saved = localStorage.getItem("xpos-theme") as "light" | "dark" | "system" | null;

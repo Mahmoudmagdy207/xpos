@@ -82,7 +82,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { onMounted, computed } from "vue";
 import { CheckCircle2, Printer, TrendingDown, TrendingUp } from "lucide-vue-next";
 import {
 	Dialog,
@@ -94,7 +94,9 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { formatWithGivenSymbol } from "@/composables/useCurrency";
-import { printHtml } from "@/composables/usePrintInvoice";
+import { printReceiptHtml } from "@/composables/usePrintInvoice";
+import { cachedReceiptPrinter, canPrintToNetwork } from "@/services/networkPrinter";
+import { getWindowsReceiptPrinter } from "@/services/electronBridge";
 import { usePosStore } from "@/stores/posStore";
 import __ from "@/lib/translate";
 
@@ -160,7 +162,7 @@ function print() {
 				`<tr><td>${escapeHtml(row.mode_of_payment)}</td><td class="n">${escapeHtml(fmt(row.currency, row.closing_amount))}</td><td class="n">${escapeHtml(fmt(row.currency, row.difference))}</td></tr>`,
 		)
 		.join("");
-	printHtml(`<!DOCTYPE html><html dir="${rtl ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>
+	void printReceiptHtml(`<!DOCTYPE html><html dir="${rtl ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>
 		body{font-family:Tahoma,"Segoe UI",Arial,sans-serif;width:76mm;margin:0;padding:2mm;color:#000;font-size:10pt}
 		h1{font-size:13pt;text-align:center;margin:0 0 2mm} .c{text-align:center} .big{font-size:16pt;font-weight:bold;text-align:center;margin:3mm 0}
 		table{width:100%;border-collapse:collapse} td,th{padding:1mm 0;border-bottom:1px dashed #000} .n{text-align:${rtl ? "left" : "right"}}
@@ -168,6 +170,7 @@ function print() {
 		<h1>${escapeHtml(__("Shift Closing Result"))}</h1>
 		<div class="c">${escapeHtml(r.pos_profile || "")} — ${escapeHtml(r.user || "")}</div>
 		<div class="c">${escapeHtml(r.posting_date || "")} · ${escapeHtml(r.name || "")}</div>
+		${r.grand_total != null ? `<div class="c" style="margin-top:2mm">${escapeHtml(__("Sales"))}: <b>${escapeHtml(fmt(currency.value, Number(r.grand_total) || 0))}</b></div>` : ""}
 		<div class="big">${escapeHtml(statusLabel.value)}${status.value === "balanced" ? "" : " " + escapeHtml(fmt(currency.value, Math.abs(total.value)))}</div>
 		<table><tr><th>${escapeHtml(__("Method"))}</th><th class="n">${escapeHtml(__("You Counted"))}</th><th class="n">${escapeHtml(__("Difference"))}</th></tr>${lines}</table>
 		<div class="c" style="margin-top:2mm">${escapeHtml(__("Invoices"))}: ${escapeHtml(r.total_invoices ?? 0)}</div>
@@ -177,4 +180,10 @@ function print() {
 function close() {
 	posStore.shiftCloseResult = null;
 }
+
+// The closing prints by itself on the cashier's printer when there is one that prints without the
+// print window (the IP receipt printer, or the Windows printer chosen for this computer).
+onMounted(() => {
+	if ((canPrintToNetwork() && cachedReceiptPrinter()) || getWindowsReceiptPrinter()) print();
+});
 </script>

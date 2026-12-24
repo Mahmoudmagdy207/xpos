@@ -10,7 +10,7 @@
  */
 import { call, showError, showInfo, showSuccess, isNetworkError } from "@/services/api";
 import { printHtml } from "@/composables/usePrintInvoice";
-import { canPrintToNetwork, printToNetwork } from "@/services/networkPrinter";
+import { canPrintToNetwork, printToNetwork, stationOverride } from "@/services/networkPrinter";
 import { __ } from "@/lib/translate";
 import type { CartItem } from "@/types/pos.types";
 
@@ -339,11 +339,17 @@ interface StationInfo {
 	printer_ip?: string;
 	printer_port?: number;
 	paper_width?: string;
+	/** Item groups the section takes (the till's branch), for routing tickets offline. */
+	groups?: string[];
 }
 
-export async function refreshStationCache(): Promise<StationInfo[]> {
+export async function refreshStationCache(posProfile?: string | null): Promise<StationInfo[]> {
 	try {
-		const stations = await call<StationInfo[]>("xpos.api.kitchen.get_kitchen_stations");
+		// For a till: its branch's sections, each with its printer there and its item groups.
+		const stations = await call<StationInfo[]>(
+			"xpos.api.kitchen.get_kitchen_stations",
+			posProfile ? { pos_profile: posProfile } : {},
+		);
 		writeJson(STATIONS_KEY, stations || []);
 		return stations || [];
 	} catch {
@@ -424,7 +430,7 @@ export async function sendToKitchen(options: SendOptions): Promise<KitchenTicket
 
 	setQueue([...getQueue(), { ...payload, queued_at: new Date().toISOString() }]);
 	if (cashierPrintsOffline()) {
-		printKitchenTickets([localTicket(payload)]);
+		printKitchenTickets(localTickets(payload));
 	}
 	if (!options.silent) showInfo(__("Offline: the kitchen ticket will be sent when the connection returns"));
 	return "queued";
@@ -434,6 +440,31 @@ function errorText(error: unknown): string {
 	if (error instanceof Error) return error.message;
 	if (typeof error === "string") return error;
 	return __("Unknown error");
+}
+
+/** Offline: split the rows by the cached sections' item groups, each on its own printer. */
+function localTickets(payload: KitchenPayload): KitchenTicket[] {
+	const stations = readJson<StationInfo[]>(STATIONS_KEY, []);
+	if (!stations.some((s) => (s.groups || []).length)) return [localTicket(payload)];
+	const main = stations.find((s) => s.is_default) || stations[0];
+	// A group claimed by the main section and another goes to the other one (as on the server).
+	const ordered = [...stations.filter((s) => !s.is_default), ...stations.filter((s) => s.is_default)];
+	const bySection = new Map<string, KitchenRow[]>();
+	for (const row of payload.items) {
+		const section = ordered.find((s) => row.item_group && (s.groups || []).includes(row.item_group)) || main;
+		bySection.set(section.name, [...(bySection.get(section.name) || []), row]);
+	}
+	return [...bySection.entries()].map(([name, rows]) => {
+		const s = stations.find((x) => x.name === name)!;
+		return {
+			...localTicket({ ...payload, items: rows }),
+			kitchen_station: name,
+			printer_ip: s.printer_ip || "",
+			printer_port: s.printer_port || 9100,
+			paper_width: s.paper_width || "80mm",
+			copies: s.copies || 1,
+		};
+	});
 }
 
 function localTicket(payload: KitchenPayload): KitchenTicket {
@@ -550,6 +581,11 @@ export function buildKitchenTicketsHtml(tickets: KitchenTicket[]): string {
 
 export function printKitchenTickets(tickets: KitchenTicket[]): void {
 	if (!tickets.length) return;
+	// A printer typed on this device for the section wins over the server's.
+	tickets = tickets.map((t) => {
+		const own = stationOverride(t.kitchen_station);
+		return own ? { ...t, printer_ip: own.ip, printer_port: own.port || 9100, paper_width: own.paper_width || t.paper_width } : t;
+	});
 	if (!canPrintToNetwork()) {
 		printHtml(buildKitchenTicketsHtml(tickets));
 		return;

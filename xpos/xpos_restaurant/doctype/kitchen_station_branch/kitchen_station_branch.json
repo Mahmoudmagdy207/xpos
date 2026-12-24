@@ -1,0 +1,59 @@
+{
+ "doctype": "DocType",
+ "name": "Kitchen Station Branch",
+ "module": "XPOS Restaurant",
+ "custom": 0,
+ "istable": 1,
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "creation": "2026-12-24 11:00:00.000000",
+ "modified": "2026-12-24 11:00:00.000000",
+ "field_order": [
+  "branch",
+  "printer_ip",
+  "printer_port",
+  "paper_width",
+  "copies"
+ ],
+ "fields": [
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Branch",
+   "options": "Branch",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "printer_ip",
+   "fieldtype": "Data",
+   "label": "Printer IP",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "printer_port",
+   "fieldtype": "Int",
+   "label": "Port",
+   "default": "9100",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "paper_width",
+   "fieldtype": "Select",
+   "label": "Paper Width",
+   "options": "80mm\n58mm",
+   "default": "80mm",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "copies",
+   "fieldtype": "Int",
+   "label": "Copies",
+   "default": "1",
+   "in_list_view": 1
+  }
+ ],
+ "permissions": []
+}

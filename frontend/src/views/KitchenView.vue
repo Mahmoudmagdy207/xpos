@@ -320,6 +320,8 @@ watch([station, kitchenBranch, showServed], () => {
 	knownNames = null;
 	void load(true);
 });
+// Another branch has other sections: reload them.
+watch(kitchenBranch, () => void loadStations());
 
 const autoPrintHint = computed(() =>
 	__("Print new tickets of 'Print Station' stations on this device's printer"),
@@ -470,7 +472,9 @@ async function autoPrintNew(list: KitchenTicket[]) {
 
 async function loadStations() {
 	try {
-		stations.value = (await call<Station[]>("xpos.api.kitchen.get_kitchen_stations")) || [];
+		// The sections of the chosen branch (a section the branch doesn't have isn't offered).
+		stations.value =
+			(await call<Station[]>("xpos.api.kitchen.get_kitchen_stations", { branch: kitchenBranch.value || null })) || [];
 		try {
 			branches.value = (await call<string[]>("xpos.api.kitchen.get_kitchen_branches")) || [];
 		} catch {

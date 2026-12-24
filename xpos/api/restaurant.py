@@ -608,23 +608,35 @@ def _clean_printer(row: dict | None) -> dict:
 
 @frappe.whitelist()
 def get_printer_settings(pos_profile: str) -> dict:
-	"""Receipt printer of the POS Profile and the printers of the kitchen stations."""
+	"""Receipt printer of the POS Profile and the printers of the kitchen sections — for a section
+	set per branch, the printer of this till's branch (sections the branch doesn't have are left out)."""
+	from xpos.api.kitchen import _branch_rows
+
 	receipt = get_receipt_printer(pos_profile)
-	stations = [
-		{
-			"name": s.name,
-			"ip": (s.printer_ip or "").strip(),
-			"port": cint(s.printer_port) or 9100,
-			"paper_width": s.paper_width or "80mm",
-		}
-		for s in frappe.get_all(
-			"Kitchen Station",
-			fields=["name", "printer_ip", "printer_port", "paper_width"],
-			order_by="name asc",
-			ignore_permissions=True,
+	branch = frappe.db.get_value("POS Profile", pos_profile, "xpos_branch")
+	stations = []
+	for s in frappe.get_all(
+		"Kitchen Station",
+		filters={"disabled": 0},
+		fields=["name", "printer_ip", "printer_port", "paper_width"],
+		order_by="name asc",
+		ignore_permissions=True,
+	):
+		rows = _branch_rows(s.name)
+		if rows:
+			if branch not in rows:
+				continue
+			r = rows[branch]
+			s = frappe._dict(name=s.name, printer_ip=r.printer_ip, printer_port=r.printer_port, paper_width=r.paper_width)
+		stations.append(
+			{
+				"name": s.name,
+				"ip": (s.printer_ip or "").strip(),
+				"port": cint(s.printer_port) or 9100,
+				"paper_width": s.paper_width or "80mm",
+			}
 		)
-	]
-	return {"can_edit": _may_manage_printers(pos_profile), "receipt": receipt, "stations": stations}
+	return {"can_edit": _may_manage_printers(pos_profile), "receipt": receipt, "stations": stations, "branch": branch}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -651,6 +663,20 @@ def save_printer_settings(pos_profile: str, receipt=None, stations=None) -> dict
 		if not name or not frappe.db.exists("Kitchen Station", name):
 			continue
 		s = _clean_printer(row)
+		from xpos.api.kitchen import _branch_rows
+
+		branch = frappe.db.get_value("POS Profile", pos_profile, "xpos_branch")
+		rows = _branch_rows(name)
+		if rows and branch in rows:
+			# A section set per branch: only this branch's printer changes.
+			frappe.db.set_value(
+				"Kitchen Station Branch",
+				{"parent": name, "branch": branch},
+				{"printer_ip": s["ip"], "printer_port": s["port"], "paper_width": s["paper_width"]},
+			)
+			continue
+		if rows:
+			continue  # the branch doesn't have this section
 		frappe.db.set_value(
 			"Kitchen Station",
 			name,

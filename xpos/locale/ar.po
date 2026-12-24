@@ -3736,7 +3736,7 @@ msgstr ""
 
 #: frontend/src/components/Sidebar.vue:25
 msgid "Main"
-msgstr ""
+msgstr "أساسي"
 
 #: frontend/src/components/customer/CustomerSelect.vue:329
 #: frontend/src/components/dialogs/CustomerEditDialog.vue:176
@@ -8518,7 +8518,7 @@ msgstr "كل الأقسام"
 
 #: xpos/xpos_restaurant
 msgid "Kitchen Station"
-msgstr "قسم المطبخ"
+msgstr "القسم"
 
 #: xpos/xpos_restaurant
 msgid "Auto print"
@@ -9118,7 +9118,7 @@ msgstr "إعدادات الكاشير"
 
 #: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
 msgid "Kitchen Stations"
-msgstr "محطات المطبخ"
+msgstr "أقسام المطبخ"
 
 #: xpos/xpos_restaurant/workspace/restaurant/restaurant.json
 msgid "Restaurant Tables"
@@ -12030,7 +12030,7 @@ msgid "More settings (full form)"
 msgstr "إعدادات أكتر (الشاشة الكاملة)"
 
 msgid "Each station gets the items of its menu groups; anything not in a station goes to the default station."
-msgstr "كل محطة بيروحلها أصناف مجموعاتها، وأي صنف مش في محطة بيروح للمحطة الأساسية."
+msgstr "كل قسم بيروحله أصناف مجموعاته، وأي صنف مش في قسم بيروح للقسم الأساسي."
 
 msgid "Off"
 msgstr "متوقفة"
@@ -12039,10 +12039,10 @@ msgid "No groups"
 msgstr "مفيش مجموعات"
 
 msgid "New station"
-msgstr "محطة جديدة"
+msgstr "قسم جديد"
 
 msgid "Station name"
-msgstr "اسم المحطة"
+msgstr "اسم القسم"
 
 msgid "Tickets"
 msgstr "التذاكر"
@@ -12057,13 +12057,13 @@ msgid "No printing (kitchen screen only)"
 msgstr "من غير طباعة (شاشة المطبخ بس)"
 
 msgid "Default station"
-msgstr "المحطة الأساسية"
+msgstr "القسم الأساسي"
 
 msgid "Menu groups for this station"
-msgstr "مجموعات المنيو للمحطة دي"
+msgstr "مجموعات المنيو للقسم ده"
 
 msgid "Delete the station {0}?"
-msgstr "تمسح المحطة {0}؟"
+msgstr "تمسح القسم {0}؟"
 
 msgid "tables"
 msgstr "ترابيزة"
@@ -12829,3 +12829,30 @@ msgstr "مش مسموحلك تفتح الشيفت ده."
 
 msgid "Shift not found."
 msgstr "الشيفت مش موجود."
+
+msgid "Kitchen and printers"
+msgstr "المطبخ والطابعات"
+
+msgid "Send the orders to the kitchen (print a ticket for each section)"
+msgstr "ابعت الأوردرات للمطبخ (تذكرة لكل قسم)"
+
+msgid "Kitchen screen on (the orders show on the screen too)"
+msgstr "شاشة المطبخ شغالة (الأوردرات تظهر على الشاشة كمان)"
+
+msgid "Tick the sections this branch has and write each one's printer here. The cashier's computer prints every section's ticket on its printer when the order is paid. A section the branch doesn't have sends its items to the main one."
+msgstr "علّم الأقسام اللي في الفرع ده واكتب برنتر كل قسم. جهاز الكاشير بيطبع تذكرة كل قسم على برنتره لما الأوردر يتدفع. القسم اللي مش في الفرع أصنافه بتروح للقسم الأساسي."
+
+msgid "No sections yet: add them from Settings → Other settings → Kitchen."
+msgstr "مفيش أقسام لسه: ضيفها من الإعدادات ← إعدادات تانية ← المطبخ."
+
+msgid "No section in this branch: the kitchen ticket prints on the cashier's printer."
+msgstr "مفيش أقسام في الفرع ده: تذكرة المطبخ هتطبع على برنتر الكاشير."
+
+msgid "Ask whoever set up the network to give each printer a fixed IP, or printing stops when the router restarts."
+msgstr "خلّي اللي عامل الشبكة يثبّت IP كل برنتر، وإلا الطباعة هتقف لما الراوتر يقفل ويفتح."
+
+msgid "Which branches have this section and each one's printer: Branches → Kitchen and printers. The printer below is used only until you set the section per branch."
+msgstr "الفروع اللي فيها القسم ده وبرنتر كل فرع: من الفروع ← المطبخ والطابعات. البرنتر اللي تحت بيتستخدم بس لحد ما تظبط القسم لكل فرع."
+
+msgid "Branches and their printers"
+msgstr "الفروع وطابعاتها"
