@@ -7,6 +7,7 @@ import { printHtml, printReceiptHtml } from "@/composables/usePrintInvoice";
 import { getCachedReceiptContext } from "@/services/dbBridge";
 import { canPrintToNetwork, printToNetwork } from "@/services/networkPrinter";
 import { buildReceiptHtml } from "@/services/receiptTemplate";
+import { orderNumber } from "@/services/lanScreens";
 import type { ReceiptSnapshot } from "@/types/pos.types";
 import { __ } from "@/lib/translate";
 
@@ -58,6 +59,8 @@ export function buildPackingSlipHtml(slip: PackingSlip): string {
 	const meta = [slip.orderType ? esc(__(slip.orderType)) : "", slip.table ? `${esc(__("Table"))}: ${esc(slip.table)}` : ""]
 		.filter(Boolean)
 		.join(" — ");
+	// The receipt's number (the same one the kitchen calls out).
+	const no = orderNumber({ order_no: slip.invoice || "", ticket_no: slip.ticketNo || 0 });
 	const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 	return `<!doctype html><html dir="auto"><head><meta charset="utf-8"><title>Packing</title>
 	<style>
@@ -65,6 +68,7 @@ export function buildPackingSlipHtml(slip: PackingSlip): string {
 		body { font-family: Tahoma, "Segoe UI", Arial, sans-serif; margin: 0; color: #000; width: 76mm; }
 		.head { text-align: center; font-size: 14px; font-weight: bold; border-bottom: 1px dashed #000; padding-bottom: 2px; }
 		.no { text-align: center; font-size: 40px; font-weight: bold; line-height: 1.1; margin: 4px 0 2px; }
+		.no .pre { display: block; font-size: 11px; font-weight: normal; }
 		.meta { text-align: center; font-size: 16px; font-weight: bold; }
 		.small { text-align: center; font-size: 11px; margin-bottom: 4px; border-bottom: 1px dashed #000; padding-bottom: 4px; }
 		table { width: 100%; border-collapse: collapse; }
@@ -75,10 +79,10 @@ export function buildPackingSlipHtml(slip: PackingSlip): string {
 		.order-note { margin-top: 4px; border: 1px solid #000; padding: 3px; font-size: 14px; unicode-bidi: plaintext; }
 	</style></head><body>
 	<div class="head">📦 ${esc(__("Packing"))}</div>
-	<div class="no">#${esc(slip.ticketNo || slip.invoice || "—")}</div>
+	<div class="no">#${esc(no.big)}${no.small ? `<span class="pre">${esc(no.small)}</span>` : ""}</div>
 	${meta ? `<div class="meta">${meta}</div>` : ""}
 	${slip.customer ? `<div class="meta">${esc(slip.customer)}</div>` : ""}
-	<div class="small">${esc(time)}${slip.ticketNo && slip.invoice ? ` · ${esc(slip.invoice)}` : ""}</div>
+	<div class="small">${esc(time)}</div>
 	<table>${rows}</table>
 	${slip.notes ? `<div class="order-note">${esc(slip.notes)}</div>` : ""}
 	</body></html>`;
@@ -111,4 +115,15 @@ export async function printPackingCopy(
 	const printer = { ip, port: Number(profile?.xpos_packing_printer_port) || 9100, paper_width: profile?.xpos_packing_paper_width || "80mm" };
 	if (canPrintToNetwork() && (await printToNetwork(html, printer))) return;
 	printHtml(html);
+}
+
+/** The number printed on the receipt: a sale kept on this computer (LOCAL-15) shows as BR01-POS02-15. */
+export async function receiptNumber(name: string, profileName: string): Promise<string> {
+	if (!/^LOCAL-/.test(name || "")) return name || "";
+	try {
+		const ctx = await getCachedReceiptContext(profileName);
+		return name.replace(/^LOCAL-/, ctx?.device_code ? `${ctx.device_code}-` : "#");
+	} catch {
+		return name.replace(/^LOCAL-/, "#");
+	}
 }

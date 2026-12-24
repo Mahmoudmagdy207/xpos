@@ -377,8 +377,16 @@ def get_restaurant_fields() -> dict:
 			{"fieldname": "xpos_packing_paper_width", "fieldtype": "Select", "options": "80mm\n58mm", "default": "80mm", "label": "Packing paper width", "insert_after": "xpos_packing_printer_port"},
 			{"fieldname": "xpos_packing_users", "fieldtype": "Small Text", "label": "Packing screen users", "insert_after": "xpos_packing_paper_width"},
 			{"fieldname": "xpos_late_minutes", "fieldtype": "Int", "label": "Late after (minutes)", "default": "15", "insert_after": "xpos_packing_users"},
+			# The key the branch's cashiers and screens use with each other on the shop network.
+			{"fieldname": "xpos_lan_key", "fieldtype": "Data", "label": "Shop network key", "hidden": 1, "insert_after": "xpos_late_minutes"},
 		],
 		"POS Device": [
+			# A kitchen or packing screen (Other settings > Printers): it never sells, opens only its
+			# screen, and the branch's cashiers send it the tickets over the shop network.
+			{"fieldname": "xpos_screen_kind", "fieldtype": "Select", "options": "\nKitchen\nPacking", "label": "Screen", "insert_after": "ip_address"},
+			{"fieldname": "xpos_screen_station", "fieldtype": "Link", "options": "Kitchen Station", "label": "Kitchen section", "insert_after": "xpos_screen_kind"},
+			{"fieldname": "xpos_screen_ip", "fieldtype": "Data", "label": "Screen IP (shop network)", "insert_after": "xpos_screen_station"},
+			{"fieldname": "xpos_screen_port", "fieldtype": "Int", "label": "Screen port", "default": "9310", "insert_after": "xpos_screen_ip"},
 			# This device's own receipt printer (Other settings > Printers); empty = its till's.
 			{"fieldname": "xpos_printer_ip", "fieldtype": "Data", "label": "Printer IP", "insert_after": "ip_address"},
 			{"fieldname": "xpos_printer_port", "fieldtype": "Int", "label": "Printer port", "default": "9100", "insert_after": "xpos_printer_ip"},

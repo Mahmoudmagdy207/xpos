@@ -166,6 +166,7 @@
 							<Toggle v-model="kitchen.send" :label="__('Send orders to the kitchen')" />
 							<Toggle v-model="kitchen.screen" :label="__('Kitchen screen')" />
 							<p class="text-xs text-muted-foreground">{{ __("With the screen on, the tickets show on the screen and print too.") }}</p>
+							<p v-if="kitchen.screen" class="text-xs text-muted-foreground">📺 {{ __("Which computer is each section's screen, and its IP: the Printers tab.") }}</p>
 							<label class="row">{{ __("An order is late after (minutes)") }}<input v-model.number="kitchen.late_minutes" type="number" min="1" class="field w-24" /></label>
 						</div>
 
@@ -202,7 +203,8 @@
 							<span v-if="s.is_default" class="chip ok">{{ __("Main") }}</span>
 							<span v-if="s.disabled" class="chip">{{ __("Off") }}</span>
 							<span class="text-xs text-muted-foreground" dir="ltr">🖨 {{ s.ip || __("main printer") }}</span>
-							<span v-if="s.users.length" class="text-xs text-muted-foreground">📺 {{ s.users.map(userName).join("، ") }}</span>
+							<span v-if="s.users.length" class="text-xs text-muted-foreground">👤 {{ s.users.map(userName).join("، ") }}</span>
+							<span v-if="s.screens?.length" class="text-xs text-muted-foreground">📺 {{ s.screens.join("، ") }}</span>
 							<span class="w-full text-xs text-muted-foreground">{{ s.groups.length ? s.groups.join("، ") : s.is_default ? __("Everything not in another section") : __("No groups") }}</span>
 							<div v-if="kitchen.can_edit" class="ms-auto flex gap-1">
 								<button type="button" class="btn-ghost !py-1 text-xs" @click="editSection(s)">✏️ {{ __("Edit") }}</button>
@@ -269,7 +271,21 @@
 						<span v-if="d.status !== 'Approved'" class="chip">{{ __(d.status) }}</span>
 						<span class="text-xs text-muted-foreground">{{ d.last_user_name || d.last_user }}{{ d.till ? ` · ${d.till}` : "" }}{{ d.last_seen ? ` · ${d.last_seen}` : "" }}</span>
 					</div>
-					<div class="flex flex-wrap items-center gap-2">
+					<div v-if="printers.kitchen_screen || printers.packing_screen || d.screen_kind" class="flex flex-wrap items-center gap-2">
+						<select v-model="d.screen_kind" class="field w-auto" :disabled="!printers.can_edit">
+							<option value="">🧾 {{ __("Cashier") }}</option>
+							<option v-if="printers.kitchen_screen || d.screen_kind === 'Kitchen'" value="Kitchen">📺 {{ __("Kitchen screen") }}</option>
+							<option v-if="printers.packing_screen || d.screen_kind === 'Packing'" value="Packing">📦 {{ __("Packing screen") }}</option>
+						</select>
+						<select v-if="d.screen_kind === 'Kitchen'" v-model="d.screen_station" class="field w-auto" :disabled="!printers.can_edit">
+							<option value="">{{ __("Choose the section") }}</option>
+							<option v-for="sec in printers.sections" :key="sec.name" :value="sec.name">🍳 {{ sec.label }}</option>
+						</select>
+						<input v-if="d.screen_kind" v-model.trim="d.screen_ip" class="field w-40" dir="ltr" :placeholder="__('Screen IP, e.g. 192.168.1.80')" :disabled="!printers.can_edit" />
+						<button v-if="printers.can_edit" class="btn-ghost !py-1 text-xs" :disabled="busy" @click="saveScreen(d)">💾 {{ __("Save") }}</button>
+						<span v-if="d.kind !== 'desktop' && d.screen_kind" class="text-xs text-amber-700">{{ __("Screens work from the desktop program.") }}</span>
+					</div>
+					<div v-if="!d.screen_kind" class="flex flex-wrap items-center gap-2">
 						<input v-model.trim="d.ip" class="field w-40" dir="ltr" :placeholder="__('Cashier printer')" :disabled="!printers.can_edit" />
 						<select v-if="d.ip" v-model="d.paper_width" class="field w-auto" :disabled="!printers.can_edit"><option>80mm</option><option>58mm</option></select>
 						<button v-if="printers.can_edit" class="btn-ghost !py-1 text-xs" :disabled="busy" @click="savePrinter('device', d)">💾 {{ __("Save") }}</button>
@@ -584,6 +600,11 @@ async function removeSection(s: Row) {
 async function loadPrinters() {
 	printers.value = (await call<Row>("xpos.api.kitchen_setup.get_branch_printers", { branch: pBranch.value || null })) || printers.value;
 	pBranch.value = printers.value.branch || "";
+}
+async function saveScreen(d: Row) {
+	await run(async () => {
+		printers.value = await call<Row>("xpos.api.kitchen_setup.save_device_screen", { name: d.name, branch: pBranch.value, data: JSON.stringify(d) });
+	});
 }
 async function savePrinter(kind: string, row: Row) {
 	await run(async () => {

@@ -439,6 +439,35 @@ def enforce_desktop():
 			else _("This computer is waiting for the owner to approve it (Devices list).")
 		)
 	_touch(device, device_id, _header("X-XPOS-Acting-User") or frappe.session.user)
+	# A kitchen / packing screen never sells, whoever signs in on it.
+	if _screen_kind(device_id) and (_request_method() or "").startswith(SCREEN_BLOCKED):
+		raise frappe.PermissionError(_("This computer is a kitchen screen: it can't sell."))
+
+
+# What a computer made a kitchen / packing screen may not do.
+SCREEN_BLOCKED = (
+	"xpos.api.invoices",
+	"xpos.api.shifts",
+	"xpos.api.payments",
+	"xpos.api.tender",
+	"xpos.api.sales_orders",
+	"xpos.api.cash_movements",
+	"xpos.api.gift_cards",
+	"xpos.api.customer_credit",
+	"xpos.api.staff_meals",
+	"xpos.api.exchange",
+)
+
+
+def _screen_kind(device_id: str) -> str:
+	if not frappe.get_meta("POS Device").has_field("xpos_screen_kind"):
+		return ""
+	key = f"xpos_screen_kind:{device_id}"
+	kind = frappe.cache.get_value(key)
+	if kind is None:
+		kind = frappe.db.get_value("POS Device", {"device_id": device_id}, "xpos_screen_kind") or ""
+		frappe.cache.set_value(key, kind, expires_in_sec=120)
+	return kind
 
 
 def device_list_condition(user=None, doctype=None) -> str:

@@ -211,6 +211,7 @@ def _ticket_dict(doc) -> dict:
 	return {
 		"name": doc.name,
 		"ticket_no": doc.ticket_no,
+		"order_no": doc.get("order_no") or "",
 		"status": doc.status,
 		"kitchen_station": doc.kitchen_station,
 		"station_label": label,
@@ -314,6 +315,7 @@ def submit_kitchen_order(data: str | dict) -> list[dict]:
 				"pos_profile": data.pos_profile,
 				"company": company,
 				"order_ref": (data.order_ref or "")[:140],
+				"order_no": (data.order_no or "")[:140],
 				"order_type": order_type,
 				"table_no": (data.table_no or "")[:140],
 				"customer_name": (data.customer_name or "")[:140],
@@ -545,15 +547,15 @@ def get_packing_board(branch: str | None = None) -> dict:
 	tickets = frappe.get_all(
 		"Kitchen Order",
 		filters=filters,
-		fields=["name", "ticket_no", "status", "kitchen_station", "order_type", "table_no", "customer_name", "notes", "creation", "ready_at", "served_at", "is_cancellation"],
+		fields=["name", "ticket_no", "order_no", "status", "kitchen_station", "order_type", "table_no", "customer_name", "notes", "creation", "ready_at", "served_at", "is_cancellation"],
 		order_by="creation asc",
 		limit=600,
 	)
 	orders: dict[int, dict] = {}
 	for t in tickets:
 		o = orders.setdefault(
-			t.ticket_no,
-			{"ticket_no": t.ticket_no, "order_type": t.order_type, "table_no": t.table_no, "customer_name": t.customer_name, "created": str(t.creation), "sections": {}, "served_at": None},
+			t.order_no or t.ticket_no,
+			{"ticket_no": t.ticket_no, "order_no": t.order_no or "", "order_type": t.order_type, "table_no": t.table_no, "customer_name": t.customer_name, "created": str(t.creation), "sections": {}, "served_at": None},
 		)
 		sec = o["sections"].setdefault(t.kitchen_station, {"station": t.kitchen_station, "label": station_label(t.kitchen_station), "status": [], "items": []})
 		sec["status"].append(t.status)
@@ -579,14 +581,14 @@ def get_packing_board(branch: str | None = None) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def deliver_packed_order(ticket_no: int, branch: str | None = None, undo: int = 0) -> dict:
+def deliver_packed_order(ticket_no: int, branch: str | None = None, undo: int = 0, order_no: str | None = None) -> dict:
 	"""The packer handed the order over: every section's ticket of it is served (undo: back to ready)."""
 	_check_kitchen_read()
 	mine = my_packing_branch()
 	if mine:
 		branch = mine
 	tills = _kitchen_tills(branch)
-	filters = {"ticket_no": cint(ticket_no), "creation": (">=", add_to_date(now_datetime(), hours=-16)), "status": ("in", ("Served",) if cint(undo) else ACTIVE_STATUSES)}
+	filters = {**({"order_no": order_no} if order_no else {"ticket_no": cint(ticket_no)}), "creation": (">=", add_to_date(now_datetime(), hours=-16)), "status": ("in", ("Served",) if cint(undo) else ACTIVE_STATUSES)}
 	if tills is not None:
 		filters["pos_profile"] = ("in", tills or [""])
 	for name in frappe.get_all("Kitchen Order", filters=filters, pluck="name"):

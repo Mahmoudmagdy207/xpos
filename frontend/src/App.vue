@@ -181,8 +181,9 @@ import {
 	startKitchenQueue,
 } from "@/services/kitchen";
 import { refreshReceiptPrinter } from "@/services/networkPrinter";
+import { refreshDeviceRole, startScreenQueue, startScreenUploads } from "@/services/lanScreens";
 import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { Toaster } from "vue-sonner";
 import { usePosStore } from "@/stores/posStore";
 import { useCartStore } from "@/stores/cartStore";
@@ -462,9 +463,20 @@ function handleSystemThemeChange(e: MediaQueryListEvent) {
 	systemPrefersDark.value = e.matches;
 }
 
+const appRoute = useRoute();
+const appRouter = useRouter();
 onMounted(() => {
 	window.addEventListener("xpos:open-error-inspector", () => (showErrorInspector.value = true));
 	startKitchenQueue();
+	// Desktop: is this computer a kitchen / packing screen? (and the cashiers' queue to the screens)
+	startScreenQueue();
+	void refreshDeviceRole().then((role) => {
+		if (!role.kind) return;
+		startScreenUploads();
+		const want = role.kind === "Packing" ? "packing" : "kitchen";
+		if (useAuthStore().isAuthenticated && appRoute.name !== want && appRoute.name !== "login") void appRouter.replace({ name: want });
+	});
+	setInterval(() => void refreshDeviceRole(), 5 * 60_000);
 	// Printer settings, cached for printing while offline.
 	refreshStationCache().catch(() => undefined);
 	watch(

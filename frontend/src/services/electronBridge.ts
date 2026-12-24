@@ -79,6 +79,17 @@ export interface ElectronAPI {
 	node: ElectronNodeAPI;
 	print: ElectronPrintAPI;
 	fbr: ElectronFbrAPI;
+	/** Kitchen / packing screens on the shop network. */
+	screen?: {
+		getConfig: () => Promise<Record<string, unknown>>;
+		configure: (config: Record<string, unknown>) => Promise<void>;
+		list: () => Promise<Record<string, unknown>[]>;
+		setStatus: (ids: string[], status: string) => Promise<Record<string, unknown>[]>;
+		events: () => Promise<Record<string, unknown>[]>;
+		eventsDone: (eids: string[]) => Promise<void>;
+		send: (target: { ip: string; port: number }, tickets: unknown[], key: string) => Promise<boolean>;
+		onChanged: (callback: () => void) => () => void;
+	};
 }
 
 export interface ElectronLogsAPI {

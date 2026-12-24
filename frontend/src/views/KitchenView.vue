@@ -55,7 +55,7 @@
 
 			<div class="ms-auto flex flex-wrap items-center gap-1.5">
 				<router-link
-					v-if="!locked"
+					v-if="!locked && !lan"
 					to="/packing"
 					class="flex items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm font-medium text-muted-foreground no-underline hover:bg-muted"
 					>📦 {{ __("Packing") }}</router-link
@@ -129,7 +129,10 @@
 					>
 						<div class="flex items-start justify-between gap-2 px-3 pt-2">
 							<div>
-								<div class="text-2xl font-black leading-none">#{{ ticket.ticket_no }}</div>
+								<div class="text-2xl font-black leading-none">
+									#{{ orderNumber(ticket).big }}
+									<span v-if="orderNumber(ticket).small" class="text-xs font-normal text-muted-foreground" dir="ltr">{{ orderNumber(ticket).small }}</span>
+								</div>
 								<div class="mt-1 flex flex-wrap gap-1 text-xs">
 									<span
 										v-if="ticket.order_type"
@@ -279,6 +282,26 @@ async function signOut() {
 }
 import { __ } from "@/lib/translate";
 import { printKitchenTickets, type KitchenStatus, type KitchenTicket } from "@/services/kitchen";
+import { deviceRole, isScreenDevice, orderNumber, startScreenUploads } from "@/services/lanScreens";
+
+/** A computer made a kitchen screen: its tickets come from the cashiers on the shop network. */
+const lan = isScreenDevice();
+let offChanged: (() => void) | null = null;
+
+async function loadLan() {
+	const role = deviceRole();
+	locked.value = { station: role.station || "", label: role.label || __("Kitchen"), branch: role.branch };
+	const rows = ((await window.electronAPI!.screen!.list()) || []) as unknown as KitchenTicket[];
+	const hourAgo = Date.now() - 3600_000;
+	const list = rows
+		.map((t) => ({ ...t, name: String((t as unknown as { id: string }).id), print_mode: "None" as const, copies: 1, printed: 1 }))
+		.filter((t) => t.status !== "Served" || (showServed.value && parseTime((t as { served_at?: string | null }).served_at) > hourAgo));
+	if (knownNames && list.some((t) => !knownNames!.has(t.name) && t.status === "New")) beep();
+	knownNames = new Set(list.map((t) => t.name));
+	tickets.value = list;
+	clockOffset = 0;
+	online.value = navigator.onLine;
+}
 
 interface Station {
 	name: string;
@@ -506,6 +529,17 @@ async function loadStations() {
 async function load(manual = false) {
 	if (loading.value && !manual) return;
 	loading.value = true;
+	if (lan) {
+		try {
+			await loadLan();
+			error.value = "";
+		} catch (e) {
+			error.value = String((e as Error)?.message || e);
+		} finally {
+			loading.value = false;
+		}
+		return;
+	}
 	try {
 		const board = await call<{
 			server_time: string;
@@ -548,6 +582,18 @@ async function move(ticket: KitchenTicket, status: KitchenStatus) {
 	busy.add(ticket.name);
 	const previous = ticket.status;
 	ticket.status = status;
+	if (lan) {
+		try {
+			await window.electronAPI!.screen!.setStatus([ticket.name], status);
+			await loadLan();
+		} catch (e) {
+			ticket.status = previous;
+			showError(String((e as Error)?.message || e));
+		} finally {
+			busy.delete(ticket.name);
+		}
+		return;
+	}
 	try {
 		const updated = await call<KitchenTicket>("xpos.api.kitchen.set_kitchen_order_status", {
 			name: ticket.name,
@@ -579,7 +625,10 @@ const onOffline = () => (online.value = false);
 onMounted(async () => {
 	window.addEventListener("online", onOnline);
 	window.addEventListener("offline", onOffline);
-	await loadStations();
+	if (lan) {
+		offChanged = window.electronAPI!.screen!.onChanged(() => void load(true));
+		startScreenUploads();
+	} else await loadStations();
 	await load(true);
 	pollTimer = setInterval(() => void load(), POLL_MS);
 	clockTimer = setInterval(() => (now.value = Date.now()), 1000);
@@ -590,5 +639,6 @@ onBeforeUnmount(() => {
 	window.removeEventListener("offline", onOffline);
 	if (pollTimer) clearInterval(pollTimer);
 	if (clockTimer) clearInterval(clockTimer);
+	offChanged?.();
 });
 </script>

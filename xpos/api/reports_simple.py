@@ -292,7 +292,7 @@ def get_kitchen_times(branch: str | None = None, from_date: str | None = None, t
 			"is_cancellation": 0,
 			"status": ["!=", "Cancelled"],
 		},
-		fields=["name", "ticket_no", "kitchen_station", "pos_profile", "order_type", "table_no", "customer_name", "creation", "started_at", "ready_at"],
+		fields=["name", "ticket_no", "order_no", "kitchen_station", "pos_profile", "order_type", "table_no", "customer_name", "creation", "started_at", "ready_at"],
 		order_by="creation asc",
 		limit_page_length=5000,
 	)
@@ -311,10 +311,10 @@ def get_kitchen_times(branch: str | None = None, from_date: str | None = None, t
 		wait = mins(t.creation, t.started_at)
 		cook = mins(t.started_at or t.creation, t.ready_at)
 		b = till_branch.get(t.pos_profile, "")
-		key = (str(t.creation)[:10], t.ticket_no, b)
+		key = (str(t.creation)[:10], t.order_no or t.ticket_no, b)
 		o = orders.setdefault(
 			key,
-			{"ticket": t.ticket_no, "day": key[0], "time": str(t.creation)[11:16], "branch": b, "type": t.order_type or "", "who": t.table_no or t.customer_name or "", "sections": [], "total": None, "wait": None},
+			{"ticket": t.order_no or t.ticket_no, "day": key[0], "time": str(t.creation)[11:16], "branch": b, "type": t.order_type or "", "who": t.table_no or t.customer_name or "", "sections": [], "total": None, "wait": None},
 		)
 		o["sections"].append({"label": label, "minutes": total, "wait": wait, "cook": cook})
 		if total is not None:

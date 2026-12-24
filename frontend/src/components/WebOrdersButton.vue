@@ -79,6 +79,7 @@
 </template>
 
 <script setup lang="ts">
+import { pushToScreens } from "@/services/lanScreens";
 // Orders waiting to go out: online/WhatsApp orders ("web") or delivery orders taken by phone
 // ("phone"). Each can be sent to the kitchen once (then only what was added) and goes out with a
 // driver; it leaves the list when it goes out.
@@ -144,6 +145,7 @@ async function toKitchen(order: WaitingOrder) {
 		);
 		const toPrint = (res?.tickets || []).filter((t) => t.print_mode === "Cashier Device");
 		if (toPrint.length) printKitchenTickets(toPrint);
+		pushToScreens(res?.tickets || []);
 		order.kitchen_sent_at = res?.kitchen_sent_at || order.kitchen_sent_at;
 		order.kitchen_pending = !!res?.kitchen_pending;
 		if (res?.nothing) showInfo(__("Nothing new to send to the kitchen"));

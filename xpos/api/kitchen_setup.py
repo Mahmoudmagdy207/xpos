@@ -136,6 +136,12 @@ def _section_dict(name: str) -> dict:
 		"groups": [r.item_group for r in s.item_groups],
 		"users": users_of(s.get("screen_users")),
 		"used": bool(frappe.db.exists("Kitchen Order", {"kitchen_station": s.name})),
+		"screens": [
+			d.device_name or d.name
+			for d in frappe.get_all("POS Device", filters={"xpos_screen_station": s.name, "xpos_screen_kind": "Kitchen"}, fields=["name", "device_name"])
+		]
+		if frappe.get_meta("POS Device").has_field("xpos_screen_station")
+		else [],
 	}
 
 
@@ -345,7 +351,7 @@ def get_branch_printers(branch: str | None = None) -> dict:
 
 	meta = frappe.get_meta("POS Device")
 	fields = ["name", "device_name", "device_id", "hardware_id", "status", "last_user", "last_seen", "xpos_printer_ip", "xpos_printer_port", "xpos_paper_width"]
-	fields += [f for f in ("xpos_branch", "xpos_device_kind") if meta.has_field(f)]
+	fields += [f for f in ("xpos_branch", "xpos_device_kind", "xpos_screen_kind", "xpos_screen_station", "xpos_screen_ip", "xpos_screen_port") if meta.has_field(f)]
 	filters = {"status": ["!=", "Blocked"]}
 	if meta.has_field("xpos_archived"):
 		filters["xpos_archived"] = 0
@@ -369,9 +375,28 @@ def get_branch_printers(branch: str | None = None) -> dict:
 				"ip": (d.xpos_printer_ip or "").strip(),
 				"port": cint(d.xpos_printer_port) or 9100,
 				"paper_width": d.xpos_paper_width or "80mm",
+				"screen_kind": d.get("xpos_screen_kind") or "",
+				"screen_station": d.get("xpos_screen_station") or "",
+				"screen_ip": (d.get("xpos_screen_ip") or "").strip(),
+				"screen_port": cint(d.get("xpos_screen_port")) or 9310,
 			}
 		)
-	return {"branches": branches, "branch": branch, "can_edit": is_owner(), "tills": tills, "devices": devices}
+	sections = (
+		[{"name": s.name, "label": s.label or s.name} for s in frappe.get_all("Kitchen Station", filters={"branch": branch, "disabled": 0}, fields=["name", "label"], order_by="is_default desc, creation asc")]
+		if has_branch_sections()
+		else []
+	)
+	flags = [cint(frappe.db.get_value("POS Profile", t["name"], "xpos_kitchen_screen")) for t in tills]
+	return {
+		"branches": branches,
+		"branch": branch,
+		"can_edit": is_owner(),
+		"tills": tills,
+		"devices": devices,
+		"sections": sections,
+		"kitchen_screen": 1 if flags and all(flags) else 0,
+		"packing_screen": cint(frappe.db.get_value("Branch", branch, "xpos_packing_screen")) if frappe.get_meta("Branch").has_field("xpos_packing_screen") else 0,
+	}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -416,3 +441,168 @@ def this_device_printer() -> dict | None:
 	if not v or not (v.xpos_printer_ip or "").strip():
 		return None
 	return {"ip": v.xpos_printer_ip.strip(), "port": cint(v.xpos_printer_port) or 9100, "paper_width": v.xpos_paper_width or "80mm", "device": 1}
+
+
+# ---------------------------------------------------------------------- screens on the shop network
+
+SCREEN_KINDS = ("", "Kitchen", "Packing")
+SCREEN_PORT = 9310
+
+
+def branch_key(branch: str) -> str:
+	"""The secret the branch's cashiers and screens show each other on the shop network."""
+	import secrets
+
+	key = frappe.db.get_value("Branch", branch, "xpos_lan_key") if frappe.get_meta("Branch").has_field("xpos_lan_key") else None
+	if not key:
+		key = secrets.token_urlsafe(24)
+		frappe.db.set_value("Branch", branch, "xpos_lan_key", key, update_modified=False)
+	return key
+
+
+def _screens(branch: str) -> dict:
+	"""Where the branch's screens listen: {"sections": {section: [targets]}, "packing": [targets]}."""
+	meta = frappe.get_meta("POS Device")
+	out = {"sections": {}, "packing": []}
+	if not meta.has_field("xpos_screen_kind"):
+		return out
+	filters = {"xpos_branch": branch, "status": "Approved", "xpos_screen_kind": ["in", ["Kitchen", "Packing"]]}
+	if meta.has_field("xpos_archived"):
+		filters["xpos_archived"] = 0
+	for d in frappe.get_all("POS Device", filters=filters, fields=["name", "xpos_screen_kind", "xpos_screen_station", "xpos_screen_ip", "xpos_screen_port"]):
+		ip = (d.xpos_screen_ip or "").strip()
+		if not ip:
+			continue
+		target = {"ip": ip, "port": cint(d.xpos_screen_port) or SCREEN_PORT, "device": d.name}
+		if d.xpos_screen_kind == "Packing":
+			out["packing"].append(target)
+		elif d.xpos_screen_station:
+			out["sections"].setdefault(d.xpos_screen_station, []).append(target)
+	return out
+
+
+def _this_device() -> dict | None:
+	from xpos.xpos_restaurant.devices import DESKTOP_ID_HEADER, _clean_id, _header
+
+	raw = _header(DESKTOP_ID_HEADER)
+	if not raw:
+		return None
+	device_id = _clean_id("desk-" + "".join(c for c in raw if c.isalnum())[:64])
+	fields = ["name", "status", "xpos_branch"]
+	if frappe.get_meta("POS Device").has_field("xpos_screen_kind"):
+		fields += ["xpos_screen_kind", "xpos_screen_station", "xpos_screen_ip", "xpos_screen_port"]
+	return frappe.db.get_value("POS Device", {"device_id": device_id}, fields, as_dict=True)
+
+
+@frappe.whitelist()
+def my_device() -> dict:
+	"""For the desktop program: is this computer a kitchen / packing screen, and what it needs to
+	work on the shop network (its section, the branch key, the other screens)."""
+	d = _this_device()
+	if not d or not d.get("xpos_screen_kind") or not d.get("xpos_branch"):
+		return {"kind": ""}
+	from xpos.api.kitchen import station_label
+
+	return {
+		"kind": d.xpos_screen_kind,
+		"device": d.name,
+		"branch": d.xpos_branch,
+		"station": d.xpos_screen_station or "",
+		"label": station_label(d.xpos_screen_station) if d.xpos_screen_station else "",
+		"port": cint(d.xpos_screen_port) or SCREEN_PORT,
+		"key": branch_key(d.xpos_branch),
+		**_screens(d.xpos_branch),
+	}
+
+
+@frappe.whitelist()
+def lan_screens(pos_profile: str) -> dict:
+	"""For a cashier: the branch's screens to send tickets to, and the key they expect."""
+	from xpos.api.profiles import user_may_use_profile
+
+	if not user_may_use_profile(pos_profile):
+		frappe.throw(_("You are not allowed to use this POS Profile"), frappe.PermissionError)
+	branch = frappe.db.get_value("POS Profile", pos_profile, "xpos_branch")
+	if not branch:
+		return {"key": "", "sections": {}, "packing": []}
+	screens = _screens(branch)
+	if not screens["sections"] and not screens["packing"]:
+		return {"key": "", **screens}
+	return {"key": branch_key(branch), **screens}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_device_screen(name: str, branch: str, data) -> dict:
+	"""Owner: make a device of the branch a kitchen screen (of one section), a packing screen, or a
+	normal till again."""
+	_owner()
+	branch = _branch(branch)
+	data = frappe._dict(frappe.parse_json(data) if isinstance(data, str) else (data or {}))
+	if not frappe.db.exists("POS Device", name):
+		frappe.throw(_("Device not found"))
+	kind = data.get("screen_kind") if data.get("screen_kind") in SCREEN_KINDS else ""
+	station = data.get("screen_station") or ""
+	if kind == "Kitchen":
+		if not station or frappe.db.get_value("Kitchen Station", station, "branch") != branch:
+			frappe.throw(_("Choose the kitchen section of this screen."))
+	else:
+		station = ""
+	ip = (data.get("screen_ip") or "").strip()
+	if kind and ip:
+		from xpos.api.restaurant import _clean_printer
+
+		ip = _clean_printer({"ip": ip})["ip"]
+	values = {
+		"xpos_screen_kind": kind,
+		"xpos_screen_station": station or None,
+		"xpos_screen_ip": ip if kind else "",
+		"xpos_screen_port": cint(data.get("screen_port")) or SCREEN_PORT,
+	}
+	if not frappe.db.get_value("POS Device", name, "xpos_branch"):
+		values["xpos_branch"] = branch
+	frappe.db.set_value("POS Device", name, values)
+	frappe.cache.delete_value(f"xpos_screen_kind:{frappe.db.get_value('POS Device', name, 'device_id')}")
+	return get_branch_printers(branch)
+
+
+@frappe.whitelist(methods=["POST"])
+def screen_events(events) -> dict:
+	"""A screen on the shop network sends what happened (start, ready, handed over) with the time it
+	happened; a ticket the server doesn't have yet (its cashier still offline) waits for next time."""
+	events = frappe.parse_json(events) if isinstance(events, str) else (events or [])
+	d = _this_device()
+	if not (d and d.get("xpos_screen_kind")) and not frappe.has_permission("Kitchen Order", "write"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	from frappe.utils import get_datetime
+
+	from xpos.xpos_restaurant.doctype.kitchen_order.kitchen_order import STATUS_TIMESTAMPS
+
+	order = {"New": 0, "Preparing": 1, "Ready": 2, "Served": 3}
+	done, waiting = [], []
+	for e in events[:500]:
+		eid, tid, status = e.get("eid"), (e.get("ticket") or "")[:140], e.get("status")
+		if status not in order or not tid:
+			done.append(eid)
+			continue
+		name = tid if frappe.db.exists("Kitchen Order", tid) else frappe.db.get_value("Kitchen Order", {"client_uuid": tid}, "name")
+		if not name:
+			waiting.append(eid)
+			continue
+		cur = frappe.db.get_value("Kitchen Order", name, ["status", "pos_profile"], as_dict=True)
+		if d and d.get("xpos_branch") and frappe.db.get_value("POS Profile", cur.pos_profile, "xpos_branch") != d.xpos_branch:
+			done.append(eid)  # another branch's ticket: not this screen's to change
+			continue
+		try:
+			at = get_datetime(e.get("at"))
+		except Exception:
+			at = None
+		values = {}
+		field = STATUS_TIMESTAMPS.get(status)
+		if field and at and not frappe.db.get_value("Kitchen Order", name, field):
+			values[field] = at
+		if cur.status != "Cancelled" and (order.get(cur.status, 0) < order[status] or e.get("undo")):
+			values["status"] = status
+		if values:
+			frappe.db.set_value("Kitchen Order", name, values, update_modified=False)
+		done.append(eid)
+	return {"done": done, "waiting": waiting}

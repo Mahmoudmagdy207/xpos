@@ -835,7 +835,7 @@
 <script setup lang="ts">
 import { plainClone } from "@/services/dbBridge";
 import { kotOnPayment, sendToKitchen, resetKitchenSession } from "@/services/kitchen";
-import { packingCopy, printPackingCopy, type PackingProfile, type PackingSlip } from "@/services/packing";
+import { packingCopy, printPackingCopy, receiptNumber, type PackingProfile, type PackingSlip } from "@/services/packing";
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { usePosStore } from "@/stores/posStore";
 import { useMoney } from "@/composables/useMoney";
@@ -1828,23 +1828,26 @@ function takePackingSnapshot() {
 
 /** After the sale is stored: the kitchen tickets, then the packing copy (with the kitchen's order number). */
 async function afterSale(kitchen: ReturnType<typeof takeKitchenSnapshot>, packing: ReturnType<typeof takePackingSnapshot>) {
-	const tickets = await sendKitchenAfterSale(kitchen);
+	const invoice = posStore.lastInvoiceName || "";
+	// The receipt's number goes on the kitchen tickets, the screens and the packing paper.
+	const orderNo = await receiptNumber(invoice, posStore.profileName || "");
+	const tickets = await sendKitchenAfterSale(kitchen, orderNo);
 	if (!packing) return;
 	try {
-		const invoice = posStore.lastInvoiceName || "";
 		packing.receipt.name = invoice;
 		const ticketNo = Array.isArray(tickets) ? tickets.find((t) => t.ticket_no)?.ticket_no : null;
-		await printPackingCopy(posStore.posProfile as PackingProfile, { ...packing.slip, ticketNo, invoice }, packing.receipt);
+		await printPackingCopy(posStore.posProfile as PackingProfile, { ...packing.slip, ticketNo, invoice: orderNo }, packing.receipt);
 	} catch (error) {
 		console.error("Packing copy failed", error);
 	}
 }
 
 /** The sale is already saved, so a kitchen failure only shows a message; it never undoes the sale. */
-async function sendKitchenAfterSale(snapshot: ReturnType<typeof takeKitchenSnapshot>) {
+async function sendKitchenAfterSale(snapshot: ReturnType<typeof takeKitchenSnapshot>, orderNo = "") {
 	try {
 		if (snapshot) {
 			return await sendToKitchen({
+				orderNo,
 				profile: posStore.posProfile,
 				cart: snapshot,
 				cashier: authStore.userFullName,

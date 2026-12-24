@@ -9,7 +9,7 @@
 				⎋ {{ __("Sign Out") }}
 			</button>
 			<router-link
-				v-if="!lockedBranch"
+				v-if="!lockedBranch && !lan"
 				to="/kitchen"
 				class="rounded-lg px-2 py-1 text-sm font-medium text-muted-foreground no-underline hover:bg-muted"
 				>🍳 {{ __("Kitchen") }}</router-link
@@ -41,14 +41,17 @@
 					<p v-if="!col.orders.length" class="py-8 text-center text-sm text-muted-foreground">{{ __("No orders") }}</p>
 					<article
 						v-for="o in col.orders"
-						:key="o.ticket_no"
+						:key="o.key"
 						class="overflow-hidden rounded-lg border-2 bg-background shadow-sm"
 						:class="o.served ? 'border-border opacity-70' : o.ready ? 'border-green-500' : 'border-border'"
 						data-testid="pack-order"
 					>
 						<div class="flex items-start justify-between gap-2 px-3 pt-2">
 							<div>
-								<div class="text-3xl font-black leading-none">#{{ o.ticket_no }}</div>
+								<div class="text-3xl font-black leading-none">
+									#{{ orderNumber(o).big }}
+									<span v-if="orderNumber(o).small" class="text-xs font-normal text-muted-foreground" dir="ltr">{{ orderNumber(o).small }}</span>
+								</div>
 								<div class="mt-1 flex flex-wrap gap-1 text-xs">
 									<span v-if="o.order_type" class="rounded bg-muted px-1.5 py-0.5 font-semibold">{{ __(o.order_type) }}</span>
 									<span v-if="o.table_no" class="rounded bg-blue-100 px-1.5 py-0.5 font-semibold text-blue-700">{{ __("Table") }} {{ o.table_no }}</span>
@@ -72,7 +75,7 @@
 							<button
 								v-if="o.served"
 								class="w-full rounded-md border border-border px-3 py-2 text-sm text-muted-foreground hover:bg-muted"
-								:disabled="busy === o.ticket_no"
+								:disabled="busy === o.key"
 								@click="deliver(o, true)"
 							>
 								↩ {{ __("Undo") }}
@@ -81,7 +84,7 @@
 								v-else
 								class="w-full rounded-md px-3 py-2 text-base font-bold text-white shadow-sm disabled:opacity-50"
 								:class="o.ready ? 'bg-green-600 hover:bg-green-700' : 'bg-gray-400'"
-								:disabled="busy === o.ticket_no"
+								:disabled="busy === o.key"
 								data-testid="pack-deliver"
 								@click="deliver(o)"
 							>
@@ -103,6 +106,56 @@ import { useRouter } from "vue-router";
 import { call, isNetworkError, showError } from "@/services/api";
 import { useAuthStore } from "@/stores/authStore";
 import { __ } from "@/lib/translate";
+import { deviceRole, isScreenDevice, orderNumber, startScreenUploads } from "@/services/lanScreens";
+
+/** A computer made the packing screen: the orders come from the cashiers on the shop network. */
+const lan = isScreenDevice();
+let offChanged: (() => void) | null = null;
+
+interface LanTicket {
+	id: string;
+	order_no?: string;
+	ticket_no?: number;
+	kitchen_station: string;
+	station_label?: string;
+	order_type?: string;
+	table_no?: string;
+	customer_name?: string;
+	status: string;
+	creation: string;
+	served_at?: string | null;
+	items: { item_name: string; qty: number; notes?: string }[];
+}
+
+function lanBoard(rows: LanTicket[]) {
+	const orders = new Map<string, Order & { servedAt: string }>();
+	for (const t of rows) {
+		const key = t.order_no || (t.ticket_no ? String(t.ticket_no) : t.id.split(":")[0]);
+		const o =
+			orders.get(key) ||
+			({ key, ticket_no: t.ticket_no || 0, order_no: t.order_no || "", order_type: t.order_type, table_no: t.table_no, customer_name: t.customer_name, created: t.creation, sections: [], ready: false, served: false, ids: [], servedAt: "" } as Order & { servedAt: string });
+		o.ids!.push(t.id);
+		if (t.served_at && t.served_at > o.servedAt) o.servedAt = t.served_at;
+		let sec = o.sections.find((x) => x.station === t.kitchen_station);
+		if (!sec) {
+			sec = { station: t.kitchen_station, label: t.station_label || t.kitchen_station, state: t.status, items: [] };
+			o.sections.push(sec);
+		} else if (["New", "Preparing", "Ready", "Served"].indexOf(t.status) < ["New", "Preparing", "Ready", "Served"].indexOf(sec.state)) {
+			sec.state = t.status; // a section is as far as its slowest ticket
+		}
+		sec.items.push(...t.items);
+		orders.set(key, o);
+	}
+	const recent = Date.now() - 30 * 60_000;
+	const out: Order[] = [];
+	for (const o of orders.values()) {
+		o.served = o.sections.every((x) => x.state === "Served");
+		o.ready = o.sections.every((x) => x.state === "Ready" || x.state === "Served");
+		if (o.served && parseTime(o.servedAt || o.created) < recent) continue;
+		out.push(o);
+	}
+	return { server_time: "", orders: out, locked: true, branch: deviceRole().branch || "" };
+}
 
 interface Section {
 	station: string;
@@ -111,7 +164,11 @@ interface Section {
 	items: { item_name: string; qty: number; notes?: string }[];
 }
 interface Order {
+	key: string;
 	ticket_no: number;
+	order_no?: string;
+	/** On a screen on the shop network: the tickets of the order. */
+	ids?: string[];
 	order_type?: string;
 	table_no?: string;
 	customer_name?: string;
@@ -146,10 +203,10 @@ const sound = ref<boolean>(prefs.sound !== false);
 const showServed = ref<boolean>(!!prefs.showServed);
 const error = ref("");
 const online = ref(navigator.onLine);
-const busy = ref<number | null>(null);
+const busy = ref<string | null>(null);
 const now = ref(Date.now());
 let clockOffset = 0;
-let readyBefore: Set<number> | null = null;
+let readyBefore: Set<string> | null = null;
 let poll: ReturnType<typeof setInterval> | null = null;
 let tick: ReturnType<typeof setInterval> | null = null;
 
@@ -217,8 +274,8 @@ async function signOut() {
 function take(board: { server_time?: string; orders?: Order[]; locked?: boolean; branch?: string | null } | null) {
 	if (board?.server_time) clockOffset = Date.now() - parseTime(board.server_time);
 	lockedBranch.value = board?.locked ? board.branch || "" : "";
-	orders.value = board?.orders || [];
-	const ready = new Set(orders.value.filter((o) => o.ready && !o.served).map((o) => o.ticket_no));
+	orders.value = (board?.orders || []).map((o) => ({ ...o, key: o.key || o.order_no || String(o.ticket_no) }));
+	const ready = new Set(orders.value.filter((o) => o.ready && !o.served).map((o) => o.key));
 	if (readyBefore && [...ready].some((n) => !readyBefore!.has(n))) beep();
 	readyBefore = ready;
 }
@@ -228,6 +285,10 @@ async function load(manual = false) {
 	if (loading && !manual) return;
 	loading = true;
 	try {
+		if (lan) {
+			take(lanBoard(((await window.electronAPI!.screen!.list()) || []) as unknown as LanTicket[]));
+			return;
+		}
 		take(await call("xpos.api.kitchen.get_packing_board", { branch: branch.value || null }));
 		error.value = "";
 		online.value = true;
@@ -241,9 +302,14 @@ async function load(manual = false) {
 
 async function deliver(o: Order, undo = false) {
 	if (!undo && !o.ready && !confirm(__("Not every section is ready yet. Hand it over anyway?"))) return;
-	busy.value = o.ticket_no;
+	busy.value = o.key;
 	try {
-		take(await call("xpos.api.kitchen.deliver_packed_order", { ticket_no: o.ticket_no, branch: branch.value || null, undo: undo ? 1 : 0 }));
+		if (lan) {
+			await window.electronAPI!.screen!.setStatus(o.ids || [], undo ? "Ready" : "Served");
+			take(lanBoard(((await window.electronAPI!.screen!.list()) || []) as unknown as LanTicket[]));
+			return;
+		}
+		take(await call("xpos.api.kitchen.deliver_packed_order", { ticket_no: o.ticket_no, order_no: o.order_no || null, branch: branch.value || null, undo: undo ? 1 : 0 }));
 	} catch (e) {
 		showError(String((e as Error)?.message || e));
 	} finally {
@@ -252,6 +318,10 @@ async function deliver(o: Order, undo = false) {
 }
 
 onMounted(async () => {
+	if (lan) {
+		offChanged = window.electronAPI!.screen!.onChanged(() => void load(true));
+		startScreenUploads();
+	}
 	try {
 		branches.value = (await call<string[]>("xpos.api.kitchen.get_kitchen_branches")) || [];
 	} catch {
@@ -265,6 +335,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
 	if (poll) clearInterval(poll);
 	if (tick) clearInterval(tick);
+	offChanged?.();
 });
 </script>
 

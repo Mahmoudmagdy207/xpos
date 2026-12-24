@@ -16,6 +16,7 @@ import { type NodeRole } from "./hub/nodeConfig";
 import { getMeta, setMeta } from "./database/dbService";
 import { createLogger, getLogDir } from "./logger";
 import { printHtmlToNetwork } from "./networkPrint";
+import { initScreens, stopScreens } from "./screens/screenLan";
 
 const log = createLogger("Main");
 
@@ -653,6 +654,7 @@ app.whenReady().then(async () => {
 	}
 
 	registerDbHandlers();
+	initScreens();
 
 	// Builds are published to one fixed release; latest.yml there names the newest installer.
 	initAutoUpdater("https://github.com/Mahmoudmagdy207/xpos/releases/download/windows-latest");
@@ -713,6 +715,7 @@ app.on("window-all-closed", () => {
 });
 
 app.on("will-quit", async () => {
+	stopScreens();
 	stopAutoUpdater();
 	stopSyncEngine();
 	if (tillSyncInterval) {

@@ -486,6 +486,24 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			ipcRenderer.invoke("print:network", html, ip, port, widthDots),
 	},
 
+	/** Kitchen / packing screens on the shop network (see electron/screens/screenLan.ts). */
+	screen: {
+		getConfig: (): Promise<Record<string, unknown>> => ipcRenderer.invoke("screen:get-config"),
+		configure: (config: Record<string, unknown>): Promise<void> => ipcRenderer.invoke("screen:configure", config),
+		list: (): Promise<Record<string, unknown>[]> => ipcRenderer.invoke("screen:list"),
+		setStatus: (ids: string[], status: string): Promise<Record<string, unknown>[]> =>
+			ipcRenderer.invoke("screen:set-status", ids, status),
+		events: (): Promise<Record<string, unknown>[]> => ipcRenderer.invoke("screen:events"),
+		eventsDone: (eids: string[]): Promise<void> => ipcRenderer.invoke("screen:events-done", eids),
+		send: (target: { ip: string; port: number }, tickets: unknown[], key: string): Promise<boolean> =>
+			ipcRenderer.invoke("screen:send", target, tickets, key),
+		onChanged: (callback: () => void) => {
+			const handler = () => callback();
+			ipcRenderer.on("screen:changed", handler);
+			return () => ipcRenderer.removeListener("screen:changed", handler);
+		},
+	},
+
 	fbr: {
 		fiscalizeLocal: (
 			url: string,

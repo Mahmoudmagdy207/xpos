@@ -1,3 +1,4 @@
+import { deviceRole } from "@/services/lanScreens";
 import { EMBED_ROUTES, initEmbed, isEmbedded } from "@/services/embed";
 initEmbed();
 import {
@@ -78,6 +79,18 @@ router.beforeEach(async (to, _from, next) => {
 
 	if (isAuthPage && authStore.isAuthenticated) {
 		next({ name: isElectron() && authStore.isKitchenUser ? "kitchen" : "pos" });
+		return;
+	}
+
+	// Desktop app made a kitchen / packing screen: only that screen, whoever signs in.
+	const screenKind = isElectron() ? deviceRole().kind : "";
+	if (screenKind && authStore.isAuthenticated && !isAuthPage) {
+		const want = screenKind === "Packing" ? "packing" : "kitchen";
+		if (to.name !== want) {
+			next({ name: want });
+			return;
+		}
+		next();
 		return;
 	}
 

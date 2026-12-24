@@ -11970,7 +11970,7 @@ msgid "Send to the kitchen when saved as draft"
 msgstr "يتبعت للمطبخ لما يتحفظ مسودة"
 
 msgid "Kitchen screen"
-msgstr "شاشة المطبخ"
+msgstr "شاشة مطبخ"
 
 msgid "Tables (dine in)"
 msgstr "الترابيزات (صالة)"
@@ -13048,3 +13048,36 @@ msgstr "برنتر الأساسي"
 
 msgid "Kitchen and packing"
 msgstr "المطبخ والتجميع"
+
+msgid "Choose the section"
+msgstr "اختار القسم"
+
+msgid "Screen IP, e.g. 192.168.1.80"
+msgstr "IP الشاشة، مثلاً 192.168.1.80"
+
+msgid "Screens work from the desktop program."
+msgstr "الشاشات بتشتغل من برنامج الديسكتوب."
+
+msgid "Which computer is each section's screen, and its IP: the Printers tab."
+msgstr "أنهي كمبيوتر شاشة كل قسم والـ IP بتاعه: من تاب الطابعات."
+
+msgid "Choose the kitchen section of this screen."
+msgstr "اختار قسم المطبخ بتاع الشاشة دي."
+
+msgid "This computer is a kitchen screen: it can't sell."
+msgstr "الجهاز ده شاشة مطبخ: مينفعش يبيع منه."
+
+msgid "Screen"
+msgstr "الشاشة"
+
+msgid "Kitchen section"
+msgstr "قسم المطبخ"
+
+msgid "Screen IP (shop network)"
+msgstr "IP الشاشة (شبكة المحل)"
+
+msgid "Screen port"
+msgstr "بورت الشاشة"
+
+msgid "Order no. (receipt)"
+msgstr "رقم الأوردر (الإيصال)"

@@ -8,6 +8,7 @@
  * Offline, tickets wait in a local queue and are sent when the connection returns. The server
  * de-duplicates them by their client UUID, so a retry never doubles a ticket.
  */
+import { orderNumber, pushToScreens, refreshLanScreens } from "@/services/lanScreens";
 import { call, showError, showInfo, showSuccess, isNetworkError } from "@/services/api";
 import { printHtml } from "@/composables/usePrintInvoice";
 import { canPrintToNetwork, printToNetwork, stationOverride } from "@/services/networkPrinter";
@@ -29,6 +30,8 @@ export interface KitchenRow {
 export interface KitchenTicket {
 	name: string;
 	ticket_no: number;
+	/** The receipt's number, when the order was paid. */
+	order_no?: string;
 	status: KitchenStatus;
 	kitchen_station: string;
 	/** The section's name for people (a branch's section is stored as "name - branch"). */
@@ -64,6 +67,8 @@ export interface KitchenPayload {
 	cashier?: string;
 	source: "POS" | "WhatsApp" | "Other";
 	items: KitchenRow[];
+	/** The receipt's number (called out in the kitchen and at packing). */
+	order_no?: string;
 	queued_at?: string;
 }
 
@@ -354,6 +359,7 @@ export async function refreshStationCache(posProfile?: string | null): Promise<S
 			posProfile ? { pos_profile: posProfile } : {},
 		);
 		writeJson(STATIONS_KEY, stations || []);
+		void refreshLanScreens(posProfile);
 		return stations || [];
 	} catch {
 		return readJson<StationInfo[]>(STATIONS_KEY, []);
@@ -374,6 +380,8 @@ export interface SendOptions {
 	tableNo?: string;
 	/** No "nothing new" message and no success toast (automatic sends on payment / draft). */
 	silent?: boolean;
+	/** The receipt's number of the paid order. */
+	orderNo?: string;
 }
 
 export async function sendToKitchen(options: SendOptions): Promise<KitchenTicket[] | "queued" | null> {
@@ -403,6 +411,7 @@ export async function sendToKitchen(options: SendOptions): Promise<KitchenTicket
 		cashier: options.cashier || "",
 		source: "POS",
 		items: rows,
+		order_no: options.orderNo || "",
 	};
 	// Recorded before the request so a double tap cannot send the same rows twice.
 	addSent(ref, rows);
@@ -414,6 +423,7 @@ export async function sendToKitchen(options: SendOptions): Promise<KitchenTicket
 			});
 			const toPrint = (tickets || []).filter((t) => t.print_mode === "Cashier Device");
 			if (toPrint.length) printKitchenTickets(toPrint);
+			pushToScreens(tickets || []);
 			if (!options.silent) {
 				const numbers = [...new Set((tickets || []).map((t) => t.ticket_no))].join(", ");
 				showSuccess(__("Sent to kitchen — ticket #{0}", [numbers]));
@@ -432,9 +442,12 @@ export async function sendToKitchen(options: SendOptions): Promise<KitchenTicket
 	}
 
 	setQueue([...getQueue(), { ...payload, queued_at: new Date().toISOString() }]);
+	const offline = localTickets(payload);
 	if (cashierPrintsOffline()) {
-		printKitchenTickets(localTickets(payload).filter((t) => t.print_mode === "Cashier Device"));
+		printKitchenTickets(offline.filter((t) => t.print_mode === "Cashier Device"));
 	}
+	// The screens on the shop network get the order even without internet.
+	pushToScreens(offline);
 	if (!options.silent) showInfo(__("Offline: the kitchen ticket will be sent when the connection returns"));
 	return "queued";
 }
@@ -461,6 +474,8 @@ function localTickets(payload: KitchenPayload): KitchenTicket[] {
 		const s = stations.find((x) => x.name === name)!;
 		return {
 			...localTicket({ ...payload, items: rows }),
+			// The id the server gives this ticket's row when the queue is sent (client_uuid:section).
+			name: `${payload.client_uuid}:${name}`.slice(0, 140),
 			kitchen_station: name,
 			station_label: s.label || name,
 			print_mode: s.print_mode === "None" ? "None" : "Cashier Device",
@@ -480,8 +495,9 @@ function localTicket(payload: KitchenPayload): KitchenTicket {
 		printer_ip: station?.printer_ip || "",
 		printer_port: station?.printer_port || 9100,
 		paper_width: station?.paper_width || "80mm",
-		name: payload.client_uuid.slice(0, 8),
+		name: `${payload.client_uuid}:${station?.name || ""}`.slice(0, 140),
 		ticket_no: 0,
+		order_no: payload.order_no || "",
 		status: "New",
 		kitchen_station: __("Kitchen"),
 		print_mode: "Cashier Device",
@@ -546,7 +562,7 @@ function ticketBody(ticket: KitchenTicket): string {
 	return `<section class="ticket">
 		<div class="station">${escapeHtml(ticket.station_label || ticket.kitchen_station)}</div>
 		${ticket.is_cancellation ? `<div class="banner">${escapeHtml(__("CANCELLATION"))}</div>` : ""}
-		<div class="no">#${ticket.ticket_no || "—"}</div>
+		<div class="no">#${escapeHtml(orderNumber(ticket).big)}${orderNumber(ticket).small ? `<span class="pre">${escapeHtml(orderNumber(ticket).small)}</span>` : ""}</div>
 		${meta ? `<div class="meta">${meta}</div>` : ""}
 		${ticket.customer_name ? `<div class="meta">${escapeHtml(ticket.customer_name)}</div>` : ""}
 		<div class="time">${escapeHtml(formatTime(ticket.creation))}${ticket.cashier ? " · " + escapeHtml(ticket.cashier) : ""}</div>
@@ -571,6 +587,7 @@ export function buildKitchenTicketsHtml(tickets: KitchenTicket[]): string {
 		.station { text-align: center; font-size: 13px; font-weight: bold; text-transform: uppercase; border-bottom: 1px dashed #000; padding-bottom: 2px; }
 		.banner { text-align: center; font-size: 18px; font-weight: bold; background: #000; color: #fff; margin: 3px 0; padding: 2px; }
 		.no { text-align: center; font-size: 34px; font-weight: bold; line-height: 1.1; margin: 4px 0 2px; }
+		.no .pre { display: block; font-size: 11px; font-weight: normal; }
 		.meta { text-align: center; font-size: 15px; font-weight: bold; }
 		.time { text-align: center; font-size: 11px; margin-bottom: 4px; border-bottom: 1px dashed #000; padding-bottom: 4px; }
 		table { width: 100%; border-collapse: collapse; }
