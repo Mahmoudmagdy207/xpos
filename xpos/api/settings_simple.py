@@ -271,7 +271,7 @@ def job_templates() -> list[dict]:
 	full = every(top)
 	full.update({"stock_count": "none", "supplier_pay": "none", "requests_approve": "none", "menu_prices": "none", "menu_recipes": "view", "costs": "none"})
 	accountant = every(lambda k, levels: "none")
-	for k in ("dashboard", "purchase_invoices", "suppliers", "supplier_statement", "expenses", "cash_book", "closings", "sales_reports", "costs", "payroll", "staff_reports", "stock_balance"):
+	for k in ("dashboard", "purchase_invoices", "suppliers", "supplier_statement", "expenses", "cash_book", "closings", "sales_reports", "shift_reports", "costs", "payroll", "staff_reports", "stock_balance"):
 		accountant[k] = "view"
 	for k in ("purchase_invoices", "suppliers", "expenses"):
 		accountant[k] = "edit"

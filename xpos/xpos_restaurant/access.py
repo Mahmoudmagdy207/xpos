@@ -51,6 +51,7 @@ PARTS = [
 	("shifts", "Shifts and staff meals", VE, "Staff"),
 	("staff_reports", "Staff reports", V, "Staff"),
 	("sales_reports", "Sales reports", V, "Reports"),
+	("shift_reports", "Shift reports", V, "Reports"),
 	("costs", "Costs and profit (item cost, stock value, profit)", V, "Reports"),
 ]
 PART_KEYS = {p[0] for p in PARTS}
@@ -62,7 +63,7 @@ SECTION_PARTS = {
 	"stock": ["stock_balance", "stock_receive", "stock_transfer", "stock_waste", "min_stock"],
 	"purchases": ["purchase_invoices", "suppliers", "supplier_statement"],
 	"cash": ["expenses", "cash_book", "closings"],
-	"reports": ["sales_reports", "costs"],
+	"reports": ["sales_reports", "shift_reports", "costs"],
 	"staff": ["staff_info", "attendance", "requests", "requests_approve", "payroll", "shifts", "staff_reports"],
 }
 

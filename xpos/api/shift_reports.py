@@ -1,0 +1,282 @@
+"""Shift reports: every cashier shift (open or closed) — what it sold, by payment method and order
+type, the closing (expected / counted / over-short), every item sold (extras and returns apart),
+expenses from the drawer, drivers settled, discounts and staff meals.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import add_days, cint, flt, getdate, nowdate
+
+from xpos.xpos_restaurant.branches import user_branches
+
+VIEW_ROLES = {"System Manager", "Restaurant Manager", "Restaurant Owner"}
+
+
+def _guard():
+	from xpos.xpos_restaurant.access import require
+
+	require("shift_reports", False, lambda: bool(VIEW_ROLES & set(frappe.get_roles())), _("Only a manager can see the shift reports."))
+
+
+def _till_branch() -> dict[str, str]:
+	return {p.name: p.xpos_branch or "" for p in frappe.get_all("POS Profile", fields=["name", "xpos_branch"])}
+
+
+def _allowed_tills(branch: str | None) -> list[str] | None:
+	"""Tills this user may see (None: all)."""
+	mine = user_branches()
+	tills = _till_branch()
+	if branch:
+		if mine is not None and branch not in mine:
+			frappe.throw(_("You manage {0} only.").format(", ".join(mine)), frappe.PermissionError)
+		return [t for t, b in tills.items() if b == branch]
+	if mine is None:
+		return None
+	return [t for t, b in tills.items() if b in mine]
+
+
+def _check_shift(name: str):
+	till = frappe.db.get_value("POS Opening Shift", name, "pos_profile")
+	if not till:
+		frappe.throw(_("Shift not found."))
+	allowed = _allowed_tills(None)
+	if allowed is not None and till not in allowed:
+		frappe.throw(_("You can't open this shift."), frappe.PermissionError)
+	return till
+
+
+def _sales_by_shift(names: list[str]) -> dict:
+	if not names:
+		return {}
+	rows = frappe.db.sql(
+		"""SELECT pos_opening_shift AS shift, is_return, COUNT(*) AS n, SUM(grand_total) AS total
+		FROM `tabSales Invoice` WHERE docstatus = 1 AND pos_opening_shift IN %(names)s
+		GROUP BY pos_opening_shift, is_return""",
+		{"names": names},
+		as_dict=True,
+	)
+	out = {}
+	for r in rows:
+		s = out.setdefault(r.shift, {"orders": 0, "sales": 0.0, "returns": 0.0})
+		if cint(r.is_return):
+			s["returns"] += flt(r.total)
+		else:
+			s["orders"] += cint(r.n)
+			s["sales"] += flt(r.total)
+	return out
+
+
+@frappe.whitelist()
+def get_shifts(
+	branch: str | None = None,
+	from_date: str | None = None,
+	to_date: str | None = None,
+	cashier: str | None = None,
+	status: str | None = None,
+) -> dict:
+	_guard()
+	end = getdate(to_date or nowdate())
+	start = getdate(from_date or add_days(end, -6))
+	tills = _allowed_tills(branch)
+	filters = {"docstatus": 1, "period_start_date": ["between", [f"{start} 00:00:00", f"{end} 23:59:59"]]}
+	if tills is not None:
+		filters["pos_profile"] = ["in", tills or [""]]
+	if cashier:
+		filters["user"] = cashier
+	if status in ("Open", "Closed"):
+		filters["status"] = status
+	shifts = frappe.get_all(
+		"POS Opening Shift",
+		filters=filters,
+		fields=["name", "pos_profile", "user", "period_start_date", "status"],
+		order_by="period_start_date desc",
+		limit_page_length=300,
+	)
+	names = [s.name for s in shifts]
+	sales = _sales_by_shift(names)
+	closings = {}
+	if names:
+		for c in frappe.get_all(
+			"POS Closing Shift",
+			filters={"pos_opening_shift": ["in", names], "docstatus": 1},
+			fields=["name", "pos_opening_shift", "period_end_date"],
+		):
+			diff = sum(
+				flt(d)
+				for d in frappe.get_all("POS Closing Shift Detail", filters={"parent": c.name}, pluck="difference")
+			)
+			closings[c.pos_opening_shift] = {"closed": str(c.period_end_date or "")[:16], "difference": round(diff, 2)}
+	branches = _till_branch()
+	rows = []
+	for s in shifts:
+		sold = sales.get(s.name, {})
+		closing = closings.get(s.name, {})
+		rows.append(
+			{
+				"name": s.name,
+				"till": s.pos_profile,
+				"branch": branches.get(s.pos_profile, ""),
+				"cashier": frappe.utils.get_fullname(s.user),
+				"user": s.user,
+				"opened": str(s.period_start_date or "")[:16],
+				"closed": closing.get("closed", ""),
+				"status": "Open" if s.status == "Open" else "Closed",
+				"orders": sold.get("orders", 0),
+				"sales": round(sold.get("sales", 0.0), 2),
+				"returns": round(sold.get("returns", 0.0), 2),
+				"difference": closing.get("difference"),
+			}
+		)
+	mine = user_branches()
+	all_branches = frappe.get_all("Branch", pluck="name", order_by="name asc")
+	cashiers = sorted({(s.user, frappe.utils.get_fullname(s.user)) for s in shifts}, key=lambda x: x[1])
+	return {
+		"rows": rows,
+		"branches": all_branches if mine is None else [b for b in all_branches if b in mine],
+		"cashiers": [{"user": u, "name": n} for u, n in cashiers],
+		"from_date": str(start),
+		"to_date": str(end),
+	}
+
+
+@frappe.whitelist()
+def get_shift(name: str) -> dict:
+	"""Everything about one shift, ready to read or print."""
+	_guard()
+	till = _check_shift(name)
+	op = frappe.get_doc("POS Opening Shift", name)
+	closing_name = frappe.db.get_value("POS Closing Shift", {"pos_opening_shift": name, "docstatus": 1}, "name")
+	closing = frappe.get_doc("POS Closing Shift", closing_name) if closing_name else None
+
+	invoices = frappe.get_all(
+		"Sales Invoice",
+		filters={"docstatus": 1, "pos_opening_shift": name},
+		fields=["name", "is_return", "grand_total", "discount_amount", "xpos_order_type", "xpos_driver", "xpos_delivery_status"],
+		limit_page_length=0,
+	)
+	sales = [i for i in invoices if not cint(i.is_return)]
+	returns = [i for i in invoices if cint(i.is_return)]
+	names = [i.name for i in invoices] or [""]
+
+	# Payments by method (sales and returns together: a return pays back)
+	pays = frappe.db.sql(
+		"""SELECT mode_of_payment AS mode, SUM(amount) AS amount FROM `tabSales Invoice Payment`
+		WHERE parent IN %(names)s GROUP BY mode_of_payment ORDER BY amount DESC""",
+		{"names": names},
+		as_dict=True,
+	)
+	change = flt(
+		frappe.db.sql("SELECT SUM(change_amount) FROM `tabSales Invoice` WHERE name IN %(names)s", {"names": names})[0][0]
+	)
+
+	# Order types
+	types = {}
+	for i in sales:
+		t = types.setdefault(i.xpos_order_type or "Takeaway", {"type": i.xpos_order_type or "Takeaway", "orders": 0, "amount": 0.0})
+		t["orders"] += 1
+		t["amount"] += flt(i.grand_total)
+
+	# Items: main items, extras (modifiers) and returns apart
+	lines = frappe.db.sql(
+		"""SELECT sii.item_code, sii.item_name, sii.qty, sii.amount, sii.discount_amount, si.is_return,
+			IFNULL(sii.xpos_modifier_of, '') AS modifier_of
+		FROM `tabSales Invoice Item` sii INNER JOIN `tabSales Invoice` si ON si.name = sii.parent
+		WHERE si.name IN %(names)s""",
+		{"names": names},
+		as_dict=True,
+	)
+	groups = {"items": {}, "extras": {}, "returns": {}}
+	item_discounts = 0.0
+	for line in lines:
+		key = "returns" if cint(line.is_return) else "extras" if line.modifier_of else "items"
+		g = groups[key].setdefault(line.item_code, {"item": line.item_code, "name": line.item_name, "qty": 0.0, "amount": 0.0})
+		g["qty"] += abs(flt(line.qty))
+		g["amount"] += abs(flt(line.amount))
+		if key != "returns":
+			item_discounts += flt(line.discount_amount) * abs(flt(line.qty))
+	item_groups = {k: sorted(v.values(), key=lambda x: (-x["qty"], x["name"])) for k, v in groups.items()}
+
+	# Expenses / deposits from the drawer
+	moves = frappe.get_all(
+		"POS Cash Movement",
+		filters={"pos_opening_shift": name, "docstatus": 1},
+		fields=["movement_type", "amount", "remarks", "expense_account", "creation"],
+		order_by="creation asc",
+	) if frappe.db.exists("DocType", "POS Cash Movement") else []
+
+	# Drivers settled into this shift
+	drivers = {}
+	for i in sales:
+		if i.xpos_driver and i.xpos_delivery_status == "Settled":
+			d = drivers.setdefault(i.xpos_driver, {"driver": i.xpos_driver, "orders": 0, "amount": 0.0})
+			d["orders"] += 1
+			d["amount"] += flt(i.grand_total)
+	for d in drivers.values():
+		d["name"] = frappe.db.get_value("Delivery Driver", d["driver"], "driver_name") or d["driver"]
+
+	# Staff meals handed over by this cashier during the shift
+	end = closing.period_end_date if closing else frappe.utils.now_datetime()
+	meals = frappe.get_all(
+		"Staff Meal",
+		filters={"given_by": op.user, "status": "Given", "given_at": ["between", [op.period_start_date, end]]},
+		fields=["employee_name", "item", "qty", "given_at"],
+		order_by="given_at asc",
+	) if frappe.db.exists("DocType", "Staff Meal") else []
+	for m in meals:
+		m["item_name"] = frappe.db.get_value("Item", m.item, "item_name") or m.item
+		m["given_at"] = str(m.given_at)[11:16]
+
+	closing_rows = []
+	if closing:
+		for d in closing.get("payment_reconciliation") or []:
+			closing_rows.append(
+				{
+					"mode": d.mode_of_payment,
+					"opening": flt(d.opening_amount),
+					"expected": flt(d.expected_amount),
+					"counted": flt(d.closing_amount),
+					"difference": flt(d.difference),
+				}
+			)
+	gross = sum(flt(i.grand_total) for i in sales)
+	ret = sum(abs(flt(i.grand_total)) for i in returns)
+	invoice_discounts = sum(flt(i.discount_amount) for i in sales)
+	return {
+		"name": op.name,
+		"till": till,
+		"branch": frappe.db.get_value("POS Profile", till, "xpos_branch") or "",
+		"cashier": frappe.utils.get_fullname(op.user),
+		"opened": str(op.period_start_date or "")[:16],
+		"closed": str(closing.period_end_date)[:16] if closing else "",
+		"closed_by": frappe.utils.get_fullname(closing.owner) if closing else "",
+		"status": "Closed" if closing else "Open",
+		"opening": [{"mode": b.mode_of_payment, "amount": flt(b.amount)} for b in (op.get("balance_details") or [])],
+		"totals": {
+			"orders": len(sales),
+			"sales": round(gross, 2),
+			"returns": round(ret, 2),
+			"returns_count": len(returns),
+			"net": round(gross - ret, 2),
+			"discounts": round(invoice_discounts + item_discounts, 2),
+			"average": round(gross / len(sales), 2) if sales else 0,
+			"change": round(change, 2),
+		},
+		"payments": [{"mode": p.mode, "amount": round(flt(p.amount), 2)} for p in pays],
+		"order_types": sorted(types.values(), key=lambda x: -x["amount"]),
+		"closing": closing_rows,
+		"items": item_groups["items"],
+		"extras": item_groups["extras"],
+		"returned_items": item_groups["returns"],
+		"cash_moves": [
+			{
+				"type": m.movement_type,
+				"amount": flt(m.amount),
+				"note": m.remarks or "",
+				"account": (m.expense_account or "").rsplit(" - ", 1)[0],
+				"time": str(m.creation)[11:16],
+			}
+			for m in moves
+		],
+		"drivers": sorted(drivers.values(), key=lambda x: -x["amount"]),
+		"meals": meals,
+	}

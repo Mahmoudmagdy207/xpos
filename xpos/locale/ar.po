@@ -6266,7 +6266,7 @@ msgstr "المرتجع {0} اتحفظ بنجاح!"
 #: frontend/src/components/dialogs/ClosingDialog.vue:62
 #: xpos/x_pos/report/pos_shift_reconciliation/pos_shift_reconciliation.py:96
 msgid "Returns"
-msgstr "النتائج"
+msgstr "المرتجعات"
 
 #: xpos/x_pos/api/invoice_processing/utils.py:68
 msgid "Returns are only allowed until {0}"
@@ -12760,3 +12760,72 @@ msgstr "الترتيب على الكاشير"
 
 msgid "Hide on the cashier"
 msgstr "إخفاء من الكاشير"
+
+msgid "Shift reports"
+msgstr "تقارير الشيفتات"
+
+msgid "Shift report"
+msgstr "تقرير الشيفت"
+
+msgid "All cashiers"
+msgstr "كل الكاشيرية"
+
+msgid "Open and closed"
+msgstr "المفتوحة والمقفولة"
+
+msgid "Open now"
+msgstr "مفتوح دلوقتي"
+
+msgid "No shifts in these days."
+msgstr "مفيش شيفتات في الأيام دي."
+
+msgid "Choose a shift to see its report."
+msgstr "اختار شيفت عشان تشوف تقريره."
+
+msgid "Print on the receipt printer"
+msgstr "اطبع على طابعة الإيصالات"
+
+msgid "Print A4 / PDF"
+msgstr "اطبع A4 / PDF"
+
+msgid "Opened"
+msgstr "اتفتح"
+
+msgid "Discounts"
+msgstr "الخصومات"
+
+msgid "By payment method"
+msgstr "حسب طريقة الدفع"
+
+msgid "Change given back"
+msgstr "الباقي اللي اترجّع"
+
+msgid "By order type"
+msgstr "حسب نوع الأوردر"
+
+msgid "The shift is still open."
+msgstr "الشيفت لسه مفتوح."
+
+msgid "Opened with"
+msgstr "اتفتح بـ"
+
+msgid "Items sold"
+msgstr "الأصناف اللي اتباعت"
+
+msgid "Returned items"
+msgstr "الأصناف المرتجعة"
+
+msgid "Expenses and deposits from the drawer"
+msgstr "المصروفات والإيداعات من الدرج"
+
+msgid "Drivers settled"
+msgstr "تسوية الطيارين"
+
+msgid "Only a manager can see the shift reports."
+msgstr "تقارير الشيفتات للمدير بس."
+
+msgid "You can't open this shift."
+msgstr "مش مسموحلك تفتح الشيفت ده."
+
+msgid "Shift not found."
+msgstr "الشيفت مش موجود."

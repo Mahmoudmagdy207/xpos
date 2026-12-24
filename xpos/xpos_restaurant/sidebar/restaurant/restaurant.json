@@ -695,11 +695,27 @@
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "child": 1,
+   "label": "Shift reports",
+   "link_type": "URL",
+   "type": "Link",
+   "url": "/desk/xpos-screen/shift-reports",
+   "idx": 44,
+   "link_to": null
+  },
+  {
+   "collapsible": 1,
+   "doctype": "Sidebar Item",
+   "indent": 0,
+   "keep_closed": 0,
+   "parentfield": "items",
+   "parenttype": "Sidebar",
+   "show_arrow": 0,
+   "child": 1,
    "label": "Sales by Item",
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/sales-reports/items",
-   "idx": 44,
+   "idx": 45,
    "link_to": null
   },
   {
@@ -715,7 +731,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/sales-reports/pl",
-   "idx": 45,
+   "idx": 46,
    "link_to": null
   },
   {
@@ -731,7 +747,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/sales-reports/trend",
-   "idx": 46,
+   "idx": 47,
    "link_to": null
   },
   {
@@ -747,7 +763,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/sales-reports/kitchen",
-   "idx": 47,
+   "idx": 48,
    "link_to": null
   },
   {
@@ -763,7 +779,7 @@
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "type": "Section Break",
-   "idx": 48
+   "idx": 49
   },
   {
    "collapsible": 1,
@@ -778,7 +794,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/admin-settings/users",
-   "idx": 49,
+   "idx": 50,
    "link_to": null
   },
   {
@@ -794,7 +810,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/admin-settings/approvals",
-   "idx": 50,
+   "idx": 51,
    "link_to": null
   },
   {
@@ -810,7 +826,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/admin-settings/roles",
-   "idx": 51,
+   "idx": 52,
    "link_to": null
   },
   {
@@ -826,7 +842,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/other-settings/tills",
-   "idx": 52,
+   "idx": 53,
    "link_to": null
   },
   {
@@ -842,7 +858,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/other-settings/kitchen",
-   "idx": 53,
+   "idx": 54,
    "link_to": null
   },
   {
@@ -858,7 +874,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/other-settings/tables",
-   "idx": 54,
+   "idx": 55,
    "link_to": null
   },
   {
@@ -874,11 +890,11 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/other-settings/whatsapp",
-   "idx": 55,
+   "idx": 56,
    "link_to": null
   }
  ],
- "modified": "2026-12-24 10:30:00.000000",
+ "modified": "2026-12-24 11:00:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant",

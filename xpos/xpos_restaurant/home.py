@@ -92,6 +92,7 @@ LINK_AREAS = [
 	("/desk/xpos-screen/cash/closings", ["closings"]),
 	("/desk/xpos-screen/cash/counts", ["closings"]),
 	("/desk/xpos-screen/sales-reports", ["reports"]),
+	("/desk/xpos-screen/shift-reports", ["shift_reports"]),
 	("/desk/xpos-screen/sales-reports/pl", ["costs"]),
 	("/desk/xpos-screen/sales-reports/invoices", ["sales_reports"]),
 	("/desk/xpos-screen/sales-reports/items", ["sales_reports"]),
