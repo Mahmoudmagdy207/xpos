@@ -1,5 +1,5 @@
 <template>
-	<div class="shrink-0 border-t border-border bg-background px-4 py-4 space-y-3 dark:border-border">
+	<div ref="summaryRoot" class="shrink-0 border-t border-border bg-background px-4 py-4 space-y-3 dark:border-border">
 		<div
 			v-if="cartStore.pricingSource === 'offline'"
 			class="flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-400"
@@ -566,11 +566,19 @@ function isWalkInCustomer(): boolean {
 	return !c || c === (posStore.posProfile as Record<string, unknown> | null)?.customer;
 }
 
+// The cart is on the page twice (wide and narrow layouts): only the one shown answers the
+// window events, or each order would be placed (and printed) twice.
+const summaryRoot = ref<HTMLElement | null>(null);
+const isShown = () => !!summaryRoot.value && summaryRoot.value.offsetParent !== null;
+
 // The waiting-orders badge opens an order and asks for its driver.
 const onOpenDriver = () => {
+	if (!isShown()) return;
 	if (isDeliveryOrder.value && !cartStore.isEmpty) openDriverDialog();
 };
-const onPlaceOrder = () => void placeOrder();
+const onPlaceOrder = () => {
+	if (isShown()) void placeOrder();
+};
 onMounted(() => {
 	window.addEventListener("xpos:open-driver", onOpenDriver);
 	window.addEventListener("xpos:place-order", onPlaceOrder);
