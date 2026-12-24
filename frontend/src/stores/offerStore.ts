@@ -102,6 +102,19 @@ export const useOfferStore = defineStore("offers", () => {
 		company: string,
 		customer?: string,
 	): Promise<DeliveryCharge[]> {
+		// The till's zones are kept on this computer, so a delivery fee can still be added offline.
+		const key = `xpos_delivery_charges:${posProfile}`;
+		const kept = (): DeliveryCharge[] => {
+			try {
+				return JSON.parse(localStorage.getItem(key) || "[]") as DeliveryCharge[];
+			} catch {
+				return [];
+			}
+		};
+		if (!navigator.onLine) {
+			deliveryCharges.value = kept();
+			return deliveryCharges.value;
+		}
 		try {
 			const result = await call<DeliveryCharge[]>("xpos.api.offers.get_applicable_delivery_charges", {
 				pos_profile: posProfile,
@@ -109,10 +122,18 @@ export const useOfferStore = defineStore("offers", () => {
 				customer: customer || "",
 			});
 			deliveryCharges.value = result || [];
+			if (!customer && deliveryCharges.value.length) {
+				try {
+					localStorage.setItem(key, JSON.stringify(deliveryCharges.value));
+				} catch {
+					/* storage full: online only */
+				}
+			}
 			return deliveryCharges.value;
 		} catch (error) {
 			console.error("Error fetching delivery charges:", error);
-			return [];
+			deliveryCharges.value = kept();
+			return deliveryCharges.value;
 		}
 	}
 

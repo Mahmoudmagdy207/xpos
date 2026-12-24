@@ -238,6 +238,13 @@ export async function primeDriverCache(profile: string | null | undefined): Prom
 		keepDrivers(profile, drivers || []);
 		keepMethods(profile, methods || []);
 		keepOutOrders(profile, out || []);
+		// The till's delivery zones (with no customer: the whole list) for offline delivery fees.
+		const zones = await call<unknown[]>("xpos.api.offers.get_applicable_delivery_charges", {
+			pos_profile: profile,
+			company: "",
+			customer: "",
+		}).catch(() => null);
+		if (zones && zones.length) localStorage.setItem(`xpos_delivery_charges:${profile}`, JSON.stringify(zones));
 	} catch {
 		/* delivery off, or offline: the last copy stays */
 	}
