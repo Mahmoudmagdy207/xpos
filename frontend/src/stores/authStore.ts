@@ -29,6 +29,8 @@ export const useAuthStore = defineStore("auth", () => {
 	const resetEmailSent = ref(false);
 	/** Desktop: a kitchen-screen user, who only ever sees the kitchen screen. */
 	const isKitchenUser = ref(false);
+	/** The desktop user's role (Kitchen, Administrator for owners/managers, ...). */
+	const posRole = ref("");
 	const isOfflineAuth = ref(false);
 
 	const userName = computed(() => user.value?.user || "Guest");
@@ -122,6 +124,7 @@ export const useAuthStore = defineStore("auth", () => {
 			isAuthenticated.value = true;
 			isOfflineAuth.value = true;
 			isKitchenUser.value = posUser.role === "Kitchen";
+			posRole.value = String(posUser.role || "");
 			setActingUser((posUser.name as string) || lastUser);
 			user.value = {
 				user: lastUser,
@@ -243,6 +246,7 @@ export const useAuthStore = defineStore("auth", () => {
 			isAuthenticated.value = true;
 			isOfflineAuth.value = true;
 			isKitchenUser.value = userData.role === "Kitchen";
+			posRole.value = String(userData.role || "");
 			setActingUser((userData.name as string) || username);
 			user.value = {
 				user: username,
@@ -302,6 +306,7 @@ export const useAuthStore = defineStore("auth", () => {
 			isOfflineAuth.value = false;
 			user.value = null;
 			isKitchenUser.value = false;
+			posRole.value = "";
 			setActingUser("");
 			resetPermissions();
 			clearSignedIn();
@@ -340,6 +345,7 @@ export const useAuthStore = defineStore("auth", () => {
 
 	return {
 		isKitchenUser,
+		posRole,
 		isLoading,
 		isAuthenticated,
 		isOfflineAuth,

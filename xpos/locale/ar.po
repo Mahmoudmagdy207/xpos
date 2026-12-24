@@ -13186,3 +13186,42 @@ msgstr "جرد الدرج"
 
 msgid "Saved on this computer: goes up when the internet is back"
 msgstr "محفوظ على الجهاز: هيترفع لما النت يرجع"
+
+msgid "Staff meals need the internet."
+msgstr "وجبات الموظفين محتاجة نت."
+
+msgid "Collecting a customer's balance needs the internet."
+msgstr "تحصيل رصيد العميل محتاج نت."
+
+msgid "An outside driver or an order paid online needs the internet."
+msgstr "الطيار الخارجي أو الأوردر المدفوع أونلاين محتاج نت."
+
+msgid "New category name"
+msgstr "اسم القسم الجديد"
+
+msgid "New category"
+msgstr "قسم جديد"
+
+msgid "Rename"
+msgstr "إعادة تسمية"
+
+msgid "New name"
+msgstr "الاسم الجديد"
+
+msgid "Delete the category {0}?"
+msgstr "تمسح القسم {0}؟"
+
+msgid "Its {0} items move to:"
+msgstr "أصنافه ({0}) تتنقل لـ:"
+
+msgid "Choose the category"
+msgstr "اختار القسم"
+
+msgid "There is already a category called {0}."
+msgstr "فيه قسم اسمه {0} بالفعل."
+
+msgid "Choose the category its items move to."
+msgstr "اختار القسم اللي الأصناف تتنقل له."
+
+msgid "This computer is a kitchen screen: sign in with a kitchen user."
+msgstr "الجهاز ده شاشة مطبخ: ادخل بيوزر مطبخ."

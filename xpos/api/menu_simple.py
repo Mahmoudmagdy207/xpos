@@ -429,8 +429,12 @@ def get_categories() -> list[dict]:
 	counts = {}
 	for g in frappe.get_all("Item", filters={"disabled": 0, "is_sales_item": 1, "has_variants": 0, "xpos_hide_in_pos": 0}, pluck="item_group"):
 		counts[g] = counts.get(g, 0) + 1
+	# Plus the menu's own categories still without items (just added).
+	empty = frappe.get_all("Item Group", filters={"parent_item_group": _menu_root(), "is_group": 0}, pluck="name")
+	system = {"Raw Material", "Sub Assemblies", "Consumable", "Services", "Products"}
+	names = set(counts) | {g for g in empty if g not in system}
 	rows = frappe.get_all(
-		"Item Group", filters={"name": ["in", list(counts) or [""]]}, fields=["name", "image", "xpos_pos_order", "xpos_pos_hidden"]
+		"Item Group", filters={"name": ["in", list(names) or [""]]}, fields=["name", "image", "xpos_pos_order", "xpos_pos_hidden"]
 	)
 	rows.sort(key=lambda r: (r.xpos_pos_order or 9999, r.name))
 	return [
@@ -481,3 +485,50 @@ def upload_category_image(group: str, data_url: str) -> dict:
 	f.insert()
 	frappe.db.set_value("Item Group", group, "image", f.file_url)  # modified: the tills pull it
 	return {"image": f.file_url}
+
+
+@frappe.whitelist(methods=["POST"])
+def add_category(name: str) -> list[dict]:
+	"""A new category (button on the cashier); items are put in it from Menu items."""
+	_can("menu_items")
+	name = (name or "").strip()
+	if frappe.db.exists("Item Group", name):
+		frappe.throw(_("There is already a category called {0}.").format(name))
+	_group(name)
+	return get_categories()
+
+
+@frappe.whitelist(methods=["POST"])
+def rename_category(name: str, new_name: str) -> list[dict]:
+	_can("menu_items")
+	new_name = (new_name or "").strip()
+	if not new_name or not frappe.db.exists("Item Group", name):
+		frappe.throw(_("Choose the category."))
+	if new_name != name:
+		if frappe.db.exists("Item Group", new_name):
+			frappe.throw(_("There is already a category called {0}.").format(new_name))
+		frappe.rename_doc("Item Group", name, new_name, force=True)
+		frappe.db.set_value("Item Group", new_name, "item_group_name", new_name)  # modified: the tills pull it
+	return get_categories()
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_category(name: str, move_to: str | None = None) -> list[dict]:
+	"""Remove a category: its items move to another one first."""
+	_can("menu_items")
+	if not frappe.db.exists("Item Group", name):
+		frappe.throw(_("Choose the category."))
+	items = frappe.get_all("Item", filters={"item_group": name}, pluck="name")
+	if items:
+		if not move_to or move_to == name or not frappe.db.exists("Item Group", move_to):
+			frappe.throw(_("Choose the category its items move to."))
+		for item in items:
+			frappe.db.set_value("Item", item, "item_group", move_to)  # modified: the tills pull it
+	# Kitchen sections that took this category take the new one.
+	for row in frappe.get_all("Kitchen Station Item Group", filters={"item_group": name}, fields=["name", "parent"]):
+		if move_to and not frappe.db.exists("Kitchen Station Item Group", {"parent": row.parent, "item_group": move_to}):
+			frappe.db.set_value("Kitchen Station Item Group", row.name, "item_group", move_to)
+		else:
+			frappe.db.delete("Kitchen Station Item Group", {"name": row.name})
+	frappe.delete_doc("Item Group", name, ignore_permissions=True, force=True)
+	return get_categories()

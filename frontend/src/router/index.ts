@@ -86,6 +86,15 @@ router.beforeEach(async (to, _from, next) => {
 	// Desktop app made a kitchen / packing screen: only that screen, whoever signs in.
 	const screenKind = isElectron() ? deviceRole().kind : "";
 	if (screenKind && authStore.isAuthenticated && !isAuthPage) {
+		// Only the kitchen / packing people (and the owner or a manager, to set it up) sign in here.
+		if (!authStore.isKitchenUser && authStore.posRole !== "Administrator") {
+			await authStore.logout();
+			const { showError } = await import("@/services/api");
+			const { __ } = await import("@/lib/translate");
+			showError(__("This computer is a kitchen screen: sign in with a kitchen user."));
+			next({ name: "login" });
+			return;
+		}
 		const want = screenKind === "Packing" ? "packing" : "kitchen";
 		if (to.name !== want) {
 			next({ name: want });

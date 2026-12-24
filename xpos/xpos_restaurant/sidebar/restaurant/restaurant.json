@@ -347,27 +347,11 @@
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "child": 1,
-   "label": "Cashier categories",
-   "link_type": "URL",
-   "type": "Link",
-   "url": "/desk/xpos-screen/menu/categories",
-   "idx": 22,
-   "link_to": null
-  },
-  {
-   "collapsible": 1,
-   "doctype": "Sidebar Item",
-   "indent": 0,
-   "keep_closed": 0,
-   "parentfield": "items",
-   "parenttype": "Sidebar",
-   "show_arrow": 0,
-   "child": 1,
    "label": "Stop items",
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/stop-items",
-   "idx": 23,
+   "idx": 22,
    "link_to": null
   },
   {
@@ -383,7 +367,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/offers",
-   "idx": 24,
+   "idx": 23,
    "link_to": null
   },
   {
@@ -399,7 +383,7 @@
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "type": "Section Break",
-   "idx": 25
+   "idx": 24
   },
   {
    "collapsible": 1,
@@ -414,7 +398,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/stock/receive",
-   "idx": 26,
+   "idx": 25,
    "link_to": null
   },
   {
@@ -430,7 +414,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/stock/transfer",
-   "idx": 27,
+   "idx": 26,
    "link_to": null
   },
   {
@@ -446,7 +430,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/stock/waste",
-   "idx": 28,
+   "idx": 27,
    "link_to": null
   },
   {
@@ -462,7 +446,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/stock/count",
-   "idx": 29,
+   "idx": 28,
    "link_to": null
   },
   {
@@ -478,7 +462,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/stock/balance",
-   "idx": 30,
+   "idx": 29,
    "link_to": null
   },
   {
@@ -494,7 +478,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/min-stock",
-   "idx": 31,
+   "idx": 30,
    "link_to": null
   },
   {
@@ -510,7 +494,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/stock/moves",
-   "idx": 32,
+   "idx": 31,
    "link_to": null
   },
   {
@@ -526,7 +510,7 @@
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "type": "Section Break",
-   "idx": 33
+   "idx": 32
   },
   {
    "collapsible": 1,
@@ -541,7 +525,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/purchases/suppliers",
-   "idx": 34,
+   "idx": 33,
    "link_to": null
   },
   {
@@ -557,7 +541,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/purchases/invoice",
-   "idx": 35,
+   "idx": 34,
    "link_to": null
   },
   {
@@ -573,7 +557,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/purchases/pay",
-   "idx": 36,
+   "idx": 35,
    "link_to": null
   },
   {
@@ -589,7 +573,7 @@
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "type": "Section Break",
-   "idx": 37
+   "idx": 36
   },
   {
    "collapsible": 1,
@@ -604,7 +588,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/cash/counts",
-   "idx": 38,
+   "idx": 37,
    "link_to": null
   },
   {
@@ -620,7 +604,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/cash/expenses",
-   "idx": 39,
+   "idx": 38,
    "link_to": null
   },
   {
@@ -636,7 +620,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/cash/add",
-   "idx": 40,
+   "idx": 39,
    "link_to": null
   },
   {
@@ -652,7 +636,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/cash/book",
-   "idx": 41,
+   "idx": 40,
    "link_to": null
   },
   {
@@ -668,7 +652,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/cash/closings",
-   "idx": 42,
+   "idx": 41,
    "link_to": null
   },
   {
@@ -684,7 +668,7 @@
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "type": "Section Break",
-   "idx": 43
+   "idx": 42
   },
   {
    "collapsible": 1,
@@ -699,7 +683,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/sales-reports/invoices",
-   "idx": 44,
+   "idx": 43,
    "link_to": null
   },
   {
@@ -715,7 +699,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/shift-reports",
-   "idx": 45,
+   "idx": 44,
    "link_to": null
   },
   {
@@ -731,7 +715,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/sales-reports/items",
-   "idx": 46,
+   "idx": 45,
    "link_to": null
   },
   {
@@ -747,7 +731,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/sales-reports/pl",
-   "idx": 47,
+   "idx": 46,
    "link_to": null
   },
   {
@@ -763,7 +747,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/sales-reports/trend",
-   "idx": 48,
+   "idx": 47,
    "link_to": null
   },
   {
@@ -779,7 +763,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/sales-reports/kitchen",
-   "idx": 49,
+   "idx": 48,
    "link_to": null
   },
   {
@@ -795,7 +779,7 @@
    "parenttype": "Sidebar",
    "show_arrow": 0,
    "type": "Section Break",
-   "idx": 50
+   "idx": 49
   },
   {
    "collapsible": 1,
@@ -810,7 +794,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/admin-settings/users",
-   "idx": 51,
+   "idx": 50,
    "link_to": null
   },
   {
@@ -826,7 +810,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/admin-settings/approvals",
-   "idx": 52,
+   "idx": 51,
    "link_to": null
   },
   {
@@ -842,7 +826,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/admin-settings/roles",
-   "idx": 53,
+   "idx": 52,
    "link_to": null
   },
   {
@@ -858,7 +842,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/other-settings/tills",
-   "idx": 54,
+   "idx": 53,
    "link_to": null
   },
   {
@@ -874,7 +858,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/other-settings/kitchen",
-   "idx": 55,
+   "idx": 54,
    "link_to": null
   },
   {
@@ -890,7 +874,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/other-settings/printers",
-   "idx": 56,
+   "idx": 55,
    "link_to": null
   },
   {
@@ -906,7 +890,7 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/other-settings/tables",
-   "idx": 57,
+   "idx": 56,
    "link_to": null
   },
   {
@@ -922,11 +906,11 @@
    "link_type": "URL",
    "type": "Link",
    "url": "/desk/xpos-screen/other-settings/whatsapp",
-   "idx": 58,
+   "idx": 57,
    "link_to": null
   }
  ],
- "modified": "2026-12-24 12:40:00.000000",
+ "modified": "2026-12-24 20:10:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Restaurant",

@@ -188,9 +188,30 @@
 		</div>
 
 		<!-- The cashier's category buttons: picture, order, shown or not -->
+		<div v-if="delCat" class="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4" @click.self="delCat = null">
+			<div class="w-full max-w-sm space-y-3 rounded-2xl bg-card p-4 text-sm">
+				<b>🗑 {{ __("Delete the category {0}?", [delCat.name]) }}</b>
+				<template v-if="delCat.items">
+					<p class="text-muted-foreground">{{ __("Its {0} items move to:", [String(delCat.items)]) }}</p>
+					<select v-model="delCat.to" class="field w-full">
+						<option value="">{{ __("Choose the category") }}</option>
+						<option v-for="c in cats.filter((x) => x.name !== delCat!.name)" :key="c.name" :value="c.name">{{ c.name }}</option>
+					</select>
+				</template>
+				<div class="flex gap-2">
+					<button class="btn-primary !bg-red-600" :disabled="catBusy || (delCat.items > 0 && !delCat.to)" @click="deleteCat">{{ __("Delete") }}</button>
+					<button class="btn-ghost" @click="delCat = null">{{ __("Cancel") }}</button>
+				</div>
+			</div>
+		</div>
+
 		<div v-if="tab === 'categories'" class="flex-1 overflow-y-auto p-4 pb-24">
 			<div class="mx-auto max-w-2xl space-y-2">
 				<p class="text-sm text-muted-foreground">{{ __("These are the buttons above the items on the cashier. Put the most used first, and add a picture to make them easy to find.") }}</p>
+				<form v-if="can('items')" class="flex gap-2" data-testid="cat-new" @submit.prevent="addCat">
+					<input v-model.trim="newCat" class="field flex-1" :placeholder="__('New category name')" />
+					<button class="btn-primary !py-1.5 text-sm" :disabled="!newCat || catBusy">＋ {{ __("New category") }}</button>
+				</form>
 				<div v-for="(c, i) in cats" :key="c.name" class="flex items-center gap-3 rounded-2xl border border-border bg-card p-2" :class="c.hidden ? 'opacity-50' : ''">
 					<label class="relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl bg-muted text-xl font-extrabold" :class="can('items') ? '' : 'pointer-events-none'">
 						<img v-if="c.image" :src="c.image" class="h-full w-full object-cover" alt="" />
@@ -205,6 +226,8 @@
 						<button class="btn-ghost !px-2 !py-1" :disabled="i === 0" @click="moveCat(i, -1)">▲</button>
 						<button class="btn-ghost !px-2 !py-1" :disabled="i === cats.length - 1" @click="moveCat(i, 1)">▼</button>
 						<label class="flex items-center gap-1 text-xs"><input type="checkbox" :checked="!c.hidden" @change="c.hidden = c.hidden ? 0 : 1; saveCats()" /> {{ __("On the cashier") }}</label>
+						<button class="btn-ghost !px-2 !py-1" :title="__('Rename')" @click="renameCat(c)">✏️</button>
+						<button class="btn-ghost !px-2 !py-1 text-red-600" :title="__('Delete')" @click="delCat = { name: c.name, items: c.items, to: '' }">🗑</button>
 					</template>
 				</div>
 				<p v-if="!cats.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
@@ -238,6 +261,34 @@ async function openCategories() {
 		error.value = e instanceof Error ? e.message : String(e);
 	}
 }
+const newCat = ref("");
+const catBusy = ref(false);
+const delCat = ref<{ name: string; items: number; to: string } | null>(null);
+async function catCall(method: string, args: Record<string, unknown>) {
+	catBusy.value = true;
+	error.value = "";
+	try {
+		cats.value = (await call<Cat[]>(`xpos.api.menu_simple.${method}`, args)) || cats.value;
+		return true;
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+		return false;
+	} finally {
+		catBusy.value = false;
+	}
+}
+async function addCat() {
+	if (await catCall("add_category", { name: newCat.value })) newCat.value = "";
+}
+async function renameCat(c: Cat) {
+	const name = (prompt(__("New name"), c.name) || "").trim();
+	if (name && name !== c.name) await catCall("rename_category", { name: c.name, new_name: name });
+}
+async function deleteCat() {
+	if (!delCat.value) return;
+	if (await catCall("delete_category", { name: delCat.value.name, move_to: delCat.value.to || null })) delCat.value = null;
+}
+
 async function saveCats() {
 	try {
 		cats.value =
