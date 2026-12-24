@@ -58,6 +58,11 @@ export interface ElectronAPI {
 	onMainError: (callback: (err: { message: string; stack?: string }) => void) => () => void;
 	logs: ElectronLogsAPI;
 	triggerSync: () => Promise<boolean>;
+	testOffline?: {
+		get: () => Promise<boolean>;
+		set: (on: boolean) => Promise<boolean>;
+		onChange: (cb: (on: boolean) => void) => () => void;
+	};
 	customerServerName?: (localName: string) => Promise<string | null>;
 	serverShiftName?: (localShiftId: string) => Promise<string | null>;
 	apiCall?: (

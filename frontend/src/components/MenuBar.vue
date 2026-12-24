@@ -11,6 +11,29 @@
 		>
 			🍽️ {{ __("Staff meals") }} ({{ staffMeals.length }})
 		</button>
+		<!-- Temporary (owner): try the till as if the internet were down. -->
+		<button
+			v-if="canTestOffline"
+			class="order-last h-8 px-3 flex items-center gap-1.5 rounded-lg text-[13px] font-bold"
+			:class="testOffline ? 'bg-red-600 text-white animate-pulse' : 'bg-muted text-foreground hover:bg-muted/70'"
+			data-testid="test-offline"
+			@click.stop="toggleTestOffline"
+		>
+			📴 {{ testOffline ? __("Test without internet: ON (tap to end)") : __("Test without internet") }}
+		</button>
+		<div v-if="askTestPassword" class="fixed inset-0 z-[300] flex items-center justify-center bg-black/40" @click.self="askTestPassword = false">
+			<form class="w-80 space-y-2 rounded-xl bg-card p-4 shadow-xl" autocomplete="off" @submit.prevent="confirmTestOffline">
+				<b>📴 {{ __("Test without internet") }}</b>
+				<p class="text-xs text-muted-foreground">{{ __("The owner's user and password. The till then works as if the internet were down (the computer stays online) until you end it, restart the program, or two hours pass.") }}</p>
+				<input v-model.trim="testUsr" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" dir="ltr" :placeholder="__('User (e-mail)')" autocomplete="off" />
+				<input v-model="testPwd" type="password" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" dir="ltr" :placeholder="__('Password')" autocomplete="new-password" />
+				<p v-if="testError" class="rounded bg-red-50 p-2 text-xs text-red-700">{{ testError }}</p>
+				<div class="flex gap-2">
+					<button type="submit" class="flex-1 rounded-md bg-red-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-50" :disabled="!testUsr || !testPwd">{{ __("Start the test") }}</button>
+					<button type="button" class="rounded-md border border-border px-3 py-2 text-sm" @click="askTestPassword = false">{{ __("Cancel") }}</button>
+				</div>
+			</form>
+		</div>
 		<!-- Desktop: one clean menu button; everything drops down from it. -->
 		<div v-if="compact" class="relative">
 			<button
@@ -186,6 +209,8 @@
 </template>
 
 <script setup lang="ts">
+import { testOffline, setTestOffline } from "@/services/testOffline";
+
 import { ref, computed, inject, onMounted, onUnmounted, type Ref } from "vue";
 import OfflinePendingPanel from "@/components/offline/OfflinePendingPanel.vue";
 import ManagerDrawerCountDialog from "@/components/dialogs/ManagerDrawerCountDialog.vue";
@@ -257,6 +282,33 @@ const cartStore = useCartStore();
 const paymentStore = usePaymentStore();
 const customerStore = useCustomerStore();
 const authStore = useAuthStore();
+
+// ---- Test without internet (owner, temporary)
+const canTestOffline = computed(() => isElectron() && (authStore.posRole === "Administrator" || authStore.isSystemManager || testOffline.value));
+const askTestPassword = ref(false);
+const testUsr = ref("");
+const testPwd = ref("");
+const testError = ref("");
+async function toggleTestOffline() {
+	if (testOffline.value) {
+		await setTestOffline(false);
+		showSuccess(__("Test ended: the till is online again and sends what was kept."));
+		return;
+	}
+	testUsr.value = testPwd.value = testError.value = "";
+	askTestPassword.value = true;
+}
+async function confirmTestOffline() {
+	testError.value = "";
+	try {
+		await call("xpos.api.test_mode.check_admin", { usr: testUsr.value, pwd: testPwd.value });
+		testPwd.value = "";
+		askTestPassword.value = false;
+		await setTestOffline(true);
+	} catch (e) {
+		testError.value = e instanceof Error ? e.message : String(e);
+	}
+}
 const toggleDarkMode = inject<() => void>("toggleDarkMode")!;
 const theme = inject<Ref<"light" | "dark" | "system">>("theme")!;
 

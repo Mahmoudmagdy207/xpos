@@ -13468,3 +13468,24 @@ msgstr "أوردرات أونلاين جديدة: افتح الأوردر ودو
 
 msgid "Placed by"
 msgstr "اتعمل بواسطة"
+
+msgid "Test without internet"
+msgstr "تجربة بدون نت"
+
+msgid "Test without internet: ON (tap to end)"
+msgstr "تجربة بدون نت: شغالة (دوس للإنهاء)"
+
+msgid "The owner's user and password. The till then works as if the internet were down (the computer stays online) until you end it, restart the program, or two hours pass."
+msgstr "مستخدم الأونر وكلمة السر. الكاشير هيشتغل كأن النت مقطوع (والجهاز نفسه فاضل أونلاين) لحد ما تنهي التجربة، أو تقفل البرنامج وتفتحه، أو تعدّي ساعتين."
+
+msgid "Start the test"
+msgstr "ابدأ التجربة"
+
+msgid "Test ended: the till is online again and sends what was kept."
+msgstr "التجربة خلصت: الكاشير رجع أونلاين وبيبعت اللي اتحفظ."
+
+msgid "Only the owner can turn this on."
+msgstr "الأونر بس اللي يقدر يشغّل ده."
+
+msgid "Test mode: the internet is turned off on this till (the owner ends it from the button at the top)"
+msgstr "وضع تجربة: النت مقفول على الكاشير ده (الأونر ينهيه من الزرار اللي فوق)"

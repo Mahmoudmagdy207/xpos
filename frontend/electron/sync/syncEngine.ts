@@ -48,8 +48,23 @@ function emitToRenderer(channel: string, data: unknown): void {
 	}
 }
 
+// Test mode (owner only, temporary): the till behaves as if the internet were down while the
+// computer stays online. Never kept: off at every start, and off by itself after two hours.
+let simulatedOffline = false;
+let simulatedTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function setSimulatedOffline(on: boolean): void {
+	simulatedOffline = !!on;
+	if (simulatedTimer) clearTimeout(simulatedTimer);
+	simulatedTimer = null;
+	if (simulatedOffline) simulatedTimer = setTimeout(() => setSimulatedOffline(false), 2 * 60 * 60 * 1000);
+	log.info(`Test mode without internet: ${simulatedOffline ? "ON" : "off"}`);
+	emitToRenderer("test-offline-changed", { on: simulatedOffline });
+	if (!simulatedOffline) setTimeout(() => void runSyncCycle(), 1000); // the internet "came back"
+}
+
 function isOnline(): boolean {
-	return net.isOnline();
+	return !simulatedOffline && net.isOnline();
 }
 
 export async function apiCall<T = unknown>(
@@ -58,6 +73,7 @@ export async function apiCall<T = unknown>(
 	options: { httpMethod?: "GET" | "POST"; actingUser?: string; lang?: string } = {},
 ): Promise<T> {
 	if (!syncContext) throw new Error("Sync context not initialized");
+	if (simulatedOffline) throw new Error("net::ERR_INTERNET_DISCONNECTED (test mode)");
 
 	const httpMethod = options.httpMethod ?? "GET";
 	const baseUrl = `${syncContext.serverUrl}/api/method/${method}`;
@@ -946,6 +962,11 @@ export function initSyncEngine(context: SyncContext): void {
 	});
 
 	ipcMain.handle("get-sync-state", () => ({ ...syncState }));
+	ipcMain.handle("test-offline:get", () => simulatedOffline);
+	ipcMain.handle("test-offline:set", (_e, on: boolean) => {
+		setSimulatedOffline(!!on);
+		return simulatedOffline;
+	});
 
 	void retrySetAsideAfterUpdate();
 	startPeriodicSync();

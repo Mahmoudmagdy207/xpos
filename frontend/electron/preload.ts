@@ -119,6 +119,15 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	},
 
 	triggerSync: (): Promise<boolean> => ipcRenderer.invoke("trigger-sync"),
+	testOffline: {
+		get: (): Promise<boolean> => ipcRenderer.invoke("test-offline:get"),
+		set: (on: boolean): Promise<boolean> => ipcRenderer.invoke("test-offline:set", on),
+		onChange: (cb: (on: boolean) => void) => {
+			const h = (_e: unknown, d: { on: boolean }) => cb(!!d?.on);
+			ipcRenderer.on("test-offline-changed", h);
+			return () => ipcRenderer.removeListener("test-offline-changed", h);
+		},
+	},
 	customerServerName: (localName: string): Promise<string | null> =>
 		ipcRenderer.invoke("sync:customer-server-name", localName),
 	punches: {

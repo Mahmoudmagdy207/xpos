@@ -59,6 +59,12 @@
 
 			<CashMovementDialog v-if="paymentStore.showCashMovementDialog" />
 
+			<div
+				v-if="testOffline"
+				class="pointer-events-none fixed bottom-0 inset-x-0 z-[999] bg-red-600 py-1 text-center text-xs font-bold text-white"
+			>
+				📴 {{ __("Test mode: the internet is turned off on this till (the owner ends it from the button at the top)") }}
+			</div>
 			<DraftInvoiceDialog v-if="cartStore.showDraftDialog" />
 			<ActiveOrdersDialog v-if="cartStore.showActiveOrders" />
 
@@ -172,6 +178,8 @@
 </template>
 
 <script setup lang="ts">
+import { initTestOffline, testOffline } from "@/services/testOffline";
+
 import { isEmbedded } from "@/services/embed";
 import UpdateBanner from "@/components/UpdateBanner.vue";
 import {
@@ -477,6 +485,7 @@ onMounted(() => {
 	// Payouts / staff meals done without internet go up when it is back (desktop).
 	if (isElectron()) {
 		startOfflineActions();
+		void initTestOffline();
 		// Active orders read every minute while online, so none disappears when the internet drops.
 		setInterval(() => {
 			const name = posStore.profileName;
