@@ -33,6 +33,10 @@ def apply_restaurant_fields(invoice_doc, data: dict) -> None:
 	_guard_busy_table(invoice_doc, data)
 	if invoice_doc.meta.has_field("xpos_placed") and (data.get("xpos_placed") or invoice_doc.get("xpos_placed")):
 		invoice_doc.xpos_placed = 1
+		if invoice_doc.meta.has_field("xpos_placed_by") and not invoice_doc.get("xpos_placed_by"):
+			from xpos.xpos_restaurant.cashier_rules import actor
+
+			invoice_doc.xpos_placed_by = actor()
 	source = data.get("xpos_source")
 	if source in SOURCES:
 		invoice_doc.xpos_source = source
@@ -578,7 +582,11 @@ def close_shift_deferred(opening_shift: str, closing_details: str | list, local_
 	if existing:
 		return {"name": existing, "duplicate": True, **_closing_result(existing)}
 
-	result = close_shift(opening_shift, closing_details)
+	frappe.flags.xpos_deferred_close = True
+	try:
+		result = close_shift(opening_shift, closing_details)
+	finally:
+		frappe.flags.xpos_deferred_close = False
 	if result and result.get("name"):
 		frappe.db.set_value("POS Closing Shift", result["name"], "xpos_local_id", local_id, update_modified=False)
 	return result

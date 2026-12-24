@@ -13453,3 +13453,18 @@ msgstr "مسح أوردر محفوظ على الجهاز"
 
 msgid "Online orders"
 msgstr "أونلاين"
+
+msgid "{0} active order(s) are still open: pay them, send them out with a driver or delete them before closing the shift."
+msgstr "فيه {0} أوردر نشط لسه مفتوح: ادفعه أو طلّعه مع طيار أو امسحه قبل ما تقفل الشيفت."
+
+msgid "Finish the active orders first"
+msgstr "خلّص الأوردرات النشطة الأول"
+
+msgid "Open on the cashier"
+msgstr "افتح على الكاشير"
+
+msgid "New online orders: open one and press Pay to take it"
+msgstr "أوردرات أونلاين جديدة: افتح الأوردر ودوس ادفع علشان تستلمه"
+
+msgid "Placed by"
+msgstr "اتعمل بواسطة"

@@ -433,10 +433,13 @@ def close_shift(opening_shift: str, closing_details: str | list[dict] | None):
 	if not (own or user_may_use_profile(opening.pos_profile)) or not can_close_shift(pos_profile=opening.pos_profile):
 		frappe.throw(_("Only a Supervisor can close a shift."), frappe.PermissionError)
 
-	from xpos.api.delivery import assert_no_out_orders
+	from xpos.api.delivery import assert_no_active_orders, assert_no_out_orders
 
 	if not frappe.flags.get("xpos_force_close"):
 		assert_no_out_orders(opening.pos_profile, opening.user)
+		# A closing made offline and sent later already happened: it is not refused for this.
+		if not frappe.flags.get("xpos_deferred_close"):
+			assert_no_active_orders(opening.pos_profile, opening.user)
 
 	closing_details = json.loads(closing_details) if isinstance(closing_details, str) else closing_details
 	doctype = get_invoice_type()

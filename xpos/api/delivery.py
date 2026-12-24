@@ -502,6 +502,8 @@ def get_waiting_orders(pos_profile: str, kind: str = "web") -> list[dict]:
 	if not meta.has_field("xpos_source"):
 		return []
 	filters = {"docstatus": 0, "pos_profile": pos_profile}
+	if meta.has_field("xpos_placed"):
+		filters["xpos_placed"] = 0  # taken already: it is in the active orders
 	if kind == "phone":
 		filters["xpos_order_type"] = "Delivery"
 		filters["xpos_source"] = ("!=", "WhatsApp")
@@ -562,7 +564,12 @@ def send_order_to_kitchen(name: str, pos_profile: str) -> dict:
 		if qty > 0 and key not in wanted:
 			delta.append({"item_code": key[0], "item_name": key[0], "qty": -qty, "notes": key[1] or None})
 	if doc.meta.has_field("xpos_placed") and not doc.get("xpos_placed"):
-		doc.db_set("xpos_placed", 1, update_modified=False)  # taken by the cashier: an active order now
+		from xpos.xpos_restaurant.cashier_rules import actor
+
+		values = {"xpos_placed": 1}  # taken by the cashier: an active order now
+		if doc.meta.has_field("xpos_placed_by"):
+			values["xpos_placed_by"] = actor()
+		doc.db_set(values, update_modified=False)
 	if not delta:
 		return {"nothing": True, **_kitchen_state(name, rows)}
 	tickets = submit_kitchen_order(
@@ -780,7 +787,7 @@ def get_active_orders(pos_profile: str) -> list[dict]:
 	if not meta.has_field("xpos_order_type"):
 		return []
 	fields = ["name", "customer", "customer_name", "grand_total", "total_qty", "creation", "modified", "xpos_order_type", "xpos_table"]
-	for f in ("xpos_source", "xpos_contact_phone", "xpos_delivery_address", "xpos_delivery_status"):
+	for f in ("xpos_source", "xpos_contact_phone", "xpos_delivery_address", "xpos_delivery_status", "xpos_placed_by", "owner"):
 		if meta.has_field(f):
 			fields.append(f)
 	filters = {"docstatus": 0, "pos_profile": pos_profile, "is_return": 0}
@@ -796,3 +803,35 @@ def get_active_orders(pos_profile: str) -> list[dict]:
 		limit_page_length=300,
 	)
 	return [r for r in rows if (r.get("xpos_delivery_status") or "") not in ("Out", "Settled", "Returned")]
+
+
+def assert_no_active_orders(pos_profile: str | None, user: str | None) -> None:
+	"""Called before a shift closes: the orders this cashier placed or took (sent to the kitchen)
+	must be finished first: paid, out with a driver, returned or deleted."""
+	if not pos_profile or not user:
+		return
+	meta = frappe.get_meta(DOCTYPE)
+	if not meta.has_field("xpos_placed"):
+		return
+	fields = ["name", "customer_name", "grand_total", "xpos_order_type", "xpos_table", "owner"]
+	for f in ("xpos_delivery_status", "xpos_placed_by"):
+		if meta.has_field(f):
+			fields.append(f)
+	rows = frappe.get_all(DOCTYPE, filters={"docstatus": 0, "pos_profile": pos_profile, "xpos_placed": 1}, fields=fields)
+	mine = [
+		r
+		for r in rows
+		if (r.get("xpos_delivery_status") or "") not in ("Out", "Settled", "Returned")
+		and (r.get("xpos_placed_by") or r.owner) == user
+	]
+	if not mine:
+		return
+	lines = "<br>".join(
+		f"• {r.xpos_table or r.customer_name} — {flt(r.grand_total):g}" for r in mine[:20]
+	)
+	frappe.throw(
+		_("{0} active order(s) are still open: pay them, send them out with a driver or delete them before closing the shift.").format(len(mine))
+		+ "<br>"
+		+ lines,
+		title=_("Finish the active orders first"),
+	)

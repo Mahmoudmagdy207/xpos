@@ -21,6 +21,8 @@ export interface ActiveOrder {
 	xpos_source?: string | null;
 	xpos_contact_phone?: string | null;
 	xpos_delivery_address?: string | null;
+	xpos_placed_by?: string | null;
+	owner?: string | null;
 	/** Kept on this computer (placed or changed without internet). */
 	local?: boolean;
 }
@@ -149,4 +151,11 @@ export async function followUploadedOrders(): Promise<void> {
 			await call("xpos.api.kitchen.link_order_ref", { old_ref: `LOCAL-HELD-${id}`, new_ref: serverName }).catch(() => undefined);
 		}
 	}
+}
+
+
+/** This cashier's active orders still open (the shift does not close while there are any). */
+export async function myOpenActiveOrders(profile: string, user: string): Promise<ActiveOrder[]> {
+	const list = await fetchActiveOrders(profile);
+	return list.filter((o) => o.local || (o.xpos_placed_by || o.owner) === user);
 }

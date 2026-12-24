@@ -24,7 +24,7 @@
 			class="absolute end-0 top-full z-[60] mt-1 w-96 overflow-hidden rounded-xl border border-border bg-card shadow-xl"
 		>
 			<div class="border-b border-border px-3 py-2 text-sm font-bold">
-				{{ kind === "phone" ? __("Delivery orders waiting for a driver") : __("Online orders waiting for a driver") }}
+				{{ kind === "phone" ? __("Delivery orders waiting for a driver") : __("New online orders: open one and press Pay to take it") }}
 			</div>
 			<ul class="max-h-[28rem] divide-y divide-border overflow-y-auto">
 				<li v-for="order in orders" :key="order.name" class="px-3 py-2">
@@ -42,34 +42,21 @@
 						</div>
 					</button>
 					<div class="mt-1.5 flex items-center gap-2">
-						<span
-							v-if="order.kitchen_sent_at && !order.kitchen_pending"
-							class="flex-1 rounded-md bg-green-50 px-2 py-1 text-xs font-semibold text-green-700 dark:bg-green-900/20 dark:text-green-300"
-						>
-							✓ {{ __("Sent to the kitchen") }} {{ timeOf(order.kitchen_sent_at) }}
-						</span>
+						<!-- Taking it = opening it on the cashier and pressing Pay (kitchen + bill + active orders). -->
 						<button
-							v-else
-							class="flex-1 rounded-md bg-amber-500 px-2 py-1 text-xs font-bold text-white hover:bg-amber-600 disabled:opacity-60"
-							:disabled="busy === order.name"
-							@click="toKitchen(order)"
+							class="flex-1 rounded-md bg-primary px-2 py-1 text-xs font-bold text-primary-foreground hover:opacity-90"
+							data-testid="take-order"
+							@click="openOrder(order.name)"
 						>
-							🍳 {{ order.kitchen_sent_at ? __("Send the additions to the kitchen") : __("Send to the kitchen") }}
+							📥 {{ __("Open on the cashier") }}
 						</button>
 						<button
-							v-if="!order.kitchen_sent_at"
 							class="rounded-md border border-red-300 px-2 py-1 text-xs font-bold text-red-600 hover:bg-red-50 disabled:opacity-60 dark:border-red-700 dark:hover:bg-red-900/20"
 							:disabled="busy === order.name"
 							data-testid="cancel-order"
 							@click="cancelOrder(order)"
 						>
 							✕ {{ __("Cancel") }}
-						</button>
-						<button
-							class="flex-1 rounded-md border border-primary px-2 py-1 text-xs font-bold text-primary hover:bg-primary/10"
-							@click="outWithDriver(order.name)"
-						>
-							🛵 {{ __("Out with a driver") }}
 						</button>
 					</div>
 				</li>
@@ -79,7 +66,6 @@
 </template>
 
 <script setup lang="ts">
-import { pushToScreens } from "@/services/lanScreens";
 // Orders waiting to go out: online/WhatsApp orders ("web") or delivery orders taken by phone
 // ("phone"). Each can be sent to the kitchen once (then only what was added) and goes out with a
 // driver; it leaves the list when it goes out.
@@ -90,7 +76,6 @@ import { call, showError, showInfo, showSuccess } from "@/services/api";
 import { usePosStore } from "@/stores/posStore";
 import { useCartStore } from "@/stores/cartStore";
 import { useMoney } from "@/composables/useMoney";
-import { printKitchenTickets, type KitchenTicket } from "@/services/kitchen";
 import { __ } from "@/lib/translate";
 
 const props = withDefaults(defineProps<{ kind?: "web" | "phone" }>(), { kind: "web" });
@@ -136,28 +121,6 @@ async function load() {
 	}
 }
 
-async function toKitchen(order: WaitingOrder) {
-	busy.value = order.name;
-	try {
-		const res = await call<{ nothing?: boolean; tickets?: KitchenTicket[]; kitchen_sent_at?: string; kitchen_pending?: boolean }>(
-			"xpos.api.delivery.send_order_to_kitchen",
-			{ name: order.name, pos_profile: posStore.profileName },
-		);
-		const toPrint = (res?.tickets || []).filter((t) => t.print_mode === "Cashier Device");
-		if (toPrint.length) printKitchenTickets(toPrint);
-		pushToScreens(res?.tickets || []);
-		order.kitchen_sent_at = res?.kitchen_sent_at || order.kitchen_sent_at;
-		order.kitchen_pending = !!res?.kitchen_pending;
-		if (res?.nothing) showInfo(__("Nothing new to send to the kitchen"));
-		else showSuccess(__("Sent to the kitchen"));
-	} catch (e) {
-		showError(e instanceof Error ? e.message : __("Could not send to kitchen"));
-	} finally {
-		busy.value = "";
-		void load();
-	}
-}
-
 async function cancelOrder(order: WaitingOrder) {
 	// Only before the kitchen has it: after that the button is gone and the server refuses too.
 	if (!window.confirm(__("Cancel the order of {0}?", [order.customer_name]))) return;
@@ -187,13 +150,6 @@ async function openOrder(name: string): Promise<boolean> {
 	}
 	showError(__("Could not open order {0}", [name]));
 	return false;
-}
-
-async function outWithDriver(name: string) {
-	if (await openOrder(name)) {
-		// The cart opens the driver choice once the order is on screen.
-		setTimeout(() => window.dispatchEvent(new CustomEvent("xpos:open-driver")), 300);
-	}
 }
 
 onMounted(() => {

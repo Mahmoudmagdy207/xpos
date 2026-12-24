@@ -675,6 +675,18 @@ export const usePosStore = defineStore("pos", () => {
 			return result;
 		} catch (error) {
 			if (isNetworkError(error)) {
+				// No internet: the same rule as the server — this cashier's active orders first.
+				const { myOpenActiveOrders } = await import("@/services/activeOrders");
+				const { useAuthStore } = await import("@/stores/authStore");
+				const me = useAuthStore();
+				const open = await myOpenActiveOrders(String(posProfile.value?.name || ""), String(me.userName || me.userEmail || ""));
+				if (open.length) {
+					throw new Error(
+						__("{0} active order(s) are still open: pay them, send them out with a driver or delete them before closing the shift.", [open.length]) +
+							" " +
+							open.slice(0, 10).map((o) => o.xpos_table || o.customer_name).join("، "),
+					);
+				}
 				// Server unreachable: keep the count on this device and close the till; it is sent
 				// (and reconciled) when the connection returns. See services/pendingClosings.ts.
 				const { queueClosing } = await import("@/services/pendingClosings");

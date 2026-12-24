@@ -292,6 +292,8 @@ def _invoice_fields() -> list[dict]:
 		# Placed (dine-in / delivery "Pay", or an online order taken): already with the kitchen and
 		# on the priced bill, so its lines can be added to, not removed.
 		{"fieldname": "xpos_placed", "fieldtype": "Check", "label": "Placed", "insert_after": "xpos_delivery_status", "read_only": 1, "no_copy": 1},
+		# Who placed / took it: their shift does not close while it is still open.
+		{"fieldname": "xpos_placed_by", "fieldtype": "Link", "options": "User", "label": "Placed by", "insert_after": "xpos_placed", "read_only": 1, "no_copy": 1},
 		# The customer did not take it: the driver brought it back (nothing left the stock, the
 		# order was never paid). The owner then marks it sold to someone else or wastes parts.
 		{"fieldname": "xpos_return_reason", "fieldtype": "Small Text", "label": "Return reason", "insert_after": "xpos_delivery_status", "read_only": 1, "depends_on": "eval:doc.xpos_delivery_status=='Returned'"},

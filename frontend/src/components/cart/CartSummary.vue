@@ -238,19 +238,8 @@
 				</Button>
 			</TooltipWrapper>
 
-			<TooltipWrapper v-if="kitchenOn" :content="__('Send to kitchen')">
-				<Button
-					variant="outline"
-					size="lg"
-					class="flex-1 min-w-0 px-2 border-orange-300 text-orange-600 hover:text-orange-700 dark:border-orange-700 dark:text-orange-400"
-					:disabled="cartStore.isEmpty || isSendingKitchen || cartStore.isReturnMode"
-					data-testid="send-to-kitchen"
-					@click="handleSendToKitchen"
-				>
-					<Loader2 v-if="isSendingKitchen" class="w-4 h-4 animate-spin" />
-					<ChefHat v-else class="w-4 h-4" />
-				</Button>
-			</TooltipWrapper>
+			<!-- No "send to kitchen" button: the kitchen prints when a dine-in / delivery order is placed
+			     (Pay) and when a takeaway is paid. -->
 
 			<TooltipWrapper v-if="isDeliveryOrder" :content="__('Out with a driver')">
 				<Button
