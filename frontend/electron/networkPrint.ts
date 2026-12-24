@@ -14,7 +14,7 @@ const FIT_CSS =
 
 function sendRaw(ip: string, port: number, payload: Buffer): Promise<void> {
 	return new Promise((resolve, reject) => {
-		const socket = net.createConnection({ host: ip, port, timeout: 5000 });
+		const socket = net.createConnection({ host: ip, port, timeout: 2500 });
 		socket.on("timeout", () => socket.destroy(new Error(`printer ${ip}:${port} did not answer`)));
 		socket.on("error", reject);
 		socket.on("connect", () => {

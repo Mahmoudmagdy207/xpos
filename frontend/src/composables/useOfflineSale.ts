@@ -44,7 +44,8 @@ export function useOfflineSale() {
 
 		cartStore.clearAll();
 		if (options.withPrint) {
-			await printReceiptOffline({ ...receipt, name });
+			// In the background: the cashier never waits on the printer.
+			void printReceiptOffline({ ...receipt, name }).catch(() => undefined);
 		}
 
 		return true;

@@ -13243,3 +13243,6 @@ msgstr "اتمسح {0} فاتورة قديمة من الجهاز."
 
 msgid "Cleaning needs the internet (the server confirms each sale)."
 msgstr "التنضيف محتاج نت (السيرفر بيأكد كل فاتورة)."
+
+msgid "The printer is not answering. Use Print last invoice."
+msgstr "الطابعة مش بترد. اطبع من طباعة آخر فاتورة."

@@ -1725,8 +1725,8 @@ async function submitPayment(withPrint: boolean = true) {
 
 			saleStored = true;
 			if (withPrint && localId && window.electronAPI?.print) {
-				// The sale is stored: the dialog never stays stuck on a printer that doesn't answer.
-				await Promise.race([printInvoiceLocal(localId), new Promise((r) => setTimeout(r, 15000))]);
+				// The sale is stored: the receipt prints in the background, the cashier goes on at once.
+				void printInvoiceLocal(localId).catch(() => showError(__("The printer is not answering. Use Print last invoice.")));
 			}
 
 			cartStore.clearAll();
@@ -1765,11 +1765,9 @@ async function submitPayment(withPrint: boolean = true) {
 
 		cartStore.clearAll();
 		if (withPrint && result.name) {
-			try {
-				await printInvoice(result.name);
-			} catch {
-				showError(__("Sale saved. Receipt printing failed; use Reprint."));
-			}
+			void Promise.resolve()
+				.then(() => printInvoice(result.name))
+				.catch(() => showError(__("Sale saved. Receipt printing failed; use Reprint.")));
 		}
 	} catch (error: unknown) {
 		if (error instanceof FiscalUncertainError) {
