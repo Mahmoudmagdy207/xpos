@@ -107,6 +107,8 @@ import { Bike, Loader2 } from "lucide-vue-next";
 import { Dialog, DialogDescription, DialogHeader, DialogScrollContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { call, showError } from "@/services/api";
+import { cachedDrivers, keepDrivers, keepMethods } from "@/services/offlineDrivers";
+import { isNetworkError } from "@/utils";
 import __ from "@/lib/translate";
 
 export interface Driver {
@@ -166,7 +168,10 @@ watch(
 		phone.value = address.value = prepaid.value = location.value = "";
 		if (props.posProfile) {
 			call<{ mode: string; type: string }[]>("xpos.api.delivery.get_payment_methods", { pos_profile: props.posProfile })
-				.then((ms) => (onlineMethods.value = (ms || []).filter((m) => m.type !== "Cash")))
+				.then((ms) => {
+					keepMethods(props.posProfile!, ms || []);
+					onlineMethods.value = (ms || []).filter((m) => m.type !== "Cash");
+				})
 				.catch(() => (onlineMethods.value = []));
 		}
 		try {
@@ -177,11 +182,17 @@ watch(
 					: Promise.resolve({ phone: "", address: "" }),
 			]);
 			drivers.value = list || [];
+			if (props.posProfile) keepDrivers(props.posProfile, drivers.value as never);
 			phone.value = props.initial?.phone || contact?.phone || "";
 			address.value = props.initial?.address || contact?.address || "";
 			location.value = props.initial?.location || "";
 		} catch (error) {
-			showError(error instanceof Error ? error.message : String(error));
+			if (isNetworkError(error) && props.posProfile) {
+				// No internet: the drivers this till last saw (shop drivers can still go out).
+				drivers.value = cachedDrivers(props.posProfile) as never;
+				phone.value = props.initial?.phone || "";
+				address.value = props.initial?.address || "";
+			} else showError(error instanceof Error ? error.message : String(error));
 		} finally {
 			loading.value = false;
 		}

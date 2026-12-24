@@ -550,7 +550,7 @@ async function dispatchWithDriver(
 ) {
 	if (cartStore.isEmpty) return;
 	if (!offlineStore.isOnline) {
-		showError(__("Sending with a driver needs the internet."));
+		await dispatchOffline(driver, contact);
 		return;
 	}
 	const profileName = posStore.profileName;
@@ -598,6 +598,73 @@ async function dispatchWithDriver(
 		cartStore.clearAll();
 		showSuccess(__("Out with {0}: {1}", [out.driver_name || driver.driver_name, out.name]));
 		await printDeliverySlip(out);
+	} catch (error: unknown) {
+		showError(extractErrorMessage(error));
+	} finally {
+		dispatching.value = false;
+	}
+}
+
+/** No internet (desktop): the order goes out with a shop driver and stays on this computer. */
+async function dispatchOffline(driver: Driver, contact: { phone: string; address: string; prepaid?: string; location?: string }) {
+	if (!isElectron() || !window.electronAPI?.db) {
+		showError(__("Sending with a driver needs the internet."));
+		return;
+	}
+	if ((driver as { driver_type?: string }).driver_type === "External" || contact.prepaid) {
+		showError(__("An outside driver or an order paid online needs the internet."));
+		return;
+	}
+	if (!contact.phone || !contact.address) {
+		showError(__("A delivery order needs the customer's phone and address."));
+		return;
+	}
+	const profileName = posStore.profileName;
+	const shiftName = String(posStore.posOpeningShift?.name || "");
+	if (!profileName || !shiftName) {
+		showError(__("No open shift found. Please open a shift first."));
+		return;
+	}
+	dispatching.value = true;
+	try {
+		const data = cartStore.getInvoiceData(profileName, shiftName) as unknown as Record<string, unknown>;
+		if (!data.customer || data.customer === (posStore.posProfile as Record<string, unknown> | null)?.customer) {
+			showError(__("Choose the customer (with phone and address) for a delivery order."));
+			return;
+		}
+		const receipt = cartStore.getReceiptSnapshot("", authStore.userFullName) as unknown as Record<string, any>;
+		const { sendOutOffline } = await import("@/services/offlineDrivers");
+		const out = sendOutOffline({
+			data,
+			driver: driver as never,
+			phone: contact.phone,
+			address: contact.address,
+			location: contact.location,
+			customer_name: cartStore.customerName || String(data.customer),
+			grand_total: cartStore.grandTotal || 0,
+			shift: shiftName,
+		});
+		if (kotOnHold(posStore.posProfile)) await sendKitchenSilently();
+		showDriverDialog.value = false;
+		cartStore.clearAll();
+		showSuccess(__("Out with {0}: {1}", [driver.driver_name, out.name]));
+		const now = new Date();
+		await printDeliverySlip({
+			name: out.name,
+			customer_name: out.customer_name,
+			phone: contact.phone,
+			address: contact.address,
+			location: contact.location,
+			driver_name: driver.driver_name,
+			driver_fee: 0,
+			grand_total: out.grand_total,
+			posting_date: now.toISOString().slice(0, 10),
+			posting_time: now.toTimeString().slice(0, 8),
+			items: (receipt.items || []).map((i: Record<string, any>) => ({ item_code: i.item_code, item_name: i.item_name, qty: Number(i.qty) || 0, rate: Number(i.rate) || 0, amount: Number(i.amount) || 0 })),
+			taxes: (receipt.taxes || []).map((t: Record<string, any>) => ({ description: t.description, amount: Number(t.amount) || 0 })),
+			net_total: Number(receipt.net_total) || out.grand_total,
+			total_discount: Number(receipt.total_discount) || 0,
+		});
 	} catch (error: unknown) {
 		showError(extractErrorMessage(error));
 	} finally {
@@ -986,6 +1053,8 @@ async function holdOrder() {
 		// Desktop: online drafts go to the server like the web POS (so they can be recalled);
 		// offline they wait in the local queue and sync as drafts.
 		if (isElectron() && window.electronAPI?.db && !offlineStore.isOnline) {
+			// The kitchen gets it now too (printers and screens work without internet).
+			if (kotOnHold(posStore.posProfile)) await sendKitchenSilently();
 			await window.electronAPI.db.addPendingInvoice(plainClone({
 				data: { ...data, is_draft: true, pos_opening_shift_local_id: shiftName },
 				customer_name: cartStore.customerName || data.customer,

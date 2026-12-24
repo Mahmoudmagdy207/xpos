@@ -152,6 +152,9 @@ export async function localShiftReport(
 			g.amount += Math.abs(Number(it.amount ?? (Number(it.rate) || 0) * (Number(it.qty) || 0)) || 0);
 		}
 	}
+	// Driver settlements of server orders made without internet.
+	const { pendingSettlementTotals } = await import("@/services/offlineDrivers");
+	for (const [m, v] of Object.entries(pendingSettlementTotals(String(shift.name || "")))) pays[m] = (pays[m] || 0) + v;
 	const opening: Record<string, number> = {};
 	for (const b of shift.balance_details || []) opening[b.mode_of_payment] = Number(b.opening_amount ?? b.amount) || 0;
 	const closing = counted.map((c) => {

@@ -38,6 +38,22 @@ def apply_restaurant_fields(invoice_doc, data: dict) -> None:
 			invoice_doc.set(fieldname, data.get(fieldname))
 	if invoice_doc.xpos_order_type == "Delivery":
 		_fill_delivery_contact(invoice_doc)
+		# Sent with a driver and settled on the desktop without internet: it arrives already paid.
+		driver = data.get("xpos_driver")
+		if driver and data.get("xpos_delivery_status") == "Settled" and invoice_doc.meta.has_field("xpos_driver") and frappe.db.exists("Delivery Driver", driver):
+			from frappe.utils import get_datetime, now_datetime
+
+			invoice_doc.xpos_driver = driver
+			invoice_doc.xpos_delivery_status = "Settled"
+			for f in ("xpos_dispatched_at", "xpos_settled_at"):
+				try:
+					invoice_doc.set(f, get_datetime(data.get(f)) if data.get(f) else now_datetime())
+				except Exception:
+					invoice_doc.set(f, now_datetime())
+			from xpos.xpos_restaurant.cashier_rules import actor
+
+			invoice_doc.xpos_dispatched_by = actor()
+			invoice_doc.xpos_driver_fee = 0
 
 
 def _fill_delivery_contact(invoice_doc) -> None:

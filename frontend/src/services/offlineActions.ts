@@ -11,7 +11,7 @@ const KEY = "xpos_offline_actions";
 
 export interface OfflineAction {
 	id: string;
-	kind: "payout" | "staff_meal";
+	kind: "payout" | "staff_meal" | "driver_settle";
 	method: string;
 	args: Record<string, unknown>;
 	/** The shift on this computer (a payout belongs to it). */
@@ -80,6 +80,7 @@ export async function flushOfflineActions(): Promise<void> {
 					left.push(a); // its shift is not on the server yet
 					continue;
 				}
+				if ("pos_opening_shift" in args) args.pos_opening_shift = server;
 				if (args.payload) {
 					const payload = typeof args.payload === "string" ? JSON.parse(args.payload) : args.payload;
 					payload.pos_opening_shift = server;
@@ -108,7 +109,12 @@ export async function flushOfflineActions(): Promise<void> {
 let timer: ReturnType<typeof setInterval> | null = null;
 export function startOfflineActions(): void {
 	if (timer) return;
-	timer = setInterval(() => void flushOfflineActions(), 60_000);
-	window.addEventListener("online", () => void flushOfflineActions());
-	void flushOfflineActions();
+	const run = async () => {
+		await flushOfflineActions();
+		const { pushLocalOutOrders } = await import("@/services/offlineDrivers");
+		await pushLocalOutOrders();
+	};
+	timer = setInterval(() => void run(), 60_000);
+	window.addEventListener("online", () => void run());
+	void run();
 }

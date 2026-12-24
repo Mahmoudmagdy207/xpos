@@ -590,6 +590,12 @@ export const usePosStore = defineStore("pos", () => {
 		const { pendingPayoutTotal } = await import("@/services/offlineActions");
 		const payouts = pendingPayoutTotal(String(shift.name));
 		if (payouts) add(expected, cash, -payouts);
+		// Driver settlements of server orders made without internet came into the drawer.
+		const { pendingSettlementTotals } = await import("@/services/offlineDrivers");
+		for (const [m, v] of Object.entries(pendingSettlementTotals(String(shift.name)))) {
+			add(paid, m, v);
+			add(expected, m, v);
+		}
 		if (!Object.keys(expected).length) add(expected, cash, 0);
 		return {
 			net_total: net,

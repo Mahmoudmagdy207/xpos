@@ -26,24 +26,10 @@ let loaded = false;
 
 async function load() {
 	// No till yet means no branch: wait for it, or every branch's meals would show.
-	if (!posStore.isShiftOpen || !posStore.profileName) return;
-	const key = `xpos_staff_meals:${posStore.profileName}`;
-	const { pendingActions } = await import("@/services/offlineActions");
-	// Handed over without internet: not waiting any more.
-	const done = new Set(pendingActions("staff_meal").map((a) => String(a.args.name)));
-	if (!navigator.onLine) {
-		try {
-			meals.value = (JSON.parse(localStorage.getItem(key) || "[]") as StaffMeal[]).filter((m) => !done.has(m.name));
-		} catch {
-			/* nothing kept */
-		}
-		return;
-	}
+	if (!posStore.isShiftOpen || !posStore.profileName || !navigator.onLine) return;
 	try {
 		const before = new Set(meals.value.map((m) => m.name));
-		const list = (await call<StaffMeal[]>("xpos.api.staff_meals.get_waiting", { pos_profile: posStore.profileName })) || [];
-		localStorage.setItem(key, JSON.stringify(list));
-		meals.value = list.filter((m) => !done.has(m.name));
+		meals.value = (await call<StaffMeal[]>("xpos.api.staff_meals.get_waiting", { pos_profile: posStore.profileName })) || [];
 		const fresh = meals.value.filter((m) => !before.has(m.name));
 		if (loaded && fresh.length) showSuccess(__("{0} clocked in: {1}", [fresh[0].employee_name, fresh[0].item_name]));
 		loaded = true;

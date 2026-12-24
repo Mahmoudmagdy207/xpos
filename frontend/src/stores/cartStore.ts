@@ -38,7 +38,8 @@ import {
 } from "@/services/pricingService";
 import type { CartPricingLine, FreeItemLine } from "@/services/pricingEngine";
 import { nowDate, toDateOrNow } from "@/utils/datetime";
-import { debounce, isOnline } from "@/utils";
+import { debounce, isNetworkError, isOnline } from "@/utils";
+import { isElectron } from "@/services/electronBridge";
 
 let cartRowSeq = 0;
 
@@ -69,6 +70,9 @@ function parsePricingRules(value: unknown): string[] {
 function parseRuleName(value: unknown): string | undefined {
 	return parsePricingRules(value)[0];
 }
+
+/** Name prefix of an order held on this computer without internet. */
+const LOCAL_HELD = "LOCAL-HELD-";
 
 export const useCartStore = defineStore("cart", () => {
 	const items = ref<CartItem[]>([]);
@@ -1653,6 +1657,8 @@ export const useCartStore = defineStore("cart", () => {
 			});
 			return result || [];
 		} catch (error) {
+			// No internet (desktop): the orders held on this computer.
+			if (isElectron() && isNetworkError(error)) return await localHeldOrders();
 			console.error("Error fetching draft invoices:", error);
 			return [];
 		} finally {
@@ -1660,11 +1666,53 @@ export const useCartStore = defineStore("cart", () => {
 		}
 	}
 
+	/** Orders held on this computer without internet (not on the server yet). */
+	async function localHeldOrders(): Promise<OpenTab[]> {
+		const { getPendingInvoices } = await import("@/services/dbBridge");
+		const rows = ((await getPendingInvoices().catch(() => [])) || []) as Record<string, any>[];
+		const out: OpenTab[] = [];
+		for (const row of rows) {
+			if (!["pending", "failed"].includes(String(row.status))) continue;
+			let data: any = row.data;
+			try {
+				while (typeof data === "string") data = JSON.parse(data);
+			} catch {
+				continue;
+			}
+			if (!data?.is_draft || data.pos_awaiting_settlement) continue;
+			if (data.pos_profile && data.pos_profile !== posStore.profileName) continue;
+			out.push({
+				name: `${LOCAL_HELD}${row.id}`,
+				customer: data.customer || "",
+				customer_name: [data.xpos_table ? `🪑 ${data.xpos_table}` : "", data.customer_name || row.customer_name || ""].filter(Boolean).join(" · "),
+				grand_total: Number(row.grand_total) || 0,
+				creation: String(row.created_at || ""),
+				modified: String(row.created_at || ""),
+			});
+		}
+		return out.reverse();
+	}
+
 	async function loadDraftInvoice(draftName: string): Promise<boolean> {
 		try {
-			const result = await call<any>("xpos.api.invoices.get_invoice_details", {
-				invoice_name: draftName,
-			});
+			let localHeldId = 0;
+			let result: any;
+			if (draftName.startsWith(LOCAL_HELD)) {
+				// Held on this computer without internet: opened from here; holding it again or
+				// paying it makes a new record, so this one is taken off.
+				localHeldId = Number(draftName.slice(LOCAL_HELD.length));
+				const { getPendingInvoices } = await import("@/services/dbBridge");
+				const rows = ((await getPendingInvoices().catch(() => [])) || []) as Record<string, any>[];
+				const row = rows.find((r) => Number(r.id) === localHeldId);
+				if (!row || !["pending", "failed"].includes(String(row.status))) return false;
+				let data: any = row.data;
+				while (typeof data === "string") data = JSON.parse(data);
+				result = { ...data, customer_name: data.customer_name || row.customer_name };
+			} else {
+				result = await call<any>("xpos.api.invoices.get_invoice_details", {
+					invoice_name: draftName,
+				});
+			}
 
 			if (!result) {
 				return false;
@@ -1775,8 +1823,12 @@ export const useCartStore = defineStore("cart", () => {
 							location: result.xpos_delivery_location || "",
 						}
 					: null;
-			currentDraftName.value = draftName;
-			currentDraftModified.value = result.modified || "";
+			currentDraftName.value = localHeldId ? "" : draftName;
+			currentDraftModified.value = localHeldId ? "" : result.modified || "";
+			if (localHeldId) {
+				const { deletePendingInvoice } = await import("@/services/dbBridge");
+				await deletePendingInvoice(localHeldId);
+			}
 
 			return true;
 		} catch (error) {

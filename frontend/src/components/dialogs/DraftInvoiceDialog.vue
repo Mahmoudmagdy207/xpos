@@ -426,6 +426,11 @@ async function deleteDraft(draftName: string) {
 	}
 
 	try {
+		if (draftName.startsWith("LOCAL-HELD-")) {
+			// Held on this computer without internet.
+			const { deletePendingInvoice } = await import("@/services/dbBridge");
+			await deletePendingInvoice(Number(draftName.slice("LOCAL-HELD-".length)));
+		} else
 		await call("xpos.api.invoices.delete_draft_invoice", {
 			name: draftName,
 			pos_opening_shift: posStore.posOpeningShift?.name || "",

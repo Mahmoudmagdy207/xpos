@@ -150,7 +150,9 @@ async function submit() {
 		showSuccess(__("Payment recorded against {0}", [props.invoice.name]));
 		emit("settled");
 	} catch (error: unknown) {
-		showError(__("Failed to settle invoice: {0}", [extractErrorMessage(error)]));
+		const { isNetworkError } = await import("@/utils");
+		// Collected on two tills without internet would pay the debt twice: it needs the server.
+		showError(isNetworkError(error) ? __("Collecting a customer's balance needs the internet.") : __("Failed to settle invoice: {0}", [extractErrorMessage(error)]));
 	} finally {
 		isSaving.value = false;
 	}

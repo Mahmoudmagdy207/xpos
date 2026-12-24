@@ -69,6 +69,8 @@ import { Button } from "@/components/ui/button";
 import { call, showError, showSuccess } from "@/services/api";
 import { formatWithGivenSymbol } from "@/composables/useCurrency";
 import { isElectron } from "@/services/electronBridge";
+import { cachedMethods, keepMethods, keepOutOrders, offlineOutOrders, settleOffline } from "@/services/offlineDrivers";
+import { isNetworkError } from "@/utils";
 import { usePosStore } from "@/stores/posStore";
 import __ from "@/lib/translate";
 
@@ -125,10 +127,20 @@ async function load() {
 		]);
 		orders.value = list || [];
 		methods.value = ms || [];
+		// Kept for when the internet is down.
+		keepOutOrders(posStore.profileName, orders.value);
+		keepMethods(posStore.profileName, methods.value);
+		if (isElectron()) orders.value = [...offlineOutOrders(posStore.profileName).filter((o) => o.local), ...orders.value];
 		selected.value = orders.value.map((o) => o.name);
 		modeOf.value = Object.fromEntries(orders.value.map((o) => [o.name, cashMode.value]));
 	} catch (error) {
-		showError(error instanceof Error ? error.message : String(error));
+		if (isNetworkError(error) && isElectron()) {
+			// No internet: this cashier's orders out with drivers, as last seen plus those sent out here.
+			orders.value = offlineOutOrders(posStore.profileName);
+			methods.value = cachedMethods(posStore.profileName);
+			selected.value = orders.value.map((o) => o.name);
+			modeOf.value = Object.fromEntries(orders.value.map((o) => [o.name, cashMode.value]));
+		} else showError(error instanceof Error ? error.message : String(error));
 	} finally {
 		loading.value = false;
 	}
@@ -152,6 +164,22 @@ async function settle(g: { orders: OutOrder[]; driver_name: string }) {
 	const names = g.orders.filter((o) => selected.value.includes(o.name)).map((o) => o.name);
 	if (!names.length) return;
 	busy.value = true;
+	const chosen = g.orders.filter((o) => selected.value.includes(o.name));
+	const hasLocal = chosen.some((o) => (o as { local?: boolean }).local);
+	if (isElectron() && (hasLocal || !navigator.onLine)) {
+		// Sent out without internet, or no internet now: settled on this computer.
+		try {
+			const res = await settleOffline(chosen as never, (n) => modeOf.value[n] || cashMode.value, String(posStore.posOpeningShift?.name || ""), posStore.profileName);
+			showSuccess(__("{0}: {1} order(s) settled, {2} into the drawer", [g.driver_name, res.settled, money(res.cash)]));
+			emit("settled");
+			await load();
+		} catch (error) {
+			showError(error instanceof Error ? error.message : String(error));
+		} finally {
+			busy.value = false;
+		}
+		return;
+	}
 	try {
 		const shift = await serverShift();
 		if (!shift) {

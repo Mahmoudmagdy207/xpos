@@ -48,22 +48,14 @@ const busy = ref("");
 async function give(m: StaffMeal, skip: number) {
 	busy.value = m.name;
 	try {
-		const args = { name: m.name, pos_profile: posStore.profileName, skip };
-		try {
-			await call("xpos.api.staff_meals.give", args);
-		} catch (error) {
-			const { isNetworkError } = await import("@/utils");
-			const { isElectron } = await import("@/services/electronBridge");
-			if (!isNetworkError(error) || !isElectron()) throw error;
-			// No internet: recorded on this computer, sent when the server answers.
-			const { queueAction } = await import("@/services/offlineActions");
-			queueAction({ kind: "staff_meal", method: "xpos.api.staff_meals.give", args, label: m.employee_name });
-		}
+		await call("xpos.api.staff_meals.give", { name: m.name, pos_profile: posStore.profileName, skip });
 		if (!skip) showSuccess(__("{0}'s meal handed over", [m.employee_name]));
 		emit("changed");
 		if (props.meals.length <= 1) emit("close");
 	} catch (e) {
-		showError(e instanceof Error ? e.message : String(e));
+		const { isNetworkError } = await import("@/utils");
+		// Handed over on two tills without internet would give the meal twice: it needs the server.
+		showError(isNetworkError(e) ? __("Staff meals need the internet.") : e instanceof Error ? e.message : String(e));
 	} finally {
 		busy.value = "";
 	}
