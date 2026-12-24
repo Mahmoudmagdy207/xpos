@@ -182,7 +182,8 @@ import { __ } from "@/lib/translate";
 
 type Row = Record<string, any>;
 const today = new Date();
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+// The local day (after midnight "today" is the new day, not yesterday in UTC).
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const weekAgo = new Date(today.getTime() - 6 * 86400000);
 const f = ref({ branch: "", cashier: "", status: "", from_date: iso(weekAgo), to_date: iso(today) });
 const data = ref<{ rows: Row[]; branches: string[]; cashiers: Row[] }>({ rows: [], branches: [], cashiers: [] });

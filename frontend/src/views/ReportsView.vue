@@ -276,7 +276,8 @@ const PERIODS = [
 	{ id: "month", label: "This month" },
 ];
 const COLORS = ["#2563eb", "#16a34a", "#ea580c", "#9333ea", "#dc2626", "#0891b2"];
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+// The local day (after midnight "today" is the new day, not yesterday in UTC).
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const params = new URLSearchParams(location.search);
 // Tabs a job (made by the owner) doesn't include are hidden; the server checks again.
 const TAB_PART: Record<string, string | string[]> = { invoices: "sales_reports", items: "sales_reports", pl: "costs", trend: "sales_reports", kitchen: ["sales_reports", "kitchen_report"], copies: ["sales_reports", "shift_reports"], returned: ["sales_reports", "delivery"] };
