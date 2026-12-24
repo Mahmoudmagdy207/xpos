@@ -66,8 +66,14 @@ export async function syncPendingClosings(): Promise<void> {
 		const desk = (window as unknown as { electronAPI?: DesktopApi }).electronAPI;
 		if (desk?.triggerSync) {
 			// Desktop: the till's own sync sends the shift and its sales; wait until both are up.
-			await desk.triggerSync().catch(() => false);
+			// Sales still going up: the till pushes them by itself every 30 seconds, no full sync needed.
 			if (Number((await desk.db.countPendingInvoices?.()) || 0) > 0) return;
+			if (desk.serverShiftName && list.some((c) => /^\d+$/.test(String(c.opening_shift)))) {
+				const missing = await Promise.all(
+					list.map(async (c) => /^\d+$/.test(String(c.opening_shift)) && !(await desk.serverShiftName!(String(c.opening_shift)))),
+				);
+				if (missing.some(Boolean)) await desk.triggerSync().catch(() => false);
+			}
 		} else {
 			const { useOfflineStore } = await import("@/stores/offlineStore");
 			const offlineStore = useOfflineStore();

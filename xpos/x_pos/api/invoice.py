@@ -345,7 +345,8 @@ def _late_upload_from_till(doc, shift) -> bool:
 	recorded under its shift instead of being lost. Only for new sales sent by a linked till."""
 	from xpos.xpos_restaurant.devices import desktop_code
 
-	return bool(doc.is_new() or doc.docstatus == 0) and bool(desktop_code()) and shift.status == "Closed"
+	# docstatus 0 or 1: the till saves the sale as a draft first, then submits it.
+	return doc.docstatus < 2 and bool(desktop_code()) and shift.status == "Closed"
 
 
 def validate_shift(doc):

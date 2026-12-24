@@ -898,8 +898,14 @@ export function initSyncEngine(context: SyncContext): void {
 	void retrySetAsideAfterUpdate();
 	startPeriodicSync();
 
+	// A full sync only when the internet comes BACK (it used to run every 30 seconds while online,
+	// pulling every list again and keeping the till busy).
+	let wasOnline = isOnline();
 	const checkOnline = () => {
-		if (isOnline() && !syncState.isSyncing) {
+		const online = isOnline();
+		const cameBack = online && !wasOnline;
+		wasOnline = online;
+		if (cameBack && !syncState.isSyncing) {
 			setTimeout(() => {
 				if (isOnline()) runSyncCycle();
 			}, SYNC_DEFAULTS.onlineGracePeriodMs);
