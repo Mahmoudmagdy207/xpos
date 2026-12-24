@@ -385,6 +385,19 @@ export function registerDbHandlers(): void {
 		return removed;
 	});
 
+	// Sales of one shift (by its local id or server name) still waiting to go up.
+	ipcMain.handle("db:count-pending-for-shift", async (_e, shift: string) => {
+		const row = await queryOne<{ cnt: number }>(
+			"SELECT COUNT(*) as cnt FROM `pending_invoices` WHERE `status` IN ('pending','syncing','failed') AND (JSON_VALUE(`data`, '$.pos_opening_shift') = ? OR JSON_VALUE(`data`, '$.pos_opening_shift_local_id') = ?)",
+			[String(shift), String(shift)],
+		);
+		return row?.cnt ?? 0;
+	});
+
+	ipcMain.handle("db:log-warning", async (_e, message: string) => {
+		log.warn(String(message).slice(0, 1000));
+	});
+
 	ipcMain.handle("db:count-pending-invoices", async () => {
 		const row = await queryOne<{ cnt: number }>(
 			"SELECT COUNT(*) as cnt FROM `pending_invoices` WHERE `status` IN ('pending','failed')",

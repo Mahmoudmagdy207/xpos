@@ -597,7 +597,7 @@ async function dispatchWithDriver(
 		showDriverDialog.value = false;
 		cartStore.clearAll();
 		showSuccess(__("Out with {0}: {1}", [out.driver_name || driver.driver_name, out.name]));
-		await printDeliverySlip(out);
+		void printDeliverySlip(out).catch(() => undefined); // in the background: the cashier goes on
 	} catch (error: unknown) {
 		showError(extractErrorMessage(error));
 	} finally {
@@ -649,7 +649,7 @@ async function dispatchOffline(driver: Driver, contact: { phone: string; address
 		cartStore.clearAll();
 		showSuccess(__("Out with {0}: {1}", [driver.driver_name, out.name]));
 		const now = new Date();
-		await printDeliverySlip({
+		void printDeliverySlip({
 			name: out.name,
 			customer_name: out.customer_name,
 			phone: contact.phone,
@@ -664,7 +664,7 @@ async function dispatchOffline(driver: Driver, contact: { phone: string; address
 			taxes: (receipt.taxes || []).map((t: Record<string, any>) => ({ description: t.description, amount: Number(t.amount) || 0 })),
 			net_total: Number(receipt.net_total) || out.grand_total,
 			total_discount: Number(receipt.total_discount) || 0,
-		});
+		}).catch(() => undefined);
 	} catch (error: unknown) {
 		showError(extractErrorMessage(error));
 	} finally {

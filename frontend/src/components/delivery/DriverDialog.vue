@@ -109,6 +109,7 @@ import { Button } from "@/components/ui/button";
 import { call, showError } from "@/services/api";
 import { cachedDrivers, keepDrivers, keepMethods } from "@/services/offlineDrivers";
 import { isNetworkError } from "@/utils";
+import { useOfflineStore } from "@/stores/offlineStore";
 import __ from "@/lib/translate";
 
 export interface Driver {
@@ -160,6 +161,8 @@ const filtered = computed(() => {
 	return q ? drivers.value.filter((d) => d.driver_name.includes(q) || (d.phone || "").includes(q)) : drivers.value;
 });
 
+const offlineStore = useOfflineStore();
+
 watch(
 	() => props.open,
 	async (open) => {
@@ -174,6 +177,18 @@ watch(
 				})
 				.catch(() => (onlineMethods.value = []));
 		}
+		const useCache = () => {
+			drivers.value = props.posProfile ? (cachedDrivers(props.posProfile) as never) : [];
+			phone.value = props.initial?.phone || "";
+			address.value = props.initial?.address || "";
+			location.value = props.initial?.location || "";
+		};
+		// No internet: straight to the drivers this till keeps, without waiting on the server.
+		if (!navigator.onLine || !offlineStore.isOnline) {
+			useCache();
+			loading.value = false;
+			return;
+		}
 		try {
 			const [list, contact] = await Promise.all([
 				call<Driver[]>("xpos.api.delivery.get_drivers", { pos_profile: props.posProfile }),
@@ -187,11 +202,12 @@ watch(
 			address.value = props.initial?.address || contact?.address || "";
 			location.value = props.initial?.location || "";
 		} catch (error) {
-			if (isNetworkError(error) && props.posProfile) {
+			const kept = props.posProfile ? cachedDrivers(props.posProfile) : [];
+			if ((isNetworkError(error) || !navigator.onLine) && props.posProfile) {
 				// No internet: the drivers this till last saw (shop drivers can still go out).
-				drivers.value = cachedDrivers(props.posProfile) as never;
-				phone.value = props.initial?.phone || "";
-				address.value = props.initial?.address || "";
+				useCache();
+			} else if (kept.length && !offlineStore.isOnline) {
+				useCache();
 			} else showError(error instanceof Error ? error.message : String(error));
 		} finally {
 			loading.value = false;

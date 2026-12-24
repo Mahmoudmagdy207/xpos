@@ -13246,3 +13246,6 @@ msgstr "التنضيف محتاج نت (السيرفر بيأكد كل فاتو�
 
 msgid "The printer is not answering. Use Print last invoice."
 msgstr "الطابعة مش بترد. اطبع من طباعة آخر فاتورة."
+
+msgid "A shift closed offline was not accepted by the server: {0}"
+msgstr "السيرفر مقبلش تقفيلة شيفت اتقفل أوفلاين: {0}"

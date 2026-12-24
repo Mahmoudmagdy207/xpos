@@ -29,6 +29,19 @@ const __dirname = path.dirname(__filename);
 
 let mainWindow: BrowserWindow | null = null;
 
+// One copy of the till at a time: a second launch only brings the open window forward (two
+// copies would each run their own sync and send the same sales and closings together).
+if (!app.requestSingleInstanceLock()) {
+	app.quit();
+	process.exit(0);
+}
+app.on("second-instance", () => {
+	if (!mainWindow) return;
+	if (mainWindow.isMinimized()) mainWindow.restore();
+	mainWindow.show();
+	mainWindow.focus();
+});
+
 function sendMainError(message: string, stack?: string): void {
 	try {
 		mainWindow?.webContents.send("main-process-error", { message, stack });

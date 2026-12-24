@@ -6,7 +6,7 @@
  * shift's offline sales have gone up. The server works out right / short / over then, from the
  * synced sales, so nothing about the expected amount is ever decided on the device.
  */
-import { call, showInfo, showSuccess } from "@/services/api";
+import { call, showError, showInfo, showSuccess } from "@/services/api";
 import __ from "@/lib/translate";
 
 const KEY = "xpos_pending_closings";
@@ -14,7 +14,11 @@ const KEY = "xpos_pending_closings";
 interface DesktopApi {
 	triggerSync?: () => Promise<unknown>;
 	serverShiftName?: (local: string) => Promise<string | null>;
-	db: { countPendingInvoices?: () => Promise<number> };
+	db: {
+		countPendingInvoices?: () => Promise<number>;
+		countPendingForShift?: (shift: string) => Promise<number>;
+		logWarning?: (message: string) => Promise<void>;
+	};
 }
 const RETRY_MS = 60_000;
 
@@ -56,6 +60,7 @@ export function queueClosing(entry: Omit<PendingClosing, "local_id" | "closed_at
 }
 
 let syncing = false;
+const lastRefusal: Record<string, string> = {};
 
 /** Send queued closings, oldest first, once this device's offline sales are all on the server. */
 export async function syncPendingClosings(): Promise<void> {
@@ -66,8 +71,9 @@ export async function syncPendingClosings(): Promise<void> {
 		const desk = (window as unknown as { electronAPI?: DesktopApi }).electronAPI;
 		if (desk?.triggerSync) {
 			// Desktop: the till's own sync sends the shift and its sales; wait until both are up.
-			// Sales still going up: the till pushes them by itself every 30 seconds, no full sync needed.
-			if (Number((await desk.db.countPendingInvoices?.()) || 0) > 0) return;
+			// Each closing waits only for ITS shift's sales (pushed by the till every 30 seconds); a
+			// stuck sale of another shift no longer holds every closing back.
+			if (!desk.db.countPendingForShift && Number((await desk.db.countPendingInvoices?.()) || 0) > 0) return;
 			if (desk.serverShiftName && list.some((c) => /^\d+$/.test(String(c.opening_shift)))) {
 				const missing = await Promise.all(
 					list.map(async (c) => /^\d+$/.test(String(c.opening_shift)) && !(await desk.serverShiftName!(String(c.opening_shift)))),
@@ -84,16 +90,30 @@ export async function syncPendingClosings(): Promise<void> {
 
 		for (const item of list) {
 			let shift = item.opening_shift;
+			if (desk?.db.countPendingForShift && Number((await desk.db.countPendingForShift(String(shift))) || 0) > 0) continue;
 			if (desk?.serverShiftName && /^\d+$/.test(String(shift))) {
 				const name = await desk.serverShiftName(String(shift));
-				if (!name) return; // the shift itself has not reached the server yet
+				if (!name) continue; // the shift itself has not reached the server yet
 				shift = name;
 			}
-			const result = (await call("xpos.api.restaurant.close_shift_deferred", {
+			let result: { name?: string; total_difference?: number } | undefined;
+			try {
+				result = (await call("xpos.api.restaurant.close_shift_deferred", {
 				opening_shift: shift,
 				closing_details: JSON.stringify(item.closing_details),
 				local_id: item.local_id,
 			})) as { name?: string; total_difference?: number } | undefined;
+			} catch (error) {
+				// The server refused this closing: say why (once per reason) instead of retrying silently.
+				const msg = error instanceof Error ? error.message : String(error);
+				if (msg === "__offline__" || !navigator.onLine) return;
+				await desk?.db.logWarning?.(`Offline closing ${item.local_id} (${shift}) not accepted: ${msg}`);
+				if (lastRefusal[item.local_id] !== msg) {
+					lastRefusal[item.local_id] = msg;
+					showError(__("A shift closed offline was not accepted by the server: {0}", [msg]));
+				}
+				continue;
+			}
 			save(getPendingClosings().filter((c) => c.local_id !== item.local_id));
 			const diff = Math.round(Number(result?.total_difference || 0) * 100) / 100;
 			const verdict =

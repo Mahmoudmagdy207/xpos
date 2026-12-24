@@ -290,6 +290,8 @@ export interface ElectronDbAPI {
 	deletePendingInvoice: (id: number) => Promise<boolean>;
 	deleteSyncedInvoices?: (ids: number[]) => Promise<number>;
 	countPendingInvoices: () => Promise<number>;
+	countPendingForShift?: (shift: string) => Promise<number>;
+	logWarning?: (message: string) => Promise<void>;
 	getDeadLetters: () => Promise<{
 		invoices: Record<string, unknown>[];
 		purchases: Record<string, unknown>[];
