@@ -13489,3 +13489,33 @@ msgstr "الأونر بس اللي يقدر يشغّل ده."
 
 msgid "Test mode: the internet is turned off on this till (the owner ends it from the button at the top)"
 msgstr "وضع تجربة: النت مقفول على الكاشير ده (الأونر ينهيه من الزرار اللي فوق)"
+
+msgid "Test without printing"
+msgstr "تجربة بدون طباعة"
+
+msgid "Test without printing: ON ({0} papers)"
+msgstr "تجربة بدون طباعة: شغالة ({0} ورقة)"
+
+msgid "Papers that would have printed"
+msgstr "الورق اللي كان هيتطبع"
+
+msgid "Clear the list"
+msgstr "امسح القايمة"
+
+msgid "End the test"
+msgstr "إنهاء التجربة"
+
+msgid "The owner's user and password. Nothing is printed (no print window); each paper is listed instead, until you end it, restart the program, or two hours pass."
+msgstr "مستخدم الأونر وكلمة السر. مفيش حاجة هتتطبع ولا هتفتح شاشة طباعة؛ كل ورقة بتتسجل في قايمة بدل الطباعة، لحد ما تنهي التجربة، أو تقفل البرنامج وتفتحه، أو تعدّي ساعتين."
+
+msgid "Test mode: nothing is printed on this till (the papers are listed from the button at the top)"
+msgstr "وضع تجربة: مفيش طباعة على الكاشير ده (الورق متسجل في الزرار اللي فوق)"
+
+msgid "Invoice (print format)"
+msgstr "فاتورة (شكل الطباعة)"
+
+msgid "Paper (Windows printer)"
+msgstr "ورقة (طابعة ويندوز)"
+
+msgid "Paper (network printer)"
+msgstr "ورقة (طابعة شبكة)"

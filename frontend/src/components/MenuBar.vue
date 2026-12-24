@@ -21,10 +21,40 @@
 		>
 			📴 {{ testOffline ? __("Test without internet: ON (tap to end)") : __("Test without internet") }}
 		</button>
+		<button
+			v-if="canTestOffline"
+			class="order-last h-8 px-3 flex items-center gap-1.5 rounded-lg text-[13px] font-bold"
+			:class="testNoPrint ? 'bg-red-600 text-white' : 'bg-muted text-foreground hover:bg-muted/70'"
+			data-testid="test-no-print"
+			@click.stop="toggleTestNoPrint"
+		>
+			🖨️ {{ testNoPrint ? __("Test without printing: ON ({0} papers)", [testPrintCount]) : __("Test without printing") }}
+		</button>
+		<div v-if="showPrintLog" class="fixed inset-0 z-[300] flex items-center justify-center bg-black/40" @click.self="showPrintLog = false">
+			<div class="max-h-[80vh] w-[42rem] overflow-y-auto rounded-xl bg-card p-4 shadow-xl">
+				<div class="mb-2 flex items-center gap-2">
+					<b>🖨️ {{ __("Papers that would have printed") }} ({{ printLog.length }})</b>
+					<button class="ms-auto rounded-md border border-border px-2 py-1 text-xs" @click="clearPrintLog">{{ __("Clear the list") }}</button>
+					<button class="rounded-md bg-red-600 px-2 py-1 text-xs font-bold text-white" @click="endTestNoPrint">{{ __("End the test") }}</button>
+					<button class="rounded-md border border-border px-2 py-1 text-xs" @click="showPrintLog = false">✕</button>
+				</div>
+				<p v-if="!printLog.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+				<div v-for="(p, i) in printLog" :key="i" class="border-t border-border py-2 text-xs">
+					<div class="flex gap-2 font-semibold"><span dir="ltr">{{ p.at.slice(11, 19) }}</span><span>{{ __(p.kind) }}</span><span class="text-muted-foreground" dir="ltr">{{ p.target }}</span></div>
+					<div class="text-muted-foreground" dir="auto">{{ p.text }}</div>
+				</div>
+			</div>
+		</div>
 		<div v-if="askTestPassword" class="fixed inset-0 z-[300] flex items-center justify-center bg-black/40" @click.self="askTestPassword = false">
 			<form class="w-80 space-y-2 rounded-xl bg-card p-4 shadow-xl" autocomplete="off" @submit.prevent="confirmTestOffline">
-				<b>📴 {{ __("Test without internet") }}</b>
-				<p class="text-xs text-muted-foreground">{{ __("The owner's user and password. The till then works as if the internet were down (the computer stays online) until you end it, restart the program, or two hours pass.") }}</p>
+				<b>{{ testTarget === "print" ? `🖨️ ${__("Test without printing")}` : `📴 ${__("Test without internet")}` }}</b>
+				<p class="text-xs text-muted-foreground">
+					{{
+						testTarget === "print"
+							? __("The owner's user and password. Nothing is printed (no print window); each paper is listed instead, until you end it, restart the program, or two hours pass.")
+							: __("The owner's user and password. The till then works as if the internet were down (the computer stays online) until you end it, restart the program, or two hours pass.")
+					}}
+				</p>
 				<input v-model.trim="testUsr" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" dir="ltr" :placeholder="__('User (e-mail)')" autocomplete="off" />
 				<input v-model="testPwd" type="password" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" dir="ltr" :placeholder="__('Password')" autocomplete="new-password" />
 				<p v-if="testError" class="rounded bg-red-50 p-2 text-xs text-red-700">{{ testError }}</p>
@@ -209,7 +239,7 @@
 </template>
 
 <script setup lang="ts">
-import { testOffline, setTestOffline } from "@/services/testOffline";
+import { testOffline, setTestOffline, testNoPrint, testPrintCount, setTestNoPrint, testPrintLog, clearTestPrintLog } from "@/services/testOffline";
 
 import { ref, computed, inject, onMounted, onUnmounted, type Ref } from "vue";
 import OfflinePendingPanel from "@/components/offline/OfflinePendingPanel.vue";
@@ -284,7 +314,29 @@ const customerStore = useCustomerStore();
 const authStore = useAuthStore();
 
 // ---- Test without internet (owner, temporary)
-const canTestOffline = computed(() => isElectron() && (authStore.posRole === "Administrator" || authStore.isSystemManager || testOffline.value));
+// Shown to every cashier; turning a test on needs the owner's user and password.
+const canTestOffline = computed(() => isElectron());
+const testTarget = ref<"offline" | "print">("offline");
+const showPrintLog = ref(false);
+const printLog = ref<{ at: string; kind: string; target: string; text: string }[]>([]);
+async function toggleTestNoPrint() {
+	if (testNoPrint.value) {
+		printLog.value = await testPrintLog();
+		showPrintLog.value = true;
+		return;
+	}
+	testTarget.value = "print";
+	testUsr.value = testPwd.value = testError.value = "";
+	askTestPassword.value = true;
+}
+async function clearPrintLog() {
+	await clearTestPrintLog();
+	printLog.value = [];
+}
+async function endTestNoPrint() {
+	await setTestNoPrint(false);
+	showPrintLog.value = false;
+}
 const askTestPassword = ref(false);
 const testUsr = ref("");
 const testPwd = ref("");
@@ -295,6 +347,7 @@ async function toggleTestOffline() {
 		showSuccess(__("Test ended: the till is online again and sends what was kept."));
 		return;
 	}
+	testTarget.value = "offline";
 	testUsr.value = testPwd.value = testError.value = "";
 	askTestPassword.value = true;
 }
@@ -304,7 +357,8 @@ async function confirmTestOffline() {
 		await call("xpos.api.test_mode.check_admin", { usr: testUsr.value, pwd: testPwd.value });
 		testPwd.value = "";
 		askTestPassword.value = false;
-		await setTestOffline(true);
+		if (testTarget.value === "print") await setTestNoPrint(true);
+		else await setTestOffline(true);
 	} catch (e) {
 		testError.value = e instanceof Error ? e.message : String(e);
 	}

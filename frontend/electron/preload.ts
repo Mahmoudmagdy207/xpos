@@ -119,6 +119,17 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	},
 
 	triggerSync: (): Promise<boolean> => ipcRenderer.invoke("trigger-sync"),
+	testPrint: {
+		get: (): Promise<{ on: boolean; count: number }> => ipcRenderer.invoke("test-print:get"),
+		set: (on: boolean): Promise<boolean> => ipcRenderer.invoke("test-print:set", on),
+		log: (): Promise<{ at: string; kind: string; target: string; text: string }[]> => ipcRenderer.invoke("test-print:log"),
+		clear: (): Promise<void> => ipcRenderer.invoke("test-print:clear"),
+		onChange: (cb: (s: { on: boolean; count: number }) => void) => {
+			const h = (_e: unknown, d: { on: boolean; count: number }) => cb(d);
+			ipcRenderer.on("test-print-changed", h);
+			return () => ipcRenderer.removeListener("test-print-changed", h);
+		},
+	},
 	testOffline: {
 		get: (): Promise<boolean> => ipcRenderer.invoke("test-offline:get"),
 		set: (on: boolean): Promise<boolean> => ipcRenderer.invoke("test-offline:set", on),

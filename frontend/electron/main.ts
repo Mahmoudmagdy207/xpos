@@ -18,6 +18,7 @@ import { createLogger, getLogDir } from "./logger";
 import { printHtmlToNetwork } from "./networkPrint";
 import { initScreens, stopScreens } from "./screens/screenLan";
 import { initTablesLan, stopTablesLan } from "./screens/tablesLan";
+import { initTestPrint, skipPrint } from "./testPrint";
 import { initMediaCache, inlineMedia, loadWithin, registerMediaScheme } from "./media/mediaCache";
 
 // Pictures kept on this computer (xposmedia://): registered before the app is ready.
@@ -455,6 +456,7 @@ ipcMain.handle(
 			companyName: string;
 		},
 	) => {
+		if (skipPrint("Invoice (print format)", data?.printFormat || "", `${data?.customerName || ""} ${data?.grandTotal ?? ""}`)) return { success: true };
 		try {
 			const win = BrowserWindow.getFocusedWindow();
 			if (!win) {
@@ -577,6 +579,7 @@ ipcMain.handle(
 			deviceName?: string;
 		},
 	) => {
+		if (skipPrint("Paper (Windows printer)", options?.deviceName || "print window", html)) return { success: true };
 		try {
 			const printWin = new BrowserWindow({
 				show: false,
@@ -621,7 +624,7 @@ ipcMain.handle(
 ipcMain.handle(
 	"print:network",
 	async (_event, html: string, ip: string, port: number, widthDots: number) =>
-		printHtmlToNetwork(html, ip, port, widthDots),
+		skipPrint("Paper (network printer)", `${ip}:${port}`, html) ? { success: true } : printHtmlToNetwork(html, ip, port, widthDots),
 );
 
 ipcMain.handle("fbr:fiscalize-local", async (_event, url: string, payload: Record<string, unknown>) => {
@@ -674,6 +677,7 @@ app.whenReady().then(async () => {
 	registerDbHandlers();
 	initScreens();
 	initTablesLan();
+	initTestPrint();
 	initMediaCache();
 
 	// Builds are published to one fixed release; latest.yml there names the newest installer.

@@ -61,3 +61,40 @@ export async function setTestOffline(on: boolean): Promise<void> {
 	testOffline.value = await a.set(on);
 	announce(testOffline.value);
 }
+
+// ---- Test mode without printing (owner, temporary): papers are recorded instead of printed.
+export const testNoPrint = ref(false);
+export const testPrintCount = ref(0);
+type PrintApi = {
+	get: () => Promise<{ on: boolean; count: number }>;
+	set: (on: boolean) => Promise<boolean>;
+	log: () => Promise<{ at: string; kind: string; target: string; text: string }[]>;
+	clear: () => Promise<void>;
+	onChange: (cb: (s: { on: boolean; count: number }) => void) => () => void;
+};
+const printApi = (): PrintApi | undefined => (window as unknown as { electronAPI?: { testPrint?: PrintApi } }).electronAPI?.testPrint;
+
+export async function initTestPrint(): Promise<void> {
+	const a = printApi();
+	if (!a) return;
+	const s = await a.get().catch(() => ({ on: false, count: 0 }));
+	testNoPrint.value = !!s.on;
+	testPrintCount.value = s.count || 0;
+	a.onChange((x) => {
+		testNoPrint.value = !!x?.on;
+		testPrintCount.value = x?.count || 0;
+	});
+}
+
+export async function setTestNoPrint(on: boolean): Promise<void> {
+	const a = printApi();
+	if (a) testNoPrint.value = await a.set(on);
+}
+
+export async function testPrintLog() {
+	return (await printApi()?.log().catch(() => [])) || [];
+}
+
+export async function clearTestPrintLog(): Promise<void> {
+	await printApi()?.clear().catch(() => undefined);
+}

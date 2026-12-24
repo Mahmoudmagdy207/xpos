@@ -60,6 +60,12 @@
 			<CashMovementDialog v-if="paymentStore.showCashMovementDialog" />
 
 			<div
+				v-if="testNoPrint && !testOffline"
+				class="pointer-events-none fixed bottom-0 inset-x-0 z-[999] bg-amber-600 py-1 text-center text-xs font-bold text-white"
+			>
+				🖨️ {{ __("Test mode: nothing is printed on this till (the papers are listed from the button at the top)") }}
+			</div>
+			<div
 				v-if="testOffline"
 				class="pointer-events-none fixed bottom-0 inset-x-0 z-[999] bg-red-600 py-1 text-center text-xs font-bold text-white"
 			>
@@ -178,7 +184,7 @@
 </template>
 
 <script setup lang="ts">
-import { initTestOffline, testOffline } from "@/services/testOffline";
+import { initTestOffline, initTestPrint, testNoPrint, testOffline } from "@/services/testOffline";
 
 import { isEmbedded } from "@/services/embed";
 import UpdateBanner from "@/components/UpdateBanner.vue";
@@ -486,6 +492,7 @@ onMounted(() => {
 	if (isElectron()) {
 		startOfflineActions();
 		void initTestOffline();
+		void initTestPrint();
 		// Active orders read every minute while online, so none disappears when the internet drops.
 		setInterval(() => {
 			const name = posStore.profileName;
