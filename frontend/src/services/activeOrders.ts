@@ -74,6 +74,13 @@ async function localState(profile: string): Promise<{ drafts: ActiveOrder[]; rep
 			local: true,
 		});
 	}
+	// Deleted here without internet (approved): gone from the list already.
+	try {
+		const { pendingActions } = await import("@/services/offlineActions");
+		for (const a of pendingActions("active_delete")) closed.add(String(a.args.invoice));
+	} catch {
+		/* none */
+	}
 	// Sent out with a driver offline from a server order: it is out now.
 	try {
 		const out = JSON.parse(localStorage.getItem("xpos_local_out_orders") || "[]") as Row[];

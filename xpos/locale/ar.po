@@ -13384,3 +13384,69 @@ msgstr "الصنف ده متسجل في الأوردر خلاص، مينفعش �
 
 msgid "This item is already on the order: it can't be lowered."
 msgstr "الصنف ده متسجل في الأوردر خلاص، مينفعش الكمية تقل."
+
+msgid "Approve lowering / deleting an active order (on the cashier)"
+msgstr "الموافقة على تقليل أو مسح أوردر نشط (على الكاشير)"
+
+msgid "Active order edit"
+msgstr "تعديل أوردر نشط"
+
+msgid "Active order delete"
+msgstr "مسح أوردر نشط"
+
+msgid "Details"
+msgstr "التفاصيل"
+
+msgid "Someone with the power (given by the owner in Jobs) types their own user and password."
+msgstr "اللي معاه الصلاحية (من الوظائف) يكتب اسم المستخدم وكلمة السر بتوعه بنفسه."
+
+msgid "User (e-mail)"
+msgstr "المستخدم (الإيميل)"
+
+msgid "Reason"
+msgstr "السبب"
+
+msgid "Approve"
+msgstr "موافقة"
+
+msgid "Edit the order (needs approval)"
+msgstr "تعديل الأوردر (محتاج موافقة)"
+
+msgid "Edit the active order"
+msgstr "تعديل الأوردر النشط"
+
+msgid "Delete the active order"
+msgstr "مسح الأوردر النشط"
+
+msgid "Approved by {0}: you can lower or remove items now, then press Pay to save."
+msgstr "وافق {0}: تقدر تقلل أو تشيل أصناف دلوقتي، وبعدين دوس ادفع علشان يتحفظ."
+
+msgid "Order deleted (approved by {0})."
+msgstr "الأوردر اتمسح (بموافقة {0})."
+
+msgid "Close the order on the cart first."
+msgstr "اقفل الأوردر اللي على الكاشير الأول."
+
+msgid "Write the reason."
+msgstr "اكتب السبب."
+
+msgid "Wrong user or password."
+msgstr "المستخدم أو كلمة السر غلط."
+
+msgid "{0} does not have the power to approve this."
+msgstr "{0} معندوش صلاحية الموافقة على ده."
+
+msgid "The approval expired. Ask for it again."
+msgstr "الموافقة انتهت. اطلبها تاني."
+
+msgid "The approval was for something else."
+msgstr "الموافقة كانت لحاجة تانية."
+
+msgid "This user does not have the power to approve this (or was never seen on this computer)."
+msgstr "المستخدم ده معندوش الصلاحية (أو عمره ما دخل على الجهاز ده)."
+
+msgid "Wrong user or password (without internet only users who signed in on this computer can approve)."
+msgstr "المستخدم أو كلمة السر غلط (من غير نت يوافق بس اللي دخل على الجهاز ده قبل كده)."
+
+msgid "Deleted an order kept on this computer"
+msgstr "مسح أوردر محفوظ على الجهاز"

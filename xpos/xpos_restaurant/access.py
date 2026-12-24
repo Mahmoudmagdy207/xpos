@@ -26,6 +26,7 @@ PARTS = [
 	("drawer", "Count the drawer", E, "Selling"),
 	("tables", "Tables", VE, "Selling"),
 	("delivery", "Drivers report", V, "Selling"),
+	("active_orders_edit", "Approve lowering / deleting an active order (on the cashier)", E, "Selling"),
 	("menu_items", "Menu items (names, groups, pictures, on/off)", VE, "Menu"),
 	("menu_prices", "Prices (and branch prices)", E, "Menu"),
 	("menu_recipes", "Recipes", VE, "Menu"),

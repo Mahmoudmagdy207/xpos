@@ -214,6 +214,18 @@
 				</Button>
 			</TooltipWrapper>
 
+			<TooltipWrapper v-if="Object.keys(cartStore.lockedQty).length && !cartStore.editApproval" :content="__('Edit the order (needs approval)')">
+				<Button
+					variant="outline"
+					size="lg"
+					class="flex-1 min-w-0 px-2 border-amber-300 text-amber-700"
+					data-testid="edit-active-order"
+					@click="showEditApproval = true"
+				>
+					<Unlock class="w-4 h-4" />
+				</Button>
+			</TooltipWrapper>
+
 			<TooltipWrapper :content="__('Active orders')">
 				<Button
 					variant="outline"
@@ -476,6 +488,14 @@
 		@choose="dispatchWithDriver"
 	/>
 	<DriverSettleDialog :open="showDriverSettle" @close="showDriverSettle = false" />
+	<ApprovalDialog
+		:open="showEditApproval"
+		action="edit"
+		:invoice="cartStore.currentDraftName || ''"
+		:title="__('Edit the active order')"
+		@close="showEditApproval = false"
+		@approved="onEditApproved"
+	/>
 </template>
 
 <script setup lang="ts">
@@ -514,8 +534,10 @@ import {
 	Bike,
 	HandCoins,
 	ListOrdered,
+	Unlock,
 } from "lucide-vue-next";
 import DriverDialog, { type Driver } from "@/components/delivery/DriverDialog.vue";
+import ApprovalDialog from "@/components/dialogs/ApprovalDialog.vue";
 import DriverSettleDialog from "@/components/delivery/DriverSettleDialog.vue";
 import type { DeliveryCharge } from "@/types/pos.types";
 import { useMoney } from "@/composables/useMoney";
@@ -1095,6 +1117,12 @@ async function placeOrder() {
 	}
 }
 const placing = ref(false);
+const showEditApproval = ref(false);
+function onEditApproved(a: import("@/services/activeApproval").Approval) {
+	showEditApproval.value = false;
+	cartStore.unlockForEdit(a);
+	showSuccess(__("Approved by {0}: you can lower or remove items now, then press Pay to save.", [a.approver_name]));
+}
 
 /** Hold (place = false) or place (place = true) the cart as an open order. */
 async function saveOpenOrder(place: boolean) {
@@ -1134,6 +1162,9 @@ async function saveOpenOrder(place: boolean) {
 			return;
 		}
 
+		// An approved edit: what was taken off is recorded once the order is saved.
+		const edit = cartStore.editApproval ? { approval: cartStore.editApproval, removed: cartStore.removedSinceEdit() } : null;
+		const editedName = cartStore.currentDraftName || "";
 		// Placed orders: the kitchen gets what is new now (the cart is still here to compare).
 		const billSnapshot = place ? cartStore.getReceiptSnapshot(cartStore.currentDraftName || "", authStore.userFullName) : null;
 		if (place && kitchenEnabled(posStore.posProfile)) await sendKitchenSilently();
@@ -1205,6 +1236,10 @@ async function saveOpenOrder(place: boolean) {
 			void printReceiptOffline(snap).catch(() => undefined);
 		}
 		if (place) void import("@/services/activeOrders").then(({ refreshActiveOrders }) => refreshActiveOrders(profileName));
+		if (edit) {
+			const { recordEdit } = await import("@/services/activeApproval");
+			recordEdit(profileName, editedName || savedName, edit.removed, edit.approval);
+		}
 	} catch (error: unknown) {
 		if (handleTabConflict(error)) return;
 		showError(__("Failed to save draft: {0}", [extractErrorMessage(error)]));

@@ -49,18 +49,37 @@
 						<span v-if="o.xpos_contact_phone" dir="ltr">{{ o.xpos_contact_phone }}</span>
 						<span v-if="o.xpos_delivery_address">{{ o.xpos_delivery_address }}</span>
 						<span class="ms-auto" :class="minutes(o) >= 45 ? 'text-red-600 font-semibold' : ''">⏱ {{ __("{0} min", [minutes(o)]) }}</span>
+						<span
+							role="button"
+							class="rounded border border-red-200 px-2 text-red-600 hover:bg-red-50"
+							data-testid="delete-active-order"
+							@click.stop="askDelete(o)"
+						>
+							🗑 {{ __("Delete") }}
+						</span>
 					</div>
 				</button>
 			</div>
 		</DialogScrollContent>
 	</Dialog>
+	<ApprovalDialog
+		:open="!!deleting"
+		action="delete"
+		:invoice="deleting?.name || ''"
+		:title="__('Delete the active order')"
+		@close="deleting = null"
+		@approved="doDelete"
+	/>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { ListOrdered } from "lucide-vue-next";
 import { Dialog, DialogDescription, DialogHeader, DialogScrollContent, DialogTitle } from "@/components/ui/dialog";
-import { showError } from "@/services/api";
+import { showError, showSuccess } from "@/services/api";
+import ApprovalDialog from "@/components/dialogs/ApprovalDialog.vue";
+import { deleteActiveOrder, type Approval } from "@/services/activeApproval";
+import { useAuthStore } from "@/stores/authStore";
 import { formatWithGivenSymbol } from "@/composables/useCurrency";
 import { fetchActiveOrders, type ActiveOrder } from "@/services/activeOrders";
 import { useCartStore } from "@/stores/cartStore";
@@ -69,6 +88,7 @@ import { isOnline } from "@/utils";
 import __ from "@/lib/translate";
 
 const cartStore = useCartStore();
+const authStore = useAuthStore();
 const posStore = usePosStore();
 const FILTERS = [
 	{ id: "all", label: "All", icon: "📋" },
@@ -132,6 +152,28 @@ async function open(o: ActiveOrder) {
 		close();
 	} finally {
 		opening.value = false;
+	}
+}
+
+const deleting = ref<ActiveOrder | null>(null);
+function askDelete(o: ActiveOrder) {
+	if (cartStore.currentDraftName === o.name) {
+		showError(__("Close the order on the cart first."));
+		return;
+	}
+	deleting.value = o;
+}
+async function doDelete(a: Approval) {
+	const o = deleting.value;
+	deleting.value = null;
+	if (!o) return;
+	try {
+		const { table } = await deleteActiveOrder(posStore.posProfile as never, o, a, authStore.userFullName);
+		if (table) void import("@/services/lanTables").then(({ announceTable }) => announceTable(table, "Free", o.name));
+		showSuccess(__("Order deleted (approved by {0}).", [a.approver_name]));
+		await load();
+	} catch (e) {
+		showError(e instanceof Error ? e.message : String(e));
 	}
 }
 

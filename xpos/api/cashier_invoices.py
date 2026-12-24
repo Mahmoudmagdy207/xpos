@@ -44,7 +44,7 @@ def _copies_used(user: str, pos_profile: str) -> int:
 	return frappe.db.count("XPOS Print Log", filters)
 
 
-def _log(kind: str, user: str, pos_profile: str, invoice: str = "", manager: str = "", at=None, offline: int = 0, shift: str | None = None):
+def _log(kind: str, user: str, pos_profile: str, invoice: str = "", manager: str = "", at=None, offline: int = 0, shift: str | None = None, details: str = ""):
 	frappe.get_doc(
 		{
 			"doctype": "XPOS Print Log",
@@ -57,6 +57,7 @@ def _log(kind: str, user: str, pos_profile: str, invoice: str = "", manager: str
 			"manager": manager or None,
 			"at": at or now_datetime(),
 			"offline": offline,
+			"details": (details or "")[:2000] or None,
 		}
 	).insert(ignore_permissions=True)
 
@@ -220,7 +221,7 @@ def print_log(branch: str | None = None, from_date: str | None = None, to_date: 
 	rows = frappe.get_all(
 		"XPOS Print Log",
 		filters={"branch": ["in", _branches(branch) or [""]], "at": ["between", [f"{start} 00:00:00", f"{end} 23:59:59"]]},
-		fields=["kind", "user", "pos_profile", "branch", "invoice", "manager", "at", "offline"],
+		fields=["kind", "user", "pos_profile", "branch", "invoice", "manager", "at", "offline", "details"],
 		order_by="at desc",
 		limit_page_length=500,
 	)

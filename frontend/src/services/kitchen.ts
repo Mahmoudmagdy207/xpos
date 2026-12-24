@@ -465,6 +465,45 @@ export async function sendToKitchen(options: SendOptions): Promise<KitchenTicket
 	return "queued";
 }
 
+/** Screens on the shop network get these tickets (for tickets made by the server). */
+export function pushToScreensPublic(tickets: KitchenTicket[]): void {
+	pushToScreens(tickets);
+}
+
+/**
+ * An active order deleted (with approval): the kitchen gets a cancellation of everything it had
+ * for it, through the same path as any send (printers, screens, offline queue).
+ */
+export async function cancelOrderInKitchen(
+	profile: ProfileLike | null,
+	ref: string,
+	meta: { orderType?: string; table?: string; customerName?: string; cashier?: string },
+): Promise<void> {
+	if (!profile || !kitchenEnabled(profile) || !ref) return;
+	if (!Object.keys(getSent(ref)).length && !ref.startsWith("LOCAL-HELD-")) {
+		// Never opened here: what it had (as read before the internet dropped) counts as sent.
+		try {
+			const details = await call<{ items?: CartItem[] }>("xpos.api.invoices.get_invoice_details", { invoice_name: ref });
+			seedSentForPlaced(ref, (details?.items || []) as CartItem[]);
+		} catch {
+			return;
+		}
+	}
+	await sendToKitchen({
+		profile,
+		cart: {
+			items: [],
+			currentDraftName: ref,
+			customerName: meta.customerName || "",
+			orderNotes: "",
+			effectiveOrderType: meta.orderType || "",
+			xposTable: meta.table || "",
+		},
+		cashier: meta.cashier || "",
+		silent: true,
+	}).catch(() => null);
+}
+
 function nextLocalTicketNo(): number {
 	const day = new Date().toISOString().slice(0, 10);
 	const kept = readJson<{ day: string; n: number }>("xpos_local_ticket_no", { day, n: 0 });

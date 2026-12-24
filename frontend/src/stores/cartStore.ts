@@ -125,6 +125,26 @@ export const useCartStore = defineStore("cart", () => {
 	/** The open order was placed (kitchen + bill): saved again it stays placed. */
 	const xposPlaced = ref(false);
 
+	/** An approved edit of a placed order (lines may be lowered / removed until it is saved). */
+	const editApproval = ref<import("@/services/activeApproval").Approval | null>(null);
+	let editOriginal: { uid: string; item_code: string; item_name: string; qty: number }[] = [];
+
+	function unlockForEdit(approval: import("@/services/activeApproval").Approval): void {
+		editOriginal = items.value
+			.filter((i) => i.uid && lockedQty.value[String(i.uid)] && !i.xpos_modifier_parent)
+			.map((i) => ({ uid: String(i.uid), item_code: i.item_code, item_name: String(i.local_item_name || i.item_name || i.item_code), qty: Number(lockedQty.value[String(i.uid)]) || 0 }));
+		lockedQty.value = {};
+		editApproval.value = approval;
+	}
+
+	/** What the approved edit took off (by line), for the record. */
+	function removedSinceEdit(): { item_code: string; item_name: string; qty: number }[] {
+		const now = new Map(items.value.map((i) => [String(i.uid || ""), Number(i.qty) || 0]));
+		return editOriginal
+			.map((o) => ({ item_code: o.item_code, item_name: o.item_name, qty: Math.round((o.qty - (now.get(o.uid) || 0)) * 1000) / 1000 }))
+			.filter((r) => r.qty > 0);
+	}
+
 	function forgetOpenLocalHeld(): void {
 		openLocalHeldId.value = 0;
 	}
@@ -132,6 +152,7 @@ export const useCartStore = defineStore("cart", () => {
 	/** Lines added (or raised) since the order was opened: what a "place" sends now. */
 	function hasAdditions(): boolean {
 		const locked = lockedQty.value;
+		if (editApproval.value) return items.value.length > 0; // an approved edit is saved (placed) again
 		if (!xposPlaced.value || !Object.keys(locked).length) return items.value.length > 0;
 		return items.value.some((i) => (Number(i.qty) || 0) > (locked[i.uid || ""] || 0));
 	}
@@ -1610,6 +1631,8 @@ export const useCartStore = defineStore("cart", () => {
 		openLocalHeldId.value = 0;
 		lockedQty.value = {};
 		xposPlaced.value = false;
+		editApproval.value = null;
+		editOriginal = [];
 		items.value = [];
 		effectivePriceList.value = "";
 		repriceReview.value = null;
@@ -2196,6 +2219,9 @@ export const useCartStore = defineStore("cart", () => {
 		openLocalHeldId,
 		lockedQty,
 		xposPlaced,
+		editApproval,
+		unlockForEdit,
+		removedSinceEdit,
 		showActiveOrders,
 		forgetOpenLocalHeld,
 		hasAdditions,

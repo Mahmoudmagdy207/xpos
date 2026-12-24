@@ -115,15 +115,16 @@
 			<!-- Customer copies and invoices opened by a manager on the cashier -->
 			<section v-if="tab === 'copies'" class="mx-auto max-w-6xl space-y-2">
 				<table class="tbl">
-					<thead><tr><th>{{ __("Time") }}</th><th>{{ __("What") }}</th><th>{{ __("Cashier") }}</th><th>{{ __("Till") }}</th><th>{{ __("Invoice") }}</th><th>{{ __("Opened by (manager)") }}</th></tr></thead>
+					<thead><tr><th>{{ __("Time") }}</th><th>{{ __("What") }}</th><th>{{ __("Cashier") }}</th><th>{{ __("Till") }}</th><th>{{ __("Invoice") }}</th><th>{{ __("Opened by (manager)") }}</th><th>{{ __("Details") }}</th></tr></thead>
 					<tbody>
 						<tr v-for="(r, i) in copies" :key="i">
 							<td dir="ltr" class="text-xs">{{ r.at }}</td>
-							<td><span class="chip" :class="r.kind === 'Show all invoices' ? 'warn' : ''">{{ __(r.kind) }}</span><span v-if="r.offline" class="ms-1 text-xs text-muted-foreground">📴</span></td>
+							<td><span class="chip" :class="r.kind !== 'Customer copy' ? 'warn' : ''">{{ __(r.kind) }}</span><span v-if="r.offline" class="ms-1 text-xs text-muted-foreground">📴</span></td>
 							<td>{{ r.user_name }}</td>
 							<td class="text-xs">{{ r.pos_profile }}</td>
 							<td dir="ltr" class="text-xs">{{ r.invoice }}</td>
 							<td>{{ r.manager_name }}</td>
+							<td class="text-xs">{{ r.details }}</td>
 						</tr>
 					</tbody>
 				</table>
