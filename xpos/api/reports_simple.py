@@ -298,7 +298,11 @@ def get_kitchen_times(branch: str | None = None, from_date: str | None = None, t
 	)
 
 	def mins(a, b):
-		return round((get_datetime(b) - get_datetime(a)).total_seconds() / 60, 1) if a and b else None
+		if not (a and b):
+			return None
+		m = round((get_datetime(b) - get_datetime(a)).total_seconds() / 60, 1)
+		# A negative or over-3-hour time is a clock change (winter time) or a ticket left open: left out.
+		return m if 0 <= m <= 180 else None
 
 	labels: dict[str, str] = {}
 	orders: dict[tuple, dict] = {}

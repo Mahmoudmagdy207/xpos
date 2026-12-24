@@ -199,6 +199,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		updatePendingInvoice: (id: number, updates: Record<string, unknown>) =>
 			ipcRenderer.invoke("db:update-pending-invoice", id, updates),
 		deletePendingInvoice: (id: number) => ipcRenderer.invoke("db:delete-pending-invoice", id),
+		deleteSyncedInvoices: (ids: number[]): Promise<number> => ipcRenderer.invoke("db:delete-synced-invoices", ids),
 		countPendingInvoices: (): Promise<number> => ipcRenderer.invoke("db:count-pending-invoices"),
 		getDeadLetters: () => ipcRenderer.invoke("db:get-dead-letters"),
 		countDeadLetters: (): Promise<number> => ipcRenderer.invoke("db:count-dead-letters"),

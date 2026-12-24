@@ -369,6 +369,22 @@ export function registerDbHandlers(): void {
 		return true;
 	});
 
+	// Old sales the server confirmed it has: off this computer, then the table is compacted.
+	ipcMain.handle("db:delete-synced-invoices", async (_e, ids: number[]) => {
+		const list = (ids || []).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+		let removed = 0;
+		for (let i = 0; i < list.length; i += 500) {
+			const chunk = list.slice(i, i + 500);
+			const res = (await execute(
+				`DELETE FROM \`pending_invoices\` WHERE \`status\` = 'synced' AND \`server_name\` IS NOT NULL AND \`id\` IN (${chunk.map(() => "?").join(",")})`,
+				chunk,
+			)) as unknown as { affectedRows?: number };
+			removed += Number(res?.affectedRows) || 0;
+		}
+		if (removed) await execute("OPTIMIZE TABLE `pending_invoices`").catch(() => undefined);
+		return removed;
+	});
+
 	ipcMain.handle("db:count-pending-invoices", async () => {
 		const row = await queryOne<{ cnt: number }>(
 			"SELECT COUNT(*) as cnt FROM `pending_invoices` WHERE `status` IN ('pending','failed')",

@@ -181,6 +181,15 @@
 							Clearing synced data will re-download on next sync. Pending records are not
 							affected.
 						</p>
+						<template v-if="canClean">
+							<Separator />
+							<Button size="sm" variant="outline" :disabled="cleaning" data-testid="clean-old-sales" @click="cleanOldSales">
+								🧹 {{ __("Clean old sales (keep the last 6 months)") }}
+							</Button>
+							<p class="text-xs text-muted-foreground">
+								{{ __("Removes from this computer only the sales already on the server and older than 6 months by the server's date. Nothing is removed from the server; sales not sent yet always stay.") }}
+							</p>
+						</template>
 					</div>
 				</Card>
 
@@ -210,10 +219,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from "vue";
+import { ref, reactive, onMounted, computed } from "vue";
 import { isElectron } from "@/services/electronBridge";
 import { getSetting, setSetting, countItems, clearAllData } from "@/services/dbBridge";
 import { usePosStore } from "@/stores/posStore";
+import { useAuthStore } from "@/stores/authStore";
+import { __ } from "@/lib/translate";
 import { toast } from "vue-sonner";
 
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -227,6 +238,30 @@ import { Globe, Database, RefreshCw, Monitor, HardDrive, Info, Loader2 } from "l
 
 const posStore = usePosStore();
 const isElectronMode = isElectron();
+
+// Clean old sales off this computer (owner / manager, needs internet).
+const authStore = useAuthStore();
+const canClean = computed(() => isElectronMode && (authStore.posRole === "Administrator" || authStore.isSystemManager));
+const cleaning = ref(false);
+async function cleanOldSales() {
+	cleaning.value = true;
+	try {
+		const { planCleanup, runCleanup } = await import("@/services/desktopCleanup");
+		const plan = await planCleanup(String(posStore.posOpeningShift?.name || ""), 6);
+		if (!plan.ids.length) {
+			toast.info(__("Nothing to clean: no sales older than 6 months on this computer."));
+			return;
+		}
+		if (!confirm(__("Remove {0} old sales (before {1}) from this computer? They stay on the server.", [String(plan.ids.length), plan.cutoff]))) return;
+		const removed = await runCleanup(plan);
+		toast.success(__("{0} old sales removed from this computer.", [String(removed)]));
+	} catch (e) {
+		const { isNetworkError } = await import("@/utils");
+		toast.error(isNetworkError(e) ? __("Cleaning needs the internet (the server confirms each sale).") : String((e as Error)?.message || e));
+	} finally {
+		cleaning.value = false;
+	}
+}
 
 const settings = reactive({
 	serverUrl: "",

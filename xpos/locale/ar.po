@@ -13225,3 +13225,21 @@ msgstr "اختار القسم اللي الأصناف تتنقل له."
 
 msgid "This computer is a kitchen screen: sign in with a kitchen user."
 msgstr "الجهاز ده شاشة مطبخ: ادخل بيوزر مطبخ."
+
+msgid "Clean old sales (keep the last 6 months)"
+msgstr "نضّف المبيعات القديمة (سيب آخر 6 شهور)"
+
+msgid "Removes from this computer only the sales already on the server and older than 6 months by the server's date. Nothing is removed from the server; sales not sent yet always stay."
+msgstr "بيمسح من الجهاز ده بس المبيعات اللي اترفعت للسيرفر وأقدم من 6 شهور بتاريخ السيرفر. مفيش حاجة بتتمسح من السيرفر، والمبيعات اللي لسه ماترفعتش بتفضل."
+
+msgid "Nothing to clean: no sales older than 6 months on this computer."
+msgstr "مفيش حاجة تتنضف: مفيش مبيعات أقدم من 6 شهور على الجهاز."
+
+msgid "Remove {0} old sales (before {1}) from this computer? They stay on the server."
+msgstr "تمسح {0} فاتورة قديمة (قبل {1}) من الجهاز ده؟ هتفضل موجودة على السيرفر."
+
+msgid "{0} old sales removed from this computer."
+msgstr "اتمسح {0} فاتورة قديمة من الجهاز."
+
+msgid "Cleaning needs the internet (the server confirms each sale)."
+msgstr "التنضيف محتاج نت (السيرفر بيأكد كل فاتورة)."
