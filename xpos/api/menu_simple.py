@@ -417,3 +417,67 @@ def upload_image(item: str, data_url: str) -> dict:
 	f.insert()
 	frappe.db.set_value("Item", item, "image", f.file_url)
 	return {"image": f.file_url}
+
+
+# ---- Categories (menu groups as the cashier's buttons) -----------------------------------------
+
+
+@frappe.whitelist()
+def get_categories() -> list[dict]:
+	"""Every menu group with something to sell: picture, order and whether the cashier sees it."""
+	_can_view()
+	counts = {}
+	for g in frappe.get_all("Item", filters={"disabled": 0, "is_sales_item": 1, "has_variants": 0, "xpos_hide_in_pos": 0}, pluck="item_group"):
+		counts[g] = counts.get(g, 0) + 1
+	rows = frappe.get_all(
+		"Item Group", filters={"name": ["in", list(counts) or [""]]}, fields=["name", "image", "xpos_pos_order", "xpos_pos_hidden"]
+	)
+	rows.sort(key=lambda r: (r.xpos_pos_order or 9999, r.name))
+	return [
+		{"name": r.name, "image": r.image or "", "order": r.xpos_pos_order or 0, "hidden": int(r.xpos_pos_hidden or 0), "items": counts.get(r.name, 0)}
+		for r in rows
+	]
+
+
+@frappe.whitelist(methods=["POST"])
+def save_categories(rows) -> list[dict]:
+	"""The order of the categories (as listed) and which ones the cashier sees."""
+	_can("menu_items")
+	rows = frappe.parse_json(rows) if isinstance(rows, str) else (rows or [])
+	for i, r in enumerate(rows):
+		name = r.get("name")
+		if not name or not frappe.db.exists("Item Group", name):
+			continue
+		frappe.db.set_value("Item Group", name, {"xpos_pos_order": i + 1, "xpos_pos_hidden": 1 if cint(r.get("hidden")) else 0})
+	return get_categories()
+
+
+@frappe.whitelist(methods=["POST"])
+def upload_category_image(group: str, data_url: str) -> dict:
+	"""A picture for a category button (sent as a data URL, shrunk by the browser first)."""
+	import base64
+
+	_can("menu_items")
+	if not frappe.db.exists("Item Group", group):
+		frappe.throw(_("Choose the category."))
+	if not data_url or "," not in data_url:
+		frappe.throw(_("Choose a picture."))
+	head, body = data_url.split(",", 1)
+	ext = "png" if "png" in head else "webp" if "webp" in head else "jpg"
+	content = base64.b64decode(body)
+	if len(content) > 3_000_000:
+		frappe.throw(_("The picture is too big."))
+	f = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": f"group-{frappe.generate_hash(length=8)}.{ext}",
+			"content": content,
+			"is_private": 0,
+			"attached_to_doctype": "Item Group",
+			"attached_to_name": group,
+		}
+	)
+	f.flags.ignore_permissions = True
+	f.insert()
+	frappe.db.set_value("Item Group", group, "image", f.file_url)  # modified: the tills pull it
+	return {"image": f.file_url}

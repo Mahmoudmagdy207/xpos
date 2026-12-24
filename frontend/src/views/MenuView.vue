@@ -9,6 +9,9 @@
 				<button v-if="canDo('menu_modifiers')" class="rounded-lg px-3 py-1.5 font-semibold" :class="tab === 'extras' ? 'bg-card text-primary shadow' : 'text-muted-foreground'" @click="tab = 'extras'">
 					{{ __("Extras") }}
 				</button>
+				<button class="rounded-lg px-3 py-1.5 font-semibold" :class="tab === 'categories' ? 'bg-card text-primary shadow' : 'text-muted-foreground'" @click="openCategories">
+					{{ __("Categories") }}
+				</button>
 			</nav>
 			<span v-if="!data.can_edit" class="text-xs text-muted-foreground">👁 {{ __("Only the owner changes the menu.") }}</span>
 		</header>
@@ -183,6 +186,30 @@
 				</div>
 			</main>
 		</div>
+
+		<!-- The cashier's category buttons: picture, order, shown or not -->
+		<div v-if="tab === 'categories'" class="flex-1 overflow-y-auto p-4 pb-24">
+			<div class="mx-auto max-w-2xl space-y-2">
+				<p class="text-sm text-muted-foreground">{{ __("These are the buttons above the items on the cashier. Put the most used first, and add a picture to make them easy to find.") }}</p>
+				<div v-for="(c, i) in cats" :key="c.name" class="flex items-center gap-3 rounded-2xl border border-border bg-card p-2" :class="c.hidden ? 'opacity-50' : ''">
+					<label class="relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl bg-muted text-xl font-extrabold" :class="can('items') ? '' : 'pointer-events-none'">
+						<img v-if="c.image" :src="c.image" class="h-full w-full object-cover" alt="" />
+						<span v-else>{{ c.name.charAt(0) }}</span>
+						<input type="file" accept="image/*" class="hidden" :disabled="!can('items')" @change="onCategoryPicture(c, $event)" />
+					</label>
+					<div class="min-w-0 flex-1">
+						<b class="block truncate">{{ c.name }}</b>
+						<span class="text-xs text-muted-foreground">{{ c.items }} {{ __("items") }} · {{ can("items") ? __("tap the picture to change it") : "" }}</span>
+					</div>
+					<template v-if="can('items')">
+						<button class="btn-ghost !px-2 !py-1" :disabled="i === 0" @click="moveCat(i, -1)">▲</button>
+						<button class="btn-ghost !px-2 !py-1" :disabled="i === cats.length - 1" @click="moveCat(i, 1)">▼</button>
+						<label class="flex items-center gap-1 text-xs"><input type="checkbox" :checked="!c.hidden" @change="c.hidden = c.hidden ? 0 : 1; saveCats()" /> {{ __("On the cashier") }}</label>
+					</template>
+				</div>
+				<p v-if="!cats.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+			</div>
+		</div>
 	</div>
 </template>
 
@@ -199,7 +226,45 @@ interface MenuItem { item: string; item_name: string; group: string; image: stri
 interface RecipeLine { label: string; item: string; qty: number | null }
 type Row = Record<string, any>;
 
-const tab = ref<"items" | "extras">(new URLSearchParams(location.search).get("tab") === "extras" ? "extras" : "items");
+const startTab = new URLSearchParams(location.search).get("tab");
+const tab = ref<"items" | "extras" | "categories">(startTab === "extras" ? "extras" : startTab === "categories" ? "categories" : "items");
+type Cat = { name: string; image: string; order: number; hidden: number; items: number };
+const cats = ref<Cat[]>([]);
+async function openCategories() {
+	tab.value = "categories";
+	try {
+		cats.value = (await call<Cat[]>("xpos.api.menu_simple.get_categories")) || [];
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	}
+}
+async function saveCats() {
+	try {
+		cats.value =
+			(await call<Cat[]>("xpos.api.menu_simple.save_categories", {
+				rows: JSON.stringify(cats.value.map((c) => ({ name: c.name, hidden: c.hidden }))),
+			})) || cats.value;
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	}
+}
+function moveCat(i: number, step: number) {
+	const list = [...cats.value];
+	const [c] = list.splice(i, 1);
+	list.splice(i + step, 0, c);
+	cats.value = list;
+	void saveCats();
+}
+async function onCategoryPicture(c: Cat, ev: Event) {
+	const file = (ev.target as HTMLInputElement).files?.[0];
+	if (!file) return;
+	try {
+		const r = await call<{ image: string }>("xpos.api.menu_simple.upload_category_image", { group: c.name, data_url: await shrink(file) });
+		c.image = r?.image || c.image;
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	}
+}
 const data = ref<{
 	can_edit: boolean;
 	can?: Record<string, boolean>;
@@ -399,6 +464,7 @@ async function saveGroup() {
 onMounted(async () => {
 	await loadJobAccess();
 	if (tab.value === "extras" && !canDo("menu_modifiers")) tab.value = "items";
+	if (tab.value === "categories") void openCategories();
 	try {
 		await loadMenu();
 	} catch (e) {

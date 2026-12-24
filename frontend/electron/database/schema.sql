@@ -172,6 +172,8 @@ CREATE TABLE IF NOT EXISTS `item_groups` (
   `parent_item_group` VARCHAR(255) DEFAULT NULL,
   `is_group` TINYINT(1) DEFAULT 0,
   `image` TEXT,
+  `xpos_pos_order` INT NOT NULL DEFAULT 0,
+  `xpos_pos_hidden` TINYINT(1) NOT NULL DEFAULT 0,
   `modified` DATETIME DEFAULT NULL,
   `synced_at` DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

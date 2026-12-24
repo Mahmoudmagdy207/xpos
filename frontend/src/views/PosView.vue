@@ -94,35 +94,37 @@
 							</Button>
 						</div>
 					</div>
-					<div class="flex items-center gap-2 overflow-x-auto pb-1 xpos-scrollbar">
-						<Autocomplete
-							:model-value="itemStore.selectedGroup"
-							:options="groupAutocompleteOptions"
-							:placeholder="__('Search item groups...')"
-							:show-search-icon="true"
-							:max-visible="12"
-							:empty-text="__('No groups found')"
-							class="w-40 sm:w-52 shrink-0 mt-2"
-							@update:model-value="selectGroup($event)"
-						/>
-						<Button
-							:variant="itemStore.selectedGroup === 'All Item Groups' ? 'default' : 'outline'"
-							size="sm"
-							class="rounded-full shrink-0 mt-2"
+					<!-- Category buttons: picture and name, in the owner's order (Menu → Categories). -->
+					<!-- All of them in view (wrapping), so the cashier never scrolls to find a category. -->
+					<div class="flex max-h-[184px] flex-wrap items-stretch gap-1.5 overflow-y-auto pb-1 pt-2 xpos-scrollbar" role="tablist">
+						<button
+							type="button"
+							class="xpos-cat"
+							:class="{ 'xpos-cat-on': itemStore.selectedGroup === 'All Item Groups' }"
 							@click="selectGroup('All Item Groups')"
 						>
-							{{ __("All Groups") }}
-						</Button>
-						<Button
-							v-for="group in topGroups"
-							:key="group.name"
-							:variant="itemStore.selectedGroup === group.name ? 'default' : 'outline'"
-							size="sm"
-							class="rounded-full shrink-0 mt-2"
-							@click="selectGroup(group.name)"
+							<span class="xpos-cat-pic xpos-cat-all"><LayoutGrid class="h-5 w-5" /></span>
+							<span class="xpos-cat-name">{{ __("All") }}</span>
+						</button>
+						<button
+							v-for="c in categoryTiles"
+							:key="c.name"
+							type="button"
+							class="xpos-cat"
+							:class="{ 'xpos-cat-on': itemStore.selectedGroup === c.name }"
+							:title="__(c.name)"
+							@click="selectGroup(c.name)"
 						>
-							{{ __(group.name) }}
-						</Button>
+							<img
+								v-if="c.image && !posStore.hideImages"
+								:src="mediaUrl(c.image)"
+								class="xpos-cat-pic object-cover"
+								loading="lazy"
+								alt=""
+							/>
+							<span v-else class="xpos-cat-pic" :style="tint(c.name)">{{ initial(c.name) }}</span>
+							<span class="xpos-cat-name">{{ __(c.name) }}</span>
+						</button>
 					</div>
 				</div>
 
@@ -200,8 +202,8 @@ import ItemGrid from "@/components/items/ItemGrid.vue";
 import CommandSearch from "@/components/items/CommandSearch.vue";
 import Cart from "@/components/cart/Cart.vue";
 import { Button } from "@/components/ui/button";
-import { Autocomplete } from "@/components/ui/autocomplete";
 import { LayoutGrid, List, Search, ShoppingCart, Package, ScanLine } from "lucide-vue-next";
+import { mediaUrl } from "@/services/electronBridge";
 
 import CameraBarcodeDialog from "@/components/dialogs/CameraBarcodeDialog.vue";
 import ModifierDialog from "@/components/dialogs/ModifierDialog.vue";
@@ -249,13 +251,20 @@ const topGroups = computed(() => {
 	return groups.slice(0, 12);
 });
 
-const groupAutocompleteOptions = computed(() => {
-	const allOption = { label: __("All Groups"), value: "All Item Groups" };
-	const groupOptions = itemStore.parentGroups
-		.filter((g) => g.name !== "All Item Groups")
-		.map((g) => ({ label: __(g.name), value: g.name }));
-	return [allOption, ...groupOptions];
+// The category buttons: from the menu's categories; before they load, the item groups.
+const categoryTiles = computed(() => {
+	if (itemStore.categories.length) return itemStore.categories;
+	return topGroups.value.map((g) => ({ name: g.name, image: (g as { image?: string | null }).image || null, order: 0 }));
 });
+function initial(name: string): string {
+	return (__(name) || name).trim().charAt(0);
+}
+// A soft colour per category (same name → same colour), for categories without a picture.
+function tint(name: string): Record<string, string> {
+	let h = 0;
+	for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
+	return { background: `hsl(${h} 70% 50% / 0.16)`, color: `hsl(${h} 65% 38%)` };
+}
 
 onMounted(() => {
 	void refreshModifierConfig(posStore.profileName);
@@ -332,7 +341,7 @@ watch(
 );
 
 async function loadInitialData() {
-	await Promise.all([itemStore.fetchItems(posStore.profileName), itemStore.fetchItemGroups()]);
+	await Promise.all([itemStore.fetchItems(posStore.profileName), itemStore.fetchItemGroups(), itemStore.fetchCategories()]);
 
 	cartStore.refreshPricingSnapshot(true).catch(() => {});
 
@@ -617,3 +626,16 @@ function handleLoadMore() {
 	itemStore.loadMore(posStore.profileName);
 }
 </script>
+
+<style scoped>
+/* Category buttons above the items: picture (or a coloured letter) and the name. */
+.xpos-cat { display: flex; width: 78px; flex-shrink: 0; flex-direction: column; align-items: center; gap: 4px; border-radius: 16px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); padding: 6px 4px 5px; transition: border-color 0.15s, background 0.15s, transform 0.1s; }
+.xpos-cat:hover { border-color: hsl(var(--primary) / 0.5); }
+.xpos-cat:active { transform: scale(0.97); }
+.xpos-cat-on { border-color: hsl(var(--primary)); background: hsl(var(--primary) / 0.1); box-shadow: 0 0 0 1px hsl(var(--primary)); }
+.xpos-cat-pic { display: flex; height: 40px; width: 40px; align-items: center; justify-content: center; border-radius: 12px; font-size: 18px; font-weight: 800; }
+.xpos-cat-all { background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
+.xpos-cat-on .xpos-cat-all { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+.xpos-cat-name { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 1.2; }
+.xpos-cat-on .xpos-cat-name { color: hsl(var(--primary)); }
+</style>

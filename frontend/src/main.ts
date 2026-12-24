@@ -71,6 +71,7 @@ if (!isElectron() && import.meta.env.PROD) {
 			if (summary?.pulled && pos.profileName) {
 				const { useItemStore } = await import("@/stores/itemStore");
 				await useItemStore().fetchItems(pos.profileName);
+				await useItemStore().fetchCategories();
 			}
 		});
 		import("@/composables/useCurrency").then(({ resetCurrencyCache, primeCurrencyCache }) => {

@@ -406,7 +406,22 @@ def get_restaurant_fields() -> dict:
 				"description": "For items sold only as a modifier choice (e.g. a size upgrade): kept off the POS item grid.",
 			}
 		],
-		"Item Group": _modifier_fields("parent_item_group"),
+		"Item Group": _modifier_fields("parent_item_group")
+		+ [
+			{
+				# The cashier's category buttons: their order and which ones show.
+				"fieldname": "xpos_pos_order",
+				"fieldtype": "Int",
+				"label": "Order on the cashier",
+				"insert_after": "parent_item_group",
+			},
+			{
+				"fieldname": "xpos_pos_hidden",
+				"fieldtype": "Check",
+				"label": "Hide on the cashier",
+				"insert_after": "xpos_pos_order",
+			},
+		],
 	}
 	for doctype in ("Sales Invoice", "POS Invoice"):
 		if frappe.db.exists("DocType", doctype):

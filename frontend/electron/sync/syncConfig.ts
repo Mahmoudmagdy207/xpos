@@ -271,7 +271,7 @@ export const SYNC_TABLES: SyncTableConfig[] = [
 	{
 		doctype: "Item Group",
 		label: "Item Groups",
-		fields: ["name", "parent_item_group", "is_group", "image"],
+		fields: ["name", "parent_item_group", "is_group", "image", "xpos_pos_order", "xpos_pos_hidden"],
 		orderBy: "modified",
 		direction: "pull",
 		idbStore: "item_groups",

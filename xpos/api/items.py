@@ -954,3 +954,28 @@ def resolve_scale_barcode(barcode: str):
 		"is_scale_barcode": True,
 		"scale_price": flt(data["price"]) if data.get("price") is not None else None,
 	}
+
+
+@frappe.whitelist()
+def get_pos_categories(pos_profile: str | None = None) -> list[dict]:
+	"""The cashier's category buttons: menu groups that have something to sell on the till,
+	in the owner's order, without the ones hidden from the cashier."""
+	has_order = frappe.get_meta("Item Group").has_field("xpos_pos_order")
+	item_filters = {"disabled": 0, "is_sales_item": 1, "has_variants": 0}
+	if frappe.get_meta("Item").has_field("xpos_hide_in_pos"):
+		item_filters["xpos_hide_in_pos"] = 0
+	used = set(frappe.get_all("Item", filters=item_filters, pluck="item_group", distinct=True))
+	if pos_profile:
+		allowed = [ig.item_group for ig in (frappe.get_cached_doc("POS Profile", pos_profile).item_groups or [])]
+		if allowed:
+			keep = set()
+			for g in allowed:
+				lft_rgt = frappe.db.get_value("Item Group", g, ["lft", "rgt"])
+				if lft_rgt:
+					keep.update(frappe.get_all("Item Group", filters={"lft": [">=", lft_rgt[0]], "rgt": ["<=", lft_rgt[1]]}, pluck="name"))
+			used &= keep
+	fields = ["name", "image"] + (["xpos_pos_order", "xpos_pos_hidden"] if has_order else [])
+	rows = frappe.get_all("Item Group", filters={"name": ["in", list(used) or [""]]}, fields=fields)
+	rows = [r for r in rows if not r.get("xpos_pos_hidden")]
+	rows.sort(key=lambda r: (r.get("xpos_pos_order") or 9999, r.name))
+	return [{"name": r.name, "image": r.image or "", "order": r.get("xpos_pos_order") or 0} for r in rows]

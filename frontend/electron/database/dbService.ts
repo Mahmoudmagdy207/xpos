@@ -366,6 +366,25 @@ async function runMigrations(): Promise<void> {
 		await db.execute("DELETE FROM `sync_meta` WHERE `key` = 'last_sync_pos_profiles'").catch(() => null);
 	}
 
+	// The cashier's category buttons (order, hidden) on the menu groups.
+	for (const [col, typedef] of [
+		["xpos_pos_order", "INT NOT NULL DEFAULT 0"],
+		["xpos_pos_hidden", "TINYINT(1) NOT NULL DEFAULT 0"],
+	] as [string, string][]) {
+		try {
+			const [found] = await db.execute<RowDataPacket[]>(
+				"SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'item_groups' AND COLUMN_NAME = ?",
+				[col],
+			);
+			if ((found as RowDataPacket[]).length === 0) {
+				await db.execute(`ALTER TABLE \`item_groups\` ADD COLUMN \`${col}\` ${typedef}`);
+				log.info(`Migration: added item_groups.${col}`);
+			}
+		} catch (err) {
+			log.warn(`Migration for item_groups.${col} failed`, err);
+		}
+	}
+
 	const posUserMigrations: [string, string][] = [
 		["close_bill", "TINYINT(1) DEFAULT 1"],
 		["close_shift", "TINYINT(1) DEFAULT 0"],

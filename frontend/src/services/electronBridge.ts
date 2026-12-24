@@ -243,6 +243,7 @@ export interface ElectronDbAPI {
 	countItems: () => Promise<number>;
 	clearItems: () => Promise<void>;
 	getItemGroups: () => Promise<Record<string, unknown>[]>;
+	getPosCategories?: () => Promise<{ name: string; image: string | null; order: number }[]>;
 	upsertItemGroups: (rows: Record<string, unknown>[]) => Promise<void>;
 	getCustomers: (opts?: { search?: string; limit?: number }) => Promise<Record<string, unknown>[]>;
 	getCustomer: (name: string) => Promise<Record<string, unknown> | null>;

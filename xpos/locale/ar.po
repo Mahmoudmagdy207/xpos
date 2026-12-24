@@ -12739,3 +12739,24 @@ msgstr "السعر هو سعر فرعك، وقفل الصنف بيوقفه في 
 
 msgid "Sell from any device or browser (no device approval)"
 msgstr "يبيع من أي جهاز أو متصفح (من غير موافقة على الجهاز)"
+
+msgid "Cashier categories"
+msgstr "أقسام الكاشير"
+
+msgid "Categories"
+msgstr "الأقسام"
+
+msgid "These are the buttons above the items on the cashier. Put the most used first, and add a picture to make them easy to find."
+msgstr "دي الأزرار اللي فوق الأصناف على الكاشير. حط الأكتر استخدام الأول، وضيف صورة عشان تبقى سهلة."
+
+msgid "tap the picture to change it"
+msgstr "دوس على الصورة عشان تغيّرها"
+
+msgid "On the cashier"
+msgstr "على الكاشير"
+
+msgid "Order on the cashier"
+msgstr "الترتيب على الكاشير"
+
+msgid "Hide on the cashier"
+msgstr "إخفاء من الكاشير"

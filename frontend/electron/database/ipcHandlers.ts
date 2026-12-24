@@ -191,6 +191,17 @@ export function registerDbHandlers(): void {
 		return query("SELECT * FROM `item_groups` ORDER BY `name`");
 	});
 
+	// The cashier's category buttons: groups with something to sell, in the owner's order.
+	ipcMain.handle("db:get-pos-categories", async () => {
+		return query(
+			"SELECT g.`name`, g.`image`, g.`xpos_pos_order` AS `order` FROM `item_groups` g " +
+				"WHERE g.`is_group` = 0 AND COALESCE(g.`xpos_pos_hidden`, 0) = 0 AND EXISTS (" +
+				"SELECT 1 FROM `items` i WHERE i.`item_group` = g.`name` AND COALESCE(i.`disabled`, 0) = 0 " +
+				"AND COALESCE(i.`has_variants`, 0) = 0 AND COALESCE(i.`xpos_hide_in_pos`, 0) = 0) " +
+				"ORDER BY CASE WHEN COALESCE(g.`xpos_pos_order`, 0) = 0 THEN 9999 ELSE g.`xpos_pos_order` END, g.`name`",
+		);
+	});
+
 	ipcMain.handle("db:upsert-item-groups", async (_e, rows: Record<string, unknown>[]) => {
 		return upsertBatch("item_groups", rows, "name");
 	});

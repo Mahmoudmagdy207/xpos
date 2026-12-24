@@ -170,6 +170,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		clearItems: () => ipcRenderer.invoke("db:clear-items"),
 
 		getItemGroups: () => ipcRenderer.invoke("db:get-item-groups"),
+		getPosCategories: () => ipcRenderer.invoke("db:get-pos-categories"),
 		upsertItemGroups: (rows: Record<string, unknown>[]) =>
 			ipcRenderer.invoke("db:upsert-item-groups", rows),
 

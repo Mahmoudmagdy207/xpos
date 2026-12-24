@@ -42,6 +42,8 @@ export const useItemStore = defineStore("items", () => {
 	const totalCount = ref(0);
 	const itemGroups = ref<ItemGroup[]>([]);
 	const parentGroups = ref<ItemGroup[]>([]);
+	/** The cashier's category buttons (menu groups with something to sell, in the owner's order). */
+	const categories = ref<{ name: string; image: string | null; order: number }[]>([]);
 
 	// Billing items of restaurant modifiers are sold only through their item's modifier dialog,
 	// never picked from the catalog.
@@ -253,6 +255,35 @@ export const useItemStore = defineStore("items", () => {
 			console.error("Error fetching items:", error);
 		} finally {
 			isLoading.value = false;
+		}
+	}
+
+	async function fetchCategories(): Promise<void> {
+		try {
+			if (isElectron() && window.electronAPI?.db.getPosCategories) {
+				categories.value = (await window.electronAPI.db.getPosCategories()) || [];
+				return;
+			}
+			if (isOnline()) {
+				categories.value =
+					(await call<{ name: string; image: string | null; order: number }[]>("xpos.api.items.get_pos_categories", {
+						pos_profile: usePosStore().profileName,
+					})) || [];
+				try {
+					localStorage.setItem("xpos_pos_categories", JSON.stringify(categories.value));
+				} catch {
+					/* storage full or blocked */
+				}
+				return;
+			}
+			throw new Error("offline");
+		} catch {
+			try {
+				const saved = JSON.parse(localStorage.getItem("xpos_pos_categories") || "[]");
+				if (Array.isArray(saved) && saved.length) categories.value = saved;
+			} catch {
+				/* nothing saved */
+			}
 		}
 	}
 
@@ -542,6 +573,8 @@ export const useItemStore = defineStore("items", () => {
 		isLoadingVariants,
 		fetchItems,
 		fetchItemGroups,
+		fetchCategories,
+		categories,
 		searchByBarcode,
 		fetchItemDetail,
 		openItemDetail,
