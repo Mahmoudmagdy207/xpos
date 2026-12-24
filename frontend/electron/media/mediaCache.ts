@@ -61,8 +61,10 @@ function download(sitePath: string): Promise<boolean> {
 	const job = (async () => {
 		const base = await serverUrl();
 		if (!base || !sitePath.startsWith("/")) return false;
+		const abort = new AbortController();
+		const timer = setTimeout(() => abort.abort(), 6000);
 		try {
-			const res = await net.fetch(base + encodeURI(decodeURI(sitePath)));
+			const res = await net.fetch(base + encodeURI(decodeURI(sitePath)), { signal: abort.signal });
 			if (!res.ok) return false;
 			const type = res.headers.get("content-type") || "";
 			if (!type.startsWith("image/")) return false;
@@ -72,13 +74,37 @@ function download(sitePath: string): Promise<boolean> {
 			fs.renameSync(file + ".part", file);
 			return true;
 		} catch {
-			return false; // offline: next time
+			return false; // offline or no answer: next time
 		} finally {
+			clearTimeout(timer);
 			inFlight.delete(sitePath);
 		}
 	})();
 	inFlight.set(sitePath, job);
 	return job;
+}
+
+/**
+ * For printing: pictures of this computer's cache put inside the page itself (data: URLs), so a
+ * receipt never waits on the picture store; a picture not kept yet (and not fetched in a few
+ * seconds) is just left out.
+ */
+export async function inlineMedia(html: string): Promise<string> {
+	if (!html || !html.includes(`${MEDIA_SCHEME}://`)) return html;
+	const urls = [...new Set(html.match(new RegExp(`${MEDIA_SCHEME}://m(/[^"')\\s<>]+)`, "g")) || [])];
+	for (const url of urls) {
+		const sitePath = decodeURIComponent(url.slice(`${MEDIA_SCHEME}://m`.length));
+		const file = fileFor(sitePath);
+		if (!fs.existsSync(file)) await download(sitePath);
+		const data = fs.existsSync(file) ? `data:${typeOf(file)};base64,${fs.readFileSync(file).toString("base64")}` : "";
+		html = html.split(url).join(data);
+	}
+	return html;
+}
+
+/** Load a page, but never wait more than a few seconds for it (printing must not hang). */
+export async function loadWithin(win: Electron.BrowserWindow, url: string, ms = 10000): Promise<void> {
+	await Promise.race([win.loadURL(url).catch(() => undefined), new Promise((r) => setTimeout(r, ms))]);
 }
 
 export function initMediaCache(): void {

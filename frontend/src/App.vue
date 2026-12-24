@@ -473,7 +473,13 @@ onMounted(() => {
 	// Desktop: is this computer a kitchen / packing screen? (and the cashiers' queue to the screens)
 	startScreenQueue();
 	// Payouts / staff meals done without internet go up when it is back (desktop).
-	if (isElectron()) startOfflineActions();
+	if (isElectron()) {
+		startOfflineActions();
+		setInterval(() => {
+			const name = posStore.profileName;
+			if (name) void import("@/services/offlineDrivers").then(({ primeDriverCache }) => primeDriverCache(name));
+		}, 120_000);
+	}
 	void refreshDeviceRole().then((role) => {
 		if (!role.kind) return;
 		startScreenUploads();
@@ -492,6 +498,10 @@ onMounted(() => {
 			refreshStationCache(name).catch(() => undefined);
 			// What the branch lets this cashier see of the invoices (reports, last invoices).
 			loadCashierRules(name).catch(() => undefined);
+			// Desktop: drivers and orders out kept for sending / settling without internet.
+			if (isElectron()) {
+				void import("@/services/offlineDrivers").then(({ primeDriverCache }) => primeDriverCache(name));
+			}
 		},
 		{ immediate: true },
 	);

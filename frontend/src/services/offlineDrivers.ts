@@ -219,3 +219,20 @@ export async function pushLocalOutOrders(): Promise<void> {
 		pushing = false;
 	}
 }
+
+/** Keep this till's drivers, payment methods and orders out ready for when the internet drops. */
+export async function primeDriverCache(profile: string | null | undefined): Promise<void> {
+	if (!profile || !navigator.onLine) return;
+	try {
+		const [drivers, methods, out] = await Promise.all([
+			call<CachedDriver[]>("xpos.api.delivery.get_drivers", { pos_profile: profile }),
+			call<{ mode: string; type: string }[]>("xpos.api.delivery.get_payment_methods", { pos_profile: profile }),
+			call<OutOrderLite[]>("xpos.api.delivery.get_out_orders", { pos_profile: profile }),
+		]);
+		keepDrivers(profile, drivers || []);
+		keepMethods(profile, methods || []);
+		keepOutOrders(profile, out || []);
+	} catch {
+		/* delivery off, or offline: the last copy stays */
+	}
+}

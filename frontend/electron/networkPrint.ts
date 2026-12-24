@@ -4,6 +4,7 @@
  * to ip:port (usually 9100). Same behaviour as the Android app.
  */
 import { BrowserWindow } from "electron";
+import { inlineMedia, loadWithin } from "./media/mediaCache";
 import net from "net";
 import { escPosRaster } from "./escpos";
 
@@ -40,7 +41,7 @@ export async function printHtmlToNetwork(
 	});
 	try {
 		const page = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${FIT_CSS}</head>`) : FIT_CSS + html;
-		await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`);
+		await loadWithin(win, `data:text/html;charset=utf-8,${encodeURIComponent(await inlineMedia(page))}`);
 		await new Promise((r) => setTimeout(r, 400));
 		const cssHeight: number = await win.webContents.executeJavaScript(
 			"Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)",

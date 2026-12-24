@@ -1725,7 +1725,8 @@ async function submitPayment(withPrint: boolean = true) {
 
 			saleStored = true;
 			if (withPrint && localId && window.electronAPI?.print) {
-				await printInvoiceLocal(localId);
+				// The sale is stored: the dialog never stays stuck on a printer that doesn't answer.
+				await Promise.race([printInvoiceLocal(localId), new Promise((r) => setTimeout(r, 15000))]);
 			}
 
 			cartStore.clearAll();

@@ -17,7 +17,7 @@ import { getMeta, setMeta } from "./database/dbService";
 import { createLogger, getLogDir } from "./logger";
 import { printHtmlToNetwork } from "./networkPrint";
 import { initScreens, stopScreens } from "./screens/screenLan";
-import { initMediaCache, registerMediaScheme } from "./media/mediaCache";
+import { initMediaCache, inlineMedia, loadWithin, registerMediaScheme } from "./media/mediaCache";
 
 // Pictures kept on this computer (xposmedia://): registered before the app is ready.
 registerMediaScheme();
@@ -522,7 +522,7 @@ ipcMain.handle(
 				webPreferences: { nodeIntegration: false, contextIsolation: true },
 			});
 
-			await printWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+			await loadWithin(printWin, `data:text/html;charset=utf-8,${encodeURIComponent(await inlineMedia(html))}`);
 
 			return new Promise((resolve) => {
 				printWin.webContents.print(
@@ -569,7 +569,7 @@ ipcMain.handle(
 				webPreferences: { nodeIntegration: false, contextIsolation: true },
 			});
 
-			await printWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+			await loadWithin(printWin, `data:text/html;charset=utf-8,${encodeURIComponent(await inlineMedia(html))}`);
 
 			return new Promise((resolve) => {
 				printWin.webContents.print(

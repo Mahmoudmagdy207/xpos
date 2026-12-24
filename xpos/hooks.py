@@ -226,6 +226,7 @@ doc_events = {
 		"before_submit": [
 			"xpos.x_pos.api.invoice.before_submit",
 			"xpos.xpos_restaurant.branches.till_sale_before_submit",
+			"xpos.xpos_restaurant.valuation.allow_zero_valuation",
 		],
 		"on_submit": "xpos.xpos_restaurant.branches.till_sale_after_submit",
 		"before_cancel": "xpos.x_pos.api.invoice.before_cancel",
@@ -235,7 +236,7 @@ doc_events = {
 		"before_validate": "xpos.xpos_restaurant.branches.branch_cost_center",
 		"validate": "xpos.x_pos.api.invoice.validate",
 		"before_print": "xpos.api.print_formats.enforce_reprint_right",
-		"before_submit": "xpos.x_pos.api.invoice.before_submit",
+		"before_submit": ["xpos.x_pos.api.invoice.before_submit", "xpos.xpos_restaurant.valuation.allow_zero_valuation"],
 		"before_cancel": "xpos.x_pos.api.invoice.before_cancel",
 		"on_cancel": "xpos.x_pos.api.invoice.on_cancel",
 	},
