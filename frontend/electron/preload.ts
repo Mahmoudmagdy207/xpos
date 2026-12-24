@@ -486,6 +486,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			ipcRenderer.invoke("print:network", html, ip, port, widthDots),
 	},
 
+	/** Pictures kept on this computer (see electron/media/mediaCache.ts). */
+	media: {
+		prefetch: (paths: string[]): Promise<number> => ipcRenderer.invoke("media:prefetch", paths),
+	},
+
 	/** Kitchen / packing screens on the shop network (see electron/screens/screenLan.ts). */
 	screen: {
 		getConfig: (): Promise<Record<string, unknown>> => ipcRenderer.invoke("screen:get-config"),

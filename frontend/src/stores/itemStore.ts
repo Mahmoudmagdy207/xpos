@@ -31,6 +31,13 @@ interface ItemGroupsResult {
 	parent_groups: ItemGroup[];
 }
 
+/** Desktop program: save the menu's pictures on this computer ahead of time (background). */
+function keepPicturesOffline(images: (string | null | undefined)[]): void {
+	const media = typeof window !== "undefined" ? window.electronAPI?.media : undefined;
+	const list = images.filter((x): x is string => !!x && x.startsWith("/"));
+	if (media && list.length) void media.prefetch(list).catch(() => undefined);
+}
+
 export const useItemStore = defineStore("items", () => {
 	const items = ref<POSItem[]>([]);
 	const isLoading = ref(false);
@@ -50,6 +57,7 @@ export const useItemStore = defineStore("items", () => {
 	watch(items, (list) => {
 		if (list.some((i) => i.item_group === MODIFIER_ITEM_GROUP)) {
 			items.value = list.filter((i) => i.item_group !== MODIFIER_ITEM_GROUP);
+			keepPicturesOffline(items.value.map((i) => i.image));
 		}
 	});
 	watch(itemGroups, (list) => {
@@ -262,6 +270,7 @@ export const useItemStore = defineStore("items", () => {
 		try {
 			if (isElectron() && window.electronAPI?.db.getPosCategories) {
 				categories.value = (await window.electronAPI.db.getPosCategories()) || [];
+				keepPicturesOffline(categories.value.map((c) => c.image));
 				return;
 			}
 			if (isOnline()) {

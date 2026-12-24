@@ -79,6 +79,8 @@ export interface ElectronAPI {
 	node: ElectronNodeAPI;
 	print: ElectronPrintAPI;
 	fbr: ElectronFbrAPI;
+	/** Pictures kept on this computer. */
+	media?: { prefetch: (paths: string[]) => Promise<number> };
 	/** Kitchen / packing screens on the shop network. */
 	screen?: {
 		getConfig: () => Promise<Record<string, unknown>>;
@@ -412,6 +414,9 @@ const serverUrlRef = ref<string>("");
 export function mediaUrl(url?: string | null): string {
 	if (!url) return "";
 	if (!isElectron() || !url.startsWith("/")) return url;
+	// Desktop program: the picture comes from this computer's copy (fetched from the server once),
+	// so the menu and the receipt logo keep their pictures without internet.
+	if (window.electronAPI?.media) return `xposmedia://m${url}`;
 	// Reactive: cards drawn before the server URL is known re-render once it arrives.
 	if (!serverUrlRef.value) void getApiBaseUrl().then((u) => (serverUrlRef.value = u || ""));
 	return serverUrlRef.value ? serverUrlRef.value.replace(/\/$/, "") + url : "";

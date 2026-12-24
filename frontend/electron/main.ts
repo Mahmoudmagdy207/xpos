@@ -17,6 +17,10 @@ import { getMeta, setMeta } from "./database/dbService";
 import { createLogger, getLogDir } from "./logger";
 import { printHtmlToNetwork } from "./networkPrint";
 import { initScreens, stopScreens } from "./screens/screenLan";
+import { initMediaCache, registerMediaScheme } from "./media/mediaCache";
+
+// Pictures kept on this computer (xposmedia://): registered before the app is ready.
+registerMediaScheme();
 
 const log = createLogger("Main");
 
@@ -655,6 +659,7 @@ app.whenReady().then(async () => {
 
 	registerDbHandlers();
 	initScreens();
+	initMediaCache();
 
 	// Builds are published to one fixed release; latest.yml there names the newest installer.
 	initAutoUpdater("https://github.com/Mahmoudmagdy207/xpos/releases/download/windows-latest");
