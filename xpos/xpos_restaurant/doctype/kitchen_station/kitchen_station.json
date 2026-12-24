@@ -7,6 +7,8 @@
  "field_order": [
   "station_name",
   "company",
+  "branch",
+  "label",
   "is_default",
   "disabled",
   "column_break_1",
@@ -20,7 +22,8 @@
   "section_groups",
   "item_groups",
   "branches_section",
-  "branches"
+  "branches",
+  "screen_users"
  ],
  "fields": [
   {
@@ -36,6 +39,18 @@
    "fieldtype": "Link",
    "label": "Company",
    "options": "Company"
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "options": "Branch",
+   "label": "Branch",
+   "description": "A section of this branch only (empty: the old shared sections)."
+  },
+  {
+   "fieldname": "label",
+   "fieldtype": "Data",
+   "label": "Name on tickets"
   },
   {
    "description": "Items that do not match any station's item groups are sent here.",
@@ -119,10 +134,16 @@
    "label": "Branches and their printers",
    "options": "Kitchen Station Branch",
    "description": "Empty: this section is in every branch (with the printer above). Otherwise only in these branches, each with its own printer; the cashier's computer prints its tickets."
+  },
+  {
+   "fieldname": "screen_users",
+   "fieldtype": "Small Text",
+   "label": "Kitchen screen users",
+   "description": "One user per line: their kitchen screen opens on this section only."
   }
  ],
  "links": [],
- "modified": "2026-12-24 11:00:00.000000",
+ "modified": "2026-12-24 12:20:00.000000",
  "modified_by": "Administrator",
  "module": "XPOS Restaurant",
  "name": "Kitchen Station",

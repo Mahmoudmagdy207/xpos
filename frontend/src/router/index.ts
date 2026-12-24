@@ -83,11 +83,11 @@ router.beforeEach(async (to, _from, next) => {
 
 	// Desktop app: the kitchen user sees only the kitchen screen, and only the kitchen user sees it.
 	if (isElectron() && authStore.isAuthenticated && !isAuthPage) {
-		if (authStore.isKitchenUser && to.name !== "kitchen") {
+		if (authStore.isKitchenUser && to.name !== "kitchen" && to.name !== "packing") {
 			next({ name: "kitchen" });
 			return;
 		}
-		if (!authStore.isKitchenUser && to.name === "kitchen") {
+		if (!authStore.isKitchenUser && (to.name === "kitchen" || to.name === "packing")) {
 			next({ name: "pos" });
 			return;
 		}

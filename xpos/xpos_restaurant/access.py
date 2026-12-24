@@ -21,6 +21,7 @@ PARTS = [
 	("dashboard", "Dashboard", V, "Selling"),
 	("pos", "Sell on the cashier", E, "Selling"),
 	("kitchen", "Kitchen screen", V, "Selling"),
+	("packing", "Packing screen (gathering orders)", V, "Selling"),
 	("drawer", "Count the drawer", E, "Selling"),
 	("tables", "Tables", VE, "Selling"),
 	("delivery", "Drivers report", V, "Selling"),
@@ -52,6 +53,7 @@ PARTS = [
 	("staff_reports", "Staff reports", V, "Staff"),
 	("sales_reports", "Sales reports", V, "Reports"),
 	("shift_reports", "Shift reports", V, "Reports"),
+	("kitchen_report", "Kitchen times report", V, "Reports"),
 	("costs", "Costs and profit (item cost, stock value, profit)", V, "Reports"),
 ]
 PART_KEYS = {p[0] for p in PARTS}
@@ -63,7 +65,7 @@ SECTION_PARTS = {
 	"stock": ["stock_balance", "stock_receive", "stock_transfer", "stock_waste", "min_stock"],
 	"purchases": ["purchase_invoices", "suppliers", "supplier_statement"],
 	"cash": ["expenses", "cash_book", "closings"],
-	"reports": ["sales_reports", "shift_reports", "costs"],
+	"reports": ["sales_reports", "shift_reports", "kitchen_report", "costs"],
 	"staff": ["staff_info", "attendance", "requests", "requests_approve", "payroll", "shifts", "staff_reports"],
 }
 

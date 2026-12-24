@@ -237,7 +237,7 @@ def get_trend(from_date: str | None = None, to_date: str | None = None) -> dict:
 
 @frappe.whitelist()
 def get_kitchen_tickets(branch: str | None = None, from_date: str | None = None, to_date: str | None = None) -> list[dict]:
-	_guard(False, 'sales_reports')
+	_guard(False, ['sales_reports', 'kitchen_report'])
 	start, end = _dates(from_date, to_date)
 	rows = frappe.get_all(
 		"Kitchen Order",
@@ -265,3 +265,86 @@ def get_kitchen_tickets(branch: str | None = None, from_date: str | None = None,
 		}
 		for r in rows
 	]
+
+
+@frappe.whitelist()
+def get_kitchen_times(branch: str | None = None, from_date: str | None = None, to_date: str | None = None, late_minutes: int | None = None) -> dict:
+	"""How long the kitchen takes (only when the kitchen screen is used: times come from its
+	Start / Ready buttons): each order, each section and branch, each item, and the late ones."""
+	_guard(False, ['sales_reports', 'kitchen_report'])
+	from frappe.utils import cint, get_datetime
+
+	from xpos.api.kitchen import station_label
+
+	start, end = _dates(from_date, to_date)
+	if not late_minutes:
+		late_minutes = cint(frappe.db.get_value("Branch", branch, "xpos_late_minutes")) if branch and frappe.get_meta("Branch").has_field("xpos_late_minutes") else 0
+	late = cint(late_minutes) or 15
+	till_branch = {}
+	for b in _branches(branch):
+		for p in branch_profiles(b):
+			till_branch[p] = b
+	tickets = frappe.get_all(
+		"Kitchen Order",
+		filters={
+			"creation": ["between", [f"{start} 00:00:00", f"{end} 23:59:59"]],
+			"pos_profile": ["in", list(till_branch) or [""]],
+			"is_cancellation": 0,
+			"status": ["!=", "Cancelled"],
+		},
+		fields=["name", "ticket_no", "kitchen_station", "pos_profile", "order_type", "table_no", "customer_name", "creation", "started_at", "ready_at"],
+		order_by="creation asc",
+		limit_page_length=5000,
+	)
+
+	def mins(a, b):
+		return round((get_datetime(b) - get_datetime(a)).total_seconds() / 60, 1) if a and b else None
+
+	labels: dict[str, str] = {}
+	orders: dict[tuple, dict] = {}
+	sections: dict[tuple, list] = {}
+	branches: dict[str, list] = {}
+	items: dict[str, dict] = {}
+	for t in tickets:
+		label = labels.setdefault(t.kitchen_station, station_label(t.kitchen_station))
+		total = mins(t.creation, t.ready_at)
+		wait = mins(t.creation, t.started_at)
+		cook = mins(t.started_at or t.creation, t.ready_at)
+		b = till_branch.get(t.pos_profile, "")
+		key = (str(t.creation)[:10], t.ticket_no, b)
+		o = orders.setdefault(
+			key,
+			{"ticket": t.ticket_no, "day": key[0], "time": str(t.creation)[11:16], "branch": b, "type": t.order_type or "", "who": t.table_no or t.customer_name or "", "sections": [], "total": None, "wait": None},
+		)
+		o["sections"].append({"label": label, "minutes": total, "wait": wait, "cook": cook})
+		if total is not None:
+			o["total"] = max(o["total"] or 0, total)
+			sections.setdefault((label, b), []).append(total)
+		if wait is not None:
+			o["wait"] = max(o["wait"] or 0, wait)
+		if total is None:
+			continue
+		for row in frappe.get_all("Kitchen Order Item", filters={"parent": t.name}, fields=["item_name", "qty"]):
+			i = items.setdefault(row.item_name, {"item": row.item_name, "times": [], "qty": 0})
+			i["times"].append(total)
+			i["qty"] += float(row.qty or 0)
+
+	for o in orders.values():
+		if o["total"] is not None:
+			branches.setdefault(o["branch"], []).append(o["total"])
+		o["late"] = bool(o["total"] is not None and o["total"] > late)
+
+	def stats(xs):
+		return {"count": len(xs), "avg": round(sum(xs) / len(xs), 1) if xs else 0, "max": max(xs) if xs else 0, "late": sum(1 for x in xs if x > late)}
+
+	order_rows = sorted(orders.values(), key=lambda o: (o["day"], o["time"]), reverse=True)
+	done = [o["total"] for o in order_rows if o["total"] is not None]
+	return {
+		"late_minutes": late,
+		"summary": {**stats(done), "orders": len(order_rows), "open": sum(1 for o in order_rows if o["total"] is None)},
+		"orders": order_rows[:500],
+		"late": [o for o in order_rows if o["late"]][:200],
+		"sections": sorted(({"label": k[0], "branch": k[1], **stats(v)} for k, v in sections.items()), key=lambda r: -r["avg"]),
+		"branches": sorted(({"branch": k, **stats(v)} for k, v in branches.items()), key=lambda r: -r["avg"]),
+		"items": sorted(({"item": i["item"], "qty": i["qty"], **stats(i["times"])} for i in items.values()), key=lambda r: -r["avg"])[:200],
+	}

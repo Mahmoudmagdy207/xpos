@@ -151,54 +151,129 @@
 				</template>
 			</section>
 
-			<!-- Kitchen stations -->
+			<!-- Kitchen sections of a branch -->
 			<section v-if="tab === 'kitchen'" class="mx-auto max-w-3xl space-y-3">
-				<p class="text-sm text-muted-foreground">{{ __("Each station gets the items of its menu groups; anything not in a station goes to the default station.") }}</p>
-				<div v-for="s in stations.rows" :key="s.name" class="card flex flex-wrap items-center gap-2" :class="s.disabled ? 'opacity-50' : ''">
-					<b>🍳 {{ s.name }}</b>
-					<span v-if="s.is_default" class="chip ok">{{ __("Default") }}</span>
-					<span v-if="s.disabled" class="chip">{{ __("Off") }}</span>
-					<span class="text-xs text-muted-foreground">{{ __(PRINT_MODES[s.print_mode] || s.print_mode) }}{{ s.printer_ip ? ` · ${s.printer_ip}` : "" }}</span>
-					<span class="w-full text-xs text-muted-foreground">{{ s.groups.length ? s.groups.join("، ") : __("No groups") }}</span>
-					<div v-if="stations.can_edit" class="ms-auto flex gap-1">
-						<button class="btn-ghost !py-1 text-xs" @click="editStation(s)">✏️ {{ __("Edit") }}</button>
-						<button v-if="!s.used && !s.is_default" class="btn-ghost !py-1 text-xs text-red-600" @click="removeStation(s)">🗑</button>
-					</div>
+				<div class="flex flex-wrap items-center gap-2">
+					<select v-model="kBranch" class="field w-auto" @change="loadKitchen">
+						<option v-for="b in kitchen.branches" :key="b" :value="b">🏪 {{ b }}</option>
+					</select>
+					<span v-if="!kitchen.can_edit" class="text-xs text-muted-foreground">👁 {{ __("Only the owner changes these settings.") }}</span>
 				</div>
-				<button v-if="stations.can_edit" class="btn-primary !py-1.5 text-sm" @click="newStation">＋ {{ __("New station") }}</button>
-				<p v-else class="text-xs text-muted-foreground">👁 {{ __("Only the owner changes these settings.") }}</p>
+				<template v-if="kitchen.branch">
+					<fieldset :disabled="!kitchen.can_edit" class="space-y-3">
+						<div class="card space-y-2">
+							<b>🍳 {{ __("Kitchen of the branch") }}</b>
+							<Toggle v-model="kitchen.send" :label="__('Send orders to the kitchen')" />
+							<Toggle v-model="kitchen.screen" :label="__('Kitchen screen')" />
+							<p class="text-xs text-muted-foreground">{{ __("With the screen on, the tickets show on the screen and print too.") }}</p>
+							<label class="row">{{ __("An order is late after (minutes)") }}<input v-model.number="kitchen.late_minutes" type="number" min="1" class="field w-24" /></label>
+						</div>
 
-				<div v-if="station" class="card space-y-2">
-					<label class="col">{{ __("Station name") }}<input v-model.trim="station.name" class="field" /></label>
-					<p class="rounded-lg bg-muted p-2 text-xs">🏪 {{ __("Which branches have this section and each one's printer: Branches → Kitchen and printers. The printer below is used only until you set the section per branch.") }}</p>
-					<label class="row">{{ __("Tickets") }}
-						<select v-model="station.print_mode" class="field w-auto">
-							<option v-for="(label, v) in PRINT_MODES" :key="v" :value="v">{{ __(label) }}</option>
-						</select>
-					</label>
-					<template v-if="station.print_mode === 'Print Station'">
-						<label class="row">{{ __("Printer IP") }}<input v-model.trim="station.printer_ip" class="field w-40" dir="ltr" placeholder="192.168.1.60" /></label>
-						<label class="row">{{ __("Port") }}<input v-model.number="station.printer_port" type="number" class="field w-24" dir="ltr" /></label>
-						<label class="row">{{ __("Paper width") }}<select v-model="station.paper_width" class="field w-auto"><option>80mm</option><option>58mm</option></select></label>
-						<label class="row">{{ __("Copies") }}<input v-model.number="station.copies" type="number" min="1" class="field w-24" /></label>
-					</template>
-					<Toggle v-model="station.is_default" :label="__('Default station')" />
-					<Toggle v-model="station.disabled" :label="__('Off')" />
-					<div>
-						<div class="mb-1 text-sm text-muted-foreground">{{ __("Menu groups for this station") }}</div>
-						<div class="flex flex-wrap gap-1">
-							<button
-								v-for="g in stations.groups"
-								:key="g"
-								class="chip !text-sm"
-								:class="station.groups.includes(g) ? 'ok' : ''"
-								@click="toggleGroup(g)"
-							>{{ station.groups.includes(g) ? "✓ " : "" }}{{ g }}</button>
+						<div class="card space-y-2">
+							<b>📦 {{ __("Packing (gathering the order)") }}</b>
+							<Toggle v-model="kitchen.packing.screen" :label="__('Packing screen')" />
+							<div v-if="kitchen.packing.screen">
+								<div class="mb-1 text-xs text-muted-foreground">{{ __("Who works on the packing screen") }}</div>
+								<div class="flex flex-wrap gap-1">
+									<button v-for="u in kitchen.users" :key="u.user" type="button" class="chip !text-sm" :class="kitchen.packing.users.includes(u.user) ? 'ok' : ''" @click="toggleIn(kitchen.packing.users, u.user)">{{ kitchen.packing.users.includes(u.user) ? "✓ " : "" }}{{ u.name }}</button>
+								</div>
+							</div>
+							<label class="row">{{ __("Packing printer IP") }}<input v-model.trim="kitchen.packing.ip" class="field w-40" dir="ltr" placeholder="192.168.1.70" /></label>
+							<label v-if="kitchen.packing.ip" class="row">{{ __("Port") }}<input v-model.number="kitchen.packing.port" type="number" class="field w-24" dir="ltr" /></label>
+							<label v-if="kitchen.packing.ip" class="row">{{ __("Paper width") }}<select v-model="kitchen.packing.paper_width" class="field w-auto"><option>80mm</option><option>58mm</option></select></label>
+							<label class="row">{{ __("Packing copy") }}
+								<select v-model="kitchen.packing.copy" class="field w-auto">
+									<option value="">{{ __("None") }}</option>
+									<option value="Invoice">{{ __("The full invoice") }}</option>
+									<option value="Slip">{{ __("Packing slip (no prices)") }}</option>
+								</select>
+							</label>
+							<p class="text-xs text-muted-foreground">{{ kitchen.packing.copy ? (kitchen.packing.ip ? __("Each paid order prints this copy on the packing printer.") : __("No packing printer: the cashier prints this copy too.")) : __("Nothing extra is printed.") }}</p>
+						</div>
+						<button v-if="kitchen.can_edit" type="button" class="btn-primary" :disabled="busy" @click="saveKitchen">{{ __("Save") }}</button>
+
+						<div class="flex items-center gap-2 pt-2">
+							<b>🔪 {{ __("Sections of {0}", [kitchen.branch]) }}</b>
+							<button v-if="kitchen.can_edit" type="button" class="btn-ghost ms-auto !py-1 text-xs" @click="newSection">＋ {{ __("New section") }}</button>
+						</div>
+						<p class="text-xs text-muted-foreground">{{ __("Each section gets the items of its menu groups and prints on its printer. Anything else goes to the main section; a section without a printer uses the main one.") }}</p>
+						<div v-for="s in kitchen.sections" :key="s.name" class="card flex flex-wrap items-center gap-2" :class="s.disabled ? 'opacity-50' : ''">
+							<b>🍳 {{ s.label }}</b>
+							<span v-if="s.is_default" class="chip ok">{{ __("Main") }}</span>
+							<span v-if="s.disabled" class="chip">{{ __("Off") }}</span>
+							<span class="text-xs text-muted-foreground" dir="ltr">🖨 {{ s.ip || __("main printer") }}</span>
+							<span v-if="s.users.length" class="text-xs text-muted-foreground">📺 {{ s.users.map(userName).join("، ") }}</span>
+							<span class="w-full text-xs text-muted-foreground">{{ s.groups.length ? s.groups.join("، ") : s.is_default ? __("Everything not in another section") : __("No groups") }}</span>
+							<div v-if="kitchen.can_edit" class="ms-auto flex gap-1">
+								<button type="button" class="btn-ghost !py-1 text-xs" @click="editSection(s)">✏️ {{ __("Edit") }}</button>
+								<button v-if="!s.is_default" type="button" class="btn-ghost !py-1 text-xs text-red-600" @click="removeSection(s)">🗑</button>
+							</div>
+						</div>
+					</fieldset>
+
+					<div v-if="section" class="card space-y-2">
+						<label class="col">{{ __("Section name") }}<input v-model.trim="section.label" class="field" :placeholder="__('e.g. Grill, Drinks')" /></label>
+						<label class="row">{{ __("Printer IP") }}<input v-model.trim="section.ip" class="field w-40" dir="ltr" :placeholder="section.is_default ? '192.168.1.60' : __('main printer')" /></label>
+						<template v-if="section.ip">
+							<label class="row">{{ __("Port") }}<input v-model.number="section.port" type="number" class="field w-24" dir="ltr" /></label>
+							<label class="row">{{ __("Paper width") }}<select v-model="section.paper_width" class="field w-auto"><option>80mm</option><option>58mm</option></select></label>
+						</template>
+						<label class="row">{{ __("Copies") }}<input v-model.number="section.copies" type="number" min="1" class="field w-24" /></label>
+						<Toggle v-model="section.is_default" :label="__('Main section (the branch\'s kitchen printer)')" />
+						<Toggle v-if="!section.is_default" v-model="section.disabled" :label="__('Off')" />
+						<div>
+							<div class="mb-1 text-sm text-muted-foreground">{{ __("Menu groups for this section") }}</div>
+							<div class="flex flex-wrap gap-1">
+								<button v-for="g in kitchen.groups" :key="g" type="button" class="chip !text-sm" :class="section.groups.includes(g) ? 'ok' : ''" @click="toggleIn(section.groups, g)">{{ section.groups.includes(g) ? "✓ " : "" }}{{ g }}</button>
+							</div>
+						</div>
+						<div>
+							<div class="mb-1 text-sm text-muted-foreground">📺 {{ __("Kitchen screen of this section: who works on it") }}</div>
+							<div class="flex flex-wrap gap-1">
+								<button v-for="u in kitchen.users" :key="u.user" type="button" class="chip !text-sm" :class="section.users.includes(u.user) ? 'ok' : ''" @click="toggleIn(section.users, u.user)">{{ section.users.includes(u.user) ? "✓ " : "" }}{{ u.name }}</button>
+							</div>
+							<p class="mt-1 text-xs text-muted-foreground">{{ __("They see only this section's orders, with the order number.") }}</p>
+						</div>
+						<div class="flex gap-2">
+							<button class="btn-primary" :disabled="busy || !section.label" @click="saveSection">{{ __("Save") }}</button>
+							<button class="btn-ghost" @click="section = null">{{ __("Cancel") }}</button>
 						</div>
 					</div>
-					<div class="flex gap-2">
-						<button class="btn-primary" :disabled="busy || !station.name" @click="saveStation">{{ __("Save") }}</button>
-						<button class="btn-ghost" @click="station = null">{{ __("Cancel") }}</button>
+				</template>
+			</section>
+
+			<!-- Printers of a branch: each till and each device -->
+			<section v-if="tab === 'printers'" class="mx-auto max-w-3xl space-y-3">
+				<div class="flex flex-wrap items-center gap-2">
+					<select v-model="pBranch" class="field w-auto" @change="loadPrinters">
+						<option v-for="b in printers.branches" :key="b" :value="b">🏪 {{ b }}</option>
+					</select>
+					<span v-if="!printers.can_edit" class="text-xs text-muted-foreground">👁 {{ __("Only the owner changes these settings.") }}</span>
+				</div>
+				<p class="text-xs text-muted-foreground">{{ __("Network (IP) printing works in the desktop program and the Android app. A device without its own printer prints on its cashier's printer.") }}</p>
+
+				<b class="block pt-1">🧾 {{ __("Cashiers") }}</b>
+				<div v-for="t in printers.tills" :key="t.name" class="card flex flex-wrap items-center gap-2">
+					<b class="flex-1">🧾 {{ t.name }}</b>
+					<input v-model.trim="t.ip" class="field w-40" dir="ltr" placeholder="192.168.1.51" :disabled="!printers.can_edit" />
+					<select v-model="t.paper_width" class="field w-auto" :disabled="!printers.can_edit"><option>80mm</option><option>58mm</option></select>
+					<button v-if="printers.can_edit" class="btn-ghost !py-1 text-xs" :disabled="busy" @click="savePrinter('till', t)">💾 {{ __("Save") }}</button>
+				</div>
+
+				<b class="block pt-2">💻📱 {{ __("Devices") }}</b>
+				<p v-if="!printers.devices.length" class="text-sm text-muted-foreground">{{ __("No devices yet. A desktop shows here once it is linked; a phone once it is approved (Only approved devices).") }}</p>
+				<div v-for="d in printers.devices" :key="d.name" class="card space-y-1">
+					<div class="flex flex-wrap items-center gap-2">
+						<b>{{ KIND_ICON[d.kind] || "📱" }} {{ d.title }}</b>
+						<span v-if="d.code" class="chip" dir="ltr">{{ d.code }}</span>
+						<span v-if="d.status !== 'Approved'" class="chip">{{ __(d.status) }}</span>
+						<span class="text-xs text-muted-foreground">{{ d.last_user_name || d.last_user }}{{ d.till ? ` · ${d.till}` : "" }}{{ d.last_seen ? ` · ${d.last_seen}` : "" }}</span>
+					</div>
+					<div class="flex flex-wrap items-center gap-2">
+						<input v-model.trim="d.ip" class="field w-40" dir="ltr" :placeholder="__('Cashier printer')" :disabled="!printers.can_edit" />
+						<select v-if="d.ip" v-model="d.paper_width" class="field w-auto" :disabled="!printers.can_edit"><option>80mm</option><option>58mm</option></select>
+						<button v-if="printers.can_edit" class="btn-ghost !py-1 text-xs" :disabled="busy" @click="savePrinter('device', d)">💾 {{ __("Save") }}</button>
+						<span v-if="!d.ip" class="text-xs text-muted-foreground">{{ __("Prints on its cashier's printer") }}</span>
 					</div>
 				</div>
 			</section>
@@ -336,14 +411,11 @@ const Toggle = defineComponent({
 const TABS = [
 	{ id: "tills", label: "Cashier Settings", icon: "🧾" },
 	{ id: "kitchen", label: "Kitchen Stations", icon: "🍳" },
+	{ id: "printers", label: "Printers", icon: "🖨" },
 	{ id: "tables", label: "Restaurant Tables", icon: "🪑" },
 	{ id: "whatsapp", label: "WhatsApp", icon: "💬" },
 ];
-const PRINT_MODES: Record<string, string> = {
-	"Print Station": "Station printer",
-	"Cashier Device": "Print on the cashier's printer",
-	"None": "No printing (kitchen screen only)",
-};
+const KIND_ICON: Record<string, string> = { desktop: "💻", app: "📱", browser: "🌐" };
 const params = new URLSearchParams(location.search);
 const tab = ref(TABS.some((t) => t.id === params.get("tab")) ? String(params.get("tab")) : "tills");
 const busy = ref(false);
@@ -357,8 +429,21 @@ const F = computed(() => till.value?.fields as Record<string, Row>);
 const payments = ref<Row[]>([]);
 const defaultMode = computed(() => payments.value.find((p) => p.default)?.mode || payments.value[0]?.mode);
 
-const stations = ref<{ rows: Row[]; groups: string[]; can_edit: boolean }>({ rows: [], groups: [], can_edit: false });
-const station = ref<Row | null>(null);
+// The branch to open first: ?branch= or the one picked on the Branches screen.
+const branchHint = params.get("branch") || (() => {
+	try {
+		const b = localStorage.getItem("xpos_settings_branch") || "";
+		localStorage.removeItem("xpos_settings_branch");
+		return b;
+	} catch {
+		return "";
+	}
+})();
+const kBranch = ref(branchHint);
+const kitchen = ref<Row>({ branches: [], branch: null, sections: [], groups: [], users: [], packing: { users: [] }, can_edit: false });
+const section = ref<Row | null>(null);
+const pBranch = ref(branchHint);
+const printers = ref<Row>({ branches: [], branch: null, tills: [], devices: [], can_edit: false });
 
 const tables = ref<{ rows: Row[]; branches: string[]; all_branches: boolean }>({ rows: [], branches: [], all_branches: false });
 const tableBranch = ref("");
@@ -457,30 +542,53 @@ async function removeMode(name: string) {
 	}, "Removed");
 }
 
-// ---- stations
-function newStation() {
-	station.value = { old_name: "", name: "", print_mode: "Print Station", printer_ip: "", printer_port: 9100, paper_width: "80mm", copies: 1, is_default: 0, disabled: 0, groups: [] };
+// ---- kitchen sections of a branch
+function toggleIn(list: string[], v: string) {
+	const i = list.indexOf(v);
+	if (i >= 0) list.splice(i, 1);
+	else list.push(v);
 }
-function editStation(s: Row) {
-	station.value = { ...s, old_name: s.name, groups: [...s.groups] };
+function userName(u: string) {
+	return (kitchen.value.users as Row[]).find((x) => x.user === u)?.name || u;
 }
-function toggleGroup(g: string) {
-	const list: string[] = station.value!.groups;
-	station.value!.groups = list.includes(g) ? list.filter((x) => x !== g) : [...list, g];
+async function loadKitchen() {
+	kitchen.value = (await call<Row>("xpos.api.kitchen_setup.get_branch_kitchen", { branch: kBranch.value || null })) || kitchen.value;
+	kBranch.value = kitchen.value.branch || "";
+	section.value = null;
 }
-async function saveStation() {
+async function saveKitchen() {
 	await run(async () => {
-		await call("xpos.api.setup_simple.save_station", { data: JSON.stringify(station.value) });
-		station.value = null;
-		await load();
+		kitchen.value = await call<Row>("xpos.api.kitchen_setup.save_branch_kitchen", { branch: kBranch.value, data: JSON.stringify(kitchen.value) });
 	});
 }
-async function removeStation(s: Row) {
-	if (!confirm(__("Delete the station {0}?", [s.name]))) return;
+function newSection() {
+	section.value = { name: "", label: "", ip: "", port: 9100, paper_width: "80mm", copies: 1, is_default: 0, disabled: 0, groups: [], users: [] };
+}
+function editSection(s: Row) {
+	section.value = { ...s, groups: [...s.groups], users: [...s.users] };
+}
+async function saveSection() {
 	await run(async () => {
-		await call("xpos.api.setup_simple.delete_station", { name: s.name });
-		await load();
+		kitchen.value = await call<Row>("xpos.api.kitchen_setup.save_section", { branch: kBranch.value, data: JSON.stringify(section.value) });
+		section.value = null;
+	});
+}
+async function removeSection(s: Row) {
+	if (!confirm(__("Delete the section {0}?", [s.label]))) return;
+	await run(async () => {
+		kitchen.value = await call<Row>("xpos.api.kitchen_setup.delete_section", { name: s.name });
 	}, "Deleted");
+}
+
+// ---- printers of a branch
+async function loadPrinters() {
+	printers.value = (await call<Row>("xpos.api.kitchen_setup.get_branch_printers", { branch: pBranch.value || null })) || printers.value;
+	pBranch.value = printers.value.branch || "";
+}
+async function savePrinter(kind: string, row: Row) {
+	await run(async () => {
+		await call("xpos.api.kitchen_setup.save_printer", { kind, name: row.name, data: JSON.stringify(row) });
+	});
 }
 
 // ---- tables
@@ -531,7 +639,8 @@ async function load() {
 			if (!tills.value.rows.some((t) => t.name === tillName.value)) tillName.value = tills.value.rows[0]?.name || "";
 			await loadTill();
 		}
-		if (tab.value === "kitchen") stations.value = (await call<typeof stations.value>("xpos.api.setup_simple.get_stations")) || stations.value;
+		if (tab.value === "kitchen") await loadKitchen();
+		if (tab.value === "printers") await loadPrinters();
 		if (tab.value === "tables") {
 			tables.value = (await call<typeof tables.value>("xpos.api.setup_simple.get_tables")) || tables.value;
 			if (!tables.value.branches.includes(tableBranch.value)) tableBranch.value = tables.value.branches[0] || "";

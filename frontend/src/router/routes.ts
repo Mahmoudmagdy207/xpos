@@ -65,6 +65,12 @@ const routes: RouteRecordRaw[] = [
 		meta: { title: "Kitchen", requiresAuth: true, fullScreen: true },
 	},
 	{
+		path: "/packing",
+		name: "packing",
+		component: () => import("@/views/PackingView.vue"),
+		meta: { title: "Packing", requiresAuth: true, fullScreen: true },
+	},
+	{
 		path: "/drawer-count",
 		name: "drawer-count",
 		component: DrawerCountView,

@@ -25,8 +25,14 @@
 				{{ __("Kitchen") }}
 			</div>
 
+			<span
+				v-if="locked"
+				class="ms-2 rounded-lg bg-orange-100 px-3 py-1 text-sm font-bold text-orange-800 dark:bg-orange-900/30 dark:text-orange-200"
+				data-testid="kds-locked"
+				>🍳 {{ locked.label }}{{ locked.branch ? ` — ${locked.branch}` : "" }}</span
+			>
 			<select
-				v-if="branches.length > 1"
+				v-if="!locked && branches.length > 1"
 				v-model="kitchenBranch"
 				class="ms-2 rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
 				:title="__('Branch')"
@@ -37,16 +43,23 @@
 			</select>
 
 			<select
+				v-if="!locked"
 				v-model="station"
 				class="ms-2 rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
 				:title="__('Kitchen Station')"
 				data-testid="kds-station"
 			>
 				<option value="">{{ __("All stations") }}</option>
-				<option v-for="s in stations" :key="s.name" :value="s.name">{{ s.name }}</option>
+				<option v-for="s in stations" :key="s.name" :value="s.name">{{ s.label || s.name }}</option>
 			</select>
 
 			<div class="ms-auto flex flex-wrap items-center gap-1.5">
+				<router-link
+					v-if="!locked"
+					to="/packing"
+					class="flex items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm font-medium text-muted-foreground no-underline hover:bg-muted"
+					>📦 {{ __("Packing") }}</router-link
+				>
 				<span
 					v-if="!online"
 					class="flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-700 dark:bg-red-900/30 dark:text-red-300"
@@ -134,9 +147,9 @@
 										>{{ __(ticket.source) }}</span
 									>
 									<span
-										v-if="!station"
+										v-if="!station && !locked"
 										class="rounded bg-orange-100 px-1.5 py-0.5 font-semibold text-orange-700 dark:bg-orange-900/30 dark:text-orange-300"
-										>{{ ticket.kitchen_station }}</span
+										>{{ ticket.station_label || ticket.kitchen_station }}</span
 									>
 								</div>
 							</div>
@@ -269,6 +282,7 @@ import { printKitchenTickets, type KitchenStatus, type KitchenTicket } from "@/s
 
 interface Station {
 	name: string;
+	label?: string;
 	print_mode: string;
 	copies: number;
 }
@@ -293,6 +307,8 @@ const autoPrint = ref<boolean>(!!prefs.autoPrint);
 const sound = ref<boolean>(prefs.sound !== false);
 const showServed = ref<boolean>(!!prefs.showServed);
 const tickets = ref<KitchenTicket[]>([]);
+/** The section the owner put this person on: the screen shows only it. */
+const locked = ref<{ station: string; label: string; branch?: string } | null>(null);
 const loading = ref(false);
 const error = ref("");
 const online = ref(navigator.onLine);
@@ -491,7 +507,12 @@ async function load(manual = false) {
 	if (loading.value && !manual) return;
 	loading.value = true;
 	try {
-		const board = await call<{ server_time: string; tickets: KitchenTicket[] }>(
+		const board = await call<{
+			server_time: string;
+			tickets: KitchenTicket[];
+			locked?: { station: string; label: string; branch?: string } | null;
+			packing_branch?: string | null;
+		}>(
 			"xpos.api.kitchen.get_kitchen_board",
 			{
 				station: station.value || null,
@@ -500,6 +521,12 @@ async function load(manual = false) {
 			},
 		);
 		const list = board?.tickets || [];
+		locked.value = board?.locked || null;
+		// Put on the packing screen only: that screen is theirs.
+		if (board?.packing_branch && !board.locked && authStore.isKitchenUser) {
+			void kdsRouter.replace({ name: "packing" });
+			return;
+		}
 		if (board?.server_time) clockOffset = Date.now() - parseTime(board.server_time);
 		const names = new Set(list.map((t) => t.name));
 		if (knownNames && list.some((t) => !knownNames!.has(t.name) && t.status === "New")) beep();

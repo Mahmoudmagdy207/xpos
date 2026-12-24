@@ -171,6 +171,18 @@ def get_custom_fields() -> dict:
 				"description": "The branch this till works for: its online orders, drivers, staff meals and reports.",
 				"insert_after": "company",
 			},
+			# Copied from the branch (Other settings > Kitchen sections): the packing copy the till prints.
+			{
+				"fieldname": "xpos_packing_copy",
+				"fieldtype": "Select",
+				"options": "\nInvoice\nSlip",
+				"label": "Packing copy",
+				"hidden": 1,
+				"insert_after": "xpos_symbol_on_right",
+			},
+			{"fieldname": "xpos_packing_printer_ip", "fieldtype": "Data", "label": "Packing printer IP", "hidden": 1, "insert_after": "xpos_packing_copy"},
+			{"fieldname": "xpos_packing_printer_port", "fieldtype": "Int", "label": "Packing printer port", "hidden": 1, "insert_after": "xpos_packing_printer_ip"},
+			{"fieldname": "xpos_packing_paper_width", "fieldtype": "Data", "label": "Packing paper width", "hidden": 1, "insert_after": "xpos_packing_printer_port"},
 		]
 	}
 
@@ -347,6 +359,30 @@ def get_restaurant_fields() -> dict:
 				"label": "Restaurant job",
 				"insert_after": "role_profile_name",
 			},
+		],
+		"Branch": [
+			# Set from Other settings > Kitchen sections.
+			{"fieldname": "xpos_kitchen_section", "fieldtype": "Section Break", "label": "Kitchen and packing", "insert_after": "branch"},
+			{"fieldname": "xpos_packing_screen", "fieldtype": "Check", "label": "Packing screen", "insert_after": "xpos_kitchen_section"},
+			{
+				"fieldname": "xpos_packing_copy",
+				"fieldtype": "Select",
+				"options": "\nInvoice\nSlip",
+				"label": "Packing copy",
+				"description": "Invoice: the full receipt again. Slip: the order number and items without prices.",
+				"insert_after": "xpos_packing_screen",
+			},
+			{"fieldname": "xpos_packing_printer_ip", "fieldtype": "Data", "label": "Packing printer IP", "insert_after": "xpos_packing_copy"},
+			{"fieldname": "xpos_packing_printer_port", "fieldtype": "Int", "label": "Packing printer port", "default": "9100", "insert_after": "xpos_packing_printer_ip"},
+			{"fieldname": "xpos_packing_paper_width", "fieldtype": "Select", "options": "80mm\n58mm", "default": "80mm", "label": "Packing paper width", "insert_after": "xpos_packing_printer_port"},
+			{"fieldname": "xpos_packing_users", "fieldtype": "Small Text", "label": "Packing screen users", "insert_after": "xpos_packing_paper_width"},
+			{"fieldname": "xpos_late_minutes", "fieldtype": "Int", "label": "Late after (minutes)", "default": "15", "insert_after": "xpos_packing_users"},
+		],
+		"POS Device": [
+			# This device's own receipt printer (Other settings > Printers); empty = its till's.
+			{"fieldname": "xpos_printer_ip", "fieldtype": "Data", "label": "Printer IP", "insert_after": "ip_address"},
+			{"fieldname": "xpos_printer_port", "fieldtype": "Int", "label": "Printer port", "default": "9100", "insert_after": "xpos_printer_ip"},
+			{"fieldname": "xpos_paper_width", "fieldtype": "Select", "options": "80mm\n58mm", "default": "80mm", "label": "Paper width", "insert_after": "xpos_printer_port"},
 		],
 		"POS Opening Shift": [
 			{

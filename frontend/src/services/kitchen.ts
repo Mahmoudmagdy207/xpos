@@ -31,6 +31,8 @@ export interface KitchenTicket {
 	ticket_no: number;
 	status: KitchenStatus;
 	kitchen_station: string;
+	/** The section's name for people (a branch's section is stored as "name - branch"). */
+	station_label?: string;
 	print_mode: "None" | "Print Station" | "Cashier Device";
 	copies: number;
 	printer_ip?: string;
@@ -333,6 +335,7 @@ export function startKitchenQueue(): void {
 
 interface StationInfo {
 	name: string;
+	label?: string;
 	print_mode: string;
 	copies: number;
 	is_default?: number;
@@ -430,7 +433,7 @@ export async function sendToKitchen(options: SendOptions): Promise<KitchenTicket
 
 	setQueue([...getQueue(), { ...payload, queued_at: new Date().toISOString() }]);
 	if (cashierPrintsOffline()) {
-		printKitchenTickets(localTickets(payload));
+		printKitchenTickets(localTickets(payload).filter((t) => t.print_mode === "Cashier Device"));
 	}
 	if (!options.silent) showInfo(__("Offline: the kitchen ticket will be sent when the connection returns"));
 	return "queued";
@@ -459,6 +462,8 @@ function localTickets(payload: KitchenPayload): KitchenTicket[] {
 		return {
 			...localTicket({ ...payload, items: rows }),
 			kitchen_station: name,
+			station_label: s.label || name,
+			print_mode: s.print_mode === "None" ? "None" : "Cashier Device",
 			printer_ip: s.printer_ip || "",
 			printer_port: s.printer_port || 9100,
 			paper_width: s.paper_width || "80mm",
@@ -539,7 +544,7 @@ function ticketBody(ticket: KitchenTicket): string {
 		.filter(Boolean)
 		.join(" — ");
 	return `<section class="ticket">
-		<div class="station">${escapeHtml(ticket.kitchen_station)}</div>
+		<div class="station">${escapeHtml(ticket.station_label || ticket.kitchen_station)}</div>
 		${ticket.is_cancellation ? `<div class="banner">${escapeHtml(__("CANCELLATION"))}</div>` : ""}
 		<div class="no">#${ticket.ticket_no || "—"}</div>
 		${meta ? `<div class="meta">${meta}</div>` : ""}

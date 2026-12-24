@@ -22,7 +22,7 @@ def _manager_kept_out() -> bool:
 		return False
 	path = (frappe.request.path or "").rstrip("/")
 	screen = path.split("/xpos/", 1)[1].split("/")[0] if "/xpos/" in path else ""
-	if screen == "kitchen":
+	if screen in ("kitchen", "packing"):
 		return False
 	return not (screen in EMBED_SCREENS and frappe.form_dict.get("embed") == "1")
 

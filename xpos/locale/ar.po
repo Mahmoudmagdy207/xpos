@@ -1490,7 +1490,7 @@ msgstr ""
 #: frontend/src/components/dialogs/CreateItemDialog.vue:131
 #: frontend/src/components/dialogs/CreateSupplierDialog.vue:104
 msgid "Create"
-msgstr ""
+msgstr "إنشاء"
 
 #: frontend/src/components/customer/CustomerSelect.vue:271
 msgid "Create & Select"
@@ -1854,7 +1854,7 @@ msgstr ""
 #: frontend/src/components/offline/OfflinePendingPanel.vue:158
 #: frontend/src/components/ui/table/Table.vue:1072
 msgid "Delete"
-msgstr ""
+msgstr "حذف"
 
 #: frontend/src/components/offline/OfflinePendingPanel.vue:302
 msgid "Delete all pending offline invoices? This cannot be undone."
@@ -6503,7 +6503,7 @@ msgstr ""
 
 #: frontend/src/components/ui/table/Table.vue:1325
 msgid "Save"
-msgstr ""
+msgstr "حفظ"
 
 #: frontend/src/components/dialogs/PaymentDialog.vue:718
 #: frontend/src/components/dialogs/PaymentDialog.vue:758
@@ -12856,3 +12856,195 @@ msgstr "الفروع اللي فيها القسم ده وبرنتر كل فرع:
 
 msgid "Branches and their printers"
 msgstr "الفروع وطابعاتها"
+
+msgid "An order is late after (minutes)"
+msgstr "الأوردر يعتبر متأخر بعد (دقيقة)"
+
+msgid "Average"
+msgstr "المتوسط"
+
+msgid "Average time"
+msgstr "متوسط الوقت"
+
+msgid "Cashier printer"
+msgstr "برنتر الكاشير"
+
+msgid "Delete the section {0}?"
+msgstr "تمسح القسم {0}؟"
+
+msgid "Device not found"
+msgstr "الجهاز مش موجود"
+
+msgid "Each order"
+msgstr "كل أوردر"
+
+msgid "Each paid order prints this copy on the packing printer."
+msgstr "كل أوردر يتدفع بيطبع النسخة دي على برنتر التجميع."
+
+msgid "Each section gets the items of its menu groups and prints on its printer. Anything else goes to the main section; a section without a printer uses the main one."
+msgstr "كل قسم بياخد أصناف مجموعاته ويطبع على برنتره. أي صنف تاني بيروح للقسم الأساسي، والقسم اللي مالوش برنتر بيطبع على برنتر الأساسي."
+
+msgid "Everything not in another section"
+msgstr "كل اللي مش في قسم تاني"
+
+msgid "Kitchen of the branch"
+msgstr "مطبخ الفرع"
+
+msgid "Kitchen screen of this section: who works on it"
+msgstr "شاشة مطبخ القسم ده: مين شغال عليها"
+
+msgid "Kitchen times"
+msgstr "أوقات المطبخ"
+
+msgid "Kitchen times report"
+msgstr "تقرير أوقات المطبخ"
+
+msgid "Late after (minutes)"
+msgstr "متأخر بعد (دقيقة)"
+
+msgid "Longest"
+msgstr "أطول وقت"
+
+msgid "Main section (the branch's kitchen printer)"
+msgstr "القسم الأساسي (برنتر مطبخ الفرع)"
+
+msgid "Menu groups for this section"
+msgstr "مجموعات المنيو للقسم ده"
+
+msgid "Network (IP) printing works in the desktop program and the Android app. A device without its own printer prints on its cashier's printer."
+msgstr "الطباعة على IP بتشتغل من برنامج الديسكتوب وأبلكيشن الأندرويد. الجهاز اللي مالوش برنتر بيطبع على برنتر الكاشير بتاعه."
+
+msgid "New section"
+msgstr "قسم جديد"
+
+msgid "No devices yet. A desktop shows here once it is linked; a phone once it is approved (Only approved devices)."
+msgstr "مفيش أجهزة لسه. الديسكتوب بيظهر هنا أول ما يتربط، والموبايل أول ما يتوافق عليه (الأجهزة المعتمدة بس)."
+
+msgid "No orders"
+msgstr "مفيش أوردرات"
+
+msgid "No packing printer: the cashier prints this copy too."
+msgstr "مفيش برنتر تجميع: الكاشير هيطبع النسخة دي كمان."
+
+msgid "None"
+msgstr "مفيش"
+
+msgid "Not every section is ready yet. Hand it over anyway?"
+msgstr "لسه في أقسام مخلصتش. تسلّمه برضه؟"
+
+msgid "Not finished"
+msgstr "لسه مخلصش"
+
+msgid "Nothing extra is printed."
+msgstr "مفيش طباعة زيادة."
+
+msgid "Packing"
+msgstr "التجميع"
+
+msgid "Packing Screen"
+msgstr "شاشة التجميع"
+
+msgid "Packing (gathering the order)"
+msgstr "التجميع (تجميع الأوردر)"
+
+msgid "Packing copy"
+msgstr "نسخة التجميع"
+
+msgid "Packing printer IP"
+msgstr "IP برنتر التجميع"
+
+msgid "Packing screen"
+msgstr "شاشة التجميع"
+
+msgid "Packing screen (gathering orders)"
+msgstr "شاشة التجميع (تجميع الأوردرات)"
+
+msgid "Packing slip (no prices)"
+msgstr "ورقة تجميع (من غير أسعار)"
+
+msgid "Prints on its cashier's printer"
+msgstr "بيطبع على برنتر الكاشير بتاعه"
+
+msgid "Ready to hand over"
+msgstr "جاهز للتسليم"
+
+msgid "Receipt printer (this device)"
+msgstr "برنتر الإيصالات (الجهاز ده)"
+
+msgid "Save on this device only"
+msgstr "احفظ على الجهاز ده بس"
+
+msgid "Saved on this device"
+msgstr "اتحفظ على الجهاز ده"
+
+msgid "Section"
+msgstr "القسم"
+
+msgid "Section name"
+msgstr "اسم القسم"
+
+msgid "Sections"
+msgstr "الأقسام"
+
+msgid "Sections and branches"
+msgstr "الأقسام والفروع"
+
+msgid "Sections of {0}"
+msgstr "أقسام {0}"
+
+msgid "Stop using this device's printers"
+msgstr "ارجع لبرنترات السيرفر"
+
+msgid "The full invoice"
+msgstr "الفاتورة كاملة"
+
+msgid "The main section can't be removed: make another one the main first."
+msgstr "القسم الأساسي مينفعش يتمسح: خلّي قسم تاني هو الأساسي الأول."
+
+msgid "The server can't be reached now: what you type is saved on this computer and used for printing right away."
+msgstr "السيرفر مش واصل دلوقتي: اللي هتكتبه هيتحفظ على الجهاز ده ويتطبع عليه على طول."
+
+msgid "They see only this section's orders, with the order number."
+msgstr "بيشوفوا أوردرات القسم ده بس، برقم الأوردر."
+
+msgid "This branch already has a section called {0}."
+msgstr "الفرع ده فيه قسم اسمه {0} بالفعل."
+
+msgid "This device"
+msgstr "الجهاز ده"
+
+msgid "This device uses the printers from the server again"
+msgstr "الجهاز رجع يستخدم برنترات السيرفر"
+
+msgid "This section is not in {0}."
+msgstr "القسم ده مش في {0}."
+
+msgid "Till not found"
+msgstr "الكاشير مش موجود"
+
+msgid "Times are counted only where the kitchen screen is used: from the order reaching the kitchen until the chef presses Ready."
+msgstr "الوقت بيتحسب بس لو شاشة المطبخ شغالة: من وصول الأوردر للمطبخ لحد ما الشيف يدوس جاهز."
+
+msgid "Use it if the printers don't come from the server, or this computer needs its own. Otherwise the printers are set for the whole branch from the web (Branches → Kitchen and printers)."
+msgstr "استخدمه لو البرنترات مش جاية من السيرفر، أو الجهاز ده محتاج برنتر لوحده. غير كده البرنترات بتتظبط للفرع كله من الويب (إعدادات تانية ← الطابعات)."
+
+msgid "Waited"
+msgstr "استنى"
+
+msgid "Who works on the packing screen"
+msgstr "مين شغال على شاشة التجميع"
+
+msgid "With the screen on, the tickets show on the screen and print too."
+msgstr "لو الشاشة شغالة، التذاكر بتظهر على الشاشة وبتطبع كمان."
+
+msgid "Write the section's name."
+msgstr "اكتب اسم القسم."
+
+msgid "e.g. Grill, Drinks"
+msgstr "مثلاً: مشويات، مشروبات"
+
+msgid "main printer"
+msgstr "برنتر الأساسي"
+
+msgid "Kitchen and packing"
+msgstr "المطبخ والتجميع"

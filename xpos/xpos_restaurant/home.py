@@ -32,15 +32,22 @@ def home_for(user: str | None = None) -> str | None:
 
 	job = job_of(user)
 	if job:
-		desk = [a for a, lvl in job["areas"].items() if lvl != "none" and a not in ("pos", "kitchen")]
+		desk = [a for a, lvl in job["areas"].items() if lvl != "none" and a not in ("pos", "kitchen", "packing")]
 		if desk:
 			return "restaurant"
 		if job["areas"].get("pos") == "edit":
 			return "/xpos/pos"
 		if job["areas"].get("kitchen") == "view":
 			return "/xpos/kitchen"
+		if job["areas"].get("packing") == "view":
+			return "/xpos/packing"
 		return "restaurant"
 	if KITCHEN_ROLE in roles:
+		from xpos.api.kitchen import my_packing_branch, my_screen_section
+
+		# Put on the packing screen (and not on a kitchen section): that screen opens.
+		if my_packing_branch(user) and not my_screen_section(user):
+			return "/xpos/packing"
 		return "/xpos/kitchen"
 	if is_pos_user(user):
 		return "/xpos/pos"
@@ -60,6 +67,7 @@ LINK_AREAS = [
 	("/xpos/pos", ["pos"]),
 	("/xpos/tables", ["pos"]),
 	("/xpos/kitchen", ["kitchen"]),
+	("/xpos/packing", ["packing", "kitchen"]),
 	("/desk/xpos-screen/drawer-count", ["drawer"]),
 	("/desk/xpos-screen/staff", ["staff"]),
 	("/desk/xpos-screen/attendance-place", ["attendance"]),
@@ -97,10 +105,11 @@ LINK_AREAS = [
 	("/desk/xpos-screen/sales-reports/invoices", ["sales_reports"]),
 	("/desk/xpos-screen/sales-reports/items", ["sales_reports"]),
 	("/desk/xpos-screen/sales-reports/trend", ["sales_reports"]),
-	("/desk/xpos-screen/sales-reports/kitchen", ["sales_reports"]),
+	("/desk/xpos-screen/sales-reports/kitchen", ["sales_reports", "kitchen_report"]),
 	("/desk/xpos-screen/admin-settings", None),
 	("/desk/xpos-screen/other-settings", None),
 	("/desk/xpos-screen/other-settings/tables", ["tables"]),
+	("/desk/xpos-screen/other-settings/printers", None),
 ]
 
 

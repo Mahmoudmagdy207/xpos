@@ -112,23 +112,60 @@
 				</div>
 			</section>
 
-			<!-- Kitchen tickets -->
-			<section v-if="tab === 'kitchen'" class="mx-auto max-w-6xl space-y-2">
-				<div class="text-sm">{{ __("Average preparation") }}: <b>{{ avgPrep }} {{ __("min") }}</b></div>
-				<table class="tbl">
-					<thead><tr><th>#</th><th>{{ __("Time") }}</th><th>{{ __("Type") }}</th><th>{{ __("Table / customer") }}</th><th>{{ __("Station") }}</th><th>{{ __("Status") }}</th><th>{{ __("Preparation") }}</th></tr></thead>
+			<!-- Kitchen times (from the kitchen screen's Start / Ready buttons) -->
+			<section v-if="tab === 'kitchen'" class="mx-auto max-w-6xl space-y-3">
+				<div class="flex flex-wrap items-center gap-2">
+					<label class="text-sm">{{ __("Late after (minutes)") }} <input v-model.number="lateMin" type="number" min="1" class="field w-20" @change="load" /></label>
+					<div class="flex gap-1">
+						<button v-for="v in KVIEWS" :key="v.id" class="btn-ghost !py-1 text-xs" :class="kview === v.id ? 'ring-1 ring-primary text-primary' : ''" @click="kview = v.id">{{ v.icon }} {{ __(v.label) }}</button>
+					</div>
+				</div>
+				<p class="text-xs text-muted-foreground">{{ __("Times are counted only where the kitchen screen is used: from the order reaching the kitchen until the chef presses Ready.") }}</p>
+				<div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+					<div class="card"><div class="text-xs text-muted-foreground">{{ __("Orders") }}</div><b class="text-xl">{{ kt.summary.orders || 0 }}</b></div>
+					<div class="card"><div class="text-xs text-muted-foreground">{{ __("Average time") }}</div><b class="text-xl">{{ kt.summary.avg || 0 }} {{ __("min") }}</b></div>
+					<div class="card"><div class="text-xs text-muted-foreground">{{ __("Longest") }}</div><b class="text-xl">{{ kt.summary.max || 0 }} {{ __("min") }}</b></div>
+					<div class="card"><div class="text-xs text-muted-foreground">{{ __("Late") }}</div><b class="text-xl text-red-600">{{ kt.summary.late || 0 }}</b></div>
+					<div class="card"><div class="text-xs text-muted-foreground">{{ __("Not finished") }}</div><b class="text-xl">{{ kt.summary.open || 0 }}</b></div>
+				</div>
+
+				<table v-if="kview === 'orders' || kview === 'late'" class="tbl">
+					<thead><tr><th>#</th><th>{{ __("Time") }}</th><th>{{ __("Branch") }}</th><th>{{ __("Type") }}</th><th>{{ __("Sections") }}</th><th>{{ __("Waited") }}</th><th>{{ __("Total") }}</th></tr></thead>
 					<tbody>
-						<tr v-for="k in kitchen" :key="k.name" :class="k.cancelled ? 'line-through opacity-60' : ''">
-							<td class="font-bold">{{ k.ticket }}</td>
-							<td dir="ltr" class="text-xs">{{ k.time }}</td>
-							<td class="text-xs">{{ k.type ? __(k.type) : "" }}</td>
-							<td class="text-xs">{{ k.table || k.customer }}</td>
-							<td class="text-xs">{{ k.station }}</td>
-							<td><span class="chip">{{ __(k.status) }}</span></td>
-							<td>{{ k.prep_minutes != null ? `${k.prep_minutes} ${__("min")}` : "—" }}</td>
+						<tr v-for="o in kview === 'late' ? kt.late : kt.orders" :key="`${o.day}-${o.ticket}-${o.branch}`" :class="o.late ? 'bg-red-50 dark:bg-red-950/30' : ''">
+							<td class="font-bold">{{ o.ticket }}</td>
+							<td dir="ltr" class="text-xs">{{ o.day.slice(5) }} {{ o.time }}</td>
+							<td class="text-xs">{{ o.branch }}</td>
+							<td class="text-xs">{{ o.type ? __(o.type) : "" }}{{ o.who ? ` · ${o.who}` : "" }}</td>
+							<td class="text-xs"><span v-for="(sec, i) in o.sections" :key="i" class="me-2 inline-block">{{ sec.label }}: <b>{{ sec.minutes ?? "—" }}</b></span></td>
+							<td class="text-xs">{{ o.wait != null ? `${o.wait} ${__("min")}` : "—" }}</td>
+							<td class="font-bold" :class="o.late ? 'text-red-600' : ''">{{ o.total != null ? `${o.total} ${__("min")}` : __("Not finished") }}</td>
 						</tr>
 					</tbody>
 				</table>
+
+				<template v-if="kview === 'sections'">
+					<table class="tbl">
+						<thead><tr><th>{{ __("Section") }}</th><th>{{ __("Branch") }}</th><th>{{ __("Orders") }}</th><th>{{ __("Average") }}</th><th>{{ __("Longest") }}</th><th>{{ __("Late") }}</th></tr></thead>
+						<tbody>
+							<tr v-for="r in kt.sections" :key="`${r.label}-${r.branch}`"><td class="font-bold">{{ r.label }}</td><td class="text-xs">{{ r.branch }}</td><td>{{ r.count }}</td><td class="font-bold">{{ r.avg }} {{ __("min") }}</td><td>{{ r.max }} {{ __("min") }}</td><td :class="r.late ? 'text-red-600 font-bold' : ''">{{ r.late }}</td></tr>
+						</tbody>
+					</table>
+					<table class="tbl">
+						<thead><tr><th>{{ __("Branch") }}</th><th>{{ __("Orders") }}</th><th>{{ __("Average") }}</th><th>{{ __("Longest") }}</th><th>{{ __("Late") }}</th></tr></thead>
+						<tbody>
+							<tr v-for="r in kt.branches" :key="r.branch"><td class="font-bold">{{ r.branch }}</td><td>{{ r.count }}</td><td class="font-bold">{{ r.avg }} {{ __("min") }}</td><td>{{ r.max }} {{ __("min") }}</td><td :class="r.late ? 'text-red-600 font-bold' : ''">{{ r.late }}</td></tr>
+						</tbody>
+					</table>
+				</template>
+
+				<table v-if="kview === 'items'" class="tbl">
+					<thead><tr><th>{{ __("Item") }}</th><th>{{ __("Qty") }}</th><th>{{ __("Orders") }}</th><th>{{ __("Average") }}</th><th>{{ __("Longest") }}</th><th>{{ __("Late") }}</th></tr></thead>
+					<tbody>
+						<tr v-for="r in kt.items" :key="r.item"><td class="font-bold" dir="auto">{{ r.item }}</td><td>{{ r.qty }}</td><td>{{ r.count }}</td><td class="font-bold">{{ r.avg }} {{ __("min") }}</td><td>{{ r.max }} {{ __("min") }}</td><td :class="r.late ? 'text-red-600 font-bold' : ''">{{ r.late }}</td></tr>
+					</tbody>
+				</table>
+				<p v-if="!kt.orders.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
 			</section>
 		</main>
 
@@ -164,7 +201,13 @@ const TABS = [
 	{ id: "items", label: "Items: sales & profit", icon: "🍔" },
 	{ id: "pl", label: "Profit and loss", icon: "📊" },
 	{ id: "trend", label: "Sales trend", icon: "📈" },
-	{ id: "kitchen", label: "Kitchen tickets", icon: "🍳" },
+	{ id: "kitchen", label: "Kitchen times", icon: "⏱" },
+];
+const KVIEWS = [
+	{ id: "orders", label: "Each order", icon: "🧾" },
+	{ id: "sections", label: "Sections and branches", icon: "🍳" },
+	{ id: "items", label: "Items", icon: "🍔" },
+	{ id: "late", label: "Late", icon: "🔴" },
 ];
 const PERIODS = [
 	{ id: "today", label: "Today" },
@@ -176,7 +219,7 @@ const COLORS = ["#2563eb", "#16a34a", "#ea580c", "#9333ea", "#dc2626", "#0891b2"
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const params = new URLSearchParams(location.search);
 // Tabs a job (made by the owner) doesn't include are hidden; the server checks again.
-const TAB_PART: Record<string, string | string[]> = { invoices: "sales_reports", items: "sales_reports", pl: "costs", trend: "sales_reports", kitchen: "sales_reports" };
+const TAB_PART: Record<string, string | string[]> = { invoices: "sales_reports", items: "sales_reports", pl: "costs", trend: "sales_reports", kitchen: ["sales_reports", "kitchen_report"] };
 const shownTabs = computed(() => TABS.filter((t) => canDo(TAB_PART[t.id])));
 
 const tab = ref(TABS.some((t) => t.id === params.get("tab")) ? String(params.get("tab")) : "invoices");
@@ -190,16 +233,14 @@ const inv = ref<{ rows: Row[]; total: number; count: number }>({ rows: [], total
 const items = ref<{ rows: Row[]; total: number; cost: number; profit: number; hide_costs?: number }>({ rows: [], total: 0, cost: 0, profit: 0 });
 const pl = ref<{ branches: Row[] }>({ branches: [] });
 const trend = ref<{ days: string[]; series: { branch: string; values: number[] }[] }>({ days: [], series: [] });
-const kitchen = ref<Row[]>([]);
+const kt = ref<Row>({ summary: {}, orders: [], late: [], sections: [], branches: [], items: [] });
+const kview = ref("orders");
+const lateMin = ref<number | null>(null);
 const sheet = ref<Row | null>(null);
 const error = ref("");
 
 const money = (v: number) => Number(v || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
 const short = (v: number) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : String(Math.round(v)));
-const avgPrep = computed(() => {
-	const xs = kitchen.value.map((k) => k.prep_minutes).filter((m) => m != null && m >= 0);
-	return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0;
-});
 
 const W = 900;
 const H = 240;
@@ -238,7 +279,10 @@ async function load() {
 		if (tab.value === "items") items.value = (await call<typeof items.value>("xpos.api.reports_simple.get_items", args)) || items.value;
 		if (tab.value === "pl") pl.value = (await call<typeof pl.value>("xpos.api.reports_simple.get_profit_and_loss", { from_date: fromDate.value, to_date: toDate.value })) || pl.value;
 		if (tab.value === "trend") trend.value = (await call<typeof trend.value>("xpos.api.reports_simple.get_trend", { from_date: fromDate.value, to_date: toDate.value })) || trend.value;
-		if (tab.value === "kitchen") kitchen.value = (await call<Row[]>("xpos.api.reports_simple.get_kitchen_tickets", args)) || [];
+		if (tab.value === "kitchen") {
+			kt.value = (await call<Row>("xpos.api.reports_simple.get_kitchen_times", { ...args, late_minutes: lateMin.value || null })) || kt.value;
+			lateMin.value = kt.value.late_minutes || lateMin.value;
+		}
 	} catch (e) {
 		error.value = e instanceof Error ? e.message : String(e);
 	}

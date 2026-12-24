@@ -68,7 +68,10 @@
 						</div>
 					</div>
 					<p v-if="!b.tills.length" class="text-sm text-amber-700">{{ __("No till in this branch yet.") }}</p>
-					<button v-if="b.tills.length" class="btn-ghost w-full text-sm" @click="openKitchen(b.branch)">🍳 {{ __("Kitchen and printers") }}</button>
+					<div class="flex gap-2">
+						<button class="btn-ghost flex-1 text-sm" @click="openKitchen(b.branch)">🍳 {{ __("Kitchen Stations") }}</button>
+						<button class="btn-ghost flex-1 text-sm" @click="openKitchen(b.branch, 'printers')">🖨 {{ __("Printers") }}</button>
+					</div>
 				</section>
 			</div>
 
@@ -151,33 +154,6 @@
 				</div>
 			</section>
 		</main>
-		<!-- A branch's kitchen: tickets on/off, the screen on/off, its sections and their printers -->
-		<div v-if="kitchen" class="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4" @click.self="kitchen = null">
-			<div class="max-h-[92vh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-2xl bg-card p-4">
-				<div class="flex items-center"><b>🍳 {{ __("Kitchen and printers") }} — {{ kitchen.branch }}</b><button class="ms-auto" @click="kitchen = null">✕</button></div>
-				<label class="flex items-center gap-2 text-sm"><input v-model="kitchen.send" type="checkbox" :true-value="1" :false-value="0" :disabled="!data.general" /> {{ __("Send the orders to the kitchen (print a ticket for each section)") }}</label>
-				<label class="flex items-center gap-2 text-sm"><input v-model="kitchen.screen" type="checkbox" :true-value="1" :false-value="0" :disabled="!data.general || !kitchen.send" /> {{ __("Kitchen screen on (the orders show on the screen too)") }}</label>
-				<div v-if="kitchen.send" class="space-y-2">
-					<p class="text-xs text-muted-foreground">{{ __("Tick the sections this branch has and write each one's printer here. The cashier's computer prints every section's ticket on its printer when the order is paid. A section the branch doesn't have sends its items to the main one.") }}</p>
-					<div v-for="sec in kitchen.sections" :key="sec.name" class="rounded-xl border border-border p-2" :class="sec.present ? '' : 'opacity-60'">
-						<label class="flex items-center gap-2 font-semibold">
-							<input v-model="sec.present" type="checkbox" :true-value="1" :false-value="0" :disabled="!data.general" />
-							{{ sec.name }} <span v-if="sec.is_default" class="chip">{{ __("Main") }}</span>
-							<span class="ms-auto truncate text-xs font-normal text-muted-foreground">{{ (sec.groups || []).join("، ") }}</span>
-						</label>
-						<div v-if="sec.present" class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-							<label class="col sm:col-span-2">{{ __("Printer IP") }}<input v-model.trim="sec.ip" class="field" dir="ltr" placeholder="192.168.1.60" :disabled="!data.general" /></label>
-							<label class="col">{{ __("Port") }}<input v-model.number="sec.port" type="number" class="field" dir="ltr" :disabled="!data.general" /></label>
-							<label class="col">{{ __("Copies") }}<input v-model.number="sec.copies" type="number" min="1" class="field" :disabled="!data.general" /></label>
-						</div>
-					</div>
-					<p v-if="!kitchen.sections.length" class="text-sm text-muted-foreground">{{ __("No sections yet: add them from Settings → Other settings → Kitchen.") }}</p>
-					<p v-else-if="!kitchen.sections.some((x: any) => x.present)" class="text-sm text-amber-700">{{ __("No section in this branch: the kitchen ticket prints on the cashier's printer.") }}</p>
-				</div>
-				<p class="text-xs text-muted-foreground">💡 {{ __("Ask whoever set up the network to give each printer a fixed IP, or printing stops when the router restarts.") }}</p>
-				<button v-if="data.general" class="btn w-full" :disabled="busy" @click="saveKitchen">{{ __("Save") }}</button>
-			</div>
-		</div>
 	</div>
 </template>
 
@@ -236,31 +212,14 @@ const error = ref("");
 const form = reactive({ branch: "", copy_from: "" });
 const money = (v: number) => formatWithGivenSymbol(data.value.currency, v || 0);
 
-// A branch's kitchen: send tickets, screen, sections present and their printers there.
-const kitchen = ref<Record<string, any> | null>(null);
-async function openKitchen(branch: string) {
-	error.value = "";
+// A branch's kitchen and printers live in Other settings (opened on this branch).
+function openKitchen(branch: string, tab = "kitchen") {
 	try {
-		kitchen.value = await call<Record<string, any>>("xpos.api.branches.get_branch_kitchen", { branch });
-	} catch (e) {
-		error.value = e instanceof Error ? e.message : String(e);
+		localStorage.setItem("xpos_settings_branch", branch);
+	} catch {
+		/* the screen then opens on the first branch */
 	}
-}
-async function saveKitchen() {
-	if (!kitchen.value) return;
-	busy.value = true;
-	error.value = "";
-	try {
-		kitchen.value = await call<Record<string, any>>("xpos.api.branches.save_branch_kitchen", {
-			branch: kitchen.value.branch,
-			data: JSON.stringify(kitchen.value),
-		});
-		showSuccess(__("Saved"));
-	} catch (e) {
-		error.value = e instanceof Error ? e.message : String(e);
-	} finally {
-		busy.value = false;
-	}
+	(window.top || window).location.href = `/desk/xpos-screen/other-settings/${tab}`;
 }
 
 async function saveContact(b: Record<string, any>) {

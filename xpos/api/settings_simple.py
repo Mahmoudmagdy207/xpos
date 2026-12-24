@@ -98,7 +98,7 @@ def _job_roles(job: str) -> list[str]:
 	roles = [JOB_ROLE]
 	if areas.get("pos") == "edit":
 		roles += ["Sales User", "Accounts User"]
-	if areas.get("kitchen") == "view":
+	if areas.get("kitchen") == "view" or areas.get("packing") == "view":
 		roles.append("Kitchen User")
 	return roles
 

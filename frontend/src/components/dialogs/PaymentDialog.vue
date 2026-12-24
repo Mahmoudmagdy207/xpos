@@ -835,6 +835,7 @@
 <script setup lang="ts">
 import { plainClone } from "@/services/dbBridge";
 import { kotOnPayment, sendToKitchen, resetKitchenSession } from "@/services/kitchen";
+import { packingCopy, printPackingCopy, type PackingProfile, type PackingSlip } from "@/services/packing";
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { usePosStore } from "@/stores/posStore";
 import { useMoney } from "@/composables/useMoney";
@@ -1686,6 +1687,7 @@ async function submitPayment(withPrint: boolean = true) {
 	const giftCardSale = hasGiftCardActivity(invoiceData);
 	// Taken before the cart is cleared, sent to the kitchen once the sale is safely stored.
 	const kitchenSnapshot = takeKitchenSnapshot();
+	const packingSnapshot = takePackingSnapshot();
 	let saleStored = false;
 	try {
 		const shiftName = posStore.posOpeningShift?.name || "";
@@ -1790,7 +1792,7 @@ async function submitPayment(withPrint: boolean = true) {
 	} finally {
 		isSubmitting.value = false;
 		printAfterSave.value = false;
-		if (saleStored) void sendKitchenAfterSale(kitchenSnapshot);
+		if (saleStored) void afterSale(kitchenSnapshot, packingSnapshot);
 	}
 }
 
@@ -1806,11 +1808,43 @@ function takeKitchenSnapshot() {
 	};
 }
 
+/** The packing copy of this order (when the branch prints one), taken before the cart is cleared. */
+function takePackingSnapshot() {
+	if (cartStore.isReturnMode || !packingCopy(posStore.posProfile as PackingProfile)) return null;
+	return {
+		receipt: cartStore.getReceiptSnapshot("", authStore.userFullName),
+		slip: {
+			orderType: cartStore.effectiveOrderType || "",
+			table: cartStore.xposTable || "",
+			customer:
+				cartStore.customerName && cartStore.customerName !== String(posStore.posProfile?.customer || "")
+					? cartStore.customerName
+					: "",
+			notes: cartStore.orderNotes || "",
+			items: cartStore.items.map((i) => ({ item_name: i.item_name, qty: Number(i.qty) || 0, notes: (i as { pos_notes?: string }).pos_notes || "" })),
+		} as PackingSlip,
+	};
+}
+
+/** After the sale is stored: the kitchen tickets, then the packing copy (with the kitchen's order number). */
+async function afterSale(kitchen: ReturnType<typeof takeKitchenSnapshot>, packing: ReturnType<typeof takePackingSnapshot>) {
+	const tickets = await sendKitchenAfterSale(kitchen);
+	if (!packing) return;
+	try {
+		const invoice = posStore.lastInvoiceName || "";
+		packing.receipt.name = invoice;
+		const ticketNo = Array.isArray(tickets) ? tickets.find((t) => t.ticket_no)?.ticket_no : null;
+		await printPackingCopy(posStore.posProfile as PackingProfile, { ...packing.slip, ticketNo, invoice }, packing.receipt);
+	} catch (error) {
+		console.error("Packing copy failed", error);
+	}
+}
+
 /** The sale is already saved, so a kitchen failure only shows a message; it never undoes the sale. */
 async function sendKitchenAfterSale(snapshot: ReturnType<typeof takeKitchenSnapshot>) {
 	try {
 		if (snapshot) {
-			await sendToKitchen({
+			return await sendToKitchen({
 				profile: posStore.posProfile,
 				cart: snapshot,
 				cashier: authStore.userFullName,
@@ -1822,6 +1856,7 @@ async function sendKitchenAfterSale(snapshot: ReturnType<typeof takeKitchenSnaps
 	} finally {
 		resetKitchenSession();
 	}
+	return null;
 }
 
 /**

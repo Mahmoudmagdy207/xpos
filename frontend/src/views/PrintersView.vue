@@ -185,6 +185,7 @@ interface PrinterRow {
 
 interface PrinterInfo {
 	name?: string;
+	label?: string;
 	ip: string;
 	port: number;
 	paper_width: string;
@@ -192,6 +193,8 @@ interface PrinterInfo {
 
 interface PrinterSettings {
 	can_edit: boolean;
+	/** This very device has its own receipt printer (Other settings > Printers). */
+	device_printer?: number;
 	receipt: PrinterInfo;
 	stations: PrinterInfo[];
 }
@@ -242,11 +245,11 @@ function apply(data: PrinterSettings) {
 		/* storage blocked */
 	}
 	rows.value = [
-		{ key: "receipt", title: __("Receipt printer (cashier)"), ...data.receipt },
+		{ key: "receipt", title: data.device_printer ? __("Receipt printer (this device)") : __("Receipt printer (cashier)"), ...data.receipt },
 		...data.stations.map((s) => ({
 			key: `station:${s.name}`,
 			name: s.name,
-			title: __("Kitchen printer: {0}", [s.name || ""]),
+			title: __("Kitchen printer: {0}", [s.label || s.name || ""]),
 			ip: s.ip,
 			port: s.port,
 			paper_width: s.paper_width,
@@ -279,7 +282,7 @@ async function load() {
 		apply({
 			can_edit: localStorage.getItem(CAN_EDIT_KEY) === "1" || useAuthStore().isSystemManager,
 			receipt: { ip: r?.ip || "", port: r?.port || 9100, paper_width: r?.paper_width || "80mm" },
-			stations: cachedStations.map((s) => ({ name: s.name, ip: s.printer_ip || "", port: s.printer_port || 9100, paper_width: s.paper_width || "80mm" })),
+			stations: cachedStations.map((s) => ({ name: s.name, label: s.label, ip: s.printer_ip || "", port: s.printer_port || 9100, paper_width: s.paper_width || "80mm" })),
 		});
 		showError(err instanceof Error ? err.message : __("Could not load the printers."));
 	} finally {
