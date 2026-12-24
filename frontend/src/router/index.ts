@@ -1,3 +1,4 @@
+import { reportsClosed } from "@/services/cashierRules";
 import { deviceRole } from "@/services/lanScreens";
 import { EMBED_ROUTES, initEmbed, isEmbedded } from "@/services/embed";
 initEmbed();
@@ -104,6 +105,12 @@ router.beforeEach(async (to, _from, next) => {
 			next({ name: "pos" });
 			return;
 		}
+	}
+
+	// The branch closed the reports on the cashier.
+	if (String(to.path).startsWith("/reports") && reportsClosed()) {
+		next(false);
+		return;
 	}
 
 	// Inside the ERPNext desk: only the manager screen that was opened, never the POS.

@@ -57,7 +57,7 @@ app_include_js = ["xpos_restaurant_desk.bundle.js"]
 on_login = ["xpos.xpos_restaurant.home.on_login"]
 
 # Cashiers on profiles that require it: approved devices and opening hours only.
-before_request = ["xpos.xpos_restaurant.devices.enforce"]
+before_request = ["xpos.xpos_restaurant.devices.enforce", "xpos.xpos_restaurant.cashier_rules.enforce"]
 auth_hooks = [
 	"xpos.xpos_restaurant.devices.enforce_desktop",
 	"xpos.xpos_restaurant.device_key.guard",
@@ -158,6 +158,8 @@ after_uninstall = "xpos.uninstall.after_uninstall"
 
 permission_query_conditions = {
 	"POS Device": "xpos.xpos_restaurant.devices.device_list_condition",
+	"Sales Invoice": "xpos.xpos_restaurant.cashier_rules.sales_invoice_condition",
+	"POS Invoice": "xpos.xpos_restaurant.cashier_rules.pos_invoice_condition",
 }
 
 # permission_query_conditions = {

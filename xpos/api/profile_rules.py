@@ -577,7 +577,12 @@ def is_blind_closing(pos_profile: str | None, user: str | None = None) -> bool:
 	``view_expected_amount`` POS permission; holds before and after closing.
 	"""
 	from xpos.api.auth import user_has_pos_permission
+	from xpos.xpos_restaurant.cashier_rules import actor, rules_for
 
+	# The branch closed the reports on the cashier: no expected amount before closing either.
+	rules = rules_for(user or actor(), pos_profile) if pos_profile else None
+	if rules and rules.get("no_reports"):
+		return True
 	if not pos_profile or not cint(
 		frappe.get_cached_value("POS Profile", pos_profile, "hide_expected_amount")
 	):

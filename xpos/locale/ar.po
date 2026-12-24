@@ -13081,3 +13081,96 @@ msgstr "بورت الشاشة"
 
 msgid "Order no. (receipt)"
 msgstr "رقم الأوردر (الإيصال)"
+
+msgid "Customer copy"
+msgstr "استخراج نسخة للعميل"
+
+msgid "Recent invoices"
+msgstr "آخر الفواتير"
+
+msgid "Last {0}"
+msgstr "آخر {0}"
+
+msgid "{0} minutes"
+msgstr "{0} دقيقة"
+
+msgid "Customer copies left: {0}"
+msgstr "نسخ العميل الباقية: {0}"
+
+msgid "Show all invoices"
+msgstr "عرض كل الفواتير"
+
+msgid "Print the order"
+msgstr "طباعة الأوردر"
+
+msgid "The branch manager (or the owner) types their user and password. The invoices stay shown until you leave this screen."
+msgstr "مدير الفرع (أو الأونر) يكتب اليوزر والباسورد بتوعه. الفواتير هتفضل ظاهرة لحد ما تخرج من الشاشة دي."
+
+msgid "Manager user"
+msgstr "يوزر المدير"
+
+msgid "Order"
+msgstr "أوردر"
+
+msgid "Opening the invoices needs the internet."
+msgstr "فتح الفواتير محتاج نت."
+
+msgid "Cashier invoices"
+msgstr "فواتير الكاشير"
+
+msgid "For every cashier on this branch's tills. The owner, managers and jobs with \"Sees all invoices on the cashier\" are not held to it."
+msgstr "لكل كاشير على كاشيرات الفرع ده. الأونر والمديرين والوظايف اللي فيها \"يشوف كل الفواتير في الكاشير\" مش بيتطبق عليهم."
+
+msgid "The cashier sees only the last invoices"
+msgstr "الكاشير يشوف آخر الفواتير بس"
+
+msgid "Invoices disappear after a while"
+msgstr "الفواتير تختفي بعد وقت"
+
+msgid "After (minutes)"
+msgstr "بعد (دقيقة)"
+
+msgid "Limit customer copies (the full invoice again)"
+msgstr "حد لنسخ العميل (الفاتورة كاملة تاني)"
+
+msgid "Customer copies per shift"
+msgstr "عدد نسخ العميل في الشيفت"
+
+msgid "Close the reports and the expected amount before closing"
+msgstr "اقفل التقارير والمبلغ المتوقع قبل التقفيل"
+
+msgid "\"Print the order\" (items without prices) is always open. A customer copy says \"Customer copy\" on the paper and is recorded. The branch manager can open all the invoices on the till with their user and password."
+msgstr "\"طباعة الأوردر\" (الأصناف من غير أسعار) مفتوحة على طول. نسخة العميل مكتوب عليها \"استخراج نسخة للعميل\" وبتتسجّل. ومدير الفرع يقدر يفتح كل الفواتير على الكاشير باليوزر والباسورد بتوعه."
+
+msgid "Copies and opened invoices"
+msgstr "النسخ وفتح الفواتير"
+
+msgid "Opened by (manager)"
+msgstr "فتحها (المدير)"
+
+msgid "Sees all invoices on the cashier"
+msgstr "يشوف كل الفواتير في الكاشير"
+
+msgid "Reports are closed on the cashier for this branch."
+msgstr "التقارير مقفولة على الكاشير في الفرع ده."
+
+msgid "This invoice is not shown on the cashier any more."
+msgstr "الفاتورة دي مبقتش ظاهرة على الكاشير."
+
+msgid "Use \"Customer copy\" to print this invoice again."
+msgstr "استخدم \"نسخة للعميل\" عشان تطبع الفاتورة دي تاني."
+
+msgid "No customer copies left in this shift. Ask the branch manager."
+msgstr "نسخ العميل خلصت في الشيفت ده. كلّم مدير الفرع."
+
+msgid "Wrong user or password."
+msgstr "اليوزر أو الباسورد غلط."
+
+msgid "Only the branch manager or the owner can open the invoices."
+msgstr "مدير الفرع أو الأونر بس اللي يقدر يفتح الفواتير."
+
+msgid "{0} doesn't manage this branch."
+msgstr "{0} مش مدير الفرع ده."
+
+msgid "Invoice not found"
+msgstr "الفاتورة مش موجودة"

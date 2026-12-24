@@ -112,6 +112,24 @@
 				</div>
 			</section>
 
+			<!-- Customer copies and invoices opened by a manager on the cashier -->
+			<section v-if="tab === 'copies'" class="mx-auto max-w-6xl space-y-2">
+				<table class="tbl">
+					<thead><tr><th>{{ __("Time") }}</th><th>{{ __("What") }}</th><th>{{ __("Cashier") }}</th><th>{{ __("Till") }}</th><th>{{ __("Invoice") }}</th><th>{{ __("Opened by (manager)") }}</th></tr></thead>
+					<tbody>
+						<tr v-for="(r, i) in copies" :key="i">
+							<td dir="ltr" class="text-xs">{{ r.at }}</td>
+							<td><span class="chip" :class="r.kind === 'Show all invoices' ? 'warn' : ''">{{ __(r.kind) }}</span><span v-if="r.offline" class="ms-1 text-xs text-muted-foreground">📴</span></td>
+							<td>{{ r.user_name }}</td>
+							<td class="text-xs">{{ r.pos_profile }}</td>
+							<td dir="ltr" class="text-xs">{{ r.invoice }}</td>
+							<td>{{ r.manager_name }}</td>
+						</tr>
+					</tbody>
+				</table>
+				<p v-if="!copies.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+			</section>
+
 			<!-- Kitchen times (from the kitchen screen's Start / Ready buttons) -->
 			<section v-if="tab === 'kitchen'" class="mx-auto max-w-6xl space-y-3">
 				<div class="flex flex-wrap items-center gap-2">
@@ -202,6 +220,7 @@ const TABS = [
 	{ id: "pl", label: "Profit and loss", icon: "📊" },
 	{ id: "trend", label: "Sales trend", icon: "📈" },
 	{ id: "kitchen", label: "Kitchen times", icon: "⏱" },
+	{ id: "copies", label: "Copies and opened invoices", icon: "📄" },
 ];
 const KVIEWS = [
 	{ id: "orders", label: "Each order", icon: "🧾" },
@@ -219,7 +238,7 @@ const COLORS = ["#2563eb", "#16a34a", "#ea580c", "#9333ea", "#dc2626", "#0891b2"
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const params = new URLSearchParams(location.search);
 // Tabs a job (made by the owner) doesn't include are hidden; the server checks again.
-const TAB_PART: Record<string, string | string[]> = { invoices: "sales_reports", items: "sales_reports", pl: "costs", trend: "sales_reports", kitchen: ["sales_reports", "kitchen_report"] };
+const TAB_PART: Record<string, string | string[]> = { invoices: "sales_reports", items: "sales_reports", pl: "costs", trend: "sales_reports", kitchen: ["sales_reports", "kitchen_report"], copies: ["sales_reports", "shift_reports"] };
 const shownTabs = computed(() => TABS.filter((t) => canDo(TAB_PART[t.id])));
 
 const tab = ref(TABS.some((t) => t.id === params.get("tab")) ? String(params.get("tab")) : "invoices");
@@ -235,6 +254,7 @@ const pl = ref<{ branches: Row[] }>({ branches: [] });
 const trend = ref<{ days: string[]; series: { branch: string; values: number[] }[] }>({ days: [], series: [] });
 const kt = ref<Row>({ summary: {}, orders: [], late: [], sections: [], branches: [], items: [] });
 const kview = ref("orders");
+const copies = ref<Row[]>([]);
 const lateMin = ref<number | null>(null);
 const sheet = ref<Row | null>(null);
 const error = ref("");
@@ -279,6 +299,7 @@ async function load() {
 		if (tab.value === "items") items.value = (await call<typeof items.value>("xpos.api.reports_simple.get_items", args)) || items.value;
 		if (tab.value === "pl") pl.value = (await call<typeof pl.value>("xpos.api.reports_simple.get_profit_and_loss", { from_date: fromDate.value, to_date: toDate.value })) || pl.value;
 		if (tab.value === "trend") trend.value = (await call<typeof trend.value>("xpos.api.reports_simple.get_trend", { from_date: fromDate.value, to_date: toDate.value })) || trend.value;
+		if (tab.value === "copies") copies.value = (await call<Row[]>("xpos.api.cashier_invoices.print_log", args)) || [];
 		if (tab.value === "kitchen") {
 			kt.value = (await call<Row>("xpos.api.reports_simple.get_kitchen_times", { ...args, late_minutes: lateMin.value || null })) || kt.value;
 			lateMin.value = kt.value.late_minutes || lateMin.value;

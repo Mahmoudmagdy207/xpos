@@ -127,6 +127,7 @@
 </template>
 
 <script setup lang="ts">
+import { reportsClosed } from "@/services/cashierRules";
 import { ref, inject, type Ref, computed, onMounted, onUnmounted } from "vue";
 import { useRoute } from "vue-router";
 import { usePosStore } from "@/stores/posStore";
@@ -182,7 +183,7 @@ const mainNavItems = computed(() => [
 		icon: Banknote,
 		show: posStore.enableCashierSettlement && posStore.isCashier,
 	},
-	{ route: "/reports", label: __("Reports"), icon: BarChart3, show: true },
+	{ route: "/reports", label: __("Reports"), icon: BarChart3, show: !reportsClosed() },
 ]);
 
 const purchaseNavItems = [

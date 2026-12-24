@@ -20,6 +20,7 @@ VE = ("none", "view", "edit")
 PARTS = [
 	("dashboard", "Dashboard", V, "Selling"),
 	("pos", "Sell on the cashier", E, "Selling"),
+	("all_invoices", "Sees all invoices on the cashier", V, "Selling"),
 	("kitchen", "Kitchen screen", V, "Selling"),
 	("packing", "Packing screen (gathering orders)", V, "Selling"),
 	("drawer", "Count the drawer", E, "Selling"),

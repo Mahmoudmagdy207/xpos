@@ -1,0 +1,107 @@
+{
+ "doctype": "DocType",
+ "name": "XPOS Print Log",
+ "module": "XPOS Restaurant",
+ "custom": 0,
+ "engine": "InnoDB",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "creation": "2026-12-24 15:20:00.000000",
+ "modified": "2026-12-24 15:20:00.000000",
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "track_changes": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "in_create": 1,
+ "field_order": [
+  "kind",
+  "user",
+  "pos_profile",
+  "branch",
+  "invoice",
+  "opening_shift",
+  "manager",
+  "at",
+  "offline"
+ ],
+ "fields": [
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "What",
+   "options": "Customer copy\nShow all invoices",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Cashier",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "pos_profile",
+   "fieldtype": "Link",
+   "options": "POS Profile",
+   "label": "Till",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "options": "Branch",
+   "label": "Branch",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "invoice",
+   "fieldtype": "Data",
+   "label": "Invoice",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "opening_shift",
+   "fieldtype": "Data",
+   "label": "Shift"
+  },
+  {
+   "fieldname": "manager",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Opened by (manager)"
+  },
+  {
+   "fieldname": "at",
+   "fieldtype": "Datetime",
+   "label": "At"
+  },
+  {
+   "fieldname": "offline",
+   "fieldtype": "Check",
+   "label": "Done without internet"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "delete": 0
+  },
+  {
+   "role": "Restaurant Owner",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Restaurant Manager",
+   "read": 1,
+   "report": 1
+  }
+ ]
+}

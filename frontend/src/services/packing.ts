@@ -20,6 +20,8 @@ export interface PackingProfile {
 }
 
 export interface PackingSlip {
+	/** The heading (default: Packing). */
+	title?: string;
 	ticketNo?: number | null;
 	invoice?: string;
 	orderType?: string;
@@ -78,7 +80,7 @@ export function buildPackingSlipHtml(slip: PackingSlip): string {
 		.note { font-weight: normal; font-size: 14px; unicode-bidi: plaintext; }
 		.order-note { margin-top: 4px; border: 1px solid #000; padding: 3px; font-size: 14px; unicode-bidi: plaintext; }
 	</style></head><body>
-	<div class="head">📦 ${esc(__("Packing"))}</div>
+	<div class="head">${esc(slip.title || `📦 ${__("Packing")}`)}</div>
 	<div class="no">#${esc(no.big)}${no.small ? `<span class="pre">${esc(no.small)}</span>` : ""}</div>
 	${meta ? `<div class="meta">${meta}</div>` : ""}
 	${slip.customer ? `<div class="meta">${esc(slip.customer)}</div>` : ""}

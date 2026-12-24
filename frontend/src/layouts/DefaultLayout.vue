@@ -39,6 +39,7 @@
 					<span class="text-[10px] font-medium">{{ __("Orders") }}</span>
 				</router-link>
 				<router-link
+					v-if="!reportsClosed()"
 					to="/reports"
 					:class="[
 						'flex flex-col items-center justify-center gap-0.5 px-4 py-1.5 rounded-xl transition-colors no-underline min-w-[4rem]',
@@ -63,6 +64,7 @@
 </template>
 
 <script setup lang="ts">
+import { reportsClosed } from "@/services/cashierRules";
 import Navbar from "@/components/Navbar.vue";
 import Sidebar from "@/components/Sidebar.vue";
 import MenuBar from "@/components/MenuBar.vue";

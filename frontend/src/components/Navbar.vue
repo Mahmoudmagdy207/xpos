@@ -51,6 +51,7 @@
 				<span>{{ __("Orders") }}</span>
 			</router-link>
 			<router-link
+				v-if="!reportsClosed()"
 				to="/reports"
 				:class="
 					cn(
@@ -284,6 +285,7 @@
 </template>
 
 <script setup lang="ts">
+import { reportsClosed } from "@/services/cashierRules";
 import { mediaUrl } from "@/services/electronBridge";
 import { computed, inject, onMounted, onUnmounted, ref, nextTick, type Ref } from "vue";
 import { usePosStore } from "@/stores/posStore";

@@ -110,6 +110,9 @@ def enforce_reprint_right(doc, method=None, *args, **kwargs) -> None:
 	)
 	if on_till and not can_reprint(user, doc.pos_profile):
 		frappe.throw(_("You are not permitted to reprint this receipt."), frappe.PermissionError)
+	from xpos.xpos_restaurant.cashier_rules import check_reprint
+
+	check_reprint(doc)
 
 
 @frappe.whitelist()

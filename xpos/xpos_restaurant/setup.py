@@ -379,6 +379,15 @@ def get_restaurant_fields() -> dict:
 			{"fieldname": "xpos_late_minutes", "fieldtype": "Int", "label": "Late after (minutes)", "default": "15", "insert_after": "xpos_packing_users"},
 			# The key the branch's cashiers and screens use with each other on the shop network.
 			{"fieldname": "xpos_lan_key", "fieldtype": "Data", "label": "Shop network key", "hidden": 1, "insert_after": "xpos_late_minutes"},
+			# What a cashier sees of the invoices on this branch's tills (Branches > the branch).
+			{"fieldname": "xpos_cashier_section", "fieldtype": "Section Break", "label": "Cashier invoices", "insert_after": "xpos_lan_key"},
+			{"fieldname": "xpos_inv_last_on", "fieldtype": "Check", "label": "The cashier sees only the last invoices", "insert_after": "xpos_cashier_section"},
+			{"fieldname": "xpos_inv_last_n", "fieldtype": "Int", "label": "How many", "default": "5", "insert_after": "xpos_inv_last_on"},
+			{"fieldname": "xpos_inv_hide_on", "fieldtype": "Check", "label": "Invoices disappear after a while", "insert_after": "xpos_inv_last_n"},
+			{"fieldname": "xpos_inv_hide_minutes", "fieldtype": "Int", "label": "After (minutes)", "default": "30", "insert_after": "xpos_inv_hide_on"},
+			{"fieldname": "xpos_inv_copies_on", "fieldtype": "Check", "label": "Limit customer copies", "insert_after": "xpos_inv_hide_minutes"},
+			{"fieldname": "xpos_inv_copies", "fieldtype": "Int", "label": "Customer copies per shift", "default": "2", "insert_after": "xpos_inv_copies_on"},
+			{"fieldname": "xpos_inv_no_reports", "fieldtype": "Check", "label": "No reports on the cashier", "insert_after": "xpos_inv_copies"},
 		],
 		"POS Device": [
 			# A kitchen or packing screen (Other settings > Printers): it never sells, opens only its

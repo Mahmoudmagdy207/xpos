@@ -182,6 +182,7 @@ import {
 } from "@/services/kitchen";
 import { refreshReceiptPrinter } from "@/services/networkPrinter";
 import { refreshDeviceRole, startScreenQueue, startScreenUploads } from "@/services/lanScreens";
+import { loadCashierRules } from "@/services/cashierRules";
 import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Toaster } from "vue-sonner";
@@ -486,6 +487,8 @@ onMounted(() => {
 			refreshReceiptPrinter(name).catch(() => undefined);
 			// This till's branch: its sections and their printers (for printing offline too).
 			refreshStationCache(name).catch(() => undefined);
+			// What the branch lets this cashier see of the invoices (reports, last invoices).
+			loadCashierRules(name).catch(() => undefined);
 		},
 		{ immediate: true },
 	);

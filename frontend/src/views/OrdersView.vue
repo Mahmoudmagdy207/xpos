@@ -1,5 +1,57 @@
 <template>
-	<div class="h-full min-h-0 flex flex-col">
+	<!-- The branch limits what this cashier sees: the last invoices only, no amounts. -->
+	<div v-if="restrictedView" class="h-full min-h-0 flex flex-col" data-testid="orders-restricted">
+		<div class="flex flex-wrap items-center gap-2 border-b border-border/60 px-4 py-3">
+			<FileText class="h-5 w-5 text-primary" />
+			<h1 class="text-base font-semibold">{{ __("Recent invoices") }}</h1>
+			<span v-if="cashierRules.last_n" class="text-xs text-muted-foreground">{{ __("Last {0}", [String(cashierRules.last_n)]) }}</span>
+			<span v-if="cashierRules.hide_minutes" class="text-xs text-muted-foreground">· {{ __("{0} minutes", [String(cashierRules.hide_minutes)]) }}</span>
+			<span v-if="copiesLeft() >= 0" class="rounded-full bg-muted px-2 py-0.5 text-xs">🧾 {{ __("Customer copies left: {0}", [String(copiesLeft())]) }}</span>
+			<button class="ms-auto rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted" data-testid="orders-unlock" @click="unlockOpen = true">🔓 {{ __("Show all invoices") }}</button>
+		</div>
+		<div class="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 sm:p-4">
+			<p v-if="!recentRows.length" class="py-10 text-center text-sm text-muted-foreground">{{ __("No orders found") }}</p>
+			<Card v-for="r in recentRows" :key="r.key" class="p-3 sm:p-4">
+				<div class="flex flex-wrap items-center gap-2">
+					<div class="min-w-0 flex-1">
+						<div class="flex items-center gap-2 text-sm font-semibold">
+							<User class="h-3 w-3" /> {{ r.customer || __("Unknown Customer") }}
+							<Badge v-if="r.type" variant="secondary" class="text-[10px]">{{ __(r.type) }}</Badge>
+							<Badge v-if="r.local" variant="warning" class="text-[10px]">{{ __("Pending sync") }}</Badge>
+						</div>
+						<div class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+							<span dir="ltr">{{ r.label }}</span>
+							<span class="flex items-center gap-1"><Clock class="h-3 w-3" /> {{ r.time }}</span>
+						</div>
+					</div>
+					<button class="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted" :disabled="busy === r.key" @click="printOrder(r)">🧾 {{ __("Print the order") }}</button>
+					<button
+						class="rounded-lg border border-amber-300 px-3 py-1.5 text-sm text-amber-700 hover:bg-amber-50 disabled:opacity-40"
+						:disabled="busy === r.key || copiesLeft() === 0"
+						@click="printCopy(r)"
+					>
+						📄 {{ __("Customer copy") }}
+					</button>
+				</div>
+			</Card>
+		</div>
+
+		<div v-if="unlockOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" @click.self="unlockOpen = false">
+			<form class="w-full max-w-sm space-y-3 rounded-2xl bg-card p-4" autocomplete="off" @submit.prevent="unlock">
+				<b>🔓 {{ __("Show all invoices") }}</b>
+				<p class="text-xs text-muted-foreground">{{ __("The branch manager (or the owner) types their user and password. The invoices stay shown until you leave this screen.") }}</p>
+				<input v-model.trim="mgrUser" class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" dir="ltr" :placeholder="__('Manager user')" autocomplete="off" />
+				<input v-model="mgrPass" type="password" class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" dir="ltr" :placeholder="__('Password')" autocomplete="new-password" />
+				<p v-if="unlockError" class="text-sm text-red-600">{{ unlockError }}</p>
+				<div class="flex gap-2">
+					<button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" :disabled="!mgrUser || !mgrPass || busy === 'unlock'">{{ __("Open") }}</button>
+					<button type="button" class="rounded-lg border border-border px-4 py-2 text-sm" @click="unlockOpen = false">{{ __("Cancel") }}</button>
+				</div>
+			</form>
+		</div>
+	</div>
+
+	<div v-else class="h-full min-h-0 flex flex-col">
 		<div v-if="localInvoices.length > 0" class="shrink-0 px-3 sm:px-4 pt-3 space-y-2">
 			<div class="flex items-center gap-2">
 				<CloudOff class="h-4 w-4 text-amber-500" />
@@ -152,6 +204,13 @@
 </template>
 
 <script setup lang="ts">
+import { computed, onBeforeUnmount } from "vue";
+import { cashierRules, copiesLeft, countOfflineCopy, loadCashierRules } from "@/services/cashierRules";
+import { buildPackingSlipHtml, type PackingSlip } from "@/services/packing";
+import { printReceiptHtml, usePrintInvoice } from "@/composables/usePrintInvoice";
+import { buildReceiptHtml } from "@/services/receiptTemplate";
+import { getCachedReceiptContext } from "@/services/dbBridge";
+import { isNetworkError, showSuccess } from "@/services/api";
 import { ref, onMounted } from "vue";
 import { usePosStore } from "@/stores/posStore";
 import { useMoney } from "@/composables/useMoney";
@@ -260,7 +319,149 @@ function formatDateTime(value: string): string {
 	});
 }
 
-onMounted(loadLocalInvoices);
+onMounted(async () => {
+	await loadLocalInvoices();
+	await loadCashierRules(posStore.profileName);
+	if (restrictedView.value) await loadRecent();
+});
+
+// ---------------------------------------------------------------- the branch's limits
+
+interface RecentRow {
+	key: string;
+	name: string;
+	label: string;
+	customer: string;
+	type: string;
+	time: string;
+	at: number;
+	local?: LocalInvoice;
+}
+
+const { openInvoicePrintView } = usePrintInvoice();
+const unlockedNow = ref(false);
+const restrictedView = computed(() => !!cashierRules.value.restricted && !cashierRules.value.unlocked && !unlockedNow.value);
+const recentRows = ref<RecentRow[]>([]);
+const busy = ref("");
+const unlockOpen = ref(false);
+const mgrUser = ref("");
+const mgrPass = ref("");
+const unlockError = ref("");
+
+function hm(d: Date): string {
+	return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+async function loadRecent() {
+	const rows: RecentRow[] = [];
+	// Sales still on this computer (not on the server yet).
+	for (const inv of localInvoices.value) {
+		const d = parseData(inv.data) || {};
+		const at = new Date(String(inv.created_at || "").replace(" ", "T"));
+		rows.push({
+			key: `LOCAL-${inv.id}`,
+			name: `LOCAL-${inv.id}`,
+			label: `LOCAL-${inv.id}`,
+			customer: inv.customer_name || String(d.customer_name || ""),
+			type: String(d.xpos_order_type || ""),
+			time: hm(at),
+			at: at.getTime() || Date.now(),
+			local: inv,
+		});
+	}
+	try {
+		const server = (await call<Record<string, string>[]>("xpos.api.cashier_invoices.recent", { pos_profile: posStore.profileName })) || [];
+		for (const r of server) {
+			const at = new Date(String(r.creation || "").replace(" ", "T"));
+			rows.push({ key: r.name, name: r.name, label: r.name, customer: r.customer_name || "", type: r.xpos_order_type || "", time: r.posting_time || hm(at), at: at.getTime() || 0 });
+		}
+	} catch (error) {
+		if (!isNetworkError(error)) showError(error instanceof Error ? error.message : String(error));
+	}
+	// The same limits on what this computer holds.
+	const minutes = cashierRules.value.hide_minutes || 0;
+	let list = rows.sort((a, b) => b.at - a.at);
+	if (minutes) list = list.filter((r) => Date.now() - r.at <= minutes * 60_000);
+	if (cashierRules.value.last_n) list = list.slice(0, cashierRules.value.last_n);
+	recentRows.value = list;
+}
+
+async function printOrder(r: RecentRow) {
+	busy.value = r.key;
+	try {
+		let slip: PackingSlip;
+		if (r.local) {
+			const d = parseData(r.local.data) || {};
+			slip = {
+				title: `🧾 ${__("Order")}`,
+				invoice: r.label,
+				orderType: String(d.xpos_order_type || ""),
+				table: String(d.xpos_table || ""),
+				customer: r.customer,
+				items: ((d.items as Record<string, unknown>[]) || []).map((i) => ({ item_name: String(i.item_name || i.item_code || ""), qty: Number(i.qty) || 0, notes: String(i.pos_notes || "") })),
+			};
+		} else {
+			const o = await call<{ customer_name: string; order_type: string; table: string; items: { item_name: string; qty: number; notes: string }[] }>(
+				"xpos.api.cashier_invoices.order_items",
+				{ pos_profile: posStore.profileName, invoice: r.name },
+			);
+			slip = { title: `🧾 ${__("Order")}`, invoice: r.label, orderType: o.order_type, table: o.table, customer: o.customer_name, items: o.items };
+		}
+		await printReceiptHtml(buildPackingSlipHtml(slip));
+	} catch (error) {
+		showError(error instanceof Error ? error.message : String(error));
+	} finally {
+		busy.value = "";
+	}
+}
+
+async function printCopy(r: RecentRow) {
+	if (copiesLeft() === 0) return;
+	busy.value = r.key;
+	try {
+		if (r.local) {
+			// On this computer only: printed here, counted here, recorded on the server later.
+			const d = parseData(r.local.data) || {};
+			const snapshot = d.receipt as Record<string, unknown> | undefined;
+			const context = await getCachedReceiptContext(posStore.profileName);
+			if (!snapshot || !context) {
+				showError(__("The receipt layout is not available offline. Reprint this sale from Order History once back online."));
+				return;
+			}
+			countOfflineCopy(posStore.profileName, r.name);
+			await printReceiptHtml(buildReceiptHtml({ ...(snapshot as object), name: r.name, xpos_copy: true } as never, context));
+		} else {
+			const res = await call<{ left: number }>("xpos.api.cashier_invoices.customer_copy", { pos_profile: posStore.profileName, invoice: r.name });
+			if (cashierRules.value.copies !== undefined && cashierRules.value.copies >= 0) cashierRules.value.copies_used = (cashierRules.value.copies_used || 0) + 1;
+			await openInvoicePrintView(r.name);
+			if (res && res.left >= 0) showSuccess(__("Customer copies left: {0}", [String(res.left)]));
+		}
+	} catch (error) {
+		showError(error instanceof Error ? error.message : String(error));
+	} finally {
+		busy.value = "";
+	}
+}
+
+async function unlock() {
+	busy.value = "unlock";
+	unlockError.value = "";
+	try {
+		await call("xpos.api.cashier_invoices.unlock", { pos_profile: posStore.profileName, usr: mgrUser.value, pwd: mgrPass.value });
+		unlockedNow.value = true;
+		unlockOpen.value = false;
+	} catch (error) {
+		unlockError.value = isNetworkError(error) ? __("Opening the invoices needs the internet.") : error instanceof Error ? error.message : String(error);
+	} finally {
+		mgrPass.value = "";
+		busy.value = "";
+	}
+}
+
+onBeforeUnmount(() => {
+	// Leaving the screen closes the invoices again.
+	if (unlockedNow.value) void call("xpos.api.cashier_invoices.lock", { pos_profile: posStore.profileName }).catch(() => undefined);
+});
 
 async function viewOrder(order: Invoice) {
 	try {

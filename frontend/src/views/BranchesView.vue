@@ -72,6 +72,7 @@
 						<button class="btn-ghost flex-1 text-sm" @click="openKitchen(b.branch)">🍳 {{ __("Kitchen Stations") }}</button>
 						<button class="btn-ghost flex-1 text-sm" @click="openKitchen(b.branch, 'printers')">🖨 {{ __("Printers") }}</button>
 					</div>
+					<button class="btn-ghost w-full text-sm" data-testid="branch-cashier-invoices" @click="openInvRules(b.branch)">🧾 {{ __("Cashier invoices") }}</button>
 				</section>
 			</div>
 
@@ -154,6 +155,24 @@
 				</div>
 			</section>
 		</main>
+		<!-- What the branch's cashiers see of the invoices -->
+		<div v-if="invRules" class="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-4" @click.self="invRules = null">
+			<div class="max-h-[92vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl bg-card p-4 text-sm">
+				<div class="flex items-center"><b>🧾 {{ __("Cashier invoices") }} — {{ invRules.branch }}</b><button class="ms-auto" @click="invRules = null">✕</button></div>
+				<p class="text-xs text-muted-foreground">{{ __("For every cashier on this branch's tills. The owner, managers and jobs with \"Sees all invoices on the cashier\" are not held to it.") }}</p>
+				<fieldset :disabled="!invRules.can_edit" class="space-y-3">
+					<label class="flex items-center gap-2"><input v-model="invRules.last_on" type="checkbox" :true-value="1" :false-value="0" /> {{ __("The cashier sees only the last invoices") }}</label>
+					<label v-if="invRules.last_on" class="ms-6 flex items-center gap-2">{{ __("How many") }} <input v-model.number="invRules.last_n" type="number" min="1" class="field w-20" /></label>
+					<label class="flex items-center gap-2"><input v-model="invRules.hide_on" type="checkbox" :true-value="1" :false-value="0" /> {{ __("Invoices disappear after a while") }}</label>
+					<label v-if="invRules.hide_on" class="ms-6 flex items-center gap-2">{{ __("After (minutes)") }} <input v-model.number="invRules.hide_minutes" type="number" min="1" class="field w-20" /></label>
+					<label class="flex items-center gap-2"><input v-model="invRules.copies_on" type="checkbox" :true-value="1" :false-value="0" /> {{ __("Limit customer copies (the full invoice again)") }}</label>
+					<label v-if="invRules.copies_on" class="ms-6 flex items-center gap-2">{{ __("Customer copies per shift") }} <input v-model.number="invRules.copies" type="number" min="0" class="field w-20" /></label>
+					<label class="flex items-center gap-2"><input v-model="invRules.no_reports" type="checkbox" :true-value="1" :false-value="0" /> {{ __("Close the reports and the expected amount before closing") }}</label>
+				</fieldset>
+				<p class="text-xs text-muted-foreground">{{ __("\"Print the order\" (items without prices) is always open. A customer copy says \"Customer copy\" on the paper and is recorded. The branch manager can open all the invoices on the till with their user and password.") }}</p>
+				<button v-if="invRules.can_edit" class="btn w-full" :disabled="busy" @click="saveInvRules">{{ __("Save") }}</button>
+			</div>
+		</div>
 	</div>
 </template>
 
@@ -211,6 +230,29 @@ const busy = ref(false);
 const error = ref("");
 const form = reactive({ branch: "", copy_from: "" });
 const money = (v: number) => formatWithGivenSymbol(data.value.currency, v || 0);
+
+// What the branch's cashiers see of the invoices.
+const invRules = ref<Record<string, any> | null>(null);
+async function openInvRules(branch: string) {
+	error.value = "";
+	try {
+		invRules.value = await call<Record<string, any>>("xpos.api.cashier_invoices.get_branch_rules", { branch });
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	}
+}
+async function saveInvRules() {
+	if (!invRules.value) return;
+	busy.value = true;
+	try {
+		invRules.value = await call<Record<string, any>>("xpos.api.cashier_invoices.save_branch_rules", { branch: invRules.value.branch, data: JSON.stringify(invRules.value) });
+		showSuccess(__("Saved"));
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	} finally {
+		busy.value = false;
+	}
+}
 
 // A branch's kitchen and printers live in Other settings (opened on this branch).
 function openKitchen(branch: string, tab = "kitchen") {
