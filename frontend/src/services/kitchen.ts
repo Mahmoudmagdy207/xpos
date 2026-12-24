@@ -183,6 +183,16 @@ export function adoptSessionForDraft(draftName: string): void {
 	localStorage.removeItem(SESSION_KEY);
 }
 
+/**
+ * A placed order opened here (maybe placed on another computer, maybe without internet to ask
+ * the server): what is on it is already with the kitchen. Seeded only when nothing is known.
+ */
+export function seedSentForPlaced(ref: string, items: CartItem[]): void {
+	if (!ref || Object.keys(getSent(ref)).length) return;
+	const rows = buildKitchenDelta(items, {}).filter((r) => r.qty > 0);
+	if (rows.length) addSent(ref, rows);
+}
+
 /** After two tabs are merged on the server, what was sent for both counts for the merged tab. */
 export function mergeSentRecords(sourceRef: string, targetRef: string): void {
 	const source = readJson<Record<string, number>>(SENT_PREFIX + sourceRef, {});
@@ -441,6 +451,9 @@ export async function sendToKitchen(options: SendOptions): Promise<KitchenTicket
 		}
 	}
 
+	// No internet and no invoice number yet (a kitchen send before paying): a running number of
+	// this computer for the day, so the ticket and the screens never show "#—".
+	if (!payload.order_no) payload.order_no = `K${nextLocalTicketNo()}`;
 	setQueue([...getQueue(), { ...payload, queued_at: new Date().toISOString() }]);
 	const offline = localTickets(payload);
 	if (cashierPrintsOffline()) {
@@ -450,6 +463,18 @@ export async function sendToKitchen(options: SendOptions): Promise<KitchenTicket
 	pushToScreens(offline);
 	if (!options.silent) showInfo(__("Offline: the kitchen ticket will be sent when the connection returns"));
 	return "queued";
+}
+
+function nextLocalTicketNo(): number {
+	const day = new Date().toISOString().slice(0, 10);
+	const kept = readJson<{ day: string; n: number }>("xpos_local_ticket_no", { day, n: 0 });
+	const n = (kept.day === day ? kept.n : 0) + 1;
+	try {
+		localStorage.setItem("xpos_local_ticket_no", JSON.stringify({ day, n }));
+	} catch {
+		/* full */
+	}
+	return n;
 }
 
 function errorText(error: unknown): string {

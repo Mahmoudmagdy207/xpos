@@ -232,15 +232,91 @@ function handleResponse<T>(
 	return data as T;
 }
 
+// ---- Offline copy of what the till reads from the server -------------------------------------
+// Every read (get_..., list_..., search) that answers is kept on this computer; when the server
+// can't be reached the same question gets the last answer, so the screens look as they do online
+// (delivery zones, drivers, tables, offers, printers...). Writes are never answered from here.
+const READ_CACHE_PREFIX = "xpos_rc:";
+const READ_METHOD = /(^|\.)(get|list|search)_[a-z0-9_]+$|^frappe\.client\.(get|get_list|get_value|get_count)$|^frappe\.desk\.search\.search_link$/;
+const READ_CACHE_MAX = 400_000; // characters: a huge answer is not worth keeping
+// Live state with its own offline handling (orders held on this computer, orders out with a
+// driver, kitchen screens...) or money that must be checked live: never answered from the copy.
+const READ_CACHE_SKIP =
+	/get_draft_invoices|get_out_orders|search_invoices_for_return|get_kitchen_board|get_packing_board|get_shift_cash_movements|coupon|gift|credit|balance|loyalty|referral/;
+
+function readCacheKey(method: string, args: Record<string, unknown>): string {
+	let stable = "";
+	try {
+		stable = JSON.stringify(args, Object.keys(args || {}).sort());
+	} catch {
+		stable = "";
+	}
+	return `${READ_CACHE_PREFIX}${method}:${stable}`;
+}
+
+function keepRead(key: string, value: unknown): void {
+	let text: string;
+	try {
+		text = JSON.stringify({ t: Date.now(), v: value });
+	} catch {
+		return;
+	}
+	if (text.length > READ_CACHE_MAX) return;
+	try {
+		localStorage.setItem(key, text);
+	} catch {
+		// Full: drop the oldest half of the kept answers and try once more.
+		try {
+			const keys = Object.keys(localStorage).filter((k) => k.startsWith(READ_CACHE_PREFIX));
+			const aged = keys
+				.map((k) => ({ k, t: Number(JSON.parse(localStorage.getItem(k) || "{}").t) || 0 }))
+				.sort((a, b) => a.t - b.t);
+			aged.slice(0, Math.ceil(aged.length / 2)).forEach((x) => localStorage.removeItem(x.k));
+			localStorage.setItem(key, text);
+		} catch {
+			/* nothing kept */
+		}
+	}
+}
+
+function keptRead<T>(key: string): { found: boolean; value?: T } {
+	try {
+		const raw = localStorage.getItem(key);
+		if (raw == null) return { found: false };
+		return { found: true, value: (JSON.parse(raw) as { v: T }).v };
+	} catch {
+		return { found: false };
+	}
+}
+
 export function call<T = unknown>(
 	method: string,
 	args: Record<string, unknown> = {},
 	callback?: (r: { message: T }) => void,
 ): Promise<T> {
-	return fetchCall<T>(method, args).then((message) => {
+	const isRead = READ_METHOD.test(method) && !READ_CACHE_SKIP.test(method);
+	const key = isRead ? readCacheKey(method, args) : "";
+	const done = (message: T) => {
 		if (callback) callback({ message });
 		return message;
-	});
+	};
+	if (isRead && !isOnline()) {
+		const kept = keptRead<T>(key);
+		if (kept.found) return Promise.resolve(done(kept.value as T));
+	}
+	return fetchCall<T>(method, args).then(
+		(message) => {
+			if (isRead) keepRead(key, message);
+			return done(message);
+		},
+		(error) => {
+			if (isRead && isNetworkError(error)) {
+				const kept = keptRead<T>(key);
+				if (kept.found) return done(kept.value as T);
+			}
+			throw error;
+		},
+	);
 }
 
 export function getList<T = unknown>(doctype: string, args: Record<string, unknown> = {}): Promise<T[]> {

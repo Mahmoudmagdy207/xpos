@@ -47,6 +47,7 @@
 									<th class="p-2">{{ __("Still out") }}</th>
 									<th class="p-2">{{ __("Fees kept") }}</th>
 									<th class="p-2">{{ __("Avg. time") }}</th>
+									<th class="p-2">{{ __("Returned") }}</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -64,6 +65,7 @@
 									</td>
 									<td class="p-2">{{ d.driver_fees ? money(d.driver_fees) : "—" }}</td>
 									<td class="p-2">{{ d.avg_minutes != null ? `${d.avg_minutes} ${__("min")}` : "—" }}</td>
+									<td class="p-2" :class="d.returned ? 'text-red-600 font-semibold' : ''">{{ d.returned || "—" }}</td>
 								</tr>
 							</tbody>
 						</table>
@@ -97,6 +99,7 @@ interface DriverRow {
 	out_amount: number;
 	driver_fees: number;
 	avg_minutes: number | null;
+	returned?: number;
 }
 interface Report {
 	drivers: DriverRow[];

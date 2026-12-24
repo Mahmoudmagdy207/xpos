@@ -1674,6 +1674,12 @@ async function submitPayment(withPrint: boolean = true) {
 		return;
 	}
 
+	// A delivery order closes only with its delivery zone (the fee and the report need it).
+	if (deliveryZoneMissing()) {
+		showError(__("Choose the delivery zone first."));
+		return;
+	}
+
 	const stockCheck = await cartStore.revalidateStock();
 	if (!stockCheck.valid) {
 		showError(stockCheck.messages.join("\n"));
@@ -1688,6 +1694,9 @@ async function submitPayment(withPrint: boolean = true) {
 	// Taken before the cart is cleared, sent to the kitchen once the sale is safely stored.
 	const kitchenSnapshot = takeKitchenSnapshot();
 	const packingSnapshot = takePackingSnapshot();
+	// A table's order paid: the table is free again (told to the branch's other cashiers too).
+	const paidTable = cartStore.xposTable || "";
+	const paidTab = cartStore.currentDraftName || "";
 	let saleStored = false;
 	try {
 		const shiftName = posStore.posOpeningShift?.name || "";
@@ -1698,6 +1707,9 @@ async function submitPayment(withPrint: boolean = true) {
 		}
 
 		if (isElectron() && window.electronAPI?.db) {
+			// No internet: the upload later is this very sale (no "changed meanwhile" check).
+			if (!isOnline()) delete (invoiceData as unknown as Record<string, unknown>).modified;
+			const heldRowId = cartStore.openLocalHeldId;
 			const result = await window.electronAPI.db.addPendingInvoice(plainClone({
 				data: {
 					...invoiceData,
@@ -1712,6 +1724,11 @@ async function submitPayment(withPrint: boolean = true) {
 
 			const localId = result.id;
 			posStore.lastInvoiceName = `LOCAL-${localId}`;
+			// It was an order kept on this computer: the sale replaces it.
+			if (heldRowId) {
+				await window.electronAPI.db.deletePendingInvoice(heldRowId).catch(() => undefined);
+				cartStore.forgetOpenLocalHeld();
+			}
 
 			if (cartStore.isReturnMode) {
 				showSuccess(
@@ -1792,7 +1809,21 @@ async function submitPayment(withPrint: boolean = true) {
 		isSubmitting.value = false;
 		printAfterSave.value = false;
 		if (saleStored) void afterSale(kitchenSnapshot, packingSnapshot);
+		if (saleStored && paidTable) {
+			void import("@/services/lanTables").then(({ announceTable }) => announceTable(paidTable, "Free", paidTab || null));
+		}
 	}
+}
+
+function deliveryZoneMissing(): boolean {
+	return (
+		!cartStore.isReturnMode &&
+		cartStore.effectiveOrderType === "Delivery" &&
+		posStore.useDeliveryCharges &&
+		!cartStore.selectedDeliveryCharge &&
+		// An online (web) order already carries its fee or its place: never asked (or charged) twice.
+		!(cartStore.currentDraftName && cartStore.deliveryContact?.location)
+	);
 }
 
 function takeKitchenSnapshot() {

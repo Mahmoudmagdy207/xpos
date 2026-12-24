@@ -252,6 +252,10 @@ async function onTableClick(table: TableInfo) {
 
 async function openTab(table: TableInfo) {
 	selected.value = null;
+	if (table.elsewhere) {
+		showError(__("Table {0} is open on cashier {1}. Add to it from there.", [table.name, table.elsewhere]));
+		return;
+	}
 	if (!table.invoice) return;
 	if (cartStore.currentDraftName === table.invoice) {
 		void router.push("/pos");
@@ -263,7 +267,12 @@ async function openTab(table: TableInfo) {
 	}
 	const ok = await cartStore.loadDraftInvoice(table.invoice);
 	if (!ok) {
-		showError(__("Could not open the order of table {0}", [table.name]));
+		const { isOnline } = await import("@/utils");
+		showError(
+			!isOnline() && !table.invoice.startsWith("LOCAL-HELD-")
+				? __("The order of table {0} was opened before the internet dropped; it opens when it is back.", [table.name])
+				: __("Could not open the order of table {0}", [table.name]),
+		);
 		return;
 	}
 	void router.push("/pos");

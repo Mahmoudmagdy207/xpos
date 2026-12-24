@@ -30,6 +30,9 @@ def apply_restaurant_fields(invoice_doc, data: dict) -> None:
 	invoice_doc.xpos_table = table if table and frappe.db.exists("Restaurant Table", table) else None
 	if invoice_doc.xpos_table and not invoice_doc.xpos_order_type:
 		invoice_doc.xpos_order_type = "Dine In"
+	_guard_busy_table(invoice_doc, data)
+	if invoice_doc.meta.has_field("xpos_placed") and (data.get("xpos_placed") or invoice_doc.get("xpos_placed")):
+		invoice_doc.xpos_placed = 1
 	source = data.get("xpos_source")
 	if source in SOURCES:
 		invoice_doc.xpos_source = source
@@ -96,6 +99,7 @@ def restaurant_invoice_details(doc) -> dict:
 		"xpos_order_type": doc.get("xpos_order_type"),
 		"xpos_table": doc.get("xpos_table"),
 		"xpos_source": doc.get("xpos_source"),
+		"xpos_placed": doc.get("xpos_placed") or 0,
 		"xpos_contact_phone": doc.get("xpos_contact_phone"),
 		"xpos_delivery_address": doc.get("xpos_delivery_address"),
 	}
@@ -190,6 +194,23 @@ def _check_profile(pos_profile: str) -> frappe._dict:
 	if not user_may_use_profile(pos_profile):
 		frappe.throw(_("You are not allowed to use this POS Profile"), frappe.PermissionError)
 	return frappe.db.get_value("POS Profile", pos_profile, ["name", "company"], as_dict=True)
+
+
+def _guard_busy_table(invoice_doc, data: dict) -> None:
+	"""One open order per table: a new order on a table that already has one is refused (the
+	cashier adds to the open one). Orders made on a cashier computer without internet are let in
+	(they already happened; the owner merges them)."""
+	table = invoice_doc.get("xpos_table")
+	if not table or not invoice_doc.get("pos_profile") or data.get("pos_opening_shift_local_id"):
+		return
+	if not invoice_doc.is_new() and invoice_doc.get_db_value("xpos_table") == table:
+		return  # the same order, still on its table
+	busy = _open_tab_for_table(invoice_doc.doctype, invoice_doc.pos_profile, table, exclude=invoice_doc.name if not invoice_doc.is_new() else None)
+	if busy:
+		frappe.throw(
+			_("Table {0} already has an open order ({1}). Open it and add to it.").format(table, busy),
+			title=_("Table busy"),
+		)
 
 
 def _open_tab_for_table(doctype: str, pos_profile: str, table: str, exclude: str | None = None):

@@ -60,6 +60,7 @@
 			<CashMovementDialog v-if="paymentStore.showCashMovementDialog" />
 
 			<DraftInvoiceDialog v-if="cartStore.showDraftDialog" />
+			<ActiveOrdersDialog v-if="cartStore.showActiveOrders" />
 
 			<KeyboardShortcutsDialog :open="showShortcutsDialog" @close="showShortcutsDialog = false" />
 			<AboutDialog :open="showAboutDialog" @close="showAboutDialog = false" />
@@ -207,6 +208,7 @@ import LoyaltyDialog from "@/components/dialogs/LoyaltyDialog.vue";
 import ItemDetailDialog from "@/components/dialogs/ItemDetailDialog.vue";
 import CashMovementDialog from "@/components/dialogs/CashMovementDialog.vue";
 import DraftInvoiceDialog from "@/components/dialogs/DraftInvoiceDialog.vue";
+import ActiveOrdersDialog from "@/components/dialogs/ActiveOrdersDialog.vue";
 import KeyboardShortcutsDialog from "@/components/dialogs/KeyboardShortcutsDialog.vue";
 import AboutDialog from "@/components/dialogs/AboutDialog.vue";
 import ConfirmDialog from "@/components/dialogs/ConfirmDialog.vue";
@@ -475,9 +477,18 @@ onMounted(() => {
 	// Payouts / staff meals done without internet go up when it is back (desktop).
 	if (isElectron()) {
 		startOfflineActions();
+		// Active orders read every minute while online, so none disappears when the internet drops.
+		setInterval(() => {
+			const name = posStore.profileName;
+			void import("@/services/activeOrders").then(({ refreshActiveOrders, followUploadedOrders }) => {
+				void refreshActiveOrders(name);
+				void followUploadedOrders();
+			});
+		}, 60_000);
 		setInterval(() => {
 			const name = posStore.profileName;
 			if (name) void import("@/services/offlineDrivers").then(({ primeDriverCache }) => primeDriverCache(name));
+			if (name) void import("@/services/lanTables").then(({ refreshLanTables }) => refreshLanTables(name));
 		}, 120_000);
 	}
 	void refreshDeviceRole().then((role) => {
@@ -501,6 +512,7 @@ onMounted(() => {
 			// Desktop: drivers and orders out kept for sending / settling without internet.
 			if (isElectron()) {
 				void import("@/services/offlineDrivers").then(({ primeDriverCache }) => primeDriverCache(name));
+				void import("@/services/lanTables").then(({ refreshLanTables }) => refreshLanTables(name));
 			}
 		},
 		{ immediate: true },

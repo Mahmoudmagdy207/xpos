@@ -262,6 +262,16 @@
 					<button v-if="printers.can_edit" class="btn-ghost !py-1 text-xs" :disabled="busy" @click="savePrinter('till', t)">💾 {{ __("Save") }}</button>
 				</div>
 
+				<div class="card space-y-1">
+					<label class="flex items-center gap-2">
+						<input type="checkbox" :checked="!!printers.lan_tables" :disabled="!printers.can_edit || busy" @change="saveLanTables(($event.target as HTMLInputElement).checked)" />
+						<b>🔗 {{ __("Share tables between cashiers without internet") }}</b>
+					</label>
+					<p class="text-xs text-muted-foreground">
+						{{ __("Off by default. When on, each cashier computer tells the others (over the shop network) which tables it opened or closed while the internet is down. Put each cashier's address below.") }}
+					</p>
+				</div>
+
 				<b class="block pt-2">💻📱 {{ __("Devices") }}</b>
 				<p v-if="!printers.devices.length" class="text-sm text-muted-foreground">{{ __("No devices yet. A desktop shows here once it is linked; a phone once it is approved (Only approved devices).") }}</p>
 				<div v-for="d in printers.devices" :key="d.name" class="card space-y-1">
@@ -284,6 +294,10 @@
 						<input v-if="d.screen_kind" v-model.trim="d.screen_ip" class="field w-40" dir="ltr" :placeholder="__('Screen IP, e.g. 192.168.1.80')" :disabled="!printers.can_edit" />
 						<button v-if="printers.can_edit" class="btn-ghost !py-1 text-xs" :disabled="busy" @click="saveScreen(d)">💾 {{ __("Save") }}</button>
 						<span v-if="d.kind !== 'desktop' && d.screen_kind" class="text-xs text-amber-700">{{ __("Screens work from the desktop program.") }}</span>
+					</div>
+					<div v-if="!d.screen_kind && printers.lan_tables && d.kind === 'desktop'" class="flex flex-wrap items-center gap-2">
+						<input v-model.trim="d.screen_ip" class="field w-40" dir="ltr" :placeholder="__('Cashier address on the shop network, e.g. 192.168.1.21')" :disabled="!printers.can_edit" />
+						<button v-if="printers.can_edit" class="btn-ghost !py-1 text-xs" :disabled="busy" @click="saveScreen(d)">💾 {{ __("Save") }}</button>
 					</div>
 					<div v-if="!d.screen_kind" class="flex flex-wrap items-center gap-2">
 						<input v-model.trim="d.ip" class="field w-40" dir="ltr" :placeholder="__('Cashier printer')" :disabled="!printers.can_edit" />
@@ -604,6 +618,11 @@ async function loadPrinters() {
 async function saveScreen(d: Row) {
 	await run(async () => {
 		printers.value = await call<Row>("xpos.api.kitchen_setup.save_device_screen", { name: d.name, branch: pBranch.value, data: JSON.stringify(d) });
+	});
+}
+async function saveLanTables(on: boolean) {
+	await run(async () => {
+		printers.value = await call<Row>("xpos.api.kitchen_setup.save_lan_tables", { branch: pBranch.value, on: on ? 1 : 0 });
 	});
 }
 async function savePrinter(kind: string, row: Row) {

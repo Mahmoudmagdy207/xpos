@@ -130,6 +130,45 @@
 				<p v-if="!copies.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
 			</section>
 
+			<!-- Delivery orders the customer did not take (brought back by the driver) -->
+			<section v-if="tab === 'returned'" class="mx-auto max-w-4xl space-y-3">
+				<label class="flex items-center gap-2 text-sm">
+					<input v-model="returnedPending" type="checkbox" @change="load" /> {{ __("Only those still to decide") }}
+				</label>
+				<p v-if="!returned.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+				<div v-for="r in returned" :key="r.name" class="card space-y-2">
+					<div class="flex flex-wrap items-center gap-2">
+						<b>{{ r.customer_name }}</b>
+						<span dir="ltr" class="text-xs text-muted-foreground">{{ r.phone }}</span>
+						<span class="chip">🛵 {{ r.driver_name || "—" }}</span>
+						<span class="chip warn">{{ r.reason }}</span>
+						<span class="ms-auto text-xs text-muted-foreground" dir="ltr">{{ r.returned_at }}</span>
+					</div>
+					<div class="text-xs text-muted-foreground">{{ r.address }} · {{ r.returned_by }} · {{ r.pos_profile }} · <b>{{ r.grand_total }}</b></div>
+					<div v-if="r.result" class="text-sm">
+						<span class="chip" :class="r.result === 'Wasted' ? 'warn' : ''">{{ r.result === "Wasted" ? __("Wasted") : __("Sold to another customer") }}</span>
+						<span v-if="r.waste_entry" class="ms-2 text-xs" dir="ltr">{{ r.waste_entry }}</span>
+					</div>
+					<template v-else>
+						<table class="tbl">
+							<thead><tr><th>{{ __("Item") }}</th><th>{{ __("Qty") }}</th><th>{{ __("Waste qty") }}</th></tr></thead>
+							<tbody>
+								<tr v-for="it in r.items" :key="it.row">
+									<td>{{ it.item_name }}</td>
+									<td>{{ it.qty }}</td>
+									<td><input v-if="it.stock" v-model.number="wasteQty[`${r.name}|${it.row}`]" type="number" min="0" :max="it.qty" step="1" class="field w-24" placeholder="0" /><span v-else class="text-xs text-muted-foreground">—</span></td>
+								</tr>
+							</tbody>
+						</table>
+						<div class="flex flex-wrap gap-2">
+							<button class="btn-ghost" :disabled="returnedBusy" @click="resolveReturned(r, 'Resold')">✅ {{ __("Sold to another customer") }}</button>
+							<button class="btn-ghost text-red-600" :disabled="returnedBusy" @click="resolveReturned(r, 'Wasted')">🗑 {{ __("Write off the chosen quantities as waste") }}</button>
+						</div>
+						<p class="text-xs text-muted-foreground">{{ __("Only the quantities you write leave the stock (a recipe by its materials); the rest stays in stock.") }}</p>
+					</template>
+				</div>
+			</section>
+
 			<!-- Kitchen times (from the kitchen screen's Start / Ready buttons) -->
 			<section v-if="tab === 'kitchen'" class="mx-auto max-w-6xl space-y-3">
 				<div class="flex flex-wrap items-center gap-2">
@@ -221,6 +260,7 @@ const TABS = [
 	{ id: "trend", label: "Sales trend", icon: "📈" },
 	{ id: "kitchen", label: "Kitchen times", icon: "⏱" },
 	{ id: "copies", label: "Copies and opened invoices", icon: "📄" },
+	{ id: "returned", label: "Returned delivery orders", icon: "↩" },
 ];
 const KVIEWS = [
 	{ id: "orders", label: "Each order", icon: "🧾" },
@@ -238,7 +278,7 @@ const COLORS = ["#2563eb", "#16a34a", "#ea580c", "#9333ea", "#dc2626", "#0891b2"
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const params = new URLSearchParams(location.search);
 // Tabs a job (made by the owner) doesn't include are hidden; the server checks again.
-const TAB_PART: Record<string, string | string[]> = { invoices: "sales_reports", items: "sales_reports", pl: "costs", trend: "sales_reports", kitchen: ["sales_reports", "kitchen_report"], copies: ["sales_reports", "shift_reports"] };
+const TAB_PART: Record<string, string | string[]> = { invoices: "sales_reports", items: "sales_reports", pl: "costs", trend: "sales_reports", kitchen: ["sales_reports", "kitchen_report"], copies: ["sales_reports", "shift_reports"], returned: ["sales_reports", "delivery"] };
 const shownTabs = computed(() => TABS.filter((t) => canDo(TAB_PART[t.id])));
 
 const tab = ref(TABS.some((t) => t.id === params.get("tab")) ? String(params.get("tab")) : "invoices");
@@ -255,6 +295,29 @@ const trend = ref<{ days: string[]; series: { branch: string; values: number[] }
 const kt = ref<Row>({ summary: {}, orders: [], late: [], sections: [], branches: [], items: [] });
 const kview = ref("orders");
 const copies = ref<Row[]>([]);
+const returned = ref<Row[]>([]);
+const returnedPending = ref(true);
+const returnedBusy = ref(false);
+const wasteQty = ref<Record<string, number>>({});
+
+async function resolveReturned(r: Row, action: "Resold" | "Wasted") {
+	const waste = (r.items || [])
+		.map((it: Row) => ({ row: it.row, qty: Number(wasteQty.value[`${r.name}|${it.row}`]) || 0 }))
+		.filter((w: Row) => w.qty > 0);
+	if (action === "Wasted" && !waste.length) {
+		error.value = __("Write the waste quantity of at least one item.");
+		return;
+	}
+	returnedBusy.value = true;
+	try {
+		await call("xpos.api.delivery.resolve_returned", { invoice: r.name, action, waste: JSON.stringify(waste) });
+		await load();
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	} finally {
+		returnedBusy.value = false;
+	}
+}
 const lateMin = ref<number | null>(null);
 const sheet = ref<Row | null>(null);
 const error = ref("");
@@ -300,6 +363,14 @@ async function load() {
 		if (tab.value === "pl") pl.value = (await call<typeof pl.value>("xpos.api.reports_simple.get_profit_and_loss", { from_date: fromDate.value, to_date: toDate.value })) || pl.value;
 		if (tab.value === "trend") trend.value = (await call<typeof trend.value>("xpos.api.reports_simple.get_trend", { from_date: fromDate.value, to_date: toDate.value })) || trend.value;
 		if (tab.value === "copies") copies.value = (await call<Row[]>("xpos.api.cashier_invoices.print_log", args)) || [];
+		if (tab.value === "returned")
+			returned.value =
+				(await call<Row[]>("xpos.api.delivery.get_returned_orders", {
+					branch: branch.value || null,
+					pending_only: returnedPending.value ? 1 : 0,
+					from_date: returnedPending.value ? null : fromDate.value,
+					to_date: returnedPending.value ? null : toDate.value,
+				})) || [];
 		if (tab.value === "kitchen") {
 			kt.value = (await call<Row>("xpos.api.reports_simple.get_kitchen_times", { ...args, late_minutes: lateMin.value || null })) || kt.value;
 			lateMin.value = kt.value.late_minutes || lateMin.value;

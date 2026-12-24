@@ -396,6 +396,63 @@ def get_branch_printers(branch: str | None = None) -> dict:
 		"sections": sections,
 		"kitchen_screen": 1 if flags and all(flags) else 0,
 		"packing_screen": cint(frappe.db.get_value("Branch", branch, "xpos_packing_screen")) if frappe.get_meta("Branch").has_field("xpos_packing_screen") else 0,
+		"lan_tables": _lan_tables_on(branch),
+	}
+
+
+# ---------------------------------------------------------------------------------------------
+# Tables shared between the branch's cashiers over the shop network (an option, off by default):
+# without internet each cashier tells the others which tables it opened / closed.
+# ---------------------------------------------------------------------------------------------
+
+TABLES_PORT = 9311
+
+
+def _lan_tables_on(branch: str | None) -> int:
+	if not branch or not frappe.get_meta("Branch").has_field("xpos_lan_tables"):
+		return 0
+	return cint(frappe.db.get_value("Branch", branch, "xpos_lan_tables"))
+
+
+@frappe.whitelist(methods=["POST"])
+def save_lan_tables(branch: str, on) -> dict:
+	"""Owner: turn the shop-network table sharing of a branch on or off."""
+	_owner()
+	branch = _branch(branch)
+	frappe.db.set_value("Branch", branch, "xpos_lan_tables", 1 if cint(on) else 0)
+	return get_branch_printers(branch)
+
+
+@frappe.whitelist()
+def lan_tills(pos_profile: str) -> dict:
+	"""For a cashier computer: whether its branch shares tables over the shop network, the key,
+	and the other cashier computers of the branch (their shop-network address)."""
+	from xpos.api.profiles import user_may_use_profile
+
+	if not user_may_use_profile(pos_profile):
+		frappe.throw(_("You are not allowed to use this POS Profile"), frappe.PermissionError)
+	branch = frappe.db.get_value("POS Profile", pos_profile, "xpos_branch")
+	if not _lan_tables_on(branch):
+		return {"enabled": 0}
+	from xpos.xpos_restaurant.devices import device_code
+
+	me = _this_device() or {}
+	meta = frappe.get_meta("POS Device")
+	filters = {"xpos_branch": branch, "status": "Approved"}
+	if meta.has_field("xpos_archived"):
+		filters["xpos_archived"] = 0
+	peers = []
+	for d in frappe.get_all("POS Device", filters=filters, fields=["name", "xpos_screen_kind", "xpos_screen_ip"]):
+		ip = (d.xpos_screen_ip or "").strip()
+		if d.name == me.get("name") or d.xpos_screen_kind or not ip:
+			continue
+		peers.append({"ip": ip, "port": TABLES_PORT, "device": device_code(d.name) or d.name})
+	return {
+		"enabled": 1,
+		"key": branch_key(branch),
+		"port": TABLES_PORT,
+		"device": device_code(me.get("name")) if me.get("name") else "",
+		"peers": peers,
 	}
 
 
@@ -548,14 +605,15 @@ def save_device_screen(name: str, branch: str, data) -> dict:
 	else:
 		station = ""
 	ip = (data.get("screen_ip") or "").strip()
-	if kind and ip:
+	if ip:
 		from xpos.api.restaurant import _clean_printer
 
 		ip = _clean_printer({"ip": ip})["ip"]
 	values = {
 		"xpos_screen_kind": kind,
 		"xpos_screen_station": station or None,
-		"xpos_screen_ip": ip if kind else "",
+		# A cashier keeps its address too: the branch's cashiers share tables over the shop network.
+		"xpos_screen_ip": ip if (kind or _lan_tables_on(branch)) else "",
 		"xpos_screen_port": cint(data.get("screen_port")) or SCREEN_PORT,
 	}
 	if not frappe.db.get_value("POS Device", name, "xpos_branch"):

@@ -122,7 +122,7 @@ export const useOfferStore = defineStore("offers", () => {
 				customer: customer || "",
 			});
 			deliveryCharges.value = result || [];
-			if (!customer && deliveryCharges.value.length) {
+			if ((!customer || !localStorage.getItem(key)) && deliveryCharges.value.length) {
 				try {
 					localStorage.setItem(key, JSON.stringify(deliveryCharges.value));
 				} catch {

@@ -285,10 +285,20 @@ def _invoice_fields() -> list[dict]:
 			"fieldname": "xpos_delivery_status",
 			"fieldtype": "Select",
 			"label": "Delivery Status",
-			"options": "\nOut\nSettled",
+			"options": "\nOut\nSettled\nReturned",
 			"insert_after": "xpos_driver",
 			"in_standard_filter": 1,
 		},
+		# Placed (dine-in / delivery "Pay", or an online order taken): already with the kitchen and
+		# on the priced bill, so its lines can be added to, not removed.
+		{"fieldname": "xpos_placed", "fieldtype": "Check", "label": "Placed", "insert_after": "xpos_delivery_status", "read_only": 1, "no_copy": 1},
+		# The customer did not take it: the driver brought it back (nothing left the stock, the
+		# order was never paid). The owner then marks it sold to someone else or wastes parts.
+		{"fieldname": "xpos_return_reason", "fieldtype": "Small Text", "label": "Return reason", "insert_after": "xpos_delivery_status", "read_only": 1, "depends_on": "eval:doc.xpos_delivery_status=='Returned'"},
+		{"fieldname": "xpos_returned_at", "fieldtype": "Datetime", "label": "Returned at", "insert_after": "xpos_return_reason", "read_only": 1, "depends_on": "eval:doc.xpos_delivery_status=='Returned'"},
+		{"fieldname": "xpos_returned_by", "fieldtype": "Link", "options": "User", "label": "Returned by", "insert_after": "xpos_returned_at", "read_only": 1, "depends_on": "eval:doc.xpos_delivery_status=='Returned'"},
+		{"fieldname": "xpos_return_result", "fieldtype": "Select", "options": "\nResold\nWasted", "label": "Return result", "insert_after": "xpos_returned_by", "read_only": 1, "depends_on": "eval:doc.xpos_delivery_status=='Returned'"},
+		{"fieldname": "xpos_waste_entry", "fieldtype": "Link", "options": "Stock Entry", "label": "Waste entry", "insert_after": "xpos_return_result", "read_only": 1, "depends_on": "eval:doc.xpos_waste_entry"},
 		{
 			"fieldname": "xpos_driver_fee",
 			"fieldtype": "Currency",
@@ -366,6 +376,8 @@ def get_restaurant_fields() -> dict:
 			# Set from Other settings > Kitchen sections.
 			{"fieldname": "xpos_kitchen_section", "fieldtype": "Section Break", "label": "Kitchen and packing", "insert_after": "branch"},
 			{"fieldname": "xpos_packing_screen", "fieldtype": "Check", "label": "Packing screen", "insert_after": "xpos_kitchen_section"},
+			# Other settings > Printers: the cashiers share their tables over the shop network offline.
+			{"fieldname": "xpos_lan_tables", "fieldtype": "Check", "label": "Share tables between cashiers (shop network)", "default": "0", "insert_after": "xpos_packing_screen"},
 			{
 				"fieldname": "xpos_packing_copy",
 				"fieldtype": "Select",

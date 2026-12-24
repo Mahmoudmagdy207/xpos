@@ -121,11 +121,14 @@ export async function printPackingCopy(
 
 /** The number printed on the receipt: a sale kept on this computer (LOCAL-15) shows as BR01-POS02-15. */
 export async function receiptNumber(name: string, profileName: string): Promise<string> {
-	if (!/^LOCAL-/.test(name || "")) return name || "";
+	// LOCAL-12 (sale kept on this computer) -> BR01-POS02-12; OUT-5 (order out offline) -> BR01-POS02-OUT5.
+	if (!/^(LOCAL|OUT)-/.test(name || "")) return name || "";
+	let code = "";
 	try {
-		const ctx = await getCachedReceiptContext(profileName);
-		return name.replace(/^LOCAL-/, ctx?.device_code ? `${ctx.device_code}-` : "#");
+		code = (await getCachedReceiptContext(profileName))?.device_code || "";
 	} catch {
-		return name.replace(/^LOCAL-/, "#");
+		code = "";
 	}
+	if (name.startsWith("OUT-")) return `${code ? `${code}-` : "#"}OUT${name.slice(4)}`;
+	return name.replace(/^LOCAL-/, code ? `${code}-` : "#");
 }

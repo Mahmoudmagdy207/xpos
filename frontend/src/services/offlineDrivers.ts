@@ -32,6 +32,7 @@ export interface OutOrderLite {
 	grand_total: number;
 	/** Sent out on this computer without internet. */
 	local?: boolean;
+	dispatched_at?: string;
 }
 
 interface LocalOut extends OutOrderLite {
@@ -39,6 +40,8 @@ interface LocalOut extends OutOrderLite {
 	shift: string;
 	at: string;
 	location?: string;
+	/** Brought back without internet: sent up, then marked returned with this reason. */
+	returned?: string;
 }
 
 const K_DRIVERS = "xpos_cached_drivers";
@@ -76,10 +79,15 @@ export function offlineOutOrders(profile: string): OutOrderLite[] {
 	const settled = new Set(
 		pendingActions("driver_settle").flatMap((a) => ((a.args.invoices as string) ? JSON.parse(String(a.args.invoices)) : []).map((r: { name: string }) => r.name)),
 	);
+	for (const a of pendingActions("driver_return")) settled.add(String(a.args.invoice));
 	const server = get<OutOrderLite[]>(`${K_OUT}:${profile}`, []).filter((o) => !settled.has(o.name));
 	const mine = localOut()
-		.filter((o) => o.data.pos_profile === profile || !o.data.pos_profile)
-		.map(({ data: _d, shift: _s, at: _a, location: _l, ...o }) => ({ ...o, local: true }));
+		.filter((o) => (o.data.pos_profile === profile || !o.data.pos_profile) && !o.returned)
+		.map(({ data, shift: _s, at, location: _l, returned: _r, ...o }) => ({
+			...o,
+			local: true,
+			dispatched_at: String(data.xpos_dispatched_at || at || ""),
+		}));
 	return [...mine, ...server];
 }
 
@@ -120,6 +128,21 @@ export function sendOutOffline(opts: {
 	};
 	put(K_LOCAL, [...list, order]);
 	return order;
+}
+
+/** The driver brought an order back without internet: an order sent out here is kept (it goes up
+ *  and is marked returned when the internet is back); a server order is marked returned then. */
+export function returnOffline(order: OutOrderLite, reason: string): void {
+	if (order.local) {
+		put(K_LOCAL, localOut().map((o) => (o.name === order.name ? { ...o, returned: reason } : o)));
+		return;
+	}
+	queueAction({
+		kind: "driver_return",
+		method: "xpos.api.delivery.return_order",
+		args: { invoice: order.name, reason },
+		label: order.customer_name,
+	});
 }
 
 /** The share of the drawer from settlements kept on this computer (by payment method). */
@@ -207,7 +230,7 @@ export async function pushLocalOutOrders(): Promise<void> {
 			delete data.xpos_driver;
 			delete data.xpos_dispatched_at;
 			try {
-				await call("xpos.api.delivery.send_with_driver", {
+				const out = await call<{ name: string }>("xpos.api.delivery.send_with_driver", {
 					data: JSON.stringify(data),
 					driver: o.driver,
 					phone: o.phone,
@@ -215,6 +238,12 @@ export async function pushLocalOutOrders(): Promise<void> {
 					location: o.location || "",
 				});
 				sent.add(o.name);
+				// Brought back while offline: now marked returned on the server (or later).
+				if (o.returned && out?.name) {
+					await call("xpos.api.delivery.return_order", { invoice: out.name, reason: o.returned }).catch(() =>
+						queueAction({ kind: "driver_return", method: "xpos.api.delivery.return_order", args: { invoice: out.name, reason: o.returned }, label: o.customer_name }),
+					);
+				}
 			} catch {
 				/* next time */
 			}

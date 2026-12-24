@@ -242,6 +242,7 @@ import {
 	KeyRound,
 	Menu as MenuIcon,
 	UtensilsCrossed,
+	ListOrdered,
 } from "lucide-vue-next";
 import { useOfflineStore } from "@/stores/offlineStore";
 import DriverSettleDialog from "@/components/delivery/DriverSettleDialog.vue";
@@ -710,6 +711,14 @@ const allMenus = computed<Menu[]>(() => [
 				shortcut: "Ctrl+D",
 				disabled: () => !posStore.isShiftOpen,
 				action: () => (showDriverSettle.value = true),
+			},
+			{
+				id: "active-orders",
+				label: "Active orders",
+				icon: ListOrdered,
+				shortcut: "Ctrl+O",
+				disabled: () => !posStore.isShiftOpen,
+				action: () => (cartStore.showActiveOrders = true),
 			},
 			{
 				id: "goto-tables",

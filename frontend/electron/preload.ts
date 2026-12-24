@@ -497,6 +497,13 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	},
 
 	/** Kitchen / packing screens on the shop network (see electron/screens/screenLan.ts). */
+	tables: {
+		configure: (config: Record<string, unknown>): Promise<void> => ipcRenderer.invoke("tables:configure", config),
+		announce: (state: Record<string, unknown>): Promise<boolean> => ipcRenderer.invoke("tables:announce", state),
+		states: (): Promise<{ enabled: number; device: string; states: Record<string, unknown>[] }> =>
+			ipcRenderer.invoke("tables:states"),
+		refresh: (): Promise<boolean> => ipcRenderer.invoke("tables:refresh"),
+	},
 	screen: {
 		getConfig: (): Promise<Record<string, unknown>> => ipcRenderer.invoke("screen:get-config"),
 		configure: (config: Record<string, unknown>): Promise<void> => ipcRenderer.invoke("screen:configure", config),

@@ -1,0 +1,150 @@
+<template>
+	<Dialog :open="cartStore.showActiveOrders" @update:open="(v: boolean) => !v && close()">
+		<DialogScrollContent class="max-w-2xl p-0 gap-0 overflow-hidden" data-testid="active-orders-dialog">
+			<DialogHeader class="px-5 pt-5 pb-3 border-b border-border">
+				<DialogTitle class="flex items-center gap-2">
+					<ListOrdered class="h-5 w-5 text-primary" />
+					{{ __("Active orders") }}
+					<span class="text-sm font-normal text-muted-foreground">({{ shown.length }})</span>
+				</DialogTitle>
+				<DialogDescription>
+					{{ __("Dine-in and delivery orders placed and not paid yet, and the online orders taken. Open one to add to it, pay it or send it out.") }}
+				</DialogDescription>
+				<div class="flex flex-wrap gap-1 pt-2">
+					<button
+						v-for="f in FILTERS"
+						:key="f.id"
+						class="rounded-lg px-3 py-1 text-sm"
+						:class="filter === f.id ? 'bg-primary text-primary-foreground' : 'bg-muted'"
+						@click="filter = f.id"
+					>
+						{{ f.icon }} {{ __(f.label) }}
+					</button>
+					<span v-if="!online" class="ms-auto self-center text-xs text-amber-700">📴 {{ __("No internet: the orders as last seen, plus those kept on this computer") }}</span>
+				</div>
+			</DialogHeader>
+
+			<div class="max-h-[60vh] overflow-y-auto p-4 space-y-2">
+				<p v-if="loading" class="text-sm text-muted-foreground">{{ __("Loading...") }}</p>
+				<p v-else-if="!shown.length" class="rounded-lg bg-muted p-4 text-center text-sm text-muted-foreground">
+					{{ __("No active orders.") }}
+				</p>
+				<button
+					v-for="o in shown"
+					:key="o.name"
+					class="w-full rounded-xl border border-border p-3 text-start hover:border-primary/50"
+					:disabled="opening"
+					@click="open(o)"
+				>
+					<div class="flex flex-wrap items-center gap-2">
+						<span class="text-lg">{{ icon(o) }}</span>
+						<b v-if="o.xpos_table">{{ __("Table") }} {{ o.xpos_table }}</b>
+						<b v-else>{{ o.customer_name }}</b>
+						<span v-if="o.xpos_table && o.customer_name" class="text-sm text-muted-foreground">· {{ o.customer_name }}</span>
+						<span v-if="o.xpos_source === 'WhatsApp'" class="rounded bg-green-100 px-1.5 text-xs text-green-800">🌐 {{ __("Online") }}</span>
+						<span v-if="o.local" class="rounded bg-amber-100 px-1.5 text-xs text-amber-800">📴 {{ __("On this computer") }}</span>
+						<span class="ms-auto font-bold">{{ money(o.grand_total) }}</span>
+					</div>
+					<div class="mt-1 flex flex-wrap gap-2 text-xs text-muted-foreground">
+						<span v-if="o.xpos_contact_phone" dir="ltr">{{ o.xpos_contact_phone }}</span>
+						<span v-if="o.xpos_delivery_address">{{ o.xpos_delivery_address }}</span>
+						<span class="ms-auto" :class="minutes(o) >= 45 ? 'text-red-600 font-semibold' : ''">⏱ {{ __("{0} min", [minutes(o)]) }}</span>
+					</div>
+				</button>
+			</div>
+		</DialogScrollContent>
+	</Dialog>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { ListOrdered } from "lucide-vue-next";
+import { Dialog, DialogDescription, DialogHeader, DialogScrollContent, DialogTitle } from "@/components/ui/dialog";
+import { showError } from "@/services/api";
+import { formatWithGivenSymbol } from "@/composables/useCurrency";
+import { fetchActiveOrders, type ActiveOrder } from "@/services/activeOrders";
+import { useCartStore } from "@/stores/cartStore";
+import { usePosStore } from "@/stores/posStore";
+import { isOnline } from "@/utils";
+import __ from "@/lib/translate";
+
+const cartStore = useCartStore();
+const posStore = usePosStore();
+const FILTERS = [
+	{ id: "all", label: "All", icon: "📋" },
+	{ id: "Dine In", label: "Dine in", icon: "🪑" },
+	{ id: "Delivery", label: "Delivery", icon: "🛵" },
+	{ id: "online", label: "Online", icon: "🌐" },
+];
+const filter = ref("all");
+const orders = ref<ActiveOrder[]>([]);
+const loading = ref(false);
+const opening = ref(false);
+const online = ref(isOnline());
+const nowMs = ref(Date.now());
+let timer: ReturnType<typeof setInterval> | null = null;
+
+const money = (v: number) => formatWithGivenSymbol(posStore.invoiceCurrency, Number(v || 0));
+const icon = (o: ActiveOrder) => (o.xpos_order_type === "Delivery" ? "🛵" : o.xpos_table || o.xpos_order_type === "Dine In" ? "🪑" : "🛍");
+function minutes(o: ActiveOrder): number {
+	const t = Date.parse(String(o.creation || "").replace(" ", "T"));
+	return Number.isFinite(t) ? Math.max(0, Math.round((nowMs.value - t) / 60000)) : 0;
+}
+
+const shown = computed(() =>
+	orders.value.filter((o) =>
+		filter.value === "all"
+			? true
+			: filter.value === "online"
+				? o.xpos_source === "WhatsApp"
+				: filter.value === "Dine In"
+					? o.xpos_order_type === "Dine In" || !!o.xpos_table
+					: o.xpos_order_type === filter.value,
+	),
+);
+
+async function load() {
+	loading.value = true;
+	online.value = isOnline();
+	try {
+		orders.value = await fetchActiveOrders(posStore.profileName || "");
+	} finally {
+		loading.value = false;
+	}
+}
+
+async function open(o: ActiveOrder) {
+	if (!cartStore.isEmpty && cartStore.currentDraftName !== o.name) {
+		showError(__("Place or clear the order on the cart first."));
+		return;
+	}
+	opening.value = true;
+	try {
+		const ok = await cartStore.loadDraftInvoice(o.name);
+		if (!ok) {
+			showError(
+				isOnline()
+					? __("Could not open the order.")
+					: __("This order was not read on this computer before the internet dropped; it opens when it is back."),
+			);
+			return;
+		}
+		close();
+	} finally {
+		opening.value = false;
+	}
+}
+
+function close() {
+	cartStore.showActiveOrders = false;
+}
+
+onMounted(() => {
+	void load();
+	timer = setInterval(() => {
+		nowMs.value = Date.now();
+		void load();
+	}, 30000);
+});
+onBeforeUnmount(() => timer && clearInterval(timer));
+</script>

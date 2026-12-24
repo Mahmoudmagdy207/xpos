@@ -2,7 +2,7 @@ import { isStopped } from "@/services/stoppedItems";
 import { newInvoiceId } from "@/services/invoiceSubmission";
 import { defineStore } from "pinia";
 import { ref, computed, watch } from "vue";
-import { call } from "@/services/api";
+import { call, showError } from "@/services/api";
 import { usePosStore } from "./posStore";
 import { useSettingsStore } from "./settingsStore";
 import { roundFor } from "@/composables/useCurrency";
@@ -117,6 +117,24 @@ export const useCartStore = defineStore("cart", () => {
 	const currentDraftModified = ref("");
 	const isSavingDraft = ref(false);
 	const showDraftDialog = ref(false);
+	/** The record of an order kept on this computer that is open in the cart (0 = none). */
+	const openLocalHeldId = ref(0);
+	/** Placed orders: quantities already on the order (by line), which cannot be lowered. */
+	const lockedQty = ref<Record<string, number>>({});
+	const showActiveOrders = ref(false);
+	/** The open order was placed (kitchen + bill): saved again it stays placed. */
+	const xposPlaced = ref(false);
+
+	function forgetOpenLocalHeld(): void {
+		openLocalHeldId.value = 0;
+	}
+
+	/** Lines added (or raised) since the order was opened: what a "place" sends now. */
+	function hasAdditions(): boolean {
+		const locked = lockedQty.value;
+		if (!xposPlaced.value || !Object.keys(locked).length) return items.value.length > 0;
+		return items.value.some((i) => (Number(i.qty) || 0) > (locked[i.uid || ""] || 0));
+	}
 	const isLoadingDrafts = ref(false);
 	const currency = ref("");
 	const conversionRate = ref(1);
@@ -741,6 +759,11 @@ export const useCartStore = defineStore("cart", () => {
 
 	function removeItem(index: number): void {
 		if (index < 0 || index >= items.value.length) return;
+		const target = items.value[index];
+		if (target && (lockedQty.value[target.uid || ""] || 0) > 0 && !target.xpos_modifier_parent) {
+			showError(__("This item is already on the order: it can't be removed."));
+			return;
+		}
 		const removed = items.value[index];
 		items.value.splice(index, 1);
 		// Priced modifiers belong to their item: they go with it.
@@ -770,6 +793,9 @@ export const useCartStore = defineStore("cart", () => {
 
 		const item = items.value[index];
 		if (!item) return { success: false, message: __("Item not found") };
+		if (qty < (lockedQty.value[item.uid || ""] || 0)) {
+			return { success: false, message: __("This item is already on the order: it can't be lowered.") };
+		}
 		if (item.xpos_modifier_parent) {
 			return { success: false, message: __("Change the quantity on the main item") };
 		}
@@ -1581,6 +1607,9 @@ export const useCartStore = defineStore("cart", () => {
 
 	function clearCart(): void {
 		invoiceLocalId = "";
+		openLocalHeldId.value = 0;
+		lockedQty.value = {};
+		xposPlaced.value = false;
 		items.value = [];
 		effectivePriceList.value = "";
 		repriceReview.value = null;
@@ -1635,9 +1664,15 @@ export const useCartStore = defineStore("cart", () => {
 	}
 
 	function openPaymentDialog(): void {
-		// A delivery order is paid through the drivers' settlement when the driver comes back,
-		// never at the counter.
-		if (effectiveOrderType.value === "Delivery" && !isReturnMode.value) {
+		// Dine-in / delivery: "Pay" places the order (kitchen + priced bill + active orders) while it
+		// has something new; an order already placed is then paid (dine-in) or goes out with a
+		// driver (delivery, paid at the drivers' settlement).
+		const type = effectiveOrderType.value;
+		if (!isReturnMode.value && (type === "Dine In" || type === "Delivery") && hasAdditions()) {
+			window.dispatchEvent(new CustomEvent("xpos:place-order"));
+			return;
+		}
+		if (type === "Delivery" && !isReturnMode.value) {
 			window.dispatchEvent(new CustomEvent("xpos:open-driver"));
 			return;
 		}
@@ -1823,11 +1858,26 @@ export const useCartStore = defineStore("cart", () => {
 							location: result.xpos_delivery_location || "",
 						}
 					: null;
-			currentDraftName.value = localHeldId ? "" : draftName;
+			// An order kept on this computer stays there until it is saved again (over the same
+			// record) or paid: closing the program meanwhile never loses it.
+			const serverName = localHeldId && typeof result.name === "string" && !result.name.startsWith("LOCAL") ? result.name : "";
+			currentDraftName.value = localHeldId ? serverName : draftName;
 			currentDraftModified.value = localHeldId ? "" : result.modified || "";
-			if (localHeldId) {
-				const { deletePendingInvoice } = await import("@/services/dbBridge");
-				await deletePendingInvoice(localHeldId);
+			openLocalHeldId.value = localHeldId || 0;
+			if (localHeldId && !serverName) {
+				// Its kitchen record lives under its local name, so nothing is sent twice.
+				localStorage.setItem("xpos_kot_session", `${LOCAL_HELD}${localHeldId}`);
+			}
+			// What is on the order now is already placed: it can be added to, not taken off.
+			// (A held order is still free to change: nothing of it went to the kitchen.)
+			const placed = !!Number(result.xpos_placed || 0);
+			xposPlaced.value = placed;
+			lockedQty.value = placed
+				? Object.fromEntries(items.value.filter((i) => i.uid).map((i) => [String(i.uid), Number(i.qty) || 0]))
+				: {};
+			if (placed) {
+				const { seedSentForPlaced } = await import("@/services/kitchen");
+				seedSentForPlaced(currentDraftName.value || `${LOCAL_HELD}${localHeldId}`, items.value as never);
 			}
 
 			return true;
@@ -2143,6 +2193,12 @@ export const useCartStore = defineStore("cart", () => {
 	}
 
 	return {
+		openLocalHeldId,
+		lockedQty,
+		xposPlaced,
+		showActiveOrders,
+		forgetOpenLocalHeld,
+		hasAdditions,
 		items,
 		customer,
 		returnGiftCards,

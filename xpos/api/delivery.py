@@ -414,7 +414,11 @@ def driver_report(
 				"driver_fees": 0.0,
 				"shop_fees": 0.0,
 				"_minutes": [],
+				"returned": 0,
 			}
+		if inv.xpos_delivery_status == "Returned":
+			d["returned"] += 1  # never paid: not in the money
+			continue
 		amount = flt(inv.rounded_total or inv.grand_total)
 		d["orders"] += 1
 		d["total"] += amount
@@ -439,6 +443,7 @@ def driver_report(
 		"total": sum(r["total"] for r in rows),
 		"out_amount": sum(r["out_amount"] for r in rows),
 		"driver_fees": sum(r["driver_fees"] for r in rows),
+		"returned": sum(r.get("returned", 0) for r in rows),
 		"by_method": {},
 	}
 	for r in rows:
@@ -556,6 +561,8 @@ def send_order_to_kitchen(name: str, pos_profile: str) -> dict:
 	for key, qty in sent.items():
 		if qty > 0 and key not in wanted:
 			delta.append({"item_code": key[0], "item_name": key[0], "qty": -qty, "notes": key[1] or None})
+	if doc.meta.has_field("xpos_placed") and not doc.get("xpos_placed"):
+		doc.db_set("xpos_placed", 1, update_modified=False)  # taken by the cashier: an active order now
 	if not delta:
 		return {"nothing": True, **_kitchen_state(name, rows)}
 	tickets = submit_kitchen_order(
@@ -592,3 +599,200 @@ def cancel_waiting_order(name: str, pos_profile: str) -> dict:
 		frappe.throw(_("This order already went to the kitchen, so it can't be cancelled here."))
 	frappe.delete_doc(DOCTYPE, name, ignore_permissions=True, force=True)
 	return {"ok": True}
+
+
+# ---------------------------------------------------------------------------------------------
+# An order the customer did not take: the driver brings it back.
+# ---------------------------------------------------------------------------------------------
+
+
+@frappe.whitelist(methods=["POST"])
+def return_order(invoice: str, reason: str) -> dict:
+	"""The driver brought the order back. It was never paid and nothing left the stock (the sale is
+	still a draft), so the stock stays as it was; the order waits for the owner on the web
+	(sold to someone else, or parts wasted). Safe to send twice."""
+	from xpos.xpos_restaurant.cashier_rules import actor
+
+	reason = (reason or "").strip()[:500]
+	if not reason:
+		frappe.throw(_("Write why the order came back."))
+	doc = frappe.get_doc(DOCTYPE, invoice)
+	if doc.get("xpos_delivery_status") == "Returned":
+		return {"name": doc.name, "duplicate": True}
+	if doc.docstatus != 0 or doc.get("xpos_delivery_status") != "Out":
+		frappe.throw(_("Order {0} is not out with a driver.").format(doc.name))
+	who = actor()
+	by = doc.get("xpos_dispatched_by")
+	if by and by != who and not _is_manager():
+		frappe.throw(_("Order {0} was sent out by {1}; only they can return it.").format(doc.name, frappe.db.get_value("User", by, "full_name") or by))
+	doc.db_set(
+		{
+			"xpos_delivery_status": "Returned",
+			"xpos_return_reason": reason,
+			"xpos_returned_at": now_datetime(),
+			"xpos_returned_by": who,
+		}
+	)
+	# The kitchen screens forget it.
+	frappe.db.sql(
+		"update `tabKitchen Order` set status = 'Served' where order_ref = %s and status in ('New','Preparing','Ready')",
+		doc.name,
+	)
+	return {"name": doc.name}
+
+
+def _may_resolve() -> bool:
+	from xpos.xpos_restaurant.owner import is_owner
+
+	return is_owner() or _is_manager()
+
+
+@frappe.whitelist()
+def get_returned_orders(branch: str | None = None, pending_only: int = 1, from_date: str | None = None, to_date: str | None = None) -> list[dict]:
+	"""Returned orders for the owner / manager: who, why, which driver, the items (to decide)."""
+	if not _may_resolve():
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	from xpos.xpos_restaurant.branches import branch_profiles, check_branch, user_branches
+
+	filters = {"xpos_delivery_status": "Returned", "docstatus": 0}
+	if cint(pending_only):
+		filters["xpos_return_result"] = ["in", ["", None]]
+	if from_date or to_date:
+		filters["xpos_returned_at"] = ["between", [f"{from_date or '2000-01-01'} 00:00:00", f"{to_date or '2999-12-31'} 23:59:59"]]
+	if branch:
+		check_branch(branch)
+		filters["pos_profile"] = ["in", branch_profiles(branch) or [""]]
+	elif user_branches() is not None:
+		filters["pos_profile"] = ["in", [p for b in user_branches() for p in branch_profiles(b)] or [""]]
+	out = []
+	for name in frappe.get_all(DOCTYPE, filters=filters, pluck="name", order_by="xpos_returned_at desc", limit_page_length=200):
+		doc = frappe.get_doc(DOCTYPE, name)
+		row = _summary(doc)
+		row.update(
+			{
+				"reason": doc.get("xpos_return_reason"),
+				"returned_at": str(doc.get("xpos_returned_at") or ""),
+				"returned_by": frappe.db.get_value("User", doc.get("xpos_returned_by"), "full_name") if doc.get("xpos_returned_by") else "",
+				"result": doc.get("xpos_return_result") or "",
+				"waste_entry": doc.get("xpos_waste_entry") or "",
+				"pos_profile": doc.pos_profile,
+			}
+		)
+		row["items"] = [
+			{
+				"row": i.name,
+				"item_code": i.item_code,
+				"item_name": i.item_name,
+				"qty": flt(i.qty),
+				"stock": bool(frappe.db.get_value("Item", i.item_code, "is_stock_item")) or bool(frappe.db.exists("Product Bundle", {"new_item_code": i.item_code})),
+			}
+			for i in doc.items
+		]
+		out.append(row)
+	return out
+
+
+def _waste_rows(doc, waste: list) -> list[dict]:
+	"""What leaves the stock for the chosen lines: a recipe (Product Bundle) by its materials, a
+	stock item itself; a service line nothing."""
+	chosen = {}
+	for w in waste or []:
+		qty = flt(w.get("qty"))
+		if w.get("row") and qty > 0:
+			chosen[w.get("row")] = qty
+	rows: dict[tuple, float] = {}
+	warehouse_default = doc.get("set_warehouse") or frappe.db.get_value("POS Profile", doc.pos_profile, "warehouse")
+	for item in doc.items:
+		qty = chosen.get(item.name)
+		if not qty:
+			continue
+		qty = min(qty, flt(item.qty))
+		warehouse = item.get("warehouse") or warehouse_default
+		bundle = frappe.db.get_value("Product Bundle", {"new_item_code": item.item_code, "disabled": 0}, "name")
+		if bundle:
+			for b in frappe.get_all("Product Bundle Item", filters={"parent": bundle}, fields=["item_code", "qty"]):
+				if frappe.db.get_value("Item", b.item_code, "is_stock_item"):
+					key = (b.item_code, warehouse)
+					rows[key] = rows.get(key, 0) + flt(b.qty) * qty
+		elif frappe.db.get_value("Item", item.item_code, "is_stock_item"):
+			key = (item.item_code, warehouse)
+			rows[key] = rows.get(key, 0) + qty * flt(item.conversion_factor or 1)
+	return [{"item_code": k[0], "s_warehouse": k[1], "qty": v} for k, v in rows.items() if v > 0]
+
+
+@frappe.whitelist(methods=["POST"])
+def resolve_returned(invoice: str, action: str, waste=None) -> dict:
+	"""Owner / manager: the returned order was sold to another customer (left as it is), or parts of
+	it are waste (only the chosen lines and quantities leave the stock, as a Material Issue)."""
+	if not _may_resolve():
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	doc = frappe.get_doc(DOCTYPE, invoice)
+	if doc.get("xpos_delivery_status") != "Returned" or doc.docstatus != 0:
+		frappe.throw(_("Order {0} is not a returned order.").format(invoice))
+	if doc.get("xpos_return_result"):
+		return {"name": doc.name, "result": doc.xpos_return_result, "waste_entry": doc.get("xpos_waste_entry")}
+	if action == "Resold":
+		doc.db_set("xpos_return_result", "Resold")
+		return {"name": doc.name, "result": "Resold"}
+	if action != "Wasted":
+		frappe.throw(_("Choose what happened to the order."))
+	from xpos.xpos_restaurant.owner import is_owner
+
+	if not is_owner():
+		frappe.throw(_("Only the owner can write off waste."), frappe.PermissionError)
+	waste = frappe.parse_json(waste) if isinstance(waste, str) else (waste or [])
+	rows = _waste_rows(doc, waste)
+	entry = None
+	if rows:
+		se = frappe.get_doc(
+			{
+				"doctype": "Stock Entry",
+				"stock_entry_type": "Material Issue",
+				"purpose": "Material Issue",
+				"company": doc.company,
+				"remarks": _("Waste of returned delivery order {0}: {1}").format(doc.name, doc.get("xpos_return_reason") or ""),
+				"items": [
+					{**r, "allow_zero_valuation_rate": 1}
+					for r in rows
+				],
+			}
+		)
+		se.insert(ignore_permissions=True)
+		se.submit()
+		entry = se.name
+	doc.db_set({"xpos_return_result": "Wasted", "xpos_waste_entry": entry})
+	return {"name": doc.name, "result": "Wasted", "waste_entry": entry}
+
+
+# ---------------------------------------------------------------------------------------------
+# Active orders: dine-in and delivery orders placed (sent to the kitchen, priced bill printed) and
+# not paid / not out with a driver yet, plus the online orders the cashier took.
+# ---------------------------------------------------------------------------------------------
+
+
+@frappe.whitelist()
+def get_active_orders(pos_profile: str) -> list[dict]:
+	from xpos.api.profiles import user_may_use_profile
+
+	if not user_may_use_profile(pos_profile):
+		frappe.throw(_("You are not allowed to use this POS Profile"), frappe.PermissionError)
+	meta = frappe.get_meta(DOCTYPE)
+	if not meta.has_field("xpos_order_type"):
+		return []
+	fields = ["name", "customer", "customer_name", "grand_total", "total_qty", "creation", "modified", "xpos_order_type", "xpos_table"]
+	for f in ("xpos_source", "xpos_contact_phone", "xpos_delivery_address", "xpos_delivery_status"):
+		if meta.has_field(f):
+			fields.append(f)
+	filters = {"docstatus": 0, "pos_profile": pos_profile, "is_return": 0}
+	if meta.has_field("xpos_placed"):
+		filters["xpos_placed"] = 1  # placed by the cashier (or an online order taken)
+	else:
+		filters["xpos_order_type"] = ["in", ["Dine In", "Delivery"]]
+	rows = frappe.get_all(
+		DOCTYPE,
+		filters=filters,
+		fields=fields,
+		order_by="creation asc",
+		limit_page_length=300,
+	)
+	return [r for r in rows if (r.get("xpos_delivery_status") or "") not in ("Out", "Settled", "Returned")]

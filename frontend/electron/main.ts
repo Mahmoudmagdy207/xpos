@@ -17,6 +17,7 @@ import { getMeta, setMeta } from "./database/dbService";
 import { createLogger, getLogDir } from "./logger";
 import { printHtmlToNetwork } from "./networkPrint";
 import { initScreens, stopScreens } from "./screens/screenLan";
+import { initTablesLan, stopTablesLan } from "./screens/tablesLan";
 import { initMediaCache, inlineMedia, loadWithin, registerMediaScheme } from "./media/mediaCache";
 
 // Pictures kept on this computer (xposmedia://): registered before the app is ready.
@@ -672,6 +673,7 @@ app.whenReady().then(async () => {
 
 	registerDbHandlers();
 	initScreens();
+	initTablesLan();
 	initMediaCache();
 
 	// Builds are published to one fixed release; latest.yml there names the newest installer.
@@ -734,6 +736,7 @@ app.on("window-all-closed", () => {
 
 app.on("will-quit", async () => {
 	stopScreens();
+	stopTablesLan();
 	stopAutoUpdater();
 	stopSyncEngine();
 	if (tillSyncInterval) {

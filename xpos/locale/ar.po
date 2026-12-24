@@ -13249,3 +13249,138 @@ msgstr "الطابعة مش بترد. اطبع من طباعة آخر فاتور
 
 msgid "A shift closed offline was not accepted by the server: {0}"
 msgstr "السيرفر مقبلش تقفيلة شيفت اتقفل أوفلاين: {0}"
+
+msgid "Choose the delivery zone first."
+msgstr "اختار منطقة التوصيل الأول."
+
+msgid "Table {0} already has an open order ({1}). Open it and add to it."
+msgstr "الترابيزة {0} عليها أوردر مفتوح ({1}). افتحه وضيف عليه."
+
+msgid "Table busy"
+msgstr "الترابيزة مشغولة"
+
+msgid "Share tables between cashiers without internet"
+msgstr "ربط الترابيزات بين الكاشيرات من غير نت"
+
+msgid "Off by default. When on, each cashier computer tells the others (over the shop network) which tables it opened or closed while the internet is down. Put each cashier's address below."
+msgstr "مقفول من الأول. لما تفعّله، كل كاشير يبلّغ الباقيين على شبكة المحل بالترابيزات اللي فتحها أو قفلها وقت ما النت مقطوع. اكتب عنوان كل كاشير تحت."
+
+msgid "Cashier address on the shop network, e.g. 192.168.1.21"
+msgstr "عنوان الكاشير على شبكة المحل، مثلاً 192.168.1.21"
+
+msgid "Table {0} is open on cashier {1}. Add to it from there."
+msgstr "الترابيزة {0} مفتوحة على كاشير {1}. ضيف عليها من هناك."
+
+msgid "The order of table {0} was opened before the internet dropped; it opens when it is back."
+msgstr "أوردر الترابيزة {0} اتفتح قبل ما النت يقطع، هيفتح لما النت يرجع."
+
+msgid "Merging an order held on this computer with a server order needs the internet."
+msgstr "دمج أوردر محفوظ على الجهاز مع أوردر على السيرفر محتاج نت."
+
+msgid "Order not found"
+msgstr "الأوردر مش موجود"
+
+msgid "Out for {0} min"
+msgstr "برة من {0} دقيقة"
+
+msgid "Why did it come back?"
+msgstr "رجع ليه؟"
+
+msgid "Returned"
+msgstr "رجع"
+
+msgid "Customer did not take it"
+msgstr "العميل مستلمش"
+
+msgid "Order of {0} recorded as returned. The owner sees it on the web."
+msgstr "أوردر {0} اتسجل إنه راجع. هيظهر للأونر على الويب."
+
+msgid "Write why the order came back."
+msgstr "اكتب الأوردر رجع ليه."
+
+msgid "Order {0} is not out with a driver."
+msgstr "الأوردر {0} مش برة مع طيار."
+
+msgid "Order {0} was sent out by {1}; only they can return it."
+msgstr "الأوردر {0} طلّعه {1}؛ هو بس اللي يرجّعه."
+
+msgid "Order {0} is not a returned order."
+msgstr "الأوردر {0} مش أوردر راجع."
+
+msgid "Choose what happened to the order."
+msgstr "اختار حصل إيه في الأوردر."
+
+msgid "Only the owner can write off waste."
+msgstr "الأونر بس اللي يسجل هالك."
+
+msgid "Waste of returned delivery order {0}: {1}"
+msgstr "هالك أوردر دليفري راجع {0}: {1}"
+
+msgid "Returned delivery orders"
+msgstr "أوردرات دليفري راجعة"
+
+msgid "Only those still to decide"
+msgstr "اللي لسه متقررش بس"
+
+msgid "Wasted"
+msgstr "هالك"
+
+msgid "Sold to another customer"
+msgstr "اتباع لعميل تاني"
+
+msgid "Waste qty"
+msgstr "كمية الهالك"
+
+msgid "Write off the chosen quantities as waste"
+msgstr "سجّل الكميات المكتوبة هالك"
+
+msgid "Only the quantities you write leave the stock (a recipe by its materials); the rest stays in stock."
+msgstr "الكميات اللي تكتبها بس هي اللي تتخصم من المخزون (الصنف اللي ليه وصفة بخاماته)، والباقي يفضل في المخزون."
+
+msgid "Write the waste quantity of at least one item."
+msgstr "اكتب كمية الهالك لصنف واحد على الأقل."
+
+msgid "Active orders"
+msgstr "الأوردرات النشطة"
+
+msgid "Dine-in and delivery orders placed and not paid yet, and the online orders taken. Open one to add to it, pay it or send it out."
+msgstr "أوردرات الصالة والدليفري اللي اتعملت ولسه متدفعتش، وأوردرات الأونلاين اللي اتاستلمت. افتح أوردر علشان تضيف عليه أو تدفعه أو تطلّعه."
+
+msgid "No internet: the orders as last seen, plus those kept on this computer"
+msgstr "مفيش نت: الأوردرات زي ما اتشافت آخر مرة، ومعاها اللي محفوظ على الجهاز"
+
+msgid "No active orders."
+msgstr "مفيش أوردرات نشطة."
+
+msgid "Dine in"
+msgstr "صالة"
+
+msgid "Online"
+msgstr "أونلاين"
+
+msgid "On this computer"
+msgstr "على الجهاز"
+
+msgid "{0} min"
+msgstr "{0} دقيقة"
+
+msgid "Place or clear the order on the cart first."
+msgstr "خلّص الأوردر اللي على الكاشير أو امسحه الأول."
+
+msgid "Could not open the order."
+msgstr "مقدرتش أفتح الأوردر."
+
+msgid "This order was not read on this computer before the internet dropped; it opens when it is back."
+msgstr "الأوردر ده متقريش على الجهاز قبل ما النت يقطع، هيفتح لما النت يرجع."
+
+msgid "Order placed (kept on this computer)"
+msgstr "الأوردر اتعمل (محفوظ على الجهاز)"
+
+msgid "Order placed: it is in the active orders"
+msgstr "الأوردر اتعمل وراح للأوردرات النشطة"
+
+msgid "This item is already on the order: it can't be removed."
+msgstr "الصنف ده متسجل في الأوردر خلاص، مينفعش يتشال."
+
+msgid "This item is already on the order: it can't be lowered."
+msgstr "الصنف ده متسجل في الأوردر خلاص، مينفعش الكمية تقل."

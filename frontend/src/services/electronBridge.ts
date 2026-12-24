@@ -83,6 +83,12 @@ export interface ElectronAPI {
 	/** Pictures kept on this computer. */
 	media?: { prefetch: (paths: string[]) => Promise<number> };
 	/** Kitchen / packing screens on the shop network. */
+	tables?: {
+		configure: (config: Record<string, unknown>) => Promise<void>;
+		announce: (state: Record<string, unknown>) => Promise<boolean>;
+		states: () => Promise<{ enabled: number; device: string; states: Record<string, unknown>[] }>;
+		refresh: () => Promise<boolean>;
+	};
 	screen?: {
 		getConfig: () => Promise<Record<string, unknown>>;
 		configure: (config: Record<string, unknown>) => Promise<void>;

@@ -214,6 +214,18 @@
 				</Button>
 			</TooltipWrapper>
 
+			<TooltipWrapper :content="__('Active orders')">
+				<Button
+					variant="outline"
+					size="lg"
+					class="flex-1 min-w-0 px-2"
+					data-testid="active-orders"
+					@click="cartStore.showActiveOrders = true"
+				>
+					<ListOrdered class="w-4 h-4" />
+				</Button>
+			</TooltipWrapper>
+
 			<TooltipWrapper v-if="kitchenOn" :content="__('Send to kitchen')">
 				<Button
 					variant="outline"
@@ -501,13 +513,16 @@ import {
 	ChefHat,
 	Bike,
 	HandCoins,
+	ListOrdered,
 } from "lucide-vue-next";
 import DriverDialog, { type Driver } from "@/components/delivery/DriverDialog.vue";
 import DriverSettleDialog from "@/components/delivery/DriverSettleDialog.vue";
 import type { DeliveryCharge } from "@/types/pos.types";
 import { useMoney } from "@/composables/useMoney";
 import { formatTaxAmount } from "@/utils/numberFormat";
-import { kitchenEnabled, kotOnHold, sendToKitchen, adoptSessionForDraft } from "@/services/kitchen";
+import { kitchenEnabled, sendToKitchen, adoptSessionForDraft } from "@/services/kitchen";
+import { receiptNumber } from "@/services/packing";
+import { announceTable } from "@/services/lanTables";
 
 const posStore = usePosStore();
 const { money, moneyPrecision, percent } = useMoney();
@@ -533,10 +548,27 @@ function isWalkInCustomer(): boolean {
 const onOpenDriver = () => {
 	if (isDeliveryOrder.value && !cartStore.isEmpty) openDriverDialog();
 };
-onMounted(() => window.addEventListener("xpos:open-driver", onOpenDriver));
-onBeforeUnmount(() => window.removeEventListener("xpos:open-driver", onOpenDriver));
+const onPlaceOrder = () => void placeOrder();
+onMounted(() => {
+	window.addEventListener("xpos:open-driver", onOpenDriver);
+	window.addEventListener("xpos:place-order", onPlaceOrder);
+});
+onBeforeUnmount(() => {
+	window.removeEventListener("xpos:open-driver", onOpenDriver);
+	window.removeEventListener("xpos:place-order", onPlaceOrder);
+});
 
 function openDriverDialog() {
+	if (
+		posStore.useDeliveryCharges &&
+		!cartStore.selectedDeliveryCharge &&
+		!(cartStore.currentDraftName && cartStore.deliveryContact?.location)
+	) {
+		showError(__("Choose the delivery zone first."));
+		showDelivery.value = true;
+		void loadDeliveryCharges();
+		return;
+	}
 	if (isWalkInCustomer()) {
 		showError(__("Choose the customer (with phone and address) for a delivery order."));
 		return;
@@ -575,6 +607,7 @@ async function dispatchWithDriver(
 			else delete serverData.pos_opening_shift;
 		}
 		// One call: the order is saved and sent together, or nothing is saved.
+		const heldRowId = cartStore.openLocalHeldId;
 		const out = await call<DispatchSummary>("xpos.api.delivery.send_with_driver", {
 			data: JSON.stringify(serverData),
 			driver: driver.name,
@@ -582,7 +615,12 @@ async function dispatchWithDriver(
 			address: contact.address,
 			location: contact.location || "",
 		});
-		if (kotOnHold(posStore.posProfile)) await sendKitchenSilently();
+		// The order leaves now: the kitchen gets it with its number (like a paid sale).
+		if (kitchenEnabled(posStore.posProfile)) await sendKitchenSilently(out.name);
+		if (heldRowId && isElectron()) {
+			await window.electronAPI?.db?.deletePendingInvoice(heldRowId).catch(() => undefined);
+			cartStore.forgetOpenLocalHeld();
+		}
 		// Paid online before leaving (InstaPay, Vodafone Cash, Visa): settle it now; the driver collects nothing.
 		if (contact.prepaid) {
 			const shift = String(serverData.pos_opening_shift || "");
@@ -634,6 +672,8 @@ async function dispatchOffline(driver: Driver, contact: { phone: string; address
 		}
 		const receipt = cartStore.getReceiptSnapshot("", authStore.userFullName) as unknown as Record<string, any>;
 		const { sendOutOffline } = await import("@/services/offlineDrivers");
+		delete data.modified;
+		const heldRowId = cartStore.openLocalHeldId;
 		const out = sendOutOffline({
 			data,
 			driver: driver as never,
@@ -644,7 +684,11 @@ async function dispatchOffline(driver: Driver, contact: { phone: string; address
 			grand_total: cartStore.grandTotal || 0,
 			shift: shiftName,
 		});
-		if (kotOnHold(posStore.posProfile)) await sendKitchenSilently();
+		if (kitchenEnabled(posStore.posProfile)) await sendKitchenSilently(out.name);
+		if (heldRowId) {
+			await window.electronAPI.db.deletePendingInvoice(heldRowId).catch(() => undefined);
+			cartStore.forgetOpenLocalHeld();
+		}
 		showDriverDialog.value = false;
 		cartStore.clearAll();
 		showSuccess(__("Out with {0}: {1}", [driver.driver_name, out.name]));
@@ -803,7 +847,7 @@ const discountValue = computed(() => {
 
 const payButtonLabel = computed(() => {
 	if (cartStore.isEmpty) return __("Add items to pay");
-	if (isDeliveryOrder.value && !cartStore.isReturnMode) return __("Delivery goes out with a driver 🛵");
+	if (isDeliveryOrder.value && !cartStore.isReturnMode && !cartStore.hasAdditions()) return __("Delivery goes out with a driver 🛵");
 	if (!cartStore.customer) return __("Select customer first");
 	if (posStore.enableCashierSettlement && !cartStore.isReturnMode) return __("Send to Cashier");
 	const amt = `${money(Math.abs(cartStore.grandTotal))}`;
@@ -811,8 +855,9 @@ const payButtonLabel = computed(() => {
 });
 
 function handleCheckout() {
-	if (isDeliveryOrder.value && !cartStore.isReturnMode) {
-		openDriverDialog();
+	const type = cartStore.effectiveOrderType;
+	if (!cartStore.isReturnMode && (type === "Dine In" || type === "Delivery")) {
+		cartStore.openPaymentDialog(); // places the order, then pays it / sends it out
 		return;
 	}
 	if (posStore.enableCashierSettlement && !cartStore.isReturnMode) {
@@ -1016,6 +1061,43 @@ function extractErrorMessage(error: unknown): string {
 }
 
 async function holdOrder() {
+	await saveOpenOrder(false);
+}
+
+/**
+ * Dine-in / delivery "Pay": the order is placed, not paid. The kitchen gets it (only what is new
+ * on an order already placed), a priced bill prints on the cashier's printer, and the order waits
+ * in the active orders until it is paid (dine-in) or goes out with a driver (delivery).
+ */
+async function placeOrder() {
+	if (cartStore.isEmpty || placing.value) return;
+	if (isDeliveryOrder.value) {
+		if (isWalkInCustomer()) {
+			showError(__("Choose the customer (with phone and address) for a delivery order."));
+			return;
+		}
+		if (
+			posStore.useDeliveryCharges &&
+			!cartStore.selectedDeliveryCharge &&
+			!(cartStore.currentDraftName && cartStore.deliveryContact?.location)
+		) {
+			showError(__("Choose the delivery zone first."));
+			showDelivery.value = true;
+			void loadDeliveryCharges();
+			return;
+		}
+	}
+	placing.value = true;
+	try {
+		await saveOpenOrder(true);
+	} finally {
+		placing.value = false;
+	}
+}
+const placing = ref(false);
+
+/** Hold (place = false) or place (place = true) the cart as an open order. */
+async function saveOpenOrder(place: boolean) {
 	if (cartStore.isEmpty) return;
 
 	const profileName = posStore.profileName;
@@ -1033,6 +1115,8 @@ async function holdOrder() {
 
 	try {
 		const data = cartStore.getInvoiceData(profileName, shiftName);
+		if (place || cartStore.xposPlaced) (data as unknown as Record<string, unknown>).xpos_placed = 1;
+		if (!offlineStore.isOnline) delete (data as unknown as Record<string, unknown>).modified; // kept here: no stale check on upload
 		if (!data.customer) {
 			const bootCustomer = (window.xpos?.boot as Record<string, unknown>)?.sysdefaults as
 				| Record<string, string>
@@ -1050,18 +1134,40 @@ async function holdOrder() {
 			return;
 		}
 
+		// Placed orders: the kitchen gets what is new now (the cart is still here to compare).
+		const billSnapshot = place ? cartStore.getReceiptSnapshot(cartStore.currentDraftName || "", authStore.userFullName) : null;
+		if (place && kitchenEnabled(posStore.posProfile)) await sendKitchenSilently();
+
+		let savedName = "";
 		// Desktop: online drafts go to the server like the web POS (so they can be recalled);
 		// offline they wait in the local queue and sync as drafts.
 		if (isElectron() && window.electronAPI?.db && !offlineStore.isOnline) {
-			// The kitchen gets it now too (printers and screens work without internet).
-			if (kotOnHold(posStore.posProfile)) await sendKitchenSilently();
-			await window.electronAPI.db.addPendingInvoice(plainClone({
+			const record = plainClone({
 				data: { ...data, is_draft: true, pos_opening_shift_local_id: shiftName },
 				customer_name: cartStore.customerName || data.customer,
 				grand_total: cartStore.grandTotal || 0,
-			}));
+			});
+			// An order held on this computer and opened again is saved over itself (never lost,
+			// never doubled).
+			const sameRow = cartStore.openLocalHeldId;
+			let rowId = sameRow;
+			if (sameRow) {
+				await window.electronAPI.db.updatePendingInvoice(sameRow, {
+					data: JSON.stringify(record.data),
+					customer_name: record.customer_name,
+					grand_total: record.grand_total,
+				});
+			} else {
+				rowId = Number((await window.electronAPI.db.addPendingInvoice(record))?.id || 0);
+			}
+			savedName = `LOCAL-HELD-${rowId}`;
+			adoptSessionForDraft(data.name ? String(data.name) : savedName);
+			if (data.xpos_table) {
+				announceTable(String(data.xpos_table), "Occupied", savedName, cartStore.grandTotal, cartStore.customerName);
+			}
+			cartStore.forgetOpenLocalHeld();
 			cartStore.clearAll();
-			showSuccess(__("Order saved as draft locally"));
+			showSuccess(place ? __("Order placed (kept on this computer)") : __("Order saved as draft locally"));
 		} else {
 			const serverData = { ...data };
 			if (serverData.pos_opening_shift && /^\d+$/.test(String(serverData.pos_opening_shift))) {
@@ -1073,15 +1179,17 @@ async function holdOrder() {
 				else delete serverData.pos_opening_shift;
 			}
 			if (offlineStore.isOnline) {
-				if (kotOnHold(posStore.posProfile)) await sendKitchenSilently();
 				const saved = await call<{ name: string }>("xpos.api.invoices.save_draft_invoice", {
 					data: JSON.stringify(serverData),
 				});
+				savedName = saved?.name || "";
 				if (saved?.name) adoptSessionForDraft(saved.name);
+				if (serverData.xpos_table) {
+					announceTable(String(serverData.xpos_table), "Occupied", saved?.name, cartStore.grandTotal, cartStore.customerName);
+				}
 				cartStore.clearAll();
-				showSuccess(__("Order saved as draft"));
+				showSuccess(place ? __("Order placed: it is in the active orders") : __("Order saved as draft"));
 			} else {
-				if (kotOnHold(posStore.posProfile)) await sendKitchenSilently();
 				await offlineStore.saveOffline(
 					{ ...serverData, is_draft: true } as Parameters<typeof offlineStore.saveOffline>[0],
 					cartStore.customerName || data.customer,
@@ -1091,6 +1199,12 @@ async function holdOrder() {
 				showSuccess(__("No connection – draft saved offline"));
 			}
 		}
+		// The priced bill (for the table or to go with the driver), in the background.
+		if (place && billSnapshot) {
+			const snap = { ...billSnapshot, name: billSnapshot.name || (await receiptNumber(savedName, profileName)) } as typeof billSnapshot;
+			void printReceiptOffline(snap).catch(() => undefined);
+		}
+		if (place) void import("@/services/activeOrders").then(({ refreshActiveOrders }) => refreshActiveOrders(profileName));
 	} catch (error: unknown) {
 		if (handleTabConflict(error)) return;
 		showError(__("Failed to save draft: {0}", [extractErrorMessage(error)]));
@@ -1119,9 +1233,10 @@ async function handleSendToKitchen() {
 }
 
 /** Draft saves still succeed when the kitchen send fails: the cashier can resend from the tab. */
-async function sendKitchenSilently() {
+async function sendKitchenSilently(invoice = "") {
 	try {
-		await sendToKitchen({ ...kitchenSendOptions(), silent: true });
+		const orderNo = invoice ? await receiptNumber(invoice, posStore.profileName || "") : "";
+		await sendToKitchen({ ...kitchenSendOptions(), silent: true, orderNo });
 	} catch (error) {
 		console.error("Kitchen send failed", error);
 	}
