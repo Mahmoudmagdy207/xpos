@@ -615,16 +615,49 @@ export const usePosStore = defineStore("pos", () => {
 		}
 	}
 
+	/** The full shift report at closing (branch option), printed after the shift is closed. */
+	function takeCloseReport(closingDetails: Record<string, unknown>[]) {
+		const profile = (posProfile.value || {}) as Record<string, any>;
+		if (!Number(profile.xpos_full_close_report)) return null;
+		return {
+			shift: JSON.parse(JSON.stringify(posOpeningShift.value || {})),
+			details: JSON.parse(JSON.stringify(closingDetails)),
+			branch: String(profile.xpos_branch || ""),
+			blind: !!Number(profile.hide_expected_amount) && !hasPermission("view_expected_amount"),
+			cash: cashModeOfPayment.value,
+		};
+	}
+	async function printCloseReport(snap: ReturnType<typeof takeCloseReport>, serverShift?: string) {
+		if (!snap) return;
+		try {
+			const { localShiftReport, serverShiftReport, printShiftReport } = await import("@/services/shiftReportPrint");
+			const { cashierRules } = await import("@/services/cashierRules");
+			const { useAuthStore } = await import("@/stores/authStore");
+			const blind = snap.blind || !!(cashierRules.value.restricted && cashierRules.value.no_reports);
+			// Desktop: from the sales on this computer (the same with or without internet).
+			const report =
+				isElectron() || !serverShift
+					? await localShiftReport(snap.shift, snap.details as never, { cashier: useAuthStore().userFullName, branch: snap.branch, cash: snap.cash })
+					: await serverShiftReport(serverShift);
+			await printShiftReport(report, { blind });
+		} catch (error) {
+			console.error("Full shift report failed", error);
+		}
+	}
+
 	async function closeShift(closingDetails: Record<string, unknown>[]): Promise<unknown> {
 		if (!posOpeningShift.value?.name) return;
+		const report = takeCloseReport(closingDetails);
 		try {
 			const localShift = String(posOpeningShift.value.name);
+			const serverShift = await serverShiftForClosing();
 			const result = await call("xpos.api.shifts.close_shift", {
-				opening_shift: await serverShiftForClosing(),
+				opening_shift: serverShift,
 				closing_details: JSON.stringify(closingDetails),
 			});
 			const closed = result as Record<string, any> | undefined;
-			shiftCloseResult.value = closed?.reconciliation ? closed : null;
+			shiftCloseResult.value = closed?.reconciliation ? { ...closed, full_report: !!report } : null;
+			void printCloseReport(report, serverShift);
 			if (isElectron()) await window.electronAPI!.db.closePosShift(localShift);
 			resetAfterClose();
 			return result;
@@ -647,7 +680,9 @@ export const usePosStore = defineStore("pos", () => {
 					closing_amount: Number(d.closing_amount) || 0,
 					difference: Math.round(((Number(d.closing_amount) || 0) - (Number(d.expected_amount) || 0)) * 100) / 100,
 				}));
+				void printCloseReport(report);
 				shiftCloseResult.value = {
+					full_report: !!report,
 					offline: true,
 					name: queued.local_id,
 					reconciliation: rows,

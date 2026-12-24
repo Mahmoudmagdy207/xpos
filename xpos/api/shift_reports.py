@@ -143,6 +143,28 @@ def get_shifts(
 def get_shift(name: str) -> dict:
 	"""Everything about one shift, ready to read or print."""
 	_guard()
+	return _shift_data(name)
+
+
+@frappe.whitelist()
+def print_shift(name: str) -> dict:
+	"""The full shift report printed at closing / drawer count (branch option): the shift's own
+	cashier may print theirs; anyone else needs shift reports or the drawer count."""
+	from xpos.xpos_restaurant.access import require
+	from xpos.xpos_restaurant.cashier_rules import actor
+
+	if frappe.db.get_value("POS Opening Shift", name, "user") != actor():
+		try:
+			_guard()
+		except frappe.PermissionError:
+			require(["drawer", "closings"], False, lambda: bool(VIEW_ROLES & set(frappe.get_roles())), _("Only a manager can see the shift reports."))
+	data = _shift_data(name)
+	till = frappe.db.get_value("POS Opening Shift", name, "pos_profile")
+	data["full_close"] = frappe.utils.cint(frappe.db.get_value("POS Profile", till, "xpos_full_close_report")) if frappe.get_meta("POS Profile").has_field("xpos_full_close_report") else 0
+	return data
+
+
+def _shift_data(name: str) -> dict:
 	till = _check_shift(name)
 	op = frappe.get_doc("POS Opening Shift", name)
 	closing_name = frappe.db.get_value("POS Closing Shift", {"pos_opening_shift": name, "docstatus": 1}, "name")

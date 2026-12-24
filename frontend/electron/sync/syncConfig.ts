@@ -228,6 +228,7 @@ export const SYNC_TABLES: SyncTableConfig[] = [
 			"xpos_packing_printer_ip",
 			"xpos_packing_printer_port",
 			"xpos_packing_paper_width",
+			"xpos_full_close_report",
 			"enable_cash_movement",
 			"allow_pos_expense",
 			"company",

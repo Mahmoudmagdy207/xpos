@@ -184,6 +184,8 @@ function close() {
 // The closing prints by itself on the cashier's printer when there is one that prints without the
 // print window (the IP receipt printer, or the Windows printer chosen for this computer).
 onMounted(() => {
+	// The full shift report prints instead when the branch asks for it.
+	if (result.value?.full_report) return;
 	if ((canPrintToNetwork() && cachedReceiptPrinter()) || getWindowsReceiptPrinter()) print();
 });
 </script>

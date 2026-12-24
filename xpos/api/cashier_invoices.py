@@ -235,7 +235,7 @@ def print_log(branch: str | None = None, from_date: str | None = None, to_date: 
 	return rows
 
 
-BRANCH_FIELDS = ("xpos_inv_last_on", "xpos_inv_last_n", "xpos_inv_hide_on", "xpos_inv_hide_minutes", "xpos_inv_copies_on", "xpos_inv_copies", "xpos_inv_no_reports")
+BRANCH_FIELDS = ("xpos_inv_last_on", "xpos_inv_last_n", "xpos_inv_hide_on", "xpos_inv_hide_minutes", "xpos_inv_copies_on", "xpos_inv_copies", "xpos_inv_no_reports", "xpos_full_close_report")
 
 
 @frappe.whitelist()
@@ -258,6 +258,7 @@ def get_branch_rules(branch: str) -> dict:
 		"copies_on": cint(v.get("xpos_inv_copies_on")),
 		"copies": cint(v.get("xpos_inv_copies")) if v.get("xpos_inv_copies") is not None else 2,
 		"no_reports": cint(v.get("xpos_inv_no_reports")),
+		"full_close": cint(v.get("xpos_full_close_report")),
 	}
 
 
@@ -279,6 +280,13 @@ def save_branch_rules(branch: str, data) -> dict:
 			"xpos_inv_copies_on": 1 if cint(d.copies_on) else 0,
 			"xpos_inv_copies": max(0, cint(d.copies)),
 			"xpos_inv_no_reports": 1 if cint(d.no_reports) else 0,
+			"xpos_full_close_report": 1 if cint(d.full_close) else 0,
 		},
 	)
+	# The tills keep it (the desktop program prints the report without internet).
+	from xpos.xpos_restaurant.branches import branch_profiles
+
+	for till in branch_profiles(branch):
+		if frappe.get_meta("POS Profile").has_field("xpos_full_close_report"):
+			frappe.db.set_value("POS Profile", till, "xpos_full_close_report", 1 if cint(d.full_close) else 0)
 	return get_branch_rules(branch)

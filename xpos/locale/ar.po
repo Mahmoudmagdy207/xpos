@@ -13174,3 +13174,12 @@ msgstr "{0} مش مدير الفرع ده."
 
 msgid "Invoice not found"
 msgstr "الفاتورة مش موجودة"
+
+msgid "Print the full shift report at closing and drawer count"
+msgstr "اطبع تقرير الشيفت كامل عند التقفيل والجرد"
+
+msgid "Print the full shift report at closing"
+msgstr "اطبع تقرير الشيفت كامل عند التقفيل"
+
+msgid "Drawer count"
+msgstr "جرد الدرج"

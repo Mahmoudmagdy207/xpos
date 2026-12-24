@@ -326,6 +326,7 @@ async function runMigrations(): Promise<void> {
 		["xpos_packing_printer_ip", "VARCHAR(64) DEFAULT NULL"],
 		["xpos_packing_printer_port", "INT DEFAULT 9100"],
 		["xpos_packing_paper_width", "VARCHAR(10) DEFAULT NULL"],
+		["xpos_full_close_report", "TINYINT(1) DEFAULT 0"],
 		["enable_cash_movement", "TINYINT(1) NOT NULL DEFAULT 0"],
 		["allow_pos_expense", "TINYINT(1) NOT NULL DEFAULT 0"],
 		["allow_rate_change", "TINYINT(1) NOT NULL DEFAULT 0"],

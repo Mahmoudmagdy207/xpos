@@ -168,6 +168,7 @@
 					<label class="flex items-center gap-2"><input v-model="invRules.copies_on" type="checkbox" :true-value="1" :false-value="0" /> {{ __("Limit customer copies (the full invoice again)") }}</label>
 					<label v-if="invRules.copies_on" class="ms-6 flex items-center gap-2">{{ __("Customer copies per shift") }} <input v-model.number="invRules.copies" type="number" min="0" class="field w-20" /></label>
 					<label class="flex items-center gap-2"><input v-model="invRules.no_reports" type="checkbox" :true-value="1" :false-value="0" /> {{ __("Close the reports and the expected amount before closing") }}</label>
+					<label class="flex items-center gap-2"><input v-model="invRules.full_close" type="checkbox" :true-value="1" :false-value="0" /> {{ __("Print the full shift report at closing and drawer count") }}</label>
 				</fieldset>
 				<p class="text-xs text-muted-foreground">{{ __("\"Print the order\" (items without prices) is always open. A customer copy says \"Customer copy\" on the paper and is recorded. The branch manager can open all the invoices on the till with their user and password.") }}</p>
 				<button v-if="invRules.can_edit" class="btn w-full" :disabled="busy" @click="saveInvRules">{{ __("Save") }}</button>

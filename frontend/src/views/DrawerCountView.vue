@@ -234,11 +234,37 @@ async function count(shift: ShiftRow) {
 		})) as CountResult;
 		results[shift.name] = res;
 		amounts[shift.name] = undefined;
+		void printCountReport(shift.name, res as CountResult & { mode_of_payment?: string });
 		await load();
 	} catch (e) {
 		error.value = (e as Error)?.message || String(e);
 	} finally {
 		busy.value = "";
+	}
+}
+
+/** The branch asks for the full shift report at a drawer count: print it with this count. */
+async function printCountReport(name: string, res: CountResult & { mode_of_payment?: string }) {
+	try {
+		const { serverShiftReport, printShiftReport } = await import("@/services/shiftReportPrint");
+		const rep = (await serverShiftReport(name)) as Awaited<ReturnType<typeof serverShiftReport>> & {
+			full_close?: number;
+			opening?: { mode: string; amount: number }[];
+		};
+		if (!rep?.full_close) return;
+		const mode = res.mode_of_payment || "Cash";
+		rep.closing = [
+			{
+				mode,
+				opening: rep.opening?.find((o) => o.mode === mode)?.amount || 0,
+				expected: res.expected_amount,
+				counted: res.counted_amount,
+				difference: res.difference,
+			},
+		];
+		await printShiftReport(rep, { title: __("Drawer count") });
+	} catch (e) {
+		console.error("Drawer count report failed", e);
 	}
 }
 

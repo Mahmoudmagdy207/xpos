@@ -183,6 +183,8 @@ def get_custom_fields() -> dict:
 			{"fieldname": "xpos_packing_printer_ip", "fieldtype": "Data", "label": "Packing printer IP", "hidden": 1, "insert_after": "xpos_packing_copy"},
 			{"fieldname": "xpos_packing_printer_port", "fieldtype": "Int", "label": "Packing printer port", "hidden": 1, "insert_after": "xpos_packing_printer_ip"},
 			{"fieldname": "xpos_packing_paper_width", "fieldtype": "Data", "label": "Packing paper width", "hidden": 1, "insert_after": "xpos_packing_printer_port"},
+			# Copied from the branch (Branches > Cashier invoices): print the full report at closing.
+			{"fieldname": "xpos_full_close_report", "fieldtype": "Check", "label": "Print the full shift report at closing", "hidden": 1, "insert_after": "xpos_packing_paper_width"},
 		]
 	}
 
@@ -388,6 +390,7 @@ def get_restaurant_fields() -> dict:
 			{"fieldname": "xpos_inv_copies_on", "fieldtype": "Check", "label": "Limit customer copies", "insert_after": "xpos_inv_hide_minutes"},
 			{"fieldname": "xpos_inv_copies", "fieldtype": "Int", "label": "Customer copies per shift", "default": "2", "insert_after": "xpos_inv_copies_on"},
 			{"fieldname": "xpos_inv_no_reports", "fieldtype": "Check", "label": "No reports on the cashier", "insert_after": "xpos_inv_copies"},
+			{"fieldname": "xpos_full_close_report", "fieldtype": "Check", "label": "Print the full shift report at closing and drawer count", "insert_after": "xpos_inv_no_reports"},
 		],
 		"POS Device": [
 			# A kitchen or packing screen (Other settings > Printers): it never sells, opens only its
