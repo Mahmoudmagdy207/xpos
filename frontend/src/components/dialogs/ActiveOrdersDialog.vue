@@ -38,10 +38,10 @@
 				>
 					<div class="flex flex-wrap items-center gap-2">
 						<span class="text-lg">{{ icon(o) }}</span>
-						<b v-if="o.xpos_table">{{ __("Table") }} {{ o.xpos_table }}</b>
+						<b v-if="o.xpos_table">{{ tableLabel(o.xpos_table) }}</b>
 						<b v-else>{{ o.customer_name }}</b>
 						<span v-if="o.xpos_table && o.customer_name" class="text-sm text-muted-foreground">· {{ o.customer_name }}</span>
-						<span v-if="o.xpos_source === 'WhatsApp'" class="rounded bg-green-100 px-1.5 text-xs text-green-800">🌐 {{ __("Online") }}</span>
+						<span v-if="o.xpos_source === 'WhatsApp'" class="rounded bg-green-100 px-1.5 text-xs text-green-800">🌐 {{ __("Online orders") }}</span>
 						<span v-if="o.local" class="rounded bg-amber-100 px-1.5 text-xs text-amber-800">📴 {{ __("On this computer") }}</span>
 						<span class="ms-auto font-bold">{{ money(o.grand_total) }}</span>
 					</div>
@@ -94,7 +94,7 @@ const FILTERS = [
 	{ id: "all", label: "All", icon: "📋" },
 	{ id: "Dine In", label: "Dine in", icon: "🪑" },
 	{ id: "Delivery", label: "Delivery", icon: "🛵" },
-	{ id: "online", label: "Online", icon: "🌐" },
+	{ id: "online", label: "Online orders", icon: "🌐" },
 ];
 const filter = ref("all");
 const orders = ref<ActiveOrder[]>([]);
@@ -105,6 +105,8 @@ const nowMs = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | null = null;
 
 const money = (v: number) => formatWithGivenSymbol(posStore.invoiceCurrency, Number(v || 0));
+// A table named "Table 1" is not shown as "Table Table 1".
+const tableLabel = (t: string) => (/^\d+$/.test(String(t).trim()) ? `${__("Table")} ${t}` : t);
 const icon = (o: ActiveOrder) => (o.xpos_order_type === "Delivery" ? "🛵" : o.xpos_table || o.xpos_order_type === "Dine In" ? "🪑" : "🛍");
 function minutes(o: ActiveOrder): number {
 	const t = Date.parse(String(o.creation || "").replace(" ", "T"));

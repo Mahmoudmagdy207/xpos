@@ -13450,3 +13450,6 @@ msgstr "المستخدم أو كلمة السر غلط (من غير نت يوا�
 
 msgid "Deleted an order kept on this computer"
 msgstr "مسح أوردر محفوظ على الجهاز"
+
+msgid "Online orders"
+msgstr "أونلاين"

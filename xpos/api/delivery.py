@@ -525,8 +525,8 @@ def get_waiting_orders(pos_profile: str, kind: str = "web") -> list[dict]:
 	)
 	out = []
 	for r in rows:
-		if r.xpos_delivery_status in ("Out", "Settled"):
-			continue  # already with a driver: it lives in the drivers' settlement now
+		if r.xpos_delivery_status in ("Out", "Settled", "Returned"):
+			continue  # with a driver (drivers' settlement) or brought back (owner's returned orders)
 		doc = frappe.get_doc(DOCTYPE, r.name)
 		r.update(_kitchen_state(r.name, _kitchen_rows(doc)))
 		out.append(r)
