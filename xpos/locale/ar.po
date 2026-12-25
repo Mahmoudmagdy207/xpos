@@ -13531,3 +13531,9 @@ msgstr "الصنف ده متسجل في الأوردر: سعره أو خصمه �
 
 msgid "This order is already placed: a discount needs approval (Edit)."
 msgstr "الأوردر ده اتعمل خلاص: الخصم محتاج موافقة (تعديل)."
+
+msgid "Counting the drawer needs the internet. Without it, close the shift from the menu (it is counted and sent when the internet is back)."
+msgstr "جرد الدرج محتاج نت. من غير نت اقفل الشيفت من المنيو (بيتعدّ ويتبعت لما النت يرجع)."
+
+msgid "No internet: this needs the internet."
+msgstr "مفيش نت: الحاجة دي محتاجة نت."

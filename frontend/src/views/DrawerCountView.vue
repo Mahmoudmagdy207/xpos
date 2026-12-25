@@ -1,13 +1,14 @@
 <template>
 	<div class="flex h-dvh flex-col overflow-hidden bg-muted/40 text-foreground antialiased">
 		<header class="flex flex-none items-center gap-2 border-b border-border bg-card px-3 py-2 sm:px-5">
-			<a
-				href="/xpos/pos"
+			<!-- In-app navigation: a real link to /xpos/pos opens an empty page on the desktop program. -->
+			<router-link
+				to="/pos"
 				class="flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium text-muted-foreground hover:bg-muted no-underline"
 			>
 				<ArrowLeft class="h-4 w-4 rtl:rotate-180" />
 				{{ __("POS") }}
-			</a>
+			</router-link>
 			<div class="flex items-center gap-2 text-lg font-extrabold tracking-tight">
 				<Calculator class="h-6 w-6 text-primary" />
 				{{ __("Count the Drawer") }}
@@ -217,7 +218,11 @@ async function load() {
 		symbol.value = data?.symbol || "";
 		symbolOnRight.value = data?.symbol_on_right || 0;
 	} catch (e) {
-		error.value = (e as Error)?.message || __("Only a manager can count the drawer.");
+		const msg = (e as Error)?.message || "";
+		error.value =
+			msg === "__offline__" || /network|fetch|ERR_INTERNET/i.test(msg)
+				? __("Counting the drawer needs the internet. Without it, close the shift from the menu (it is counted and sent when the internet is back).")
+				: msg || __("Only a manager can count the drawer.");
 	} finally {
 		loading.value = false;
 	}

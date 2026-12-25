@@ -4,6 +4,7 @@ import {
 	showInfo as toastInfo,
 } from "@/composables/useToast";
 import { isOnline, isNetworkError } from "@/utils";
+import __ from "@/lib/translate";
 import {
 	isElectron,
 	getApiBaseUrlSync,
@@ -396,6 +397,8 @@ export function showSuccess(message: string): void {
  * Show an error message using vue-sonner
  */
 export function showError(message: string): void {
+	// The internal "no internet" marker is never shown as is.
+	if (String(message || "").includes("__offline__")) message = __("No internet: this needs the internet.");
 	toastError(message);
 }
 
