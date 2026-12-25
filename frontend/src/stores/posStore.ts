@@ -514,27 +514,34 @@ export const usePosStore = defineStore("pos", () => {
 	 * Desktop tills open shifts locally and sync them; closing happens on the server copy.
 	 * Pushes pending sales first so the server totals are complete.
 	 */
+	/** The open shift's name on the server ("" while it hasn't reached it), with no waiting. */
+	async function knownServerShift(): Promise<string> {
+		const local = String(posOpeningShift.value?.name || "");
+		if (!isElectron() || !window.electronAPI?.serverShiftName) return local;
+		return (await window.electronAPI.serverShiftName(local).catch(() => "")) || "";
+	}
+
 	async function serverShiftForClosing(): Promise<string> {
 		const local = String(posOpeningShift.value?.name || "");
 		if (!isElectron() || !window.electronAPI?.serverShiftName) return local;
 		let name = await window.electronAPI.serverShiftName(local);
 		const pending = Number((await window.electronAPI.db.countPendingInvoices?.()) || 0);
+		const { useOfflineStore: offline } = await import("@/stores/offlineStore");
+		// No internet: close from what this computer has, right away (no waiting on the upload).
+		if ((!name || pending > 0) && (!navigator.onLine || !offline().isOnline)) throw new Error("__offline__");
 		if (!name || pending > 0) {
-			await window.electronAPI.triggerSync().catch(() => false);
+			// Send what is waiting first, but never keep the cashier waiting long: an upload already
+			// running (or a slow connection) can take minutes.
+			await Promise.race([
+				window.electronAPI.triggerSync().catch(() => false),
+				new Promise((r) => setTimeout(r, 8000)),
+			]);
 			name = await window.electronAPI.serverShiftName(local);
 		}
 		const left = Number((await window.electronAPI.db.countPendingInvoices?.()) || 0);
-		if (!name || left > 0) {
-			// No connection: the cashier counts and closes offline; it is sent when the net is back.
-			const { useOfflineStore } = await import("@/stores/offlineStore");
-			if (!navigator.onLine || !useOfflineStore().isOnline) throw new Error("__offline__");
-		}
-		if (!name) {
-			throw new Error(__("The shift has not reached the server yet. Check the internet and try again."));
-		}
-		if (left > 0) {
-			throw new Error(__("{0} sale(s) have not reached the server yet. Check the internet and try again.", [left]));
-		}
+		// Still sales on the way (slow connection): close from this computer's totals, as without
+		// internet; the closing goes up after those sales.
+		if (!name || left > 0) throw new Error("__offline__");
 		return name;
 	}
 
@@ -621,8 +628,9 @@ export const usePosStore = defineStore("pos", () => {
 		for (const [m, v] of Object.entries(opening)) add(expected, m, v.amount);
 		for (const [m, v] of Object.entries(paid)) add(expected, m, v.amount);
 		// Payouts made without internet already left the drawer.
-		const { pendingPayoutTotal } = await import("@/services/offlineActions");
-		const payouts = pendingPayoutTotal(String(shift.name));
+		// Every payout of the shift made here (sent or not): the drawer gave that money out.
+		const { shiftPayoutTotal } = await import("@/services/payoutLedger");
+		const payouts = shiftPayoutTotal(String(shift.name));
 		if (payouts) add(expected, cash, -payouts);
 		// Driver settlements of server orders made without internet came into the drawer.
 		const { pendingSettlementTotals } = await import("@/services/offlineDrivers");
@@ -845,6 +853,7 @@ export const usePosStore = defineStore("pos", () => {
 		refreshReceiptContext,
 		deviceCode,
 		closingShiftName: serverShiftForClosing,
+		knownServerShift,
 		isLoading,
 		isReady,
 		isCashier,

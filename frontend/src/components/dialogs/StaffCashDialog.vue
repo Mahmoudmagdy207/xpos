@@ -154,7 +154,7 @@ async function pay() {
 			return;
 		}
 		const localShift = String(posStore.posOpeningShift?.name || "");
-		const shift = await posStore.closingShiftName().catch(() => localShift);
+		const shift = await posStore.knownServerShift();
 		const res = await payStaff({
 			profile: posStore.profileName || "",
 			shift,

@@ -263,7 +263,7 @@
 					<Button
 						variant="destructive"
 						class="font-bold"
-						:disabled="isClosing"
+						:disabled="isClosing || isLoading"
 						@click="handleCloseShift"
 					>
 						<template v-if="isClosing">
@@ -409,7 +409,12 @@ async function reloadSummary() {
 
 onMounted(async () => {
 	try {
-		const data = (await posStore.fetchClosingData()) as ClosingSummary | undefined;
+		// A slow or half-working connection must not leave the screen turning: after a few
+		// seconds the totals come from this computer, as without internet.
+		const data = (await Promise.race([
+			posStore.fetchClosingData(),
+			new Promise<never>((_r, reject) => setTimeout(() => reject(new Error("__offline__")), 15000)),
+		])) as ClosingSummary | undefined;
 		summary.value = data || null;
 		if (data) closingDetails.value = buildClosingDetails(data);
 	} catch (error) {

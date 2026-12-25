@@ -9,6 +9,7 @@ import { isNetworkError, isOnline } from "@/utils";
 import { isElectron } from "@/services/electronBridge";
 import { pendingActions, queueAction } from "@/services/offlineActions";
 import type { Approval } from "@/services/activeApproval";
+import { notePayout } from "@/services/payoutLedger";
 
 export interface StaffCashEmployee {
 	employee: string;
@@ -169,16 +170,22 @@ export async function payStaff(args: {
 			amount: args.amount,
 			label: `${label}: ${args.emp.employee_name}`,
 		});
-	if (!isOnline()) {
-		if (!isElectron()) throw new Error("__offline__");
+	if (!isOnline() && !isElectron()) throw new Error("__offline__");
+	// The drawer gives it out: counted at closing (also without internet).
+	const note = () => notePayout(args.localShift, { cid: payload.client_request_id, amount: args.amount, label: `${label}: ${args.emp.employee_name}`, account: args.account });
+	// No internet, or the shift not on the server yet: kept here and sent with the shift.
+	if (!isOnline() || (isElectron() && !args.shift)) {
+		note();
 		queue();
 		return { queued: true };
 	}
 	try {
 		await call("xpos.api.staff_cash.pay_staff", { payload: JSON.stringify(payload) });
+		note();
 		return { queued: false };
 	} catch (error) {
 		if (!isNetworkError(error) || !isElectron()) throw error;
+		note();
 		queue();
 		return { queued: true };
 	}

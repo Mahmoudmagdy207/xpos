@@ -399,7 +399,7 @@ export const useOfflineStore = defineStore("offline", () => {
 		syncErrors.value = [];
 
 		try {
-			const invoices = (await getAllPendingInvoices()) as OfflineInvoice[];
+			const invoices = ((await getAllPendingInvoices()) as OfflineInvoice[]).filter((i) => (i.status as string) !== "synced");
 			if (invoices.length === 0) {
 				isSyncing.value = false;
 				return;
@@ -417,6 +417,7 @@ export const useOfflineStore = defineStore("offline", () => {
 					continue;
 				}
 				if (
+					(invoice.status as string) === "synced" ||
 					invoice.status === "dead_letter" ||
 					invoice.status === "needs_review" ||
 					invoice.status === "fiscal_uncertain"

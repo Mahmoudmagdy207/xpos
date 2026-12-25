@@ -49,6 +49,8 @@ export interface KitchenTicket {
 	order_ref?: string;
 	cashier?: string;
 	is_cancellation: number;
+	/** A paper printed again (from the orders screen): nothing new for the kitchen. */
+	reprint?: boolean;
 	printed: number;
 	creation: string;
 	started_at?: string | null;
@@ -465,6 +467,36 @@ export async function sendToKitchen(options: SendOptions): Promise<KitchenTicket
 	return "queued";
 }
 
+/**
+ * The kitchen paper of an order printed again (orders screen): the same sections and printers as a
+ * send, marked "printed again"; the kitchen screens and the server get nothing new.
+ */
+export function reprintKitchen(
+	profile: ProfileLike | null,
+	order: { ref: string; orderNo: string; orderType?: string; table?: string; customer?: string; cashier?: string; notes?: string; items: KitchenRow[] },
+): boolean {
+	if (!profile?.name || !order.items.length) return false;
+	const payload: KitchenPayload = {
+		client_uuid: uuid(),
+		pos_profile: profile.name,
+		order_ref: order.ref,
+		order_type: (order.orderType || defaultOrderType(profile)) as OrderType,
+		table_no: order.table || "",
+		customer_name: order.customer || "",
+		notes: order.notes || "",
+		cashier: order.cashier || "",
+		source: "POS",
+		items: order.items.filter((r) => Number(r.qty) > 0),
+		order_no: order.orderNo || "",
+	};
+	const tickets = localTickets(payload)
+		.filter((t) => t.print_mode !== "None")
+		.map((t) => ({ ...t, reprint: true }));
+	if (!tickets.length) return false;
+	printKitchenTickets(tickets);
+	return true;
+}
+
 /** Screens on the shop network get these tickets (for tickets made by the server). */
 export function pushToScreensPublic(tickets: KitchenTicket[]): void {
 	pushToScreens(tickets);
@@ -626,6 +658,7 @@ function ticketBody(ticket: KitchenTicket): string {
 	return `<section class="ticket">
 		<div class="station">${escapeHtml(ticket.station_label || ticket.kitchen_station)}</div>
 		${ticket.is_cancellation ? `<div class="banner">${escapeHtml(__("CANCELLATION"))}</div>` : ""}
+		${ticket.reprint ? `<div class="banner">${escapeHtml(__("PRINTED AGAIN"))}</div>` : ""}
 		<div class="no">#${escapeHtml(orderNumber(ticket).big)}${orderNumber(ticket).small ? `<span class="pre">${escapeHtml(orderNumber(ticket).small)}</span>` : ""}</div>
 		${meta ? `<div class="meta">${meta}</div>` : ""}
 		${ticket.customer_name ? `<div class="meta">${escapeHtml(ticket.customer_name)}</div>` : ""}

@@ -165,6 +165,10 @@ import { Loader2, ArrowDownCircle, ArrowUpCircle } from "lucide-vue-next";
 import __ from "@/lib/translate";
 import { Select } from "../ui/select";
 import { isStaffCashAccount, openStaffCash } from "@/services/staffCash";
+import { queueAction } from "@/services/offlineActions";
+import { notePayout } from "@/services/payoutLedger";
+import { isNetworkError } from "@/utils";
+import { isElectron } from "@/services/electronBridge";
 
 const posStore = usePosStore();
 const { money, moneyPrecision } = useMoney();
@@ -278,15 +282,38 @@ async function submit() {
 
 	try {
 		if (paymentStore.cashMovementType === "expense") {
-			await paymentStore.createPosExpense({
+			const payload = {
 				pos_profile: posStore.profileName,
 				company: posStore.companyName,
 				expense_account: expenseAccount.value,
 				amount: amount.value,
 				reason: reason.value,
 				pos_opening_shift: posStore.posOpeningShift?.name || "",
-			});
-			showSuccess(__("POS expense recorded"));
+				client_request_id: crypto.randomUUID(),
+			};
+			const note = () => notePayout(String(posStore.posOpeningShift?.name || ""), { cid: payload.client_request_id, amount: amount.value, label: reason.value || expenseAccount.value, account: expenseAccount.value });
+			try {
+				const server = isElectron() ? await posStore.knownServerShift() : payload.pos_opening_shift;
+				if (!server) throw new Error("__offline__"); // shift not on the server yet: sent with it
+				await paymentStore.createPosExpense({ ...payload, pos_opening_shift: server });
+				note();
+				showSuccess(__("POS expense recorded"));
+			} catch (error) {
+				if (!isNetworkError(error) || !isElectron()) throw error;
+				note();
+				// No internet: kept on this computer (the drawer and the closing count it), sent
+				// once when the server answers.
+				queueAction({
+					kind: "payout",
+					method: "xpos.api.cash_movements.create_pos_expense",
+					args: { payload: JSON.stringify(payload) },
+					local_shift: String(posStore.posOpeningShift?.name || ""),
+					amount: amount.value,
+					label: reason.value || expenseAccount.value,
+				});
+				window.dispatchEvent(new Event("xpos:drawer-changed"));
+				showSuccess(__("POS expense recorded") + ` (${__("saved on this computer")})`);
+			}
 		} else {
 			await paymentStore.createCashDeposit({
 				pos_profile: posStore.profileName,
@@ -301,7 +328,7 @@ async function submit() {
 
 		const shift = posStore.posOpeningShift?.name;
 		if (shift) {
-			await paymentStore.fetchShiftCashMovements(posStore.profileName, shift);
+			await paymentStore.fetchShiftCashMovements(posStore.profileName, shift).catch(() => undefined);
 		}
 
 		amount.value = 0;

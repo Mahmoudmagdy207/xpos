@@ -13972,3 +13972,24 @@ msgstr "جهاز بصمة"
 
 msgid "By hand"
 msgstr "يدوي"
+
+msgid "PRINTED AGAIN"
+msgstr "إعادة طباعة"
+
+msgid "Kitchen again"
+msgstr "للمطبخ تاني"
+
+msgid "Sent to the kitchen printer again"
+msgstr "اتبعت لطابعة المطبخ تاني"
+
+msgid "No kitchen printer for these items."
+msgstr "مفيش طابعة مطبخ للأصناف دي."
+
+msgid "All the branch's invoices"
+msgstr "كل فواتير الفرع"
+
+msgid "Ask the branch manager to open the invoices."
+msgstr "اطلب من مدير الفرع يفتح الفواتير."
+
+msgid "This needs the internet."
+msgstr "دي محتاجة نت."

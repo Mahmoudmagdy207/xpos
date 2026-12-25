@@ -83,6 +83,7 @@ import { isElectron } from "@/services/electronBridge";
 import { isNetworkError } from "@/utils";
 import { pendingActions, queueAction } from "@/services/offlineActions";
 import { isStaffCashAccount, openStaffCash } from "@/services/staffCash";
+import { notePayout, shiftPayouts } from "@/services/payoutLedger";
 
 const CTX_KEY = "xpos_payout_context";
 
@@ -136,6 +137,15 @@ async function loadPayouts() {
 		server = res?.data || [];
 	} catch (error) {
 		if (!isNetworkError(error)) throw error;
+		// No internet: every payout made here this shift (also the ones already sent).
+		payouts.value = shiftPayouts(String(posStore.posOpeningShift?.name || "")).map((r) => ({
+			name: r.cid,
+			amount: r.amount,
+			remarks: r.label,
+			expense_account: r.account,
+			pending: r.pending,
+		}));
+		return;
 	}
 	payouts.value = [...server, ...queued()];
 }
@@ -158,7 +168,7 @@ async function load() {
 		enabled.value = !!(ctx?.enable_cash_movement && ctx?.allow_pos_expense && accounts.value.length);
 		if (!enabled.value) return;
 		account.value = accounts.value[0];
-		shiftName = await posStore.closingShiftName().catch(() => String(posStore.posOpeningShift?.name || ""));
+		shiftName = (await posStore.knownServerShift()) || String(posStore.posOpeningShift?.name || "");
 		await loadPayouts();
 	} catch {
 		enabled.value = false;
@@ -178,10 +188,15 @@ async function add() {
 			reason: reason.value || category(account.value),
 			client_request_id: clientId,
 		};
+		const note = () => notePayout(String(posStore.posOpeningShift?.name || ""), { cid: clientId, amount: amount.value, label: payload.reason, account: account.value });
 		try {
+			// The shift not on the server yet: kept here and sent with it (never on a wrong shift).
+			if (isElectron() && !(await posStore.knownServerShift())) throw new Error("__offline__");
 			await call("xpos.api.cash_movements.create_pos_expense", { payload: JSON.stringify(payload) });
+			note();
 		} catch (error) {
 			if (!isNetworkError(error) || !isElectron()) throw error;
+			note();
 			// No internet: kept on this computer, sent (once) when the server answers.
 			queueAction({
 				kind: "payout",

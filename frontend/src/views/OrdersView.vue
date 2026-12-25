@@ -1,13 +1,15 @@
 <template>
 	<!-- The branch limits what this cashier sees: the last invoices only, no amounts. -->
-	<div v-if="restrictedView" class="h-full min-h-0 flex flex-col" data-testid="orders-restricted">
+	<div v-if="restrictedView || unlockedView" class="h-full min-h-0 flex flex-col" data-testid="orders-restricted">
 		<div class="flex flex-wrap items-center gap-2 border-b border-border/60 px-4 py-3">
 			<FileText class="h-5 w-5 text-primary" />
-			<h1 class="text-base font-semibold">{{ __("Recent invoices") }}</h1>
-			<span v-if="cashierRules.last_n" class="text-xs text-muted-foreground">{{ __("Last {0}", [String(cashierRules.last_n)]) }}</span>
+			<h1 class="text-base font-semibold">{{ unlockedView ? __("All the branch's invoices") : __("Recent invoices") }}</h1>
+			<input v-if="unlockedView" v-model="allDay" type="date" class="rounded-lg border border-border bg-background px-2 py-1 text-sm" @change="loadAll" />
+			<input v-if="unlockedView" v-model.trim="allSearch" class="rounded-lg border border-border bg-background px-2 py-1 text-sm" :placeholder="__('Search')" @keyup.enter="loadAll" />
+			<span v-if="!unlockedView && cashierRules.last_n" class="text-xs text-muted-foreground">{{ __("Last {0}", [String(cashierRules.last_n)]) }}</span>
 			<span v-if="cashierRules.hide_minutes" class="text-xs text-muted-foreground">· {{ __("{0} minutes", [String(cashierRules.hide_minutes)]) }}</span>
 			<span v-if="copiesLeft() >= 0" class="rounded-full bg-muted px-2 py-0.5 text-xs">🧾 {{ __("Customer copies left: {0}", [String(copiesLeft())]) }}</span>
-			<button class="ms-auto rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted" data-testid="orders-unlock" @click="unlockOpen = true">🔓 {{ __("Show all invoices") }}</button>
+			<button v-if="!unlockedView" class="ms-auto rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted" data-testid="orders-unlock" @click="unlockOpen = true">🔓 {{ __("Show all invoices") }}</button>
 		</div>
 		<div class="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 sm:p-4">
 			<p v-if="!recentRows.length" class="py-10 text-center text-sm text-muted-foreground">{{ __("No orders found") }}</p>
@@ -22,12 +24,15 @@
 						<div class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
 							<span dir="ltr">{{ r.label }}</span>
 							<span class="flex items-center gap-1"><Clock class="h-3 w-3" /> {{ r.time }}</span>
+							<span v-if="r.till && r.till !== posStore.profileName">🖥 {{ r.till }}</span>
 						</div>
 					</div>
+					<b v-if="r.total !== undefined" class="text-sm">{{ money(r.total) }}</b>
+					<button class="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted" :disabled="busy === r.key" @click="reprintKitchenFor(r)">🍳 {{ __("Kitchen again") }}</button>
 					<button class="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted" :disabled="busy === r.key" @click="printOrder(r)">🧾 {{ __("Print the order") }}</button>
 					<button
 						class="rounded-lg border border-amber-300 px-3 py-1.5 text-sm text-amber-700 hover:bg-amber-50 disabled:opacity-40"
-						:disabled="busy === r.key || copiesLeft() === 0"
+						:disabled="busy === r.key || (!unlockedView && copiesLeft() === 0)"
 						@click="printCopy(r)"
 					>
 						📄 {{ __("Customer copy") }}
@@ -188,6 +193,13 @@
 									</span>
 								</div>
 							</div>
+							<button
+								class="shrink-0 rounded-lg border border-border px-2 py-1 text-xs hover:bg-muted"
+								:disabled="busy === order.name"
+								@click.stop="reprintKitchenFor({ key: order.name, name: order.name, label: order.name, customer: order.customer_name || '', type: '', time: '', at: 0 })"
+							>
+								🍳 {{ __("Kitchen again") }}
+							</button>
 							<ChevronRight class="w-4 h-4 sm:w-5 sm:h-5 text-muted-foreground/40 shrink-0" />
 						</div>
 					</Card>
@@ -322,7 +334,8 @@ function formatDateTime(value: string): string {
 onMounted(async () => {
 	await loadLocalInvoices();
 	await loadCashierRules(posStore.profileName);
-	if (restrictedView.value) await loadRecent();
+	if (unlockedView.value) await loadAll();
+	else if (restrictedView.value) await loadRecent();
 });
 
 // ---------------------------------------------------------------- the branch's limits
@@ -336,11 +349,17 @@ interface RecentRow {
 	time: string;
 	at: number;
 	local?: LocalInvoice;
+	till?: string;
+	total?: number;
 }
 
 const { openInvoicePrintView } = usePrintInvoice();
 const unlockedNow = ref(false);
 const restrictedView = computed(() => !!cashierRules.value.restricted && !cashierRules.value.unlocked && !unlockedNow.value);
+// Opened by the branch manager: every invoice of the branch (all tills), with amounts.
+const unlockedView = computed(() => !!cashierRules.value.restricted && (unlockedNow.value || !!cashierRules.value.unlocked));
+const allDay = ref(new Date().toISOString().slice(0, 10));
+const allSearch = ref("");
 const recentRows = ref<RecentRow[]>([]);
 const busy = ref("");
 const unlockOpen = ref(false);
@@ -370,7 +389,11 @@ async function loadRecent() {
 		});
 	}
 	try {
-		const server = (await call<Record<string, string>[]>("xpos.api.cashier_invoices.recent", { pos_profile: posStore.profileName })) || [];
+		// The open shift only (its name on the server; not there yet: nothing of it on the server).
+		const shift = await posStore.knownServerShift();
+		const server = shift
+			? (await call<Record<string, string>[]>("xpos.api.cashier_invoices.recent", { pos_profile: posStore.profileName, opening_shift: shift })) || []
+			: [];
 		for (const r of server) {
 			const at = new Date(String(r.creation || "").replace(" ", "T"));
 			rows.push({ key: r.name, name: r.name, label: r.name, customer: r.customer_name || "", type: r.xpos_order_type || "", time: r.posting_time || hm(at), at: at.getTime() || 0 });
@@ -384,6 +407,66 @@ async function loadRecent() {
 	if (minutes) list = list.filter((r) => Date.now() - r.at <= minutes * 60_000);
 	if (cashierRules.value.last_n) list = list.slice(0, cashierRules.value.last_n);
 	recentRows.value = list;
+}
+
+async function loadAll() {
+	busy.value = "all";
+	try {
+		const rows = (await call<Record<string, any>[]>("xpos.api.cashier_invoices.all_invoices", { pos_profile: posStore.profileName, day: allDay.value, search: allSearch.value || undefined })) || [];
+		recentRows.value = rows.map((r) => ({
+			key: r.name,
+			name: r.name,
+			label: r.name,
+			customer: r.customer_name || "",
+			type: r.xpos_order_type || "",
+			time: r.posting_time || "",
+			at: new Date(String(r.creation || "").replace(" ", "T")).getTime() || 0,
+			till: r.pos_profile,
+			total: Number(r.grand_total) || 0,
+		}));
+	} catch (error) {
+		showError(isNetworkError(error) ? __("Opening the invoices needs the internet.") : error instanceof Error ? error.message : String(error));
+	} finally {
+		busy.value = "";
+	}
+}
+
+async function reprintKitchenFor(r: RecentRow) {
+	busy.value = r.key;
+	try {
+		const { reprintKitchen } = await import("@/services/kitchen");
+		let order: Parameters<typeof reprintKitchen>[1];
+		if (r.local) {
+			const d = parseData(r.local.data) || {};
+			order = {
+				ref: r.label,
+				orderNo: r.label,
+				orderType: String(d.xpos_order_type || ""),
+				table: String(d.xpos_table || ""),
+				customer: r.customer,
+				notes: String(d.pos_notes || ""),
+				items: ((d.items as Record<string, unknown>[]) || []).map((i) => ({
+					item_code: String(i.item_code || ""),
+					item_name: String(i.item_name || i.item_code || ""),
+					item_group: String(i.item_group || ""),
+					qty: Number(i.qty) || 0,
+					notes: String(i.pos_notes || ""),
+				})),
+			};
+		} else {
+			const o = await call<{ customer_name: string; order_type: string; table: string; notes: string; items: { item_code: string; item_name: string; item_group: string; qty: number; notes: string }[] }>(
+				"xpos.api.cashier_invoices.order_items",
+				{ pos_profile: posStore.profileName, invoice: r.name },
+			);
+			order = { ref: r.name, orderNo: r.name, orderType: o.order_type, table: o.table, customer: o.customer_name, notes: o.notes, items: o.items };
+		}
+		if (reprintKitchen(posStore.posProfile as never, order)) showSuccess(__("Sent to the kitchen printer again"));
+		else showError(__("No kitchen printer for these items."));
+	} catch (error) {
+		showError(isNetworkError(error) ? __("This needs the internet.") : error instanceof Error ? error.message : String(error));
+	} finally {
+		busy.value = "";
+	}
 }
 
 async function printOrder(r: RecentRow) {
@@ -433,7 +516,14 @@ async function printCopy(r: RecentRow) {
 		} else {
 			const res = await call<{ left: number }>("xpos.api.cashier_invoices.customer_copy", { pos_profile: posStore.profileName, invoice: r.name });
 			if (cashierRules.value.copies !== undefined && cashierRules.value.copies >= 0) cashierRules.value.copies_used = (cashierRules.value.copies_used || 0) + 1;
-			await openInvoicePrintView(r.name);
+			// On the cashier's own receipt printer, with the receipt design (like after paying).
+			const context = await getCachedReceiptContext(posStore.profileName);
+			if (context) {
+				const receipt = await call<Record<string, unknown>>("xpos.api.cashier_invoices.receipt_data", { pos_profile: posStore.profileName, invoice: r.name });
+				await printReceiptHtml(buildReceiptHtml(receipt as never, context));
+			} else {
+				await openInvoicePrintView(r.name);
+			}
 			if (res && res.left >= 0) showSuccess(__("Customer copies left: {0}", [String(res.left)]));
 		}
 	} catch (error) {
@@ -450,6 +540,7 @@ async function unlock() {
 		await call("xpos.api.cashier_invoices.unlock", { pos_profile: posStore.profileName, usr: mgrUser.value, pwd: mgrPass.value });
 		unlockedNow.value = true;
 		unlockOpen.value = false;
+		await loadAll();
 	} catch (error) {
 		unlockError.value = isNetworkError(error) ? __("Opening the invoices needs the internet.") : error instanceof Error ? error.message : String(error);
 	} finally {

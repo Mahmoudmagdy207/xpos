@@ -286,7 +286,18 @@ def _process(device: str, code: str) -> int:
 			continue
 		try:
 			state, _last, _first = S.state_of(employee, ts)
-			S.record(employee, ts, source=f"Fingerprint ({brand})", action="in" if state == "off" else "out")
+			action = "in" if state == "off" else "out"
+			res = S.record(employee, ts, source=f"Fingerprint ({brand})", action=action)
+			# Clocked in today: the daily meal waits on the cashier (as with the phone / the till);
+			# not for old punches pulled later.
+			if action == "in" and now_datetime() - ts < timedelta(hours=12):
+				try:
+					from xpos.api.attendance import queue_meal
+
+					branch = frappe.db.get_value("XPOS Attendance Device", device, "branch")
+					queue_meal(employee, ts, branch, (res or {}).get("shift") if isinstance(res, dict) else None)
+				except Exception:
+					frappe.log_error(title="XPOS: staff meal from fingerprint")
 			checkin = frappe.db.get_value("Employee Checkin", {"employee": employee, "time": ts}, "name")
 			frappe.db.set_value("XPOS Raw Punch", p.name, {"state": "Recorded", "employee": employee, "checkin": checkin, "note": ""}, update_modified=False)
 			done += 1

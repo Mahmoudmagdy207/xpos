@@ -83,11 +83,13 @@ def get_rules(pos_profile: str) -> dict:
 
 
 @frappe.whitelist()
-def recent(pos_profile: str) -> list[dict]:
-	"""The invoices the cashier may see, without amounts."""
+def recent(pos_profile: str, opening_shift: str | None = None) -> list[dict]:
+	"""The invoices the cashier may see, without amounts (of the open shift, when given)."""
 	_till(pos_profile)
 	who = actor()
 	names = visible_invoices(who, pos_profile)
+	if opening_shift and names:
+		names = [n for n in names if _shift_of(n) == opening_shift]
 	if names is None:
 		if not rules_for(who, pos_profile):
 			return []
@@ -95,7 +97,12 @@ def recent(pos_profile: str) -> list[dict]:
 		names = []
 		for dt in ("Sales Invoice", "POS Invoice"):
 			if frappe.db.exists("DocType", dt):
-				names += frappe.get_all(dt, filters={"docstatus": 1, "pos_profile": pos_profile, "posting_date": nowdate()}, pluck="name", order_by="creation desc", limit=50, ignore_permissions=True)
+				f = {"docstatus": 1, "pos_profile": pos_profile}
+				if opening_shift and frappe.get_meta(dt).has_field("pos_opening_shift"):
+					f["pos_opening_shift"] = opening_shift
+				else:
+					f["posting_date"] = nowdate()
+				names += frappe.get_all(dt, filters=f, pluck="name", order_by="creation desc", limit=50, ignore_permissions=True)
 	out = []
 	for name in names:
 		dt = "Sales Invoice" if frappe.db.exists("Sales Invoice", name) else "POS Invoice"
@@ -110,11 +117,28 @@ def recent(pos_profile: str) -> list[dict]:
 	return out
 
 
+def _shift_of(invoice: str) -> str:
+	for dt in ("Sales Invoice", "POS Invoice"):
+		if frappe.db.exists("DocType", dt) and frappe.get_meta(dt).has_field("pos_opening_shift"):
+			v = frappe.db.get_value(dt, invoice, "pos_opening_shift")
+			if v:
+				return v
+	return ""
+
+
 def _may_see(who: str, pos_profile: str, invoice: str) -> str:
 	"""The invoice's doctype, if this cashier may see it on this till."""
 	dt = "Sales Invoice" if frappe.db.exists("Sales Invoice", invoice) else "POS Invoice" if frappe.db.exists("POS Invoice", invoice) else None
-	if not dt or frappe.db.get_value(dt, invoice, "pos_profile") != pos_profile:
+	till = frappe.db.get_value(dt, invoice, "pos_profile") if dt else None
+	if not dt or not till:
 		frappe.throw(_("Invoice not found"))
+	if till != pos_profile:
+		# Another till of the same branch: only once the branch manager opened all the invoices.
+		from xpos.xpos_restaurant.cashier_rules import is_free
+
+		same_branch = frappe.db.get_value("POS Profile", till, "xpos_branch") == frappe.db.get_value("POS Profile", pos_profile, "xpos_branch")
+		if not (same_branch and (unlocked(who, pos_profile) or is_free(who))):
+			frappe.throw(_("Invoice not found"))
 	names = visible_invoices(who, pos_profile)
 	if names is not None and invoice not in names:
 		frappe.throw(_("This invoice is not shown on the cashier any more."), frappe.PermissionError)
@@ -132,8 +156,95 @@ def order_items(pos_profile: str, invoice: str) -> dict:
 		"customer_name": doc.customer_name,
 		"order_type": doc.get("xpos_order_type") or "",
 		"table": doc.get("xpos_table") or "",
-		"items": [{"item_name": r.item_name, "qty": r.qty, "notes": r.get("pos_notes") or ""} for r in doc.items],
+		"items": [
+			{"item_code": r.item_code, "item_name": r.item_name, "item_group": r.item_group, "qty": r.qty, "notes": r.get("pos_notes") or ""}
+			for r in doc.items
+		],
+		"order_no": doc.name,
+		"notes": doc.get("pos_notes") or "",
 	}
+
+
+@frappe.whitelist()
+def receipt_data(pos_profile: str, invoice: str) -> dict:
+	"""The receipt of a sale, to print it again on the cashier's own printer (customer copy)."""
+	_till(pos_profile)
+	dt = _may_see(actor(), pos_profile, invoice)
+	doc = frappe.get_doc(dt, invoice)
+	items = []
+	for r in doc.items:
+		items.append(
+			{
+				"item_code": r.item_code,
+				"item_name": r.item_name,
+				"qty": r.qty,
+				"rate": r.rate,
+				"amount": r.amount,
+				"uom": r.uom,
+				"discount_percentage": r.get("discount_percentage") or 0,
+				"discount_amount": round((r.get("discount_amount") or 0) * (r.qty or 0), 2),
+				"price_list_rate": r.get("price_list_rate") or r.rate,
+				"pos_notes": r.get("pos_notes") or "",
+			}
+		)
+	taxes = [
+		{"description": t.description, "rate": t.rate, "amount": t.tax_amount, "included_in_print_rate": bool(t.get("included_in_print_rate"))}
+		for t in doc.get("taxes") or []
+	]
+	payments = [{"mode_of_payment": p.mode_of_payment, "amount": p.amount} for p in doc.get("payments") or [] if p.amount]
+	return {
+		"name": doc.name,
+		"posting_date": str(doc.posting_date),
+		"posting_time": str(doc.posting_time or "")[:8],
+		"is_return": bool(doc.is_return),
+		"cashier": frappe.db.get_value("User", doc.owner, "full_name") or doc.owner,
+		"customer_name": doc.customer_name,
+		"items": items,
+		"taxes": taxes,
+		"payments": payments,
+		"subtotal": doc.total,
+		"total_discount": round((doc.get("discount_amount") or 0) + sum(i["discount_amount"] for i in items), 2),
+		"net_total": doc.net_total,
+		"grand_total": doc.rounded_total or doc.grand_total,
+		"total_qty": doc.total_qty,
+		"change": doc.get("change_amount") or 0,
+		"currency": doc.currency,
+		"notes": doc.get("pos_notes") or "",
+		"xpos_copy": True,
+	}
+
+
+@frappe.whitelist()
+def all_invoices(pos_profile: str, day: str | None = None, search: str | None = None) -> list[dict]:
+	"""After the branch manager / owner opened them: the branch's invoices of a day, every till,
+	with their amounts."""
+	from xpos.xpos_restaurant.cashier_rules import is_free
+
+	_till(pos_profile)
+	who = actor()
+	if not (unlocked(who, pos_profile) or is_free(who)):
+		frappe.throw(_("Ask the branch manager to open the invoices."), frappe.PermissionError)
+	branch = frappe.db.get_value("POS Profile", pos_profile, "xpos_branch")
+	tills = frappe.get_all("POS Profile", filters={"xpos_branch": branch}, pluck="name") if branch else [pos_profile]
+	out = []
+	for dt in ("Sales Invoice", "POS Invoice"):
+		if not frappe.db.exists("DocType", dt):
+			continue
+		meta = frappe.get_meta(dt)
+		filters = {"docstatus": 1, "pos_profile": ["in", tills or [pos_profile]], "posting_date": day or nowdate()}
+		if dt == "Sales Invoice":
+			filters["is_pos"] = 1
+		or_filters = None
+		if search:
+			or_filters = {"name": ["like", f"%{search}%"], "customer_name": ["like", f"%{search}%"]}
+		fields = ["name", "customer_name", "posting_date", "posting_time", "grand_total", "is_return", "pos_profile", "creation", "owner"]
+		fields += [f for f in ("xpos_order_type", "xpos_table") if meta.has_field(f)]
+		out += frappe.get_all(dt, filters=filters, or_filters=or_filters, fields=fields, order_by="creation desc", limit_page_length=300, ignore_permissions=True)
+	out.sort(key=lambda r: str(r.creation), reverse=True)
+	for r in out:
+		r["posting_time"] = str(r.posting_time or "")[:5]
+		r["creation"] = str(r.creation)
+	return out
 
 
 @frappe.whitelist(methods=["POST"])

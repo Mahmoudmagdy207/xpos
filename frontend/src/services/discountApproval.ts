@@ -35,7 +35,8 @@ export function primeDiscountPowers(): void {
 	const profile = usePosStore().profileName || "";
 	if (!profile) return;
 	void mayGiveDiscount();
-	void fetchApprovers(profile, "discount").catch(() => undefined);
+	// Every approval list kept on this computer, so approving works the same without internet.
+	for (const action of ["discount", "staff_cash", "edit"] as const) void fetchApprovers(profile, action).catch(() => undefined);
 }
 
 /** True when this order may get a discount now (asks for approval when needed). */
