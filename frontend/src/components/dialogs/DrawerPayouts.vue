@@ -27,48 +27,7 @@
 				{{ __("Nothing paid out of the drawer this shift.") }}
 			</p>
 
-			<div class="grid grid-cols-1 gap-2 border-t border-border bg-muted/30 p-3 sm:grid-cols-[10rem_1fr_7rem_auto]">
-				<select
-					v-model="account"
-					class="rounded-lg border border-border bg-background px-2 py-2 text-sm"
-					data-testid="drawer-payout-category"
-				>
-					<option v-for="a in accounts" :key="a" :value="a">{{ category(a) }}</option>
-				</select>
-				<input
-					v-model.trim="reason"
-					class="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-					:placeholder="__('What was it for? (e.g. fixing the tap)')"
-					data-testid="drawer-payout-reason"
-				/>
-				<input
-					v-model.number="amount"
-					type="number"
-					min="0"
-					step="any"
-					inputmode="decimal"
-					dir="ltr"
-					class="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-					:placeholder="__('Amount')"
-					data-testid="drawer-payout-amount"
-				/>
-				<button
-					type="button"
-					class="text-start text-sm font-semibold text-primary underline sm:col-span-4"
-					data-testid="drawer-staff-cash"
-					@click="openStaffCash()"
-				>
-					💵 {{ __("Advance / bonus for an employee") }}
-				</button>
-				<button
-					class="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-					:disabled="saving || !account || !(amount > 0)"
-					data-testid="drawer-payout-add"
-					@click="add"
-				>
-					{{ saving ? __("Saving...") : __("Add") }}
-				</button>
-			</div>
+			<!-- Payouts are added from the cashier's side menu; the closing only lists them. -->
 		</div>
 	</div>
 </template>
