@@ -8,6 +8,7 @@ import {
 	getAllPendingInvoices,
 	updatePendingInvoice,
 	deletePendingInvoice,
+	settlePendingInvoice,
 	countPendingInvoices,
 	countDeadLetters,
 	retryDeadLetter as retryDeadLetterBridge,
@@ -70,7 +71,7 @@ export const useOfflineStore = defineStore("offline", () => {
 		if (!result?.name) {
 			throw new Error(__("The server did not confirm this sale. It stays queued."));
 		}
-		if (invoice.id) await deletePendingInvoice(invoice.id);
+		if (invoice.id) await settlePendingInvoice(invoice.id, result.name, !(invoice.data as any)?.is_draft);
 		return "synced";
 	}
 
@@ -374,7 +375,10 @@ export const useOfflineStore = defineStore("offline", () => {
 
 	async function loadPendingInvoices() {
 		try {
-			pendingInvoices.value = (await getAllPendingInvoices()) as OfflineInvoice[];
+			// Paid sales the server already has stay on the desktop for the shift totals; not queued.
+			pendingInvoices.value = ((await getAllPendingInvoices()) as OfflineInvoice[]).filter(
+				(inv) => (inv.status as string) !== "synced",
+			);
 			const needsAttention = (inv: OfflineInvoice) =>
 				inv.status === "dead_letter" ||
 				inv.status === "needs_review" ||

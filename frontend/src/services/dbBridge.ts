@@ -287,6 +287,18 @@ export async function deletePendingInvoice(id: number) {
 	return true;
 }
 
+/**
+ * A queued sale the server confirmed. On the desktop a paid sale stays on this computer marked
+ * "synced" (with its server name) so the open shift can still be totalled without internet;
+ * old ones go with the cleanup tool. Open orders, and the browser queue, are simply removed.
+ */
+export async function settlePendingInvoice(id: number, serverName?: string, keep = true) {
+	if (isElectron() && keep && serverName) {
+		return getDb().updatePendingInvoice(id, { status: "synced", server_name: serverName });
+	}
+	return deletePendingInvoice(id);
+}
+
 export async function countPendingInvoices() {
 	if (isElectron()) {
 		return getDb().countPendingInvoices();

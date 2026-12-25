@@ -32,6 +32,9 @@ vi.mock("@/services/dbBridge", () => ({
 	deletePendingInvoice: vi.fn(async (id: number) => {
 		db.rows = db.rows.filter((r) => r.id !== id);
 	}),
+	settlePendingInvoice: vi.fn(async (id: number) => {
+		db.rows = db.rows.filter((r) => r.id !== id);
+	}),
 	countPendingInvoices: vi.fn(async () => db.rows.length),
 	countDeadLetters: vi.fn(async () => 0),
 	retryDeadLetter: vi.fn(),

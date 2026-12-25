@@ -1,4 +1,4 @@
-import { addPendingInvoice, deletePendingInvoice } from "@/services/dbBridge";
+import { addPendingInvoice, deletePendingInvoice, settlePendingInvoice } from "@/services/dbBridge";
 import type { InvoiceData, ReceiptSnapshot } from "@/types/pos.types";
 
 /** A browser-safe random identity, including tills served over LAN HTTP. */
@@ -32,7 +32,8 @@ export async function submitDurableInvoice<T>(
 		throw error;
 	}
 	try {
-		await deletePendingInvoice(pending.id);
+		const serverName = (result as { name?: unknown } | null)?.name;
+		await settlePendingInvoice(pending.id, typeof serverName === "string" ? serverName : undefined, !(data as { is_draft?: unknown }).is_draft);
 		window.dispatchEvent(new Event("xpos:pending-invoices-changed"));
 	} catch (error) {
 		// The sale is confirmed. A later queue retry safely resolves to the same invoice.

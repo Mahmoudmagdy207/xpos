@@ -11,6 +11,7 @@ const { bridge, call, online } = vi.hoisted(() => ({
 		getAllPendingInvoices: vi.fn(),
 		updatePendingInvoice: vi.fn(),
 		deletePendingInvoice: vi.fn(),
+		settlePendingInvoice: vi.fn(),
 		countPendingInvoices: vi.fn(),
 		countDeadLetters: vi.fn(),
 		retryDeadLetter: vi.fn(),
@@ -114,7 +115,7 @@ describe("offline invoice queue", () => {
 		expect(syncCall).toBeDefined();
 		expect(syncCall![1]).toEqual({ data: JSON.stringify(invoiceData), local_id: "inv_7" });
 		expect(syncCall![1].data).not.toContain("receipt");
-		expect(bridge.deletePendingInvoice).toHaveBeenCalledWith(7);
+		expect(bridge.settlePendingInvoice).toHaveBeenCalledWith(7, expect.anything(), true);
 	});
 });
 
