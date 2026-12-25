@@ -756,7 +756,7 @@ interface DispatchSummary {
 
 async function printDeliverySlip(out: DispatchSummary) {
 	const snapshot = {
-		name: out.name,
+		name: await receiptNumber(out.name, posStore.profileName || ""),
 		posting_date: out.posting_date,
 		posting_time: out.posting_time,
 		is_return: false,
@@ -1229,7 +1229,11 @@ async function saveOpenOrder(place: boolean) {
 		}
 		// The priced bill (for the table or to go with the driver), in the background.
 		if (place && billSnapshot) {
-			const snap = { ...billSnapshot, name: billSnapshot.name || (await receiptNumber(savedName, profileName)) } as typeof billSnapshot;
+			const snap = {
+				...billSnapshot,
+				name: await receiptNumber(billSnapshot.name || savedName, profileName),
+				xpos_unpaid: true, // "not paid yet" on the paper
+			} as typeof billSnapshot;
 			void printReceiptOffline(snap).catch(() => undefined);
 		}
 		if (place) void import("@/services/activeOrders").then(({ refreshActiveOrders }) => refreshActiveOrders(profileName));

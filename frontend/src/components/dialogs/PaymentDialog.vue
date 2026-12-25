@@ -1674,6 +1674,27 @@ async function submitPayment(withPrint: boolean = true) {
 		return;
 	}
 
+	// An open order from the server that was paid meanwhile (another cashier, or opened twice) is
+	// not paid again: checked while the internet is there.
+	const draft = cartStore.currentDraftName;
+	if (draft && !draft.startsWith("LOCAL") && isOnline()) {
+		try {
+			const r = await call<{ docstatus?: number } | null>("frappe.client.get_value", {
+				doctype: "Sales Invoice",
+				filters: { name: draft },
+				fieldname: "docstatus",
+			});
+			if (r && Number(r.docstatus || 0) !== 0) {
+				showError(__("This order is already closed (paid or cancelled): it can't be opened again."));
+				cartStore.clearCart();
+				close();
+				return;
+			}
+		} catch {
+			/* no answer: the server checks it again when the sale goes up */
+		}
+	}
+
 	// A delivery order closes only with its delivery zone (the fee and the report need it).
 	if (deliveryZoneMissing()) {
 		showError(__("Choose the delivery zone first."));

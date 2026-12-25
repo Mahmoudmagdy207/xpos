@@ -1801,6 +1801,7 @@ def get_invoice_details(invoice_name: str, doctype: str = ""):
 
 	return {
 		"name": doc.name,
+		"docstatus": doc.docstatus,
 		"customer": doc.customer,
 		"customer_name": doc.customer_name,
 		"posting_date": str(doc.posting_date),

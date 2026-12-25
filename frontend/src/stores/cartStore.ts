@@ -944,13 +944,29 @@ export const useCartStore = defineStore("cart", () => {
 		if (table) xposOrderType.value = "Dine In";
 	}
 
+	/** A placed order: its lines' price / discount and the order discount change only with approval. */
+	function placedLocked(index?: number): boolean {
+		if (editApproval.value || !Object.keys(lockedQty.value).length) return false;
+		if (index === undefined) return true;
+		const it = items.value[index];
+		return !!it && (lockedQty.value[String(it.uid || "")] || 0) > 0;
+	}
+
 	function updateItemRate(index: number, rate: number): void {
+		if (placedLocked(index)) {
+			showError(__("This item is already on the order: its price or discount changes only with approval (Edit)."));
+			return;
+		}
 		items.value[index].rate = normalizeItemRate(rate);
 		items.value[index].pos_rate_overridden = true;
 		items.value[index].pos_price_unavailable = false;
 	}
 
 	function updateItemDiscount(index: number, type: "percentage" | "amount", value: number): void {
+		if (placedLocked(index)) {
+			showError(__("This item is already on the order: its price or discount changes only with approval (Edit)."));
+			return;
+		}
 		if (type === "percentage") {
 			items.value[index].discount_percentage = value;
 			items.value[index].discount_amount = 0;
@@ -962,6 +978,10 @@ export const useCartStore = defineStore("cart", () => {
 	}
 
 	function updateItemUOM(index: number, uom: string, rate: number, conversionFactor: number): void {
+		if (placedLocked(index)) {
+			showError(__("This item is already on the order: its price or discount changes only with approval (Edit)."));
+			return;
+		}
 		items.value[index].uom = uom;
 		items.value[index].rate = normalizeItemRate(rate);
 		items.value[index].conversion_factor = conversionFactor;
@@ -998,6 +1018,10 @@ export const useCartStore = defineStore("cart", () => {
 	}
 
 	function setDiscount(type: "percentage" | "amount", value: number): void {
+		if (placedLocked()) {
+			showError(__("This order is already placed: a discount needs approval (Edit)."));
+			return;
+		}
 		if (type === "percentage") {
 			discountPercentage.value = value;
 			discountAmount.value = 0;
@@ -1773,6 +1797,11 @@ export const useCartStore = defineStore("cart", () => {
 			}
 
 			if (!result) {
+				return false;
+			}
+			// Already paid (or cancelled) on the server: it can't be opened and paid again.
+			if (!localHeldId && Number(result.docstatus || 0) !== 0) {
+				showError(__("This order is already closed (paid or cancelled): it can't be opened again."));
 				return false;
 			}
 

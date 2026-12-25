@@ -570,6 +570,8 @@ export const usePosStore = defineStore("pos", () => {
 			const inv = (data || {}) as Record<string, any>;
 			const of = String(inv.pos_opening_shift || inv.pos_opening_shift_local_id || "");
 			if (of !== String(shift.name) || ["deleted", "cancelled"].includes(String(row.status))) continue;
+			// An order still open (held or placed, not paid) is not a sale of the shift.
+			if (inv.is_draft) continue;
 			for (const p of inv.payments || []) add(paid, String(p.mode_of_payment), Number(p.amount) || 0);
 			if (Number(inv.change_amount)) add(paid, cash, -Number(inv.change_amount));
 			grand += Number(inv.grand_total ?? row.grand_total) || 0;

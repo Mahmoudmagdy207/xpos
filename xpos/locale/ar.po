@@ -13519,3 +13519,15 @@ msgstr "ورقة (طابعة ويندوز)"
 
 msgid "Paper (network printer)"
 msgstr "ورقة (طابعة شبكة)"
+
+msgid "Pro-forma bill — not paid yet"
+msgstr "فاتورة مبدئية — لسه متدفعتش"
+
+msgid "This order is already closed (paid or cancelled): it can't be opened again."
+msgstr "الأوردر ده اتقفل خلاص (اتدفع أو اتلغى)، مينفعش يتفتح تاني."
+
+msgid "This item is already on the order: its price or discount changes only with approval (Edit)."
+msgstr "الصنف ده متسجل في الأوردر: سعره أو خصمه يتغير بالموافقة بس (تعديل)."
+
+msgid "This order is already placed: a discount needs approval (Edit)."
+msgstr "الأوردر ده اتعمل خلاص: الخصم محتاج موافقة (تعديل)."

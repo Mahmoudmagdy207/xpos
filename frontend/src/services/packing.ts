@@ -123,6 +123,16 @@ export async function printPackingCopy(
 export async function receiptNumber(name: string, profileName: string): Promise<string> {
 	// LOCAL-12 (sale kept on this computer) -> BR01-POS02-12; OUT-5 (order out offline) -> BR01-POS02-OUT5.
 	if (!/^(LOCAL|OUT)-/.test(name || "")) return name || "";
+	// LOCAL-HELD-53 (an order placed on this computer, not paid yet) -> BR01-POS02-O53.
+	if (name.startsWith("LOCAL-HELD-")) {
+		let c = "";
+		try {
+			c = (await getCachedReceiptContext(profileName))?.device_code || "";
+		} catch {
+			c = "";
+		}
+		return `${c ? `${c}-` : "#"}O${name.slice(11)}`;
+	}
 	let code = "";
 	try {
 		code = (await getCachedReceiptContext(profileName))?.device_code || "";

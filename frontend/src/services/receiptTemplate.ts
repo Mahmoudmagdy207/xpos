@@ -324,6 +324,7 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 
     ${isReturn ? `<div class="return-banner">${esc(__("Return"))}</div>` : ""}
     ${(snapshot as { xpos_copy?: boolean }).xpos_copy ? `<div class="return-banner">${esc(__("Customer copy"))}</div>` : ""}
+    ${(snapshot as { xpos_unpaid?: boolean }).xpos_unpaid ? `<div class="return-banner">${esc(__("Pro-forma bill — not paid yet"))}</div>` : ""}
 
     <hr class="div-dashed">
 
