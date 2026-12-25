@@ -20,12 +20,12 @@
   "build": {
     "appId": "com.xpos.attendance-sync",
     "productName": "Attendance Sync",
-    "directories": { "output": "release", "buildResources": "build" },
+    "directories": { "output": "release", "buildResources": "res" },
     "files": ["*.js", "*.html", "icon.ico", "package.json"],
     "win": {
       "target": [{ "target": "nsis", "arch": ["x64"] }],
       "artifactName": "Attendance-Sync-Setup.${ext}",
-      "icon": "build/icon.ico"
+      "icon": "icon.ico"
     },
     "nsis": {
       "oneClick": true,
