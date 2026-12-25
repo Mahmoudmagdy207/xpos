@@ -543,6 +543,20 @@ export const usePosStore = defineStore("pos", () => {
 	 * float plus every sale of this shift kept here (sent or not), so the cashier still sees what
 	 * the drawer should hold and the shortage or overage after closing.
 	 */
+	const shiftNameCache = new Map<string, string>();
+	async function serverNameOf(id: string): Promise<string> {
+		if (!/^\d+$/.test(id)) return id;
+		if (shiftNameCache.has(id)) return shiftNameCache.get(id) || id;
+		const name = (await window.electronAPI?.serverShiftName?.(id).catch(() => null)) || "";
+		if (name) shiftNameCache.set(id, name);
+		return name || id;
+	}
+	async function sameShift(a: string, b: string): Promise<boolean> {
+		if (!a || !b) return false;
+		if (a === b) return true;
+		return (await serverNameOf(a)) === (await serverNameOf(b));
+	}
+
 	async function localShiftSummary(): Promise<ShiftSummary | null> {
 		const shift = posOpeningShift.value;
 		if (!shift?.name) return null;
@@ -569,7 +583,10 @@ export const usePosStore = defineStore("pos", () => {
 			}
 			const inv = (data || {}) as Record<string, any>;
 			const of = String(inv.pos_opening_shift || inv.pos_opening_shift_local_id || "");
-			if (of !== String(shift.name) || ["deleted", "cancelled"].includes(String(row.status))) continue;
+			if (["deleted", "cancelled"].includes(String(row.status))) continue;
+			// The same shift has two names: this computer's id and the server's (once it synced);
+			// a sale may carry either, depending on when it was made.
+			if (!(await sameShift(of, String(shift.name)))) continue;
 			// An order still open (held or placed, not paid) is not a sale of the shift.
 			if (inv.is_draft) continue;
 			for (const p of inv.payments || []) add(paid, String(p.mode_of_payment), Number(p.amount) || 0);
