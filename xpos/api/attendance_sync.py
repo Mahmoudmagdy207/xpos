@@ -69,8 +69,14 @@ def pair(agent_name: str) -> dict:
 	"""Called by the agent right after the owner / a manager signed in on it: gives its token."""
 	_manager(True)
 	token = secrets.token_urlsafe(32)
+	label = (agent_name or "Computer")[:100]
+	# The same computer paired again: it keeps its record (and its devices), with a new key.
+	name = frappe.db.get_value("XPOS Attendance Agent", {"agent_name": label}, "name")
+	if name:
+		frappe.db.set_value("XPOS Attendance Agent", name, {"token_hash": _hash(token), "enabled": 1, "paired_by": frappe.session.user, "last_seen": now_datetime()})
+		return {"token": token, "agent": name}
 	doc = frappe.get_doc(
-		{"doctype": "XPOS Attendance Agent", "agent_name": (agent_name or "Computer")[:100], "token_hash": _hash(token), "enabled": 1, "paired_by": frappe.session.user, "last_seen": now_datetime()}
+		{"doctype": "XPOS Attendance Agent", "agent_name": label, "token_hash": _hash(token), "enabled": 1, "paired_by": frappe.session.user, "last_seen": now_datetime()}
 	).insert(ignore_permissions=True)
 	return {"token": token, "agent": doc.name}
 
@@ -94,7 +100,7 @@ def agent_config(version: str = "") -> dict:
 		devices.append({**d, "password": get_decrypted_password("XPOS Attendance Device", d.name, "password", raise_exception=False) or ""})
 	enabled = {
 		d.agent_key: d.enabled
-		for d in frappe.get_all("XPOS Attendance Device", filters={"agent": agent}, fields=["agent_key", "enabled"])
+		for d in frappe.get_all("XPOS Attendance Device", filters={"agent_key": ["is", "set"]}, fields=["agent_key", "enabled"])
 	}
 	frappe.db.commit()
 	return {"devices": devices, "mine": enabled, "server_time": str(now_datetime()), "interval_minutes": 5}
@@ -113,7 +119,8 @@ def register_device(key: str, device_name: str, branch: str, brand: str = "Hikvi
 	agent = _agent()
 	if not frappe.db.exists("Branch", branch):
 		frappe.throw(_("Choose the branch."))
-	name = frappe.db.get_value("XPOS Attendance Device", {"agent": agent, "agent_key": key}, "name")
+	# The key is made on the computer (unique): found even if the computer was paired again.
+	name = frappe.db.get_value("XPOS Attendance Device", {"agent_key": key}, "name") if key else None
 	doc = frappe.get_doc("XPOS Attendance Device", name) if name else frappe.new_doc("XPOS Attendance Device")
 	doc.update(
 		{
@@ -131,8 +138,7 @@ def register_device(key: str, device_name: str, branch: str, brand: str = "Hikvi
 		doc.serial = serial[:80]
 	if model:
 		doc.model = model[:80]
-	if not name:
-		doc.enabled = 1
+	doc.enabled = 1  # added / changed on the computer: pulled again
 	doc.save(ignore_permissions=True)
 	frappe.db.commit()
 	return {"name": doc.name, "enabled": doc.enabled}
@@ -141,8 +147,8 @@ def register_device(key: str, device_name: str, branch: str, brand: str = "Hikvi
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def remove_device(key: str) -> dict:
 	"""Removed on the agent computer: it stops being pulled (its punches stay)."""
-	agent = _agent()
-	name = frappe.db.get_value("XPOS Attendance Device", {"agent": agent, "agent_key": key}, "name")
+	_agent()
+	name = frappe.db.get_value("XPOS Attendance Device", {"agent_key": key}, "name") if key else None
 	if name:
 		frappe.db.set_value("XPOS Attendance Device", name, "enabled", 0)
 		frappe.db.commit()

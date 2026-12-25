@@ -65,7 +65,12 @@
 				</div>
 				<button class="ghost" id="dAdd">+ إضافة جهاز</button>
 			</div>
-			<div class="card">
+			<div class="card" id="pairedCard" style="display:none">
+				<b>متربط بالسيرفر ✓</b>
+				<div class="muted" id="pairedInfo"></div>
+				<button class="ghost" id="repair">ربط تاني</button>
+			</div>
+			<div class="card" id="pairCard">
 				<b>ربط الجهاز ده بالسيرفر</b>
 				<div class="muted">يدخل الأونر أو المدير بيوزره مرة واحدة. الباسورد مش بيتحفظ على الجهاز.</div>
 				<label>عنوان السيرفر</label>
@@ -82,6 +87,9 @@
 		</main>
 		<script>
 			const $ = (id) => document.getElementById(id);
+			const arMsg = (m) =>
+				/locked this computer out/.test(m || "") ? "الجهاز قفل الدخول من الكمبيوتر ده مؤقتاً بسبب محاولات غلط. استنى شوية أو اعمل ريستارت للجهاز." :
+				/Wrong device user or password/.test(m || "") ? "يوزر أو باسورد الجهاز غلط." : m;
 			const names = { idle: "مستني", setup: "محتاج ربط بالسيرفر", running: "بيسحب…", ok: "شغال", warn: "فيه مشكلة" };
 			window.sync.onStatus((s) => {
 				$("ver").textContent = "v" + (s.version || "");
@@ -90,6 +98,11 @@
 				$("msg").textContent = s.message || "";
 				$("last").textContent = (s.lastRun ? "آخر سحب: " + s.lastRun : "") + (s.waiting ? " · مستني يترفع: " + s.waiting : "");
 				if (s.server && !$("server").value) $("server").value = s.server;
+				if (!window.__repair) {
+					$("pairedCard").style.display = s.paired ? "block" : "none";
+					$("pairCard").style.display = s.paired ? "none" : "block";
+				}
+				$("pairedInfo").textContent = (s.server || "") + " · " + (s.agentName || "");
 				if (s.agentName && !$("agent").value) $("agent").value = s.agentName;
 				$("devices").innerHTML = "";
 				for (const d of Object.values(s.devices || {})) {
@@ -99,12 +112,13 @@
 					row.firstChild.append(d.name || "");
 					const m = document.createElement("span");
 					m.className = "muted";
-					m.textContent = d.message || "";
+					m.textContent = arMsg(d.message || "");
 					row.append(m);
 					$("devices").append(row);
 				}
 			});
 			$("now").onclick = () => window.sync.now();
+			$("repair").onclick = () => { window.__repair = true; $("pairedCard").style.display = "none"; $("pairCard").style.display = "block"; };
 			let editing = null;
 			async function loadDevices() {
 				const list = await window.sync.devices();
@@ -150,7 +164,7 @@
 			$("dTest").onclick = async () => {
 				$("dMsg").textContent = "بيختبر…";
 				const r = await window.sync.testDevice(formData());
-				$("dMsg").textContent = r.ok ? "الجهاز رد ✓ " + (r.info.model || "") + " · " + (r.info.serial || "") + " · عليه " + r.info.people + " شخص" : "الجهاز مردش: " + r.message;
+				$("dMsg").textContent = r.ok ? "الجهاز رد ✓ " + (r.info.model || "") + " · " + (r.info.serial || "") + " · عليه " + r.info.people + " شخص" : "الجهاز مردش: " + arMsg(r.message);
 			};
 			$("dSave").onclick = async () => {
 				$("dMsg").textContent = "بيحفظ…";
@@ -164,7 +178,8 @@
 				$("pairErr").textContent = "";
 				const r = await window.sync.pair({ server: $("server").value, usr: $("usr").value, pwd: $("pwd").value, agentName: $("agent").value });
 				$("pwd").value = "";
-				$("pairErr").textContent = r.ok ? "اتربط ✓" : r.message;
+				$("pairErr").textContent = r.ok ? "اتربط ✓" : (r.message === "Wrong user or password." ? "اليوزر أو الباسورد غلط." : r.message);
+				if (r.ok) window.__repair = false;
 			};
 		</script>
 	</body>

@@ -140,6 +140,13 @@ async function pullDevice(d, c) {
 		await api("xpos.api.attendance_sync.report", { device: d.name, ok: 0, error: st.message }, { post: true }).catch(() => undefined);
 		return;
 	}
+	// After a refused sign-in the device is left alone for a while: trying again and again makes it
+	// lock this computer out (then even the right password is refused).
+	const until = (c.blocked || {})[d.name];
+	if (until && Date.now() < until) {
+		st.message = `Refused sign-in: trying again at ${new Date(until).toLocaleTimeString()}`;
+		return;
+	}
 	const dev = new Hikvision(d);
 	try {
 		const info = await dev.info();
@@ -173,6 +180,13 @@ async function pullDevice(d, c) {
 	} catch (e) {
 		st.message = e.message;
 		log(d.device_name, "ERROR", e.message);
+		if (e.auth) {
+			const wait = Math.max((e.unlockSeconds || 0) * 1000, 30 * 60000);
+			const cc = config();
+			cc.blocked = { ...(cc.blocked || {}), [d.name]: Date.now() + wait };
+			saveConfig(cc);
+			st.message = `${e.message} Trying again at ${new Date(Date.now() + wait).toLocaleTimeString()}.`;
+		}
 		await api("xpos.api.attendance_sync.report", { device: d.name, ok: 0, error: e.message }, { post: true }).catch(() => undefined);
 	}
 }
@@ -272,7 +286,8 @@ function schedule(ms) {
 
 function push() {
 	if (tray) tray.setToolTip(`Attendance Sync — ${status.state}${status.message ? `: ${status.message}` : ""}`);
-	win?.webContents.send("status", { ...status, server: config().server, agentName: config().agentName, version: VERSION });
+	const c = config();
+	win?.webContents.send("status", { ...status, server: c.server, agentName: c.agentName, paired: !!(c.server && token(c)), version: VERSION });
 }
 
 function openWindow() {
@@ -319,7 +334,13 @@ ipcMain.handle("test-device", async (_e, d) => {
 	try {
 		const old = localDevices().find((x) => x.key === d.key);
 		const dev = { ...d, password: d.password || (old ? unsealed(old).password : "") };
-		return { ok: true, info: await testDevice(dev) };
+		const info = await testDevice(dev);
+		if (old?.server) {
+			const c = config();
+			if (c.blocked) delete c.blocked[old.server];
+			saveConfig(c);
+		}
+		return { ok: true, info };
 	} catch (e) {
 		return { ok: false, message: e.message };
 	}
@@ -336,6 +357,7 @@ ipcMain.handle("save-device", async (_e, d) => {
 		}
 		Object.assign(row, { device_name: d.device_name, branch: d.branch, brand: d.brand || "Hikvision", ip: d.ip.trim(), port: Number(d.port) || 80, username: d.username || "admin" });
 		if (d.password) row.pass = sealToken(d.password);
+		if (row.server && c.blocked) delete c.blocked[row.server];
 		saveConfig(c);
 		let info = {};
 		try {

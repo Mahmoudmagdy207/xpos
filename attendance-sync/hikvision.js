@@ -4,6 +4,7 @@
 const crypto = require("crypto");
 
 const md5 = (s) => crypto.createHash("md5").update(s).digest("hex");
+const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
 
 class Hikvision {
 	constructor({ ip, port, username, password }) {
@@ -19,10 +20,12 @@ class Hikvision {
 		this.nc += 1;
 		const nc = this.nc.toString(16).padStart(8, "0");
 		const cnonce = crypto.randomBytes(8).toString("hex");
-		const ha1 = md5(`${this.user}:${d.realm}:${this.pass}`);
-		const ha2 = md5(`${method}:${uri}`);
+		const H = /sha-?256/i.test(d.algorithm || "") ? sha256 : md5;
+		let ha1 = H(`${this.user}:${d.realm}:${this.pass}`);
+		if (/-sess$/i.test(d.algorithm || "")) ha1 = H(`${ha1}:${d.nonce}:${cnonce}`);
+		const ha2 = H(`${method}:${uri}`);
 		const qop = d.qop ? d.qop.split(",")[0].trim() : "";
-		const response = qop ? md5(`${ha1}:${d.nonce}:${nc}:${cnonce}:${qop}:${ha2}`) : md5(`${ha1}:${d.nonce}:${ha2}`);
+		const response = qop ? H(`${ha1}:${d.nonce}:${nc}:${cnonce}:${qop}:${ha2}`) : H(`${ha1}:${d.nonce}:${ha2}`);
 		let h = `Digest username="${this.user}", realm="${d.realm}", nonce="${d.nonce}", uri="${uri}", response="${response}"`;
 		if (d.opaque) h += `, opaque="${d.opaque}"`;
 		if (qop) h += `, qop=${qop}, nc=${nc}, cnonce="${cnonce}"`;
@@ -30,13 +33,20 @@ class Hikvision {
 		return h;
 	}
 
+	/** The first digest challenge (a device may offer several, e.g. MD5 and SHA-256). */
 	parseChallenge(header) {
-		if (!header || !/^Digest/i.test(header)) return null;
+		if (!header || !/Digest/i.test(header)) return null;
+		const first = header.split(/,\s*(?=Digest\s)/i)[0].replace(/^.*?Digest\s+/i, "");
 		const out = {};
-		for (const m of header.matchAll(/(\w+)=("([^"]*)"|([^,\s]*))/g)) out[m[1].toLowerCase()] = m[3] ?? m[4];
+		for (const m of first.matchAll(/(\w+)=("([^"]*)"|([^,\s]*))/g)) out[m[1].toLowerCase()] = m[3] ?? m[4];
 		return out;
 	}
 
+	/**
+	 * Every request asks the device for a fresh sign-in challenge first, then signs in once. Re-using
+	 * an old challenge makes some devices answer "unauthorized" first, and they count those as wrong
+	 * passwords: enough of them and the device locks this computer out for a while.
+	 */
 	async request(method, path, body, type = "application/json") {
 		const url = this.base + path;
 		const send = (auth) =>
@@ -46,14 +56,26 @@ class Hikvision {
 				body: body ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined,
 				signal: AbortSignal.timeout(20000),
 			});
-		let res = await send(this.digest ? this.authHeader(method, path) : null);
+		let res = await send(null);
 		if (res.status === 401) {
 			const ch = this.parseChallenge(res.headers.get("www-authenticate"));
+			await res.text().catch(() => "");
 			if (!ch) throw new Error("The device refused the sign-in (no digest challenge).");
 			this.digest = ch;
 			this.nc = 0;
 			res = await send(this.authHeader(method, path));
-			if (res.status === 401) throw new Error("Wrong device user or password.");
+			if (res.status === 401) {
+				const text = await res.text().catch(() => "");
+				const err = new Error("Wrong device user or password.");
+				err.auth = true;
+				const unlock = Number((text.match(/<unlockTime>(\d+)</) || text.match(/"unlockTime"\s*:\s*(\d+)/) || [])[1] || 0);
+				if (/lock/i.test(text) || unlock) {
+					err.locked = true;
+					err.unlockSeconds = unlock;
+					err.message = `The device locked this computer out after wrong sign-ins${unlock ? ` (${Math.ceil(unlock / 60)} min left)` : ""}.`;
+				}
+				throw err;
+			}
 		}
 		const text = await res.text();
 		if (!res.ok) {
@@ -115,8 +137,9 @@ class Hikvision {
 			let pos = 0;
 			for (let guard = 0; guard < 5000; guard++) {
 				const text = await this.request("POST", "/ISAPI/AccessControl/AcsEvent?format=json", {
-					AcsEventCond: { searchID: "xpos-punches", searchResultPosition: pos, maxResults: 10, ...cond, startTime: iso(from), endTime: iso(to) },
+					AcsEventCond: { searchID: "xpos-punches", searchResultPosition: pos, maxResults: 30, ...cond, startTime: iso(from), endTime: iso(to) },
 				});
+				await new Promise((r) => setTimeout(r, 150)); // gentle on the device
 				const r = JSON.parse(text).AcsEvent || {};
 				const list = r.InfoList || [];
 				for (const e of list) {
