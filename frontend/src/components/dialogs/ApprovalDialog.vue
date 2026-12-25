@@ -27,11 +27,11 @@ import { ref, watch } from "vue";
 import { Loader2 } from "lucide-vue-next";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { requestApproval, type Approval } from "@/services/activeApproval";
+import { requestApproval, type Approval, type ApprovalAction } from "@/services/activeApproval";
 import { usePosStore } from "@/stores/posStore";
 import __ from "@/lib/translate";
 
-const props = defineProps<{ open: boolean; action: "edit" | "delete"; invoice: string; title: string }>();
+const props = defineProps<{ open: boolean; action: ApprovalAction; invoice: string; title: string }>();
 const emit = defineEmits<{ (e: "close"): void; (e: "approved", a: Approval): void }>();
 const posStore = usePosStore();
 const usr = ref("");

@@ -670,6 +670,7 @@ def create_invoice(data: str | dict, local_id: str | None = None):
 		require_gift_card_access("redeem_gift_card", pos_profile)
 
 	from xpos.api.auth import user_has_pos_permission
+	from xpos.xpos_restaurant.discounts import approved_discount
 
 	allow_rate_change = user_has_pos_permission("allow_change_price", pos_profile=pos.name)
 	coupon_offers = {c.get("pos_offer") for c in data.get("coupons_detail") or [] if c.get("pos_offer")}
@@ -744,7 +745,7 @@ def create_invoice(data: str | dict, local_id: str | None = None):
 		disc_amt = flt(item_data.get("discount_amount", 0), 2)
 
 		max_discount = flt(pos.get("max_discount_percentage_allowed", 0))
-		if max_discount > 0 and disc_pct > max_discount and not verified_free:
+		if max_discount > 0 and disc_pct > max_discount and not verified_free and not approved_discount(invoice_doc):
 			frappe.throw(
 				_("Item {0}: Discount {1}% exceeds maximum allowed {2}%").format(
 					item_data.get("item_code"), disc_pct, max_discount

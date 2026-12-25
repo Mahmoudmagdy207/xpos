@@ -211,8 +211,9 @@ def log_offline(pos_profile: str, entries) -> dict:
 
 
 @frappe.whitelist()
-def print_log(branch: str | None = None, from_date: str | None = None, to_date: str | None = None) -> list[dict]:
-	"""For the owner: customer copies and invoices opened by a manager."""
+def print_log(branch: str | None = None, from_date: str | None = None, to_date: str | None = None, kind: str | None = None) -> list[dict]:
+	"""For the owner: customer copies and invoices opened by a manager; ``kind="Discount"`` the
+	discounts given on the cashier (the other kinds without them)."""
 	from xpos.api.reports_simple import _branches, _guard
 
 	_guard(False, ["sales_reports", "shift_reports"])
@@ -220,7 +221,11 @@ def print_log(branch: str | None = None, from_date: str | None = None, to_date: 
 	end = getdate(to_date or nowdate())
 	rows = frappe.get_all(
 		"XPOS Print Log",
-		filters={"branch": ["in", _branches(branch) or [""]], "at": ["between", [f"{start} 00:00:00", f"{end} 23:59:59"]]},
+		filters={
+			"branch": ["in", _branches(branch) or [""]],
+			"at": ["between", [f"{start} 00:00:00", f"{end} 23:59:59"]],
+			"kind": "Discount" if kind == "Discount" else ["!=", "Discount"],
+		},
 		fields=["kind", "user", "pos_profile", "branch", "invoice", "manager", "at", "offline", "details"],
 		order_by="at desc",
 		limit_page_length=500,

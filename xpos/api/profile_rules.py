@@ -358,6 +358,11 @@ def validate_sale_discounts(pos, doc, sale_rows, offer_names, paid_lines, coupon
 	labels such as ``discount_source`` are never trusted.
 	"""
 	from xpos.api.auth import user_has_pos_permission
+	from xpos.xpos_restaurant.discounts import approved_discount
+
+	# A discount someone with the Jobs power allowed (or gave): no cap, no POS permission needed.
+	if approved_discount(doc):
+		return
 
 	cap = manual_discount_cap(pos)
 	tolerance = 0.005

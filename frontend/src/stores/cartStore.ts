@@ -127,6 +127,8 @@ export const useCartStore = defineStore("cart", () => {
 
 	/** An approved edit of a placed order (lines may be lowered / removed until it is saved). */
 	const editApproval = ref<import("@/services/activeApproval").Approval | null>(null);
+	/** Who allowed a discount on this order (Jobs power "discount"): travels with the sale. */
+	const discountApproval = ref<import("@/services/activeApproval").Approval | null>(null);
 	let editOriginal: { uid: string; item_code: string; item_name: string; qty: number }[] = [];
 
 	function unlockForEdit(approval: import("@/services/activeApproval").Approval): void {
@@ -963,7 +965,7 @@ export const useCartStore = defineStore("cart", () => {
 	}
 
 	function updateItemDiscount(index: number, type: "percentage" | "amount", value: number): void {
-		if (placedLocked(index)) {
+		if (placedLocked(index) && !discountApproval.value) {
 			showError(__("This item is already on the order: its price or discount changes only with approval (Edit)."));
 			return;
 		}
@@ -1018,7 +1020,7 @@ export const useCartStore = defineStore("cart", () => {
 	}
 
 	function setDiscount(type: "percentage" | "amount", value: number): void {
-		if (placedLocked()) {
+		if (placedLocked() && !discountApproval.value) {
 			showError(__("This order is already placed: a discount needs approval (Edit)."));
 			return;
 		}
@@ -1656,6 +1658,7 @@ export const useCartStore = defineStore("cart", () => {
 		lockedQty.value = {};
 		xposPlaced.value = false;
 		editApproval.value = null;
+		discountApproval.value = null;
 		editOriginal = [];
 		items.value = [];
 		effectivePriceList.value = "";
@@ -1926,6 +1929,16 @@ export const useCartStore = defineStore("cart", () => {
 			// (A held order is still free to change: nothing of it went to the kitchen.)
 			const placed = !!Number(result.xpos_placed || 0);
 			xposPlaced.value = placed;
+			// A discount allowed earlier on this order stays allowed (and recorded with it).
+			discountApproval.value = result.xpos_discount_by
+				? {
+						approver: String(result.xpos_discount_by),
+						approver_name: String(result.xpos_discount_by_name || result.xpos_discount_by),
+						reason: String(result.xpos_discount_reason || ""),
+						offline: !!Number(result.xpos_discount_offline || 0),
+						at: String(result.xpos_discount_at || ""),
+					}
+				: null;
 			lockedQty.value = placed
 				? Object.fromEntries(items.value.filter((i) => i.uid).map((i) => [String(i.uid), Number(i.qty) || 0]))
 				: {};
@@ -2086,6 +2099,13 @@ export const useCartStore = defineStore("cart", () => {
 		}
 
 		if (orderNotes.value) data.pos_notes = orderNotes.value;
+		if (discountApproval.value) {
+			const d = data as unknown as Record<string, unknown>;
+			d.xpos_discount_by = discountApproval.value.approver;
+			d.xpos_discount_reason = discountApproval.value.reason || "";
+			d.xpos_discount_at = discountApproval.value.at || "";
+			d.xpos_discount_offline = discountApproval.value.offline ? 1 : 0;
+		}
 		if (effectiveOrderType.value) data.xpos_order_type = effectiveOrderType.value;
 		if (xposTable.value) data.xpos_table = xposTable.value;
 		if (deliveryDate.value) data.pos_delivery_date = deliveryDate.value;
@@ -2251,6 +2271,7 @@ export const useCartStore = defineStore("cart", () => {
 		lockedQty,
 		xposPlaced,
 		editApproval,
+		discountApproval,
 		unlockForEdit,
 		removedSinceEdit,
 		showActiveOrders,

@@ -169,7 +169,7 @@
 		<div class="flex gap-2">
 			<TooltipWrapper :content="__('Additional Discount')">
 				<Button
-					v-if="hasPermission('apply_additional_discount')"
+					v-if="!cartStore.isReturnMode"
 					variant="outline"
 					size="lg"
 					class="flex-1 min-w-0 px-2"
@@ -493,6 +493,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import { usePosStore } from "@/stores/posStore";
 import { hasPermission } from "@/services/userRights";
 import { useCartStore } from "@/stores/cartStore";
+import { ensureDiscountApproval } from "@/services/discountApproval";
 import { useAuthStore } from "@/stores/authStore";
 import { useOfferStore } from "@/stores/offerStore";
 import { call, showSuccess, showError, showInfo } from "@/services/api";
@@ -886,7 +887,12 @@ function handleCheckout() {
 	cartStore.openPaymentDialog();
 }
 
-function applyDiscount() {
+async function applyDiscount() {
+	// Every discount needs someone with the power (or the signed-in user has it).
+	if ((discountInput.value || 0) > 0 && !(await ensureDiscountApproval())) {
+		discountInput.value = 0;
+		return;
+	}
 	cartStore.setDiscount(discountType.value as "percentage" | "amount", discountInput.value || 0);
 }
 

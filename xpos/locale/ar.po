@@ -13537,3 +13537,30 @@ msgstr "جرد الدرج محتاج نت. من غير نت اقفل الشيف�
 
 msgid "No internet: this needs the internet."
 msgstr "مفيش نت: الحاجة دي محتاجة نت."
+
+msgid "Approve a discount"
+msgstr "موافقة على خصم"
+
+msgid "himself"
+msgstr "بنفسه"
+
+msgid "Without internet"
+msgstr "من غير نت"
+
+msgid "Give or approve a discount (on the cashier)"
+msgstr "عمل خصم أو الموافقة عليه (على الكاشير)"
+
+msgid "the approver does not have the power"
+msgstr "اللي وافق ماعندوش الصلاحية"
+
+msgid "Discount approved by"
+msgstr "وافق على الخصم"
+
+msgid "Discount reason"
+msgstr "سبب الخصم"
+
+msgid "Discount approved at"
+msgstr "وقت الموافقة على الخصم"
+
+msgid "Discount approved without internet"
+msgstr "الخصم اتوافق عليه من غير نت"

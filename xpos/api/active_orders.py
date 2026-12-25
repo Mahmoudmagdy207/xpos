@@ -13,17 +13,19 @@ from xpos.api.restaurant import get_invoice_type
 from xpos.xpos_restaurant.cashier_rules import actor
 
 PART = "active_orders_edit"
+# What each approval needs (Jobs): lowering / deleting an active order, or a discount.
+PARTS = {"edit": PART, "delete": PART, "discount": "discount"}
 TOKEN_MINUTES = 10
 
 
-def may_approve(user: str) -> bool:
+def may_approve(user: str, part: str = PART) -> bool:
 	"""The owner, or a job the owner gave this power. Nobody else (not even a manager by role)."""
 	from xpos.xpos_restaurant.access import level
 	from xpos.xpos_restaurant.owner import is_owner
 
 	if not user or not frappe.db.get_value("User", user, "enabled"):
 		return False
-	return is_owner(user) or level(PART, user) == "edit"
+	return is_owner(user) or level(part, user) == "edit"
 
 
 def _till(pos_profile: str) -> None:
@@ -41,16 +43,33 @@ def _log(kind: str, pos_profile: str, invoice: str, approver: str, details: str,
 
 @frappe.whitelist()
 def get_active_edit_approvers(pos_profile: str) -> list[dict]:
+	return get_approvers(pos_profile, "edit")
+
+
+@frappe.whitelist()
+def get_my_powers(pos_profile: str, for_user: str = "") -> dict:
+	"""What the signed-in cashier may do without asking anyone (kept on the cashier computer;
+	``for_user`` keeps each user's answer apart there)."""
+	_till(pos_profile)
+	user = frappe.session.user
+	if for_user and for_user != user:
+		return {"discount": False, "edit": False}
+	return {"discount": may_approve(user, PARTS["discount"]), "edit": may_approve(user, PART)}
+
+
+@frappe.whitelist()
+def get_approvers(pos_profile: str, action: str = "edit") -> list[dict]:
 	"""Who may approve on this till (kept on the cashier computer: offline it checks the password
 	this computer already knows for them)."""
 	_till(pos_profile)
+	part = PARTS.get(action, PART)
 	users = set(frappe.get_all("POS Profile User", filters={"parent": pos_profile}, pluck="user"))
 	users |= set(frappe.get_all("Has Role", filters={"role": ["in", ["System Manager", "Restaurant Owner"]], "parenttype": "User"}, pluck="parent"))
 	if frappe.get_meta("User").has_field("xpos_job"):
 		users |= set(frappe.get_all("User", filters={"xpos_job": ["is", "set"], "enabled": 1}, pluck="name"))
 	out = []
 	for u in sorted(users):
-		if u in ("Administrator", "Guest") or not may_approve(u):
+		if u in ("Administrator", "Guest") or not may_approve(u, part):
 			continue
 		out.append({"user": u, "full_name": frappe.db.get_value("User", u, "full_name") or u})
 	return out
@@ -60,7 +79,7 @@ def get_active_edit_approvers(pos_profile: str) -> list[dict]:
 def approve(pos_profile: str, usr: str, pwd: str, action: str, invoice: str = "", reason: str = "") -> dict:
 	"""Check the approver's user and password (typed by the approver) and give a one-time token."""
 	_till(pos_profile)
-	if action not in ("edit", "delete"):
+	if action not in PARTS:
 		frappe.throw(_("Unknown action"))
 	reason = (reason or "").strip()[:300]
 	if not reason:
@@ -72,7 +91,7 @@ def approve(pos_profile: str, usr: str, pwd: str, action: str, invoice: str = ""
 		check_password(user, pwd)
 	except frappe.AuthenticationError:
 		frappe.throw(_("Wrong user or password."), frappe.AuthenticationError)
-	if not may_approve(user):
+	if not may_approve(user, PARTS[action]):
 		frappe.throw(_("{0} does not have the power to approve this.").format(frappe.db.get_value("User", user, "full_name") or user), frappe.PermissionError)
 	token = frappe.generate_hash(length=24)
 	frappe.cache.set_value(

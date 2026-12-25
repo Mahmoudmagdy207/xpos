@@ -17,14 +17,26 @@ export interface Approval {
 	token?: string;
 	/** Checked on this computer without internet. */
 	offline?: boolean;
+	/** The signed-in user has the power: no one else was asked. */
+	self?: boolean;
 	at: string;
 }
 
 type Desk = { db?: { verifyPassword?: (u: string, p: string) => Promise<boolean> } };
 const desk = () => (window as unknown as { electronAPI?: Desk }).electronAPI;
 
-async function offlineApproval(profile: string, usr: string, pwd: string, reason: string): Promise<Approval> {
-	const approvers = ((await call<{ user: string; full_name: string }[]>("xpos.api.active_orders.get_active_edit_approvers", { pos_profile: profile }).catch(() => [])) || []) as {
+export type ApprovalAction = "edit" | "delete" | "discount";
+
+/** Who may approve this on the till (kept on this computer for use without internet). */
+export function fetchApprovers(profile: string, action: ApprovalAction) {
+	return call<{ user: string; full_name: string }[]>(
+		action === "discount" ? "xpos.api.active_orders.get_approvers" : "xpos.api.active_orders.get_active_edit_approvers",
+		action === "discount" ? { pos_profile: profile, action } : { pos_profile: profile },
+	);
+}
+
+async function offlineApproval(profile: string, action: ApprovalAction, usr: string, pwd: string, reason: string): Promise<Approval> {
+	const approvers = ((await fetchApprovers(profile, action).catch(() => [])) || []) as {
 		user: string;
 		full_name: string;
 	}[];
@@ -37,13 +49,13 @@ async function offlineApproval(profile: string, usr: string, pwd: string, reason
 
 export async function requestApproval(
 	profile: string,
-	action: "edit" | "delete",
+	action: ApprovalAction,
 	invoice: string,
 	usr: string,
 	pwd: string,
 	reason: string,
 ): Promise<Approval> {
-	if (!isOnline()) return offlineApproval(profile, usr, pwd, reason);
+	if (!isOnline()) return offlineApproval(profile, action, usr, pwd, reason);
 	try {
 		const res = await call<{ token: string; approver: string; approver_name: string }>("xpos.api.active_orders.approve", {
 			pos_profile: profile,
@@ -55,7 +67,7 @@ export async function requestApproval(
 		});
 		return { approver: res.approver, approver_name: res.approver_name, token: res.token, reason, at: localNow() };
 	} catch (error) {
-		if (isNetworkError(error)) return offlineApproval(profile, usr, pwd, reason);
+		if (isNetworkError(error)) return offlineApproval(profile, action, usr, pwd, reason);
 		throw error;
 	}
 }

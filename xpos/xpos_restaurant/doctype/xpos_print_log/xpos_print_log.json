@@ -31,7 +31,7 @@
    "fieldname": "kind",
    "fieldtype": "Select",
    "label": "What",
-   "options": "Customer copy\nShow all invoices\nActive order edit\nActive order delete",
+   "options": "Customer copy\nShow all invoices\nActive order edit\nActive order delete\nDiscount",
    "in_list_view": 1,
    "in_standard_filter": 1
   },

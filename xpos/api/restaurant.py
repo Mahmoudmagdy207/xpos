@@ -37,6 +37,9 @@ def apply_restaurant_fields(invoice_doc, data: dict) -> None:
 			from xpos.xpos_restaurant.cashier_rules import actor
 
 			invoice_doc.xpos_placed_by = actor()
+	from xpos.xpos_restaurant.discounts import apply_discount_fields
+
+	apply_discount_fields(invoice_doc, data)
 	source = data.get("xpos_source")
 	if source in SOURCES:
 		invoice_doc.xpos_source = source
@@ -106,6 +109,11 @@ def restaurant_invoice_details(doc) -> dict:
 		"xpos_placed": doc.get("xpos_placed") or 0,
 		"xpos_contact_phone": doc.get("xpos_contact_phone"),
 		"xpos_delivery_address": doc.get("xpos_delivery_address"),
+		"xpos_discount_by": doc.get("xpos_discount_by"),
+		"xpos_discount_by_name": frappe.db.get_value("User", doc.get("xpos_discount_by"), "full_name") if doc.get("xpos_discount_by") else None,
+		"xpos_discount_reason": doc.get("xpos_discount_reason"),
+		"xpos_discount_offline": doc.get("xpos_discount_offline") or 0,
+		"xpos_discount_at": str(doc.get("xpos_discount_at") or ""),
 	}
 
 

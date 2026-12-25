@@ -176,7 +176,7 @@
 					{{ __("Auto") }}
 				</span>
 
-				<template v-if="hasPermission('show_edit_discount_field') && !item.pos_is_free_item">
+				<template v-if="!item.pos_is_free_item">
 					<button
 						@click="showDiscountInput = !showDiscountInput"
 						class="ms-1 px-1.5 py-0.5 rounded text-[10px] font-medium transition-all"
@@ -193,7 +193,7 @@
 			</div>
 
 			<div
-				v-if="showDiscountInput && hasPermission('show_edit_discount_field')"
+				v-if="showDiscountInput"
 				class="mt-1.5 p-2 bg-emerald-50 dark:bg-emerald-900/20 rounded-md border border-emerald-200 dark:border-emerald-800"
 			>
 				<div class="flex items-center gap-2">
@@ -223,7 +223,7 @@
 						v-model.number="discountInput"
 						type="number"
 						min="0"
-						:max="discountType === 'percentage' ? maxDiscount || 100 : undefined"
+						:max="discountType === 'percentage' ? 100 : undefined"
 						step="0.5"
 						placeholder="0"
 						class="flex-1 h-6 text-center text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-white dark:bg-muted rounded border border-emerald-300 dark:border-emerald-700 focus:outline-none focus:ring-1 focus:ring-emerald-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
@@ -258,6 +258,7 @@
 import { mediaUrl } from "@/services/electronBridge";
 import { ref, computed, watch, onMounted, nextTick } from "vue";
 import { usePosStore } from "@/stores/posStore";
+import { ensureDiscountApproval } from "@/services/discountApproval";
 import { hasPermission } from "@/services/userRights";
 import { useCartStore } from "@/stores/cartStore";
 import { useItemStore } from "@/stores/itemStore";
@@ -290,7 +291,6 @@ const discountType = ref<"percentage" | "amount">("percentage");
 const discountInput = ref(0);
 const itemUOMs = ref<ItemUOM[]>([]);
 
-const maxDiscount = computed(() => posStore.maxDiscountAllowed);
 
 const isSelected = computed(() => cartStore.selectedCartIndex === props.index);
 
@@ -435,11 +435,13 @@ function onRateChange(e: Event) {
 	emit("update-rate", props.index, roundRate(val));
 }
 
-function applyDiscount() {
-	let val = discountInput.value || 0;
-	if (discountType.value === "percentage") {
-		const max = maxDiscount.value || 100;
-		val = Math.min(val, max);
+async function applyDiscount() {
+	let val = Math.max(0, discountInput.value || 0);
+	if (discountType.value === "percentage") val = Math.min(val, 100);
+	// Every discount needs someone with the power (or the signed-in user has it); no cap then.
+	if (val > 0 && !(await ensureDiscountApproval())) {
+		discountInput.value = 0;
+		return;
 	}
 	emit("update-discount", props.index, discountType.value, val);
 }

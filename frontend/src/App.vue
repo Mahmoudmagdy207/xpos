@@ -44,6 +44,7 @@
 			</DefaultLayout>
 
 			<ClosingDialog v-if="posStore.showClosingDialog" />
+			<DiscountApprovalHost />
 
 			<ShiftCloseResultDialog v-if="posStore.shiftCloseResult" />
 
@@ -211,6 +212,7 @@ import { useAuthStore } from "@/stores/authStore";
 import DefaultLayout from "@/layouts/DefaultLayout.vue";
 import OpeningDialog from "@/components/dialogs/OpeningDialog.vue";
 import ClosingDialog from "@/components/dialogs/ClosingDialog.vue";
+import DiscountApprovalHost from "@/components/dialogs/DiscountApprovalHost.vue";
 import ShiftCloseResultDialog from "@/components/dialogs/ShiftCloseResultDialog.vue";
 import LanguageToggle from "@/components/LanguageToggle.vue";
 import DeviceGate from "@/components/DeviceGate.vue";
@@ -505,6 +507,7 @@ onMounted(() => {
 			const name = posStore.profileName;
 			if (name) void import("@/services/offlineDrivers").then(({ primeDriverCache }) => primeDriverCache(name));
 			if (name) void import("@/services/lanTables").then(({ refreshLanTables }) => refreshLanTables(name));
+			if (name) void import("@/services/discountApproval").then(({ primeDiscountPowers }) => primeDiscountPowers());
 		}, 120_000);
 	}
 	void refreshDeviceRole().then((role) => {
@@ -525,6 +528,8 @@ onMounted(() => {
 			refreshStationCache(name).catch(() => undefined);
 			// What the branch lets this cashier see of the invoices (reports, last invoices).
 			loadCashierRules(name).catch(() => undefined);
+			// Who may give / approve a discount here (kept for use without internet).
+			void import("@/services/discountApproval").then(({ primeDiscountPowers }) => primeDiscountPowers());
 			// Desktop: drivers and orders out kept for sending / settling without internet.
 			if (isElectron()) {
 				void import("@/services/offlineDrivers").then(({ primeDriverCache }) => primeDriverCache(name));
