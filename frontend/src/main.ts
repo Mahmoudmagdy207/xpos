@@ -142,6 +142,8 @@ async function initializeDesktopBoot(): Promise<void> {
 			const text = JSON.stringify(boot);
 			const before = await getDb().getMeta("desktop_boot");
 			await getDb().setMeta("desktop_boot", text);
+			// New words (after an update) are used right away by the screens opened from now on.
+			if (before !== text) applyDesktopBoot(boot);
 			// First time (or the language changed): reload once so every screen uses it.
 			if (before !== text && (!hadCache || JSON.parse(before || "{}").lang !== boot.lang)) {
 				window.location.reload();

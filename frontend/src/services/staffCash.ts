@@ -15,10 +15,6 @@ export interface StaffCashEmployee {
 	employee_name: string;
 	user_id: string;
 	power: boolean;
-	hours: number;
-	rate: number;
-	earned: number;
-	taken: number;
 	room: number;
 }
 
@@ -38,9 +34,52 @@ export interface StaffCashList {
 	at?: string;
 }
 
+type Secure = { seal: (s: string) => Promise<string>; open: (s: string) => Promise<string | null> };
+const secure = (): Secure | undefined => (window as unknown as { electronAPI?: { secure?: Secure } }).electronAPI?.secure;
+const keptKey = (profile: string) => `xpos_staff_cash:${profile}`;
+
+/** The list kept on this computer, encrypted (opened only to use it without internet). */
+async function keptList(profile: string): Promise<StaffCashList | null> {
+	const s = secure();
+	const raw = localStorage.getItem(keptKey(profile));
+	if (!s || !raw) return null;
+	try {
+		const plain = await s.open(raw);
+		return plain ? (JSON.parse(plain) as StaffCashList) : null;
+	} catch {
+		return null;
+	}
+}
+
 export async function fetchStaffCash(profile: string): Promise<StaffCashList> {
-	const res = await call<StaffCashList>("xpos.api.staff_cash.get_staff_cash", { pos_profile: profile });
-	return { employees: res?.employees || [], advance_account: res?.advance_account || "", bonus_account: res?.bonus_account || "", at: res?.at };
+	const shape = (res: StaffCashList | null) => ({
+		employees: res?.employees || [],
+		advance_account: res?.advance_account || "",
+		bonus_account: res?.bonus_account || "",
+		at: res?.at,
+	});
+	if (!isOnline()) {
+		const kept = await keptList(profile);
+		if (kept) return shape(kept);
+		throw new Error("__offline__");
+	}
+	try {
+		const res = await call<StaffCashList>("xpos.api.staff_cash.get_staff_cash", { pos_profile: profile });
+		const s = secure();
+		if (s && res) {
+			try {
+				localStorage.setItem(keptKey(profile), await s.seal(JSON.stringify(res)));
+			} catch {
+				/* not kept */
+			}
+		}
+		return shape(res);
+	} catch (error) {
+		if (!isNetworkError(error)) throw error;
+		const kept = await keptList(profile);
+		if (kept) return shape(kept);
+		throw error;
+	}
 }
 
 /** An account that belongs to these payments (kept out of the plain payout lists). */
@@ -49,6 +88,14 @@ export function isStaffCashAccount(account: string): boolean {
 }
 
 export function primeStaffCash(profile: string): void {
+	// An older version kept this list in the plain copy of reads: remove it.
+	try {
+		Object.keys(localStorage)
+			.filter((k) => k.startsWith("xpos_rc:xpos.api.staff_cash."))
+			.forEach((k) => localStorage.removeItem(k));
+	} catch {
+		/* ignore */
+	}
 	if (profile) void fetchStaffCash(profile).catch(() => undefined);
 }
 

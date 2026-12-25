@@ -15,6 +15,10 @@ for (const channel of SYNC_DATA_CHANNELS) {
 
 contextBridge.exposeInMainWorld("electronAPI", {
 	isFirstRun: (): Promise<boolean> => ipcRenderer.invoke("app:is-first-run"),
+	secure: {
+		seal: (plain: string): Promise<string> => ipcRenderer.invoke("secure:seal", plain),
+		open: (sealed: string): Promise<string | null> => ipcRenderer.invoke("secure:open", sealed),
+	},
 	relaunch: (): Promise<void> => ipcRenderer.invoke("app:relaunch"),
 	linkDevice: (
 		usr: string,

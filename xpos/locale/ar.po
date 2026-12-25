@@ -13627,3 +13627,123 @@ msgstr "رقم الطلب على الكاشير"
 
 msgid "Cash movement"
 msgstr "حركة الدرج"
+
+msgid "Employee advance"
+msgstr "سلفة"
+
+msgid "Employee bonus"
+msgstr "مكافأة"
+
+msgid "Can take up to {0}"
+msgstr "يقدر ياخد لحد {0}"
+
+msgid "Fingerprint"
+msgstr "البصمة"
+
+msgid "Fingerprint devices"
+msgstr "أجهزة البصمة"
+
+msgid "Add device"
+msgstr "إضافة جهاز"
+
+msgid "People"
+msgstr "الأشخاص"
+
+msgid "Last pulled"
+msgstr "آخر سحب"
+
+msgid "Device clock is off by {0} min"
+msgstr "ساعة الجهاز مختلفة {0} دقيقة"
+
+msgid "{0} not linked"
+msgstr "{0} مش متربطين"
+
+msgid "No devices yet. Add the fingerprint device of each branch."
+msgstr "مفيش أجهزة لسه. ضيف جهاز البصمة بتاع كل فرع."
+
+msgid "Device user"
+msgstr "يوزر الجهاز"
+
+msgid "Device password"
+msgstr "باسورد الجهاز"
+
+msgid "(unchanged)"
+msgstr "(زي ما هو)"
+
+msgid "Attendance sync computers"
+msgstr "أجهزة مزامنة البصمة"
+
+msgid "Install the attendance sync program on a computer in the branch (same network as the device) and sign in on it with your user."
+msgstr "نزّل برنامج مزامنة البصمة على كمبيوتر في الفرع (على نفس شبكة الجهاز) واعمل دخول عليه بيوزرك."
+
+msgid "Download"
+msgstr "تنزيل"
+
+msgid "Allow"
+msgstr "سماح"
+
+msgid "None yet."
+msgstr "مفيش لسه."
+
+msgid "People on the device"
+msgstr "الأشخاص على الجهاز"
+
+msgid "Upload a punches file (CSV)"
+msgstr "رفع ملف بصمات (CSV)"
+
+msgid "Try again"
+msgstr "جرّب تاني"
+
+msgid "Name on the device"
+msgstr "الاسم على الجهاز"
+
+msgid "Punches"
+msgstr "البصمات"
+
+msgid "Last punch"
+msgstr "آخر بصمة"
+
+msgid "{0} waiting"
+msgstr "{0} مستنية"
+
+msgid "not linked"
+msgstr "مش متربط"
+
+msgid "Nobody yet: they show up after the first pull (or a file upload)."
+msgstr "مفيش حد لسه: بيظهروا بعد أول سحب (أو رفع ملف)."
+
+msgid "Waiting (code not linked)"
+msgstr "مستنية (الكود مش متربط)"
+
+msgid "Problem"
+msgstr "مشكلة"
+
+msgid "Recorded"
+msgstr "اتسجلت"
+
+msgid "Repeated (not counted)"
+msgstr "متكررة (مش محسوبة)"
+
+msgid "State"
+msgstr "الحالة"
+
+msgid "Linked. {0} punches counted."
+msgstr "اتربط. {0} بصمة اتحسبت."
+
+msgid "{0} punches counted."
+msgstr "{0} بصمة اتحسبت."
+
+msgid "{0} rows: {1} new, {2} counted."
+msgstr "{0} سطر: {1} جديد، {2} اتحسب."
+
+msgid "This employee is already linked to code {0} on this device."
+msgstr "الموظف ده متربط بالكود {0} على الجهاز ده."
+
+msgid "The file needs a person id column and a time column."
+msgstr "الملف لازم يكون فيه عمود كود الشخص وعمود الوقت."
+
+msgid "This computer is not paired. Pair it again from the attendance sync program."
+msgstr "الكمبيوتر ده مش متربط. اربطه تاني من برنامج مزامنة البصمة."
+
+msgid "Device not found."
+msgstr "الجهاز مش موجود."

@@ -300,13 +300,29 @@ def session_of(employee: str, ts) -> list:
 	)
 	session = []
 	for r in rows:
-		if not session or get_datetime(r.time) - get_datetime(session[0].time) > timedelta(hours=SESSION_HOURS):
+		if not session or new_session(session, get_datetime(r.time)):
 			session = [r]
 		else:
 			session.append(r)
-	if session and ts - get_datetime(session[0].time) > timedelta(hours=SESSION_HOURS):
+	if session and new_session(session, ts):
 		return []
 	return session
+
+
+GAP_AFTER_OUT_HOURS = 4  # a punch this long after a clock-out starts the next shift
+
+
+def new_session(session: list, ts) -> bool:
+	"""Whether a punch at ts starts a new shift after these punches: too long after the shift's
+	first punch, or a while after it was clocked out (a shift ended; not out on permission)."""
+	if ts - get_datetime(session[0].time) > timedelta(hours=SESSION_HOURS):
+		return True
+	last = session[-1]
+	return (
+		last.log_type == "OUT"
+		and last.get("xpos_kind") != "Leave"
+		and ts - get_datetime(last.time) >= timedelta(hours=GAP_AFTER_OUT_HOURS)
+	)
 
 
 def state_of(employee: str, ts) -> tuple[str, dict | None, dict | None]:

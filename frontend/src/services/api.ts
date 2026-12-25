@@ -243,7 +243,7 @@ const READ_CACHE_MAX = 400_000; // characters: a huge answer is not worth keepin
 // Live state with its own offline handling (orders held on this computer, orders out with a
 // driver, kitchen screens...) or money that must be checked live: never answered from the copy.
 const READ_CACHE_SKIP =
-	/get_draft_invoices|get_out_orders|search_invoices_for_return|get_kitchen_board|get_packing_board|get_shift_cash_movements|shift_summary|print_shift|shift_report|closing|docstatus|coupon|gift|credit|balance|loyalty|referral/;
+	/get_draft_invoices|get_out_orders|search_invoices_for_return|get_kitchen_board|get_packing_board|get_shift_cash_movements|shift_summary|print_shift|shift_report|closing|docstatus|coupon|gift|credit|balance|loyalty|referral|get_staff_cash/;
 
 function readCacheKey(method: string, args: Record<string, unknown>): string {
 	let stable = "";

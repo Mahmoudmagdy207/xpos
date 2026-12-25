@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+	<head>
+		<meta charset="utf-8" />
+		<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+		<title>مزامنة البصمة</title>
+		<style>
+			body { font-family: "Segoe UI", Tahoma, sans-serif; margin: 0; background: #f6f7f9; color: #1f2937; }
+			header { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; }
+			h1 { font-size: 18px; margin: 0; }
+			main { padding: 16px 18px; }
+			.card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+			label { display: block; font-size: 13px; margin: 8px 0 4px; font-weight: 600; }
+			input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; }
+			button { padding: 8px 16px; border-radius: 8px; border: 0; background: #4f46e5; color: #fff; font-weight: 700; cursor: pointer; margin-top: 12px; }
+			button.ghost { background: #fff; color: #374151; border: 1px solid #d1d5db; }
+			.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-inline-end: 6px; background: #9ca3af; }
+			.ok { background: #10b981; } .warn { background: #ef4444; } .running { background: #f59e0b; }
+			.muted { color: #6b7280; font-size: 12px; }
+			.err { color: #b91c1c; font-size: 13px; }
+			.dev { display: flex; justify-content: space-between; border-top: 1px solid #f3f4f6; padding: 6px 0; font-size: 14px; }
+		</style>
+	</head>
+	<body>
+		<header>
+			<h1>🖐 مزامنة البصمة</h1>
+			<span class="muted" id="ver"></span>
+		</header>
+		<main>
+			<div class="card" id="statusCard">
+				<div><span class="dot" id="dot"></span><b id="state">—</b></div>
+				<div class="muted" id="msg"></div>
+				<div class="muted" id="last"></div>
+				<div id="devices"></div>
+				<button class="ghost" id="now">اسحب دلوقتي</button>
+			</div>
+			<div class="card">
+				<b>ربط الجهاز ده بالسيرفر</b>
+				<div class="muted">يدخل الأونر أو المدير بيوزره مرة واحدة. الباسورد مش بيتحفظ على الجهاز.</div>
+				<label>عنوان السيرفر</label>
+				<input id="server" dir="ltr" placeholder="https://..." />
+				<label>اسم الكمبيوتر ده</label>
+				<input id="agent" />
+				<label>اليوزر</label>
+				<input id="usr" dir="ltr" autocomplete="username" />
+				<label>الباسورد</label>
+				<input id="pwd" type="password" dir="ltr" autocomplete="current-password" />
+				<button id="pair">ربط</button>
+				<div class="err" id="pairErr"></div>
+			</div>
+		</main>
+		<script>
+			const $ = (id) => document.getElementById(id);
+			const names = { idle: "مستني", setup: "محتاج ربط بالسيرفر", running: "بيسحب…", ok: "شغال", warn: "فيه مشكلة" };
+			window.sync.onStatus((s) => {
+				$("ver").textContent = "v" + (s.version || "");
+				$("dot").className = "dot " + (s.state === "ok" ? "ok" : s.state === "running" ? "running" : s.state === "warn" || s.state === "setup" ? "warn" : "");
+				$("state").textContent = names[s.state] || s.state;
+				$("msg").textContent = s.message || "";
+				$("last").textContent = (s.lastRun ? "آخر سحب: " + s.lastRun : "") + (s.waiting ? " · مستني يترفع: " + s.waiting : "");
+				if (s.server && !$("server").value) $("server").value = s.server;
+				if (s.agentName && !$("agent").value) $("agent").value = s.agentName;
+				$("devices").innerHTML = "";
+				for (const d of Object.values(s.devices || {})) {
+					const row = document.createElement("div");
+					row.className = "dev";
+					row.innerHTML = '<span><span class="dot ' + (d.ok ? "ok" : "warn") + '"></span></span>';
+					row.firstChild.append(d.name || "");
+					const m = document.createElement("span");
+					m.className = "muted";
+					m.textContent = d.message || "";
+					row.append(m);
+					$("devices").append(row);
+				}
+			});
+			$("now").onclick = () => window.sync.now();
+			$("pair").onclick = async () => {
+				$("pairErr").textContent = "";
+				const r = await window.sync.pair({ server: $("server").value, usr: $("usr").value, pwd: $("pwd").value, agentName: $("agent").value });
+				$("pwd").value = "";
+				$("pairErr").textContent = r.ok ? "اتربط ✓" : r.message;
+			};
+		</script>
+	</body>
+</html>

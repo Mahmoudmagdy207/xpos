@@ -1,0 +1,117 @@
+{
+ "doctype": "DocType",
+ "name": "XPOS Raw Punch",
+ "module": "XPOS Restaurant",
+ "custom": 0,
+ "engine": "InnoDB",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "creation": "2026-12-25 18:00:00.000000",
+ "modified": "2026-12-25 18:00:00.000000",
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "track_changes": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "field_order": [
+  "device",
+  "code",
+  "time",
+  "device_status",
+  "punch_key",
+  "employee",
+  "state",
+  "checkin",
+  "note",
+  "source"
+ ],
+ "fields": [
+  {
+   "fieldname": "device",
+   "fieldtype": "Link",
+   "options": "XPOS Attendance Device",
+   "label": "Device",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "code",
+   "fieldtype": "Data",
+   "label": "Code",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "time",
+   "fieldtype": "Datetime",
+   "label": "Time",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "device_status",
+   "fieldtype": "Data",
+   "label": "Status on the device"
+  },
+  {
+   "fieldname": "punch_key",
+   "fieldtype": "Data",
+   "label": "Key",
+   "unique": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "options": "Employee",
+   "label": "Employee"
+  },
+  {
+   "fieldname": "state",
+   "fieldtype": "Select",
+   "options": "Waiting\nRecorded\nRepeated\nProblem",
+   "default": "Waiting",
+   "label": "State",
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "checkin",
+   "fieldtype": "Link",
+   "options": "Employee Checkin",
+   "label": "Check-in"
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "Note"
+  },
+  {
+   "fieldname": "source",
+   "fieldtype": "Data",
+   "label": "Source"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Restaurant Owner",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1
+  }
+ ]
+}

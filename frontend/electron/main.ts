@@ -14,6 +14,7 @@ import { startHubServer, stopHubServer, getHubApiSecret } from "./hub/hubServer"
 import { initTillClient, runTillSync, pingHub } from "./hub/tillClient";
 import { type NodeRole } from "./hub/nodeConfig";
 import { getMeta, setMeta } from "./database/dbService";
+import { encryptSecret, decryptSecret } from "./database/secureStore";
 import { createLogger, getLogDir } from "./logger";
 import { printHtmlToNetwork } from "./networkPrint";
 import { initScreens, stopScreens } from "./screens/screenLan";
@@ -114,6 +115,11 @@ function createWindow(): void {
 		mainWindow = null;
 	});
 }
+
+// Private data kept on this computer for use without internet (e.g. what each employee may still
+// take as an advance): encrypted with the Windows user's key, unreadable from the files.
+ipcMain.handle("secure:seal", (_e, plain: string) => encryptSecret(String(plain ?? "")));
+ipcMain.handle("secure:open", (_e, sealed: string) => decryptSecret(String(sealed ?? "")));
 
 ipcMain.handle("app:is-first-run", async () => {
 	try {

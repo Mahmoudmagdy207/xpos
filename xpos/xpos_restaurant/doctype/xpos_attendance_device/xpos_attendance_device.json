@@ -1,0 +1,136 @@
+{
+ "doctype": "DocType",
+ "name": "XPOS Attendance Device",
+ "module": "XPOS Restaurant",
+ "custom": 0,
+ "engine": "InnoDB",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "creation": "2026-12-25 18:00:00.000000",
+ "modified": "2026-12-25 18:00:00.000000",
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "track_changes": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "field_order": [
+  "device_name",
+  "branch",
+  "brand",
+  "ip",
+  "port",
+  "username",
+  "password",
+  "enabled",
+  "serial",
+  "model",
+  "last_sync",
+  "clock_drift",
+  "last_error"
+ ],
+ "fields": [
+  {
+   "fieldname": "device_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "options": "Branch",
+   "label": "Branch",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "brand",
+   "fieldtype": "Select",
+   "options": "Hikvision\nZKTeco",
+   "default": "Hikvision",
+   "label": "Brand",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "ip",
+   "fieldtype": "Data",
+   "label": "IP address",
+   "reqd": 1
+  },
+  {
+   "fieldname": "port",
+   "fieldtype": "Int",
+   "label": "Port",
+   "default": "80"
+  },
+  {
+   "fieldname": "username",
+   "fieldtype": "Data",
+   "label": "Device user",
+   "default": "admin"
+  },
+  {
+   "fieldname": "password",
+   "fieldtype": "Password",
+   "label": "Device password"
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1"
+  },
+  {
+   "fieldname": "serial",
+   "fieldtype": "Data",
+   "label": "Serial no.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "model",
+   "fieldtype": "Data",
+   "label": "Model",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_sync",
+   "fieldtype": "Datetime",
+   "label": "Last pulled",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "clock_drift",
+   "fieldtype": "Int",
+   "label": "Device clock difference (seconds)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_error",
+   "fieldtype": "Small Text",
+   "label": "Last problem",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Restaurant Owner",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "title_field": "device_name"
+}

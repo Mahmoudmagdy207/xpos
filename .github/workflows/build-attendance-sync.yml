@@ -1,0 +1,47 @@
+name: Build Attendance Sync (Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [restaurant]
+    paths: [attendance-sync/**, .github/workflows/build-attendance-sync.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Wine for NSIS
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends wine wine64 wine32:i386 >/dev/null
+      - name: Install
+        working-directory: attendance-sync
+        run: npm install --no-audit --no-fund
+      - name: Build installer
+        working-directory: attendance-sync
+        # A rising version per build lets installed copies update themselves (latest.yml).
+        run: npx electron-builder --win --publish never -c.extraMetadata.version=1.0.${{ github.run_number }}
+      # Fixed link: .../releases/download/attendance-latest/Attendance-Sync-Setup.exe
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: attendance-latest
+          name: Attendance Sync for Windows (latest)
+          make_latest: false
+          files: |
+            attendance-sync/release/Attendance-Sync-Setup.exe
+            attendance-sync/release/Attendance-Sync-Setup.exe.blockmap
+            attendance-sync/release/latest.yml
+          body: |
+            Pulls punches from the branch fingerprint devices (Hikvision) and sends them to the server.
+            Install on a computer on the same network as the device, then sign in with the owner's user.
+            Build ${{ github.run_number }} from ${{ github.sha }}.

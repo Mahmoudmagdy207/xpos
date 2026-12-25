@@ -1,0 +1,147 @@
+// Hikvision access-control / attendance terminals over ISAPI (HTTP + digest sign-in), on the LAN.
+"use strict";
+
+const crypto = require("crypto");
+
+const md5 = (s) => crypto.createHash("md5").update(s).digest("hex");
+
+class Hikvision {
+	constructor({ ip, port, username, password }) {
+		this.base = `http://${ip}${port && Number(port) !== 80 ? `:${port}` : ""}`;
+		this.user = username || "admin";
+		this.pass = password || "";
+		this.digest = null; // {realm, nonce, qop, opaque, algorithm}
+		this.nc = 0;
+	}
+
+	authHeader(method, uri) {
+		const d = this.digest;
+		this.nc += 1;
+		const nc = this.nc.toString(16).padStart(8, "0");
+		const cnonce = crypto.randomBytes(8).toString("hex");
+		const ha1 = md5(`${this.user}:${d.realm}:${this.pass}`);
+		const ha2 = md5(`${method}:${uri}`);
+		const qop = d.qop ? d.qop.split(",")[0].trim() : "";
+		const response = qop ? md5(`${ha1}:${d.nonce}:${nc}:${cnonce}:${qop}:${ha2}`) : md5(`${ha1}:${d.nonce}:${ha2}`);
+		let h = `Digest username="${this.user}", realm="${d.realm}", nonce="${d.nonce}", uri="${uri}", response="${response}"`;
+		if (d.opaque) h += `, opaque="${d.opaque}"`;
+		if (qop) h += `, qop=${qop}, nc=${nc}, cnonce="${cnonce}"`;
+		if (d.algorithm) h += `, algorithm=${d.algorithm}`;
+		return h;
+	}
+
+	parseChallenge(header) {
+		if (!header || !/^Digest/i.test(header)) return null;
+		const out = {};
+		for (const m of header.matchAll(/(\w+)=("([^"]*)"|([^,\s]*))/g)) out[m[1].toLowerCase()] = m[3] ?? m[4];
+		return out;
+	}
+
+	async request(method, path, body, type = "application/json") {
+		const url = this.base + path;
+		const send = (auth) =>
+			fetch(url, {
+				method,
+				headers: { ...(body ? { "Content-Type": type } : {}), ...(auth ? { Authorization: auth } : {}) },
+				body: body ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined,
+				signal: AbortSignal.timeout(20000),
+			});
+		let res = await send(this.digest ? this.authHeader(method, path) : null);
+		if (res.status === 401) {
+			const ch = this.parseChallenge(res.headers.get("www-authenticate"));
+			if (!ch) throw new Error("The device refused the sign-in (no digest challenge).");
+			this.digest = ch;
+			this.nc = 0;
+			res = await send(this.authHeader(method, path));
+			if (res.status === 401) throw new Error("Wrong device user or password.");
+		}
+		const text = await res.text();
+		if (!res.ok) {
+			let msg = text.slice(0, 300);
+			try {
+				const j = JSON.parse(text);
+				msg = `${j.statusString || ""} ${j.subStatusCode || ""} ${j.errorMsg || ""}`.trim();
+			} catch {
+				const m = text.match(/<subStatusCode>([^<]+)</);
+				if (m) msg = m[1];
+			}
+			const err = new Error(`HTTP ${res.status} ${path}: ${msg}`);
+			err.status = res.status;
+			err.body = text;
+			throw err;
+		}
+		return text;
+	}
+
+	async info() {
+		const xml = await this.request("GET", "/ISAPI/System/deviceInfo");
+		const tag = (t) => (xml.match(new RegExp(`<${t}>([^<]*)</${t}>`)) || [])[1] || "";
+		return { serial: tag("serialNumber"), model: tag("model"), name: tag("deviceName") };
+	}
+
+	/** Seconds the device clock is ahead (+) or behind (-) this computer. */
+	async clockDrift() {
+		try {
+			const xml = await this.request("GET", "/ISAPI/System/time");
+			const t = (xml.match(/<localTime>([^<]+)</) || [])[1];
+			if (!t) return 0;
+			return Math.round((Date.parse(t) - Date.now()) / 1000);
+		} catch {
+			return 0;
+		}
+	}
+
+	/** Everyone on the device: [{code, name}]. */
+	async people() {
+		const out = [];
+		let pos = 0;
+		for (let guard = 0; guard < 500; guard++) {
+			const text = await this.request("POST", "/ISAPI/AccessControl/UserInfo/Search?format=json", {
+				UserInfoSearchCond: { searchID: "xpos-people", searchResultPosition: pos, maxResults: 30 },
+			});
+			const r = JSON.parse(text).UserInfoSearch || {};
+			for (const u of r.UserInfo || []) out.push({ code: String(u.employeeNo), name: u.name || "" });
+			const got = Number(r.numOfMatches || (r.UserInfo || []).length || 0);
+			pos += got;
+			if (r.responseStatusStrg !== "MORE" || !got) break;
+		}
+		return out;
+	}
+
+	/** Punches between two times (Date): [{code, name, time, status, serial}]. */
+	async punches(from, to) {
+		const out = [];
+		const search = async (cond) => {
+			let pos = 0;
+			for (let guard = 0; guard < 5000; guard++) {
+				const text = await this.request("POST", "/ISAPI/AccessControl/AcsEvent?format=json", {
+					AcsEventCond: { searchID: "xpos-punches", searchResultPosition: pos, maxResults: 10, ...cond, startTime: iso(from), endTime: iso(to) },
+				});
+				const r = JSON.parse(text).AcsEvent || {};
+				const list = r.InfoList || [];
+				for (const e of list) {
+					const code = e.employeeNoString || (e.employeeNo != null ? String(e.employeeNo) : "");
+					if (code) out.push({ code, name: e.name || "", time: e.time, status: e.attendanceStatus || "", serial: e.serialNo });
+				}
+				pos += Number(r.numOfMatches || list.length || 0);
+				if (r.responseStatusStrg !== "MORE" || !list.length) break;
+			}
+		};
+		try {
+			await search({ major: 5, minor: 0 });
+		} catch (e) {
+			if (e.status !== 400) throw e;
+			await search({ major: 0, minor: 0 }); // some firmware wants it this way
+		}
+		return out;
+	}
+}
+
+/** 2026-12-25T17:00:00+02:00 (this computer's zone, as the devices expect). */
+function iso(d) {
+	const pad = (n) => String(Math.abs(n)).padStart(2, "0");
+	const off = -d.getTimezoneOffset();
+	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${off >= 0 ? "+" : "-"}${pad(Math.floor(Math.abs(off) / 60))}:${pad(Math.abs(off) % 60)}`;
+}
+
+module.exports = { Hikvision, iso };

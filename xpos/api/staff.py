@@ -263,7 +263,7 @@ def _shifts_of(employee: str, start, end) -> list[dict]:
 	)
 	sessions: list[list] = []
 	for c in checkins:
-		if not sessions or get_datetime(c.time) - get_datetime(sessions[-1][0].time) > timedelta(hours=S.SESSION_HOURS):
+		if not sessions or S.new_session(sessions[-1], get_datetime(c.time)):
 			sessions.append([c])
 		else:
 			sessions[-1].append(c)

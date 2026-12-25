@@ -93,7 +93,8 @@ def get_staff_cash(pos_profile: str) -> dict:
 				"user_id": emp.user_id or "",
 				# Has the power to allow these: only the owner / admin allows theirs.
 				"power": _power(emp.user_id),
-				**_room(emp, today),
+				# Only what may still be taken: the cashier never sees pay or hours.
+				"room": _room(emp, today)["room"],
 			}
 		)
 	company = frappe.db.get_value("POS Profile", pos_profile, "company")

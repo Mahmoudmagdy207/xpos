@@ -1,0 +1,42 @@
+{
+  "name": "xpos-attendance-sync",
+  "productName": "Attendance Sync",
+  "version": "1.0.0",
+  "description": "Pulls punches from the branch fingerprint devices and sends them to the server",
+  "main": "main.js",
+  "author": "X POS",
+  "license": "AGPL-3.0",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.3"
+  },
+  "devDependencies": {
+    "electron": "^41.10.6",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "com.xpos.attendance-sync",
+    "productName": "Attendance Sync",
+    "directories": { "output": "release", "buildResources": "build" },
+    "files": ["*.js", "*.html", "icon.ico", "package.json"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "artifactName": "Attendance-Sync-Setup.${ext}",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Attendance Sync"
+    },
+    "publish": {
+      "provider": "generic",
+      "url": "https://github.com/Mahmoudmagdy207/xpos/releases/download/attendance-latest"
+    }
+  }
+}

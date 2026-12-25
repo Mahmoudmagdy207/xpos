@@ -7,8 +7,8 @@
 			</DialogHeader>
 			<div class="space-y-3">
 				<div class="grid grid-cols-2 gap-2">
-					<Button :variant="kind === 'Advance' ? 'default' : 'outline'" @click="kind = 'Advance'">{{ __("Advance") }}</Button>
-					<Button :variant="kind === 'Bonus' ? 'default' : 'outline'" @click="kind = 'Bonus'">{{ __("Bonus") }}</Button>
+					<Button :variant="kind === 'Advance' ? 'default' : 'outline'" @click="kind = 'Advance'">{{ __("Employee advance") }}</Button>
+					<Button :variant="kind === 'Bonus' ? 'default' : 'outline'" @click="kind = 'Bonus'">{{ __("Employee bonus") }}</Button>
 				</div>
 				<p class="text-xs text-muted-foreground">
 					{{ kind === "Advance" ? __("Taken off the salary. At most what the employee earned this month so far.") : __("Handed over now: not taken off the salary, not paid again.") }}
@@ -22,7 +22,7 @@
 					<p v-if="loading" class="mt-1 text-xs text-muted-foreground">{{ __("Loading...") }}</p>
 					<p v-else-if="!list.employees.length" class="mt-1 text-xs text-muted-foreground">{{ __("No employees in this branch.") }}</p>
 					<p v-if="emp && kind === 'Advance'" class="mt-1 text-xs" :class="left > 0 ? 'text-emerald-700' : 'text-red-600'">
-						{{ __("Worked {0} h × {1} = {2}; taken {3}; can take {4}", [emp.hours, emp.rate, money(emp.earned), money(emp.taken + queued), money(left)]) }}
+						{{ __("Can take up to {0}", [money(left)]) }}
 					</p>
 				</div>
 				<div>

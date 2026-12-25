@@ -302,6 +302,10 @@
 			</section>
 
 			<!-- Month & payroll -->
+			<section v-if="tab === 'fingerprint'" class="mx-auto max-w-6xl">
+				<FingerprintPanel :branches="branchList" />
+			</section>
+
 			<section v-if="tab === 'month'" class="mx-auto max-w-5xl space-y-3">
 				<div class="flex flex-wrap items-center gap-2">
 					<input v-model="month" type="month" class="field w-44" @change="load" />
@@ -348,6 +352,7 @@ import { mediaUrl, type PunchStatus } from "@/services/electronBridge";
 import { usePosStore } from "@/stores/posStore";
 import { __ } from "@/lib/translate";
 import { canDo, loadJobAccess } from "@/composables/useJobAccess";
+import FingerprintPanel from "@/components/staff/FingerprintPanel.vue";
 
 type Row = Record<string, any>;
 const posStore = usePosStore();
@@ -359,9 +364,10 @@ const tabs = [
 	{ id: "month", label: "Month & salaries" },
 	{ id: "people", label: "Employees" },
 	{ id: "reports", label: "Reports" },
+	{ id: "fingerprint", label: "Fingerprint" },
 ];
 // Tabs a job (made by the owner) doesn't include are hidden; the server checks again.
-const TAB_PART: Record<string, string | string[]> = { today: "attendance", punches: "attendance", overtime: "attendance", requests: ["requests", "requests_approve"], month: "payroll", people: "staff_info", reports: "staff_reports" };
+const TAB_PART: Record<string, string | string[]> = { today: "attendance", punches: "attendance", overtime: "attendance", requests: ["requests", "requests_approve"], month: "payroll", people: "staff_info", reports: "staff_reports", fingerprint: "staff_info" };
 const shownTabs = computed(() => tabs.filter((t) => canDo(TAB_PART[t.id])));
 
 const tab = ref("today");
