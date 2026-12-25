@@ -1800,7 +1800,9 @@ export const useCartStore = defineStore("cart", () => {
 				return false;
 			}
 			// Already paid (or cancelled) on the server: it can't be opened and paid again.
-			if (!localHeldId && Number(result.docstatus || 0) !== 0) {
+			// Or paid on this computer (the saved copy can be older than that payment).
+			const paidHere = localHeldId ? false : (await (await import("@/services/restaurant")).paidHereServerNames()).has(draftName);
+			if (!localHeldId && (paidHere || Number(result.docstatus || 0) !== 0)) {
 				showError(__("This order is already closed (paid or cancelled): it can't be opened again."));
 				return false;
 			}

@@ -52,8 +52,14 @@ async function localState(profile: string): Promise<{ drafts: ActiveOrder[]; rep
 	if (!api?.getPendingInvoices) return { drafts, replaced, closed };
 	const rows = ((await api.getPendingInvoices().catch(() => [])) || []) as Row[];
 	for (const row of rows) {
-		if (!["pending", "failed", "syncing"].includes(String(row.status))) continue;
+		if (["deleted", "cancelled"].includes(String(row.status))) continue;
 		const data = parse(row.data);
+		// A paid sale stays on this computer after it went up: it still closes the order it paid.
+		if (!["pending", "failed", "syncing"].includes(String(row.status))) {
+			const name = data && !data.is_draft && typeof data.name === "string" && !data.name.startsWith("LOCAL") ? data.name : "";
+			if (name) closed.add(name);
+			continue;
+		}
 		if (!data || (data.pos_profile && data.pos_profile !== profile)) continue;
 		const serverName = typeof data.name === "string" && !data.name.startsWith("LOCAL") ? data.name : "";
 		if (!data.is_draft) {

@@ -168,6 +168,13 @@ export async function fetchTables(posProfile: string): Promise<{ tables: TableIn
 	// No internet: the tables as last seen, plus the orders held on this computer and (when the
 	// branch links its tills) the tables busy on the other cashier computers.
 	const tables = (result?.tables || []).map((t) => ({ ...t }));
+	// A server order paid on this computer since the list was saved: the table is free.
+	const paid = await paidHereServerNames();
+	for (const t of tables) {
+		if (t.invoice && paid.has(t.invoice)) {
+			Object.assign(t, { status: "Free", invoice: null, grand_total: 0, total_qty: 0, customer_name: null, since: null });
+		}
+	}
 	for (const held of await localTableOrders(posProfile)) {
 		const t = tables.find((x) => x.name === held.table);
 		if (!t) continue;
@@ -213,6 +220,31 @@ export interface LocalTableOrder {
 	total_qty: number;
 	customer_name: string | null;
 	since: string | null;
+}
+
+/**
+ * Server orders (drafts) that were paid on this computer: a paid sale kept here carries the
+ * server name of the order it closed, whether it already went up or not.
+ */
+export async function paidHereServerNames(): Promise<Set<string>> {
+	const out = new Set<string>();
+	const desk = (window as unknown as { electronAPI?: { db?: { getPendingInvoices?: (s?: string) => Promise<unknown[]> } } })
+		.electronAPI;
+	if (!desk?.db?.getPendingInvoices) return out;
+	const rows = ((await desk.db.getPendingInvoices().catch(() => [])) || []) as Record<string, any>[];
+	for (const row of rows) {
+		if (["deleted", "cancelled"].includes(String(row.status))) continue;
+		let data: any = row.data;
+		try {
+			while (typeof data === "string") data = JSON.parse(data);
+		} catch {
+			continue;
+		}
+		if (!data || data.is_draft || data.is_return) continue;
+		const name = typeof data.name === "string" ? data.name : "";
+		if (name && !name.startsWith("LOCAL")) out.add(name);
+	}
+	return out;
 }
 
 /** Orders held on this computer (not on the server yet) that sit on a table. */
