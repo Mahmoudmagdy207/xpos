@@ -7,7 +7,7 @@
  "owner": "Administrator",
  "modified_by": "Administrator",
  "creation": "2026-12-24 15:20:00.000000",
- "modified": "2026-12-24 23:40:00.000000",
+ "modified": "2026-12-25 21:00:00.000000",
  "autoname": "hash",
  "naming_rule": "Random",
  "track_changes": 0,
@@ -31,7 +31,7 @@
    "fieldname": "kind",
    "fieldtype": "Select",
    "label": "What",
-   "options": "Customer copy\nShow all invoices\nActive order edit\nActive order delete\nDiscount",
+   "options": "Customer copy\nShow all invoices\nActive order edit\nActive order delete\nDiscount\nPunch by hand",
    "in_list_view": 1,
    "in_standard_filter": 1
   },

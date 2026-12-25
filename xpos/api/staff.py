@@ -14,6 +14,14 @@ from xpos.xpos_restaurant import staff as S
 ADVANCE_ACCOUNT = "سلف الموظفين"
 
 
+def _pay_guard() -> None:
+	"""Salaries and hourly rates only for who may see them (Jobs: "See salaries")."""
+	from xpos.xpos_restaurant.access import can_see_pay
+
+	if not can_see_pay():
+		frappe.throw(_("Your job doesn't include salaries."), frappe.PermissionError)
+
+
 def _guard(write: bool = False, part=None):
 	from xpos.xpos_restaurant.access import require
 
@@ -61,7 +69,12 @@ def get_employees(branch: str | None = None) -> list[dict]:
 	)
 	from frappe.utils.password import get_decrypted_password
 
+	from xpos.xpos_restaurant.access import can_see_pay
+
+	pay = can_see_pay()
 	for r in rows:
+		if not pay:
+			r.pop("xpos_hourly_rate", None)
 		r["has_pin"] = bool(get_decrypted_password("Employee", r.name, "xpos_pin", raise_exception=False))
 		r["other_branches"] = frappe.get_all(
 			"Staff Branch", filters={"parent": r.name, "parenttype": "Employee"}, pluck="branch", order_by="idx asc"
@@ -101,7 +114,9 @@ def save_employee(data) -> dict:
 	for field in ("first_name", "cell_number", "branch", "attendance_device_id"):
 		if field in data:
 			doc.set(field, (data.get(field) or "").strip() or None)
-	if "xpos_hourly_rate" in data:
+	from xpos.xpos_restaurant.access import can_see_pay
+
+	if "xpos_hourly_rate" in data and can_see_pay():
 		doc.xpos_hourly_rate = flt(data.get("xpos_hourly_rate"))
 	if "xpos_shift_hours" in data:
 		doc.xpos_shift_hours = max(flt(data.get("xpos_shift_hours")), 0)
@@ -355,7 +370,7 @@ def get_overtime(status: str = "Pending", branch: str | None = None) -> list[dic
 
 @frappe.whitelist(methods=["POST"])
 def decide_overtime(name: str, status: str, approved_minutes=None, multiplier=None) -> dict:
-	_guard(True, 'attendance')
+	_guard(True, 'overtime_approve')
 	if status not in ("Approved", "Rejected"):
 		frappe.throw(_("Choose approve or reject."))
 	doc = frappe.get_doc("Staff Overtime", name)
@@ -382,6 +397,7 @@ def _month_bounds(month: str):
 def get_month(month: str | None = None, branch: str | None = None) -> dict:
 	"""Per employee: paid hours, approved overtime, advances given in the month, gross and net."""
 	_guard(False, 'payroll')
+	_pay_guard()
 	month = month or nowdate()[:7]
 	start, end = _month_bounds(month)
 	filters = {"status": ["in", ["Active", "Left"]]}
@@ -622,6 +638,7 @@ def _in_approved_month(doc) -> bool:
 def approve_payroll(month: str, branch: str | None = None, advances=None) -> dict:
 	"""Lock the month: salaries become an expense owed to the staff (Payroll Payable); advances the
 	manager typed are taken off (credited back to the advances account)."""
+	_pay_guard()
 	_guard(True, 'payroll')
 	if isinstance(_scope(branch), list):
 		frappe.throw(_("Choose the branch first."))
@@ -748,6 +765,7 @@ def report_attendance(month: str | None = None, branch: str | None = None) -> li
 def report_cost(month: str | None = None, branch: str | None = None) -> list[dict]:
 	"""Salary cost of each branch against its sales in the month."""
 	_guard(False, 'staff_reports')
+	_pay_guard()
 	from xpos.xpos_restaurant.branches import branch_profiles, visible_branches
 
 	month = month or nowdate()[:7]
@@ -779,6 +797,7 @@ def report_cost(month: str | None = None, branch: str | None = None) -> list[dic
 def report_statement(employee: str, year: int | None = None) -> dict:
 	"""One employee's account: each month's salary, and every advance, deduction, bonus, leave and meal."""
 	_guard(False, 'staff_reports')
+	_pay_guard()
 	from xpos.xpos_restaurant.branches import check_branch
 
 	emp = frappe.db.get_value("Employee", employee, ["name", "employee_name", "branch", "xpos_hourly_rate"], as_dict=True)

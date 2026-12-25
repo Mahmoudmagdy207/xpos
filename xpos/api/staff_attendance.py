@@ -8,7 +8,7 @@ from datetime import timedelta
 
 import frappe
 from frappe import _
-from frappe.utils import cint, get_datetime, getdate, nowdate
+from frappe.utils import cint, get_datetime, getdate, now_datetime, nowdate
 
 from xpos.xpos_restaurant import attendance_rules as R
 
@@ -111,6 +111,13 @@ def employee_month(employee: str, month: str | None = None) -> dict:
 		)
 		d += timedelta(days=1)
 	done = [r for r in rows if r["status"] == "Complete"]
+	from xpos.xpos_restaurant.access import can_see_pay
+
+	pay = can_see_pay()
+	if not pay:
+		for k in ("late_deduction", "absence_pay", "absence_deduction"):
+			money[k] = None
+		rules.rate = None
 	return {
 		"month": month,
 		"employee": employee,
@@ -136,6 +143,10 @@ def employee_month(employee: str, month: str | None = None) -> dict:
 			"absent": len(money["absent_days"]),
 		},
 		"can_edit": _can_edit(),
+		"can_approve": _can_approve(),
+		"locked": _locked(employee, month),
+		"can_see_pay": pay,
+		"is_owner": bool(__import__("xpos.xpos_restaurant.owner", fromlist=["is_owner"]).is_owner()),
 	}
 
 
@@ -145,6 +156,65 @@ def _can_edit() -> bool:
 		return True
 	except frappe.PermissionError:
 		return False
+
+
+def _can_approve() -> bool:
+	try:
+		from xpos.api.staff import _guard
+
+		_guard(True, "overtime_approve")
+		return True
+	except frappe.PermissionError:
+		return False
+
+
+def _locked(employee: str, month: str) -> bool:
+	"""The month's salaries are approved: only the owner changes its punches now."""
+	branch = frappe.db.get_value("Employee", employee, "branch") or ""
+	return bool(frappe.db.exists("Staff Payroll", {"month": month, "branch": ["in", [branch, ""]], "status": "Approved"}))
+
+
+def _check_lock(employee: str, ts) -> None:
+	from xpos.xpos_restaurant.owner import is_owner
+
+	if _locked(employee, str(get_datetime(ts))[:7]) and not is_owner():
+		frappe.throw(_("The salaries of this month are approved: only the owner changes its punches."), frappe.PermissionError)
+
+
+def _log(action: str, employee: str, ts, log_type: str, reason: str, punch: str = "") -> None:
+	"""Every punch added or deleted by hand (Staff > Employee month > Changes by hand)."""
+	frappe.get_doc(
+		{
+			"doctype": "XPOS Print Log",
+			"kind": "Punch by hand",
+			"user": frappe.session.user,
+			"invoice": employee,
+			"at": now_datetime(),
+			"details": f"{action} · {log_type} {str(ts)[:16]} · {reason}"[:500],
+		}
+	).insert(ignore_permissions=True)
+
+
+@frappe.whitelist()
+def manual_log(month: str | None = None) -> list[dict]:
+	_view()
+	month = month or nowdate()[:7]
+	start, end = _month_bounds(month)
+	rows = frappe.get_all(
+		"XPOS Print Log",
+		filters={"kind": "Punch by hand", "at": ["between", [f"{start} 00:00:00", f"{end} 23:59:59"]]},
+		fields=["user", "invoice", "at", "details"],
+		order_by="at desc",
+		limit_page_length=500,
+	)
+	names: dict = {}
+	for r in rows:
+		r["employee_name"] = frappe.db.get_value("Employee", r.invoice, "employee_name") or r.invoice
+		if r.user not in names:
+			names[r.user] = frappe.db.get_value("User", r.user, "full_name") or r.user
+		r["user_name"] = names[r.user]
+		r["at"] = str(r.at)[:16]
+	return rows
 
 
 def _recount(employee: str, ts) -> None:
@@ -170,6 +240,7 @@ def add_punch(employee: str, time: str, log_type: str, reason: str = "") -> dict
 	if not (reason or "").strip():
 		frappe.throw(_("Write why it is added by hand."))
 	ts = get_datetime(time)
+	_check_lock(employee, ts)
 	emp = frappe.db.get_value("Employee", employee, ["name", "branch"], as_dict=True)
 	if not emp:
 		frappe.throw(_("Employee not found or not active."))
@@ -193,6 +264,7 @@ def add_punch(employee: str, time: str, log_type: str, reason: str = "") -> dict
 	if shift and doc.shift != shift:
 		doc.db_set("shift", shift, update_modified=False)
 	_recount(employee, ts)
+	_log("Added", employee, ts, log_type, reason.strip())
 	return {"name": doc.name}
 
 
@@ -205,7 +277,9 @@ def delete_punch(name: str, reason: str = "") -> dict:
 	c = frappe.db.get_value("Employee Checkin", name, ["employee", "time", "log_type", "device_id"], as_dict=True)
 	if not c:
 		frappe.throw(_("Not found."))
+	_check_lock(c.employee, c.time)
 	frappe.delete_doc("Employee Checkin", name, force=1, ignore_permissions=True)
+	_log("Deleted", c.employee, c.time, c.log_type, reason.strip())
 	frappe.get_doc("Employee", c.employee).add_comment(
 		"Info", _("Punch {0} {1} ({2}) deleted by {3}: {4}").format(c.log_type, c.time, c.device_id or "", frappe.session.user, reason.strip()[:300])
 	)
@@ -216,10 +290,61 @@ def delete_punch(name: str, reason: str = "") -> dict:
 @frappe.whitelist(methods=["POST"])
 def set_count_early(name: str, value: int = 1) -> dict:
 	"""Count the early arrival of this day (an exception), set on the shift's first punch."""
-	_edit()
+	from xpos.api.staff import _guard
+
+	_guard(True, "overtime_approve")
 	c = frappe.db.get_value("Employee Checkin", name, ["employee", "time"], as_dict=True)
 	if not c:
 		frappe.throw(_("Not found."))
 	frappe.db.set_value("Employee Checkin", name, "xpos_count_early", 1 if cint(value) else 0)
 	_recount(c.employee, c.time)
 	return {"ok": True}
+
+
+@frappe.whitelist()
+def all_month(month: str | None = None, branch: str | None = None) -> list[dict]:
+	"""Every employee's month in one table (click one for the day by day)."""
+	_view()
+	from xpos.api.staff import _scope
+
+	month = month or nowdate()[:7]
+	start, end = _month_bounds(month)
+	scope = _scope(branch)
+	filters = {"status": "Active", **({"branch": scope} if scope else {})}
+	out = []
+	for emp in frappe.get_all("Employee", filters=filters, fields=["name", "employee_name", "branch"], order_by="employee_name asc"):
+		rules = R.employee_rules(emp.name)
+		rows = R.sessions(emp.name, start, end, rules)
+		money = R.month_money(emp.name, start, end, rows, rules)
+		out.append(
+			{
+				**emp,
+				"days_worked": len({str(r["day"]) for r in rows}),
+				"hours": round(sum(r["minutes"] for r in rows) / 60, 2),
+				"late_times": len([r for r in rows if r["late"] > 0]),
+				"late_minutes": money["late_minutes"],
+				"absent": len(money["absent_days"]),
+				"allowed_absence": money["allowed_absence"],
+				"missing": len([r for r in rows if r["status"] in ("Missing in", "Missing out")]),
+				"overtime_waiting": frappe.db.count("Staff Overtime", {"employee": emp.name, "status": "Pending", "attendance_date": ["between", [start, end]]}),
+			}
+		)
+	return out
+
+
+@frappe.whitelist()
+def missing_recent(branch: str | None = None, days: int = 3) -> list[dict]:
+	"""Shifts of the last days left without a clock-out (or in): to complete before the month ends."""
+	_view()
+	from xpos.api.staff import _scope
+
+	end = getdate(nowdate()) - timedelta(days=1)
+	start = end - timedelta(days=max(cint(days), 1) - 1)
+	scope = _scope(branch)
+	filters = {"status": "Active", **({"branch": scope} if scope else {})}
+	out = []
+	for emp in frappe.get_all("Employee", filters=filters, fields=["name", "employee_name"]):
+		for r in R.sessions(emp.name, start, end):
+			if r["status"] in ("Missing in", "Missing out"):
+				out.append({"employee": emp.name, "employee_name": emp.employee_name, "day": str(r["day"]), "status": r["status"]})
+	return out

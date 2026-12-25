@@ -2,16 +2,48 @@
 	<div class="space-y-3">
 		<div class="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 text-sm print:hidden">
 			<select v-model="employee" class="field w-auto" @change="load">
-				<option value="">— {{ __("Choose the employee") }} —</option>
+				<option value="">— {{ __("All employees") }} —</option>
 				<option v-for="e in employees" :key="e.name" :value="e.name">{{ e.employee_name }}</option>
 			</select>
 			<input v-model="month" type="month" class="field w-auto" @change="load" />
-			<button v-if="data" class="btn-ghost" @click="print">🖨 {{ __("Print") }}</button>
+			<button class="btn-ghost" @click="print">🖨 {{ __("Print") }}</button>
+			<button class="btn-ghost" @click="showLog = !showLog; showLog && loadLog()">✍ {{ __("Changes by hand") }}</button>
 		</div>
+
+		<div v-if="showLog" class="rounded-xl border bg-card p-3 text-sm">
+			<b>✍ {{ __("Changes by hand") }} · {{ month }}</b>
+			<table class="tbl mt-2 w-full">
+				<thead><tr><th>{{ __("Time") }}</th><th>{{ __("By") }}</th><th>{{ __("Employee") }}</th><th>{{ __("Details") }}</th></tr></thead>
+				<tbody>
+					<tr v-for="(r, i) in log" :key="i"><td dir="ltr" class="text-xs">{{ r.at }}</td><td>{{ r.user_name }}</td><td>{{ r.employee_name }}</td><td class="text-xs">{{ logLabel(r.details) }}</td></tr>
+				</tbody>
+			</table>
+			<p v-if="!log.length" class="text-xs text-muted-foreground">{{ __("Nothing yet.") }}</p>
+		</div>
+
+		<!-- Everyone in one table -->
+		<table v-if="!employee && all.length" class="tbl w-full text-sm">
+			<thead>
+				<tr><th>{{ __("Employee") }}</th><th>{{ __("Branch") }}</th><th>{{ __("Days worked") }}</th><th>{{ __("Hours paid") }}</th><th>{{ __("Late") }}</th><th>{{ __("Absent") }}</th><th>{{ __("Days to complete") }}</th><th>{{ __("Overtime waiting") }}</th></tr>
+			</thead>
+			<tbody>
+				<tr v-for="e in all" :key="e.name" class="cursor-pointer hover:bg-muted/40" @click="employee = e.name; load()">
+					<td class="font-semibold underline">{{ e.employee_name }}</td>
+					<td>{{ e.branch }}</td>
+					<td>{{ e.days_worked }}</td>
+					<td>{{ e.hours }}</td>
+					<td>{{ e.late_times ? `${e.late_times} × · ${e.late_minutes} ${__("min")}` : "—" }}</td>
+					<td :class="e.absent > e.allowed_absence ? 'font-bold text-red-700' : ''">{{ e.absent }} / {{ e.allowed_absence }}</td>
+					<td :class="e.missing ? 'font-bold text-amber-700' : ''">{{ e.missing || "—" }}</td>
+					<td>{{ e.overtime_waiting || "—" }}</td>
+				</tr>
+			</tbody>
+		</table>
 
 		<template v-if="data">
 			<div class="rounded-xl border bg-card p-3">
 				<h3 class="text-lg font-bold">{{ data.employee_name }} · {{ data.month }}</h3>
+				<p v-if="data.locked" class="text-xs text-amber-700">🔒 {{ __("The salaries of this month are approved: only the owner changes its punches.") }}</p>
 				<p class="text-xs text-muted-foreground">
 					{{ __("Day length") }}: {{ data.rules.shift_hours ? data.rules.shift_hours + " " + __("hours") : __("the shift's length") }}
 					· {{ __("Days off allowed a month") }}: {{ data.rules.allowed_absence }}
@@ -22,11 +54,11 @@
 					<div class="stat"><span>{{ __("Days worked") }}</span><b>{{ t.days_worked }}</b></div>
 					<div class="stat"><span>{{ __("Hours paid") }}</span><b>{{ t.hours }}</b></div>
 					<div class="stat"><span>{{ __("Extra (overtime)") }}</span><b>{{ t.extra }}</b></div>
-					<div class="stat"><span>{{ __("Late") }}</span><b>{{ t.late_times }} × · {{ t.late_minutes }} {{ __("min") }}</b><small v-if="t.late_deduction">− {{ money(t.late_deduction) }}</small></div>
+					<div class="stat"><span>{{ __("Late") }}</span><b>{{ t.late_times }} × · {{ t.late_minutes }} {{ __("min") }}</b><small v-if="data.can_see_pay && t.late_deduction">− {{ money(t.late_deduction) }}</small></div>
 					<div class="stat" :class="t.over_absence ? 'text-red-700' : ''">
 						<span>{{ __("Absent") }}</span><b>{{ t.absent }} / {{ t.allowed_absence }}</b>
-						<small v-if="t.absence_pay">+ {{ money(t.absence_pay) }}</small>
-						<small v-if="t.absence_deduction">− {{ money(t.absence_deduction) }}</small>
+						<small v-if="data.can_see_pay && t.absence_pay">+ {{ money(t.absence_pay) }}</small>
+						<small v-if="data.can_see_pay && t.absence_deduction">− {{ money(t.absence_deduction) }}</small>
 					</div>
 					<div class="stat" :class="t.missing ? 'text-amber-700' : ''"><span>{{ __("Days to complete") }}</span><b>{{ t.missing }}</b></div>
 				</div>
@@ -52,7 +84,7 @@
 							<td class="whitespace-nowrap">{{ dayLabel(d) }}</td>
 							<td colspan="6" class="text-xs text-muted-foreground">{{ d.absent ? "❌ " + __("Absent") : d.day_off ? "🌴 " + __("Day off") : "" }}</td>
 							<td />
-							<td class="print:hidden"><button v-if="data.can_edit && !future(d.date)" class="text-xs underline" @click="openAdd(d.date, 'IN')">+ {{ __("Add") }}</button></td>
+							<td class="print:hidden"><button v-if="data.can_edit && !lockedForMe && !future(d.date)" class="text-xs underline" @click="openAdd(d.date, 'IN')">+ {{ __("Add") }}</button></td>
 						</tr>
 						<tr v-for="(s, i) in d.sessions" :key="d.date + i" :class="s.status !== 'Complete' ? 'bg-amber-50' : ''">
 							<td class="whitespace-nowrap">{{ i === 0 ? dayLabel(d) : "" }}</td>
@@ -72,10 +104,10 @@
 							</td>
 							<td>{{ stateLabel(s.status) }}</td>
 							<td class="print:hidden whitespace-nowrap">
-								<template v-if="data.can_edit">
+								<template v-if="data.can_edit && !lockedForMe">
 									<button v-if="s.status === 'Missing out'" class="text-xs underline" @click="openAdd(d.date, 'OUT', s)">+ {{ __("Add the leaving time") }}</button>
 									<button v-if="s.status === 'Missing in'" class="text-xs underline" @click="openAdd(d.date, 'IN', s)">+ {{ __("Add the arriving time") }}</button>
-									<button v-if="s.early && s.status === 'Complete'" class="ms-2 text-xs underline" @click="countEarly(s)">{{ s.count_early ? __("Don't count early") : __("Count early") }}</button>
+									<button v-if="data.can_approve && s.early && s.status === 'Complete'" class="ms-2 text-xs underline" @click="countEarly(s)">{{ s.count_early ? __("Don't count early") : __("Count early") }}</button>
 									<button class="ms-2 text-xs underline" @click="openPunches = openPunches === d.date + i ? '' : d.date + i">{{ __("Punches") }}</button>
 								</template>
 							</td>
@@ -134,6 +166,11 @@ const error = ref("");
 const openPunches = ref("");
 const add = ref<Row | null>(null);
 const t = computed(() => data.value?.totals || {});
+const all = ref<Row[]>([]);
+const log = ref<Row[]>([]);
+const showLog = ref(false);
+// Approved month: the server lets only the owner change it (the buttons stay for them).
+const lockedForMe = computed(() => !!data.value?.locked && !data.value?.is_owner);
 const posStore = usePosStore();
 const money = (v: number) => formatWithGivenSymbol(posStore.invoiceCurrency, Number(v || 0));
 
@@ -152,6 +189,9 @@ async function run(fn: () => Promise<void>) {
 async function load() {
 	if (!employee.value) {
 		data.value = null;
+		await run(async () => {
+			all.value = (await call<Row[]>("xpos.api.staff_attendance.all_month", { month: month.value, branch: props.branch || undefined })) || [];
+		});
 		return;
 	}
 	await run(async () => {
@@ -204,6 +244,14 @@ async function countEarly(s: Row) {
 	});
 }
 
+async function loadLog() {
+	await run(async () => {
+		log.value = (await call<Row[]>("xpos.api.staff_attendance.manual_log", { month: month.value })) || [];
+	});
+}
+
+const logLabel = (d: string) => String(d || "").replace(/^Added/, __("Added")).replace(/^Deleted/, __("Deleted"));
+
 function print() {
 	window.print();
 }
@@ -212,6 +260,10 @@ onMounted(async () => {
 	await run(async () => {
 		employees.value = (await call<Row[]>("xpos.api.staff.get_employees", { branch: props.branch || undefined })) || [];
 	});
+	const pre = new URLSearchParams(location.search).get("employee") || sessionStorage.getItem("xpos_open_employee") || "";
+	sessionStorage.removeItem("xpos_open_employee");
+	if (pre) employee.value = pre;
+	await load();
 });
 </script>
 

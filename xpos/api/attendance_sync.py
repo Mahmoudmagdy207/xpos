@@ -30,7 +30,7 @@ AGENT_HEADER = "X-XPOS-Agent"
 def _manager(write: bool = False) -> None:
 	from xpos.api.staff import _guard
 
-	_guard(write)
+	_guard(write, "fingerprint")
 
 
 def _hash(token: str) -> str:
@@ -314,7 +314,22 @@ def overview() -> dict:
 		d["waiting"] = frappe.db.count("XPOS Raw Punch", {"device": d.name, "state": ["in", ["Waiting", "Problem"]]})
 		d["agent_name"] = agents.get(d.agent, "")
 	agents = frappe.get_all("XPOS Attendance Agent", fields=["name", "agent_name", "enabled", "last_seen", "version"], order_by="last_seen desc")
-	return {"devices": devices, "agents": agents, "server_time": str(now_datetime())[:16]}
+	return {"devices": devices, "agents": agents, "server_time": str(now_datetime())[:16], "can_edit": _can_edit()}
+
+
+def _can_edit() -> bool:
+	try:
+		_manager(True)
+		return True
+	except frappe.PermissionError:
+		return False
+
+
+@frappe.whitelist()
+def new_codes() -> int:
+	"""Codes on the devices not linked to an employee yet (for the alert on the staff page)."""
+	_manager()
+	return frappe.db.count("XPOS Device Person", {"employee": ["is", "not set"]})
 
 
 @frappe.whitelist(methods=["POST"])

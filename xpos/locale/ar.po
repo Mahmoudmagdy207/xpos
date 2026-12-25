@@ -13927,3 +13927,48 @@ msgstr "مشي"
 
 msgid "Came at"
 msgstr "جه"
+
+msgid "Approve overtime and early arrival"
+msgstr "الموافقة على الأوفرتايم والبدري"
+
+msgid "See salaries and hourly rates"
+msgstr "يشوف المرتبات وأجر الساعة"
+
+msgid "Fingerprint devices page"
+msgstr "صفحة أجهزة البصمة"
+
+msgid "Your job doesn't include salaries."
+msgstr "وظيفتك مش فيها المرتبات."
+
+msgid "The salaries of this month are approved: only the owner changes its punches."
+msgstr "مرتبات الشهر ده اتعتمدت: الأونر بس يعدّل بصماته."
+
+msgid "All employees"
+msgstr "كل الموظفين"
+
+msgid "Changes by hand"
+msgstr "التعديلات اليدوي"
+
+msgid "By"
+msgstr "بواسطة"
+
+msgid "Overtime waiting"
+msgstr "أوفرتايم مستني"
+
+msgid "{0} shifts of the last days have no clock-out (or in): complete them"
+msgstr "فيه {0} شيفت في الأيام اللي فاتت ناقص بصمة خروج (أو دخول): كمّلهم"
+
+msgid "{0} new codes on the fingerprint devices are not linked to an employee"
+msgstr "فيه {0} كود جديد على أجهزة البصمة مش متربط بموظف"
+
+msgid "Link them"
+msgstr "اربطهم"
+
+msgid "Show the punches without a photo too"
+msgstr "اعرض البصمات اللي من غير صورة كمان"
+
+msgid "Fingerprint device"
+msgstr "جهاز بصمة"
+
+msgid "By hand"
+msgstr "يدوي"

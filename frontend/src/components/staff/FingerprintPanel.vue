@@ -4,7 +4,7 @@
 		<div class="rounded-xl border bg-card p-3">
 			<div class="mb-2 flex items-center justify-between">
 				<h3 class="font-bold">{{ __("Fingerprint devices") }}</h3>
-				<button class="rounded-lg border px-3 py-1 text-sm font-semibold" @click="newDevice">+ {{ __("Add device") }}</button>
+				<button v-if="data.can_edit" class="rounded-lg border px-3 py-1 text-sm font-semibold" @click="newDevice">+ {{ __("Add device") }}</button>
 			</div>
 			<table class="tbl w-full text-sm">
 				<thead>
@@ -27,7 +27,7 @@
 							<span v-if="d.unlinked" class="ms-1 rounded-full bg-amber-100 px-2 text-xs text-amber-800">{{ __("{0} not linked", [d.unlinked]) }}</span>
 						</td>
 						<td dir="ltr" class="text-xs">{{ String(d.last_sync || "—").slice(0, 16) }}</td>
-						<td><button class="text-xs underline" @click="editDevice(d)">{{ __("Edit") }}</button></td>
+						<td><button v-if="data.can_edit" class="text-xs underline" @click="editDevice(d)">{{ __("Edit") }}</button></td>
 					</tr>
 				</tbody>
 			</table>
@@ -65,7 +65,7 @@
 			</p>
 			<div v-for="a in data.agents" :key="a.name" class="flex items-center justify-between border-t py-1">
 				<span>{{ a.agent_name }} <span class="text-xs text-muted-foreground" dir="ltr">· {{ String(a.last_seen || "").slice(0, 16) }} · v{{ a.version || "?" }}</span></span>
-				<span class="flex gap-3">
+				<span v-if="data.can_edit" class="flex gap-3">
 					<button class="text-xs underline" @click="toggleAgent(a)">{{ a.enabled ? __("Stop") : __("Allow") }}</button>
 					<button class="text-xs text-red-600 underline" @click="removeAgent(a)">{{ __("Delete") }}</button>
 				</span>
@@ -78,7 +78,7 @@
 			<div class="rounded-xl border bg-card p-3">
 				<div class="mb-2 flex flex-wrap items-center justify-between gap-2">
 					<h3 class="font-bold">{{ __("People on the device") }}</h3>
-					<div class="flex items-center gap-2 text-sm">
+					<div v-if="data.can_edit" class="flex items-center gap-2 text-sm">
 						<label class="cursor-pointer rounded-lg border px-3 py-1 font-semibold">
 							⬆ {{ __("Upload a punches file (CSV)") }}
 							<input type="file" accept=".csv,text/csv" class="hidden" @change="upload" />
@@ -98,7 +98,8 @@
 							</td>
 							<td dir="ltr" class="text-xs">{{ p.last }}</td>
 							<td>
-								<select :value="p.employee || ''" class="field w-auto text-sm" @change="link(p, ($event.target as HTMLSelectElement).value)">
+								<span v-if="!data.can_edit">{{ p.employee_name || "—" }}</span>
+								<select v-else :value="p.employee || ''" class="field w-auto text-sm" @change="link(p, ($event.target as HTMLSelectElement).value)">
 									<option value="">— {{ __("not linked") }} —</option>
 									<option v-for="e in employees" :key="e.name" :value="e.name">{{ e.employee_name }}</option>
 								</select>
@@ -148,7 +149,7 @@ import { __ } from "@/lib/translate";
 type Row = Record<string, any>;
 const props = defineProps<{ branches: string[] }>();
 const branches = ref<string[]>(props.branches);
-const data = ref<{ devices: Row[]; agents: Row[] }>({ devices: [], agents: [] });
+const data = ref<{ devices: Row[]; agents: Row[]; can_edit?: boolean }>({ devices: [], agents: [] });
 const device = ref("");
 const people = ref<Row[]>([]);
 const punches = ref<Row[]>([]);

@@ -82,7 +82,7 @@
 							</label>
 						</div>
 					</div>
-					<label class="col">{{ __("Hourly rate") }}<input v-model.number="edit.xpos_hourly_rate" type="number" min="0" class="field" /></label>
+					<label v-if="canPay" class="col">{{ __("Hourly rate") }}<input v-model.number="edit.xpos_hourly_rate" type="number" min="0" class="field" /></label>
 					<label class="col">{{ __("Attendance PIN") }}<input v-model.trim="edit.pin" inputmode="numeric" dir="ltr" :placeholder="edit.name ? __('Leave empty to keep') : ''" class="field" /></label>
 					<label class="col">{{ __("Fingerprint ID") }}<input v-model.trim="edit.attendance_device_id" dir="ltr" class="field" /></label>
 					<label class="col">{{ __("Daily meal") }}
@@ -110,12 +110,12 @@
 				</div>
 				<datalist id="branches"><option v-for="b in branches" :key="b" :value="b" /></datalist>
 				<table class="tbl">
-					<thead><tr><th>{{ __("Name") }}</th><th>{{ __("Branch") }}</th><th>{{ __("Hourly rate") }}</th><th>{{ __("PIN") }}</th><th>{{ __("Daily meal") }}</th><th>{{ __("Status") }}</th><th /></tr></thead>
+					<thead><tr><th>{{ __("Name") }}</th><th>{{ __("Branch") }}</th><th v-if="canPay">{{ __("Hourly rate") }}</th><th>{{ __("PIN") }}</th><th>{{ __("Daily meal") }}</th><th>{{ __("Status") }}</th><th /></tr></thead>
 					<tbody>
 						<tr v-for="e in employees" :key="e.name">
 							<td><b>{{ e.employee_name }}</b><div class="text-xs text-muted-foreground" dir="ltr">{{ e.cell_number }}</div></td>
 							<td>{{ e.branch || "—" }}</td>
-							<td>{{ money(e.xpos_hourly_rate) }}</td>
+							<td v-if="canPay">{{ money(e.xpos_hourly_rate) }}</td>
 							<td>{{ e.has_pin ? "✓" : "—" }}</td>
 							<td>{{ mealItems.find((i) => i.name === e.xpos_meal_item)?.item_name || e.xpos_meal_item || "—" }}</td>
 							<td>{{ __(e.status) }}</td>
@@ -127,6 +127,18 @@
 
 			<!-- Today -->
 			<section v-if="tab === 'today'" class="mx-auto max-w-4xl space-y-3">
+				<div v-if="missing.length" class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm">
+					<b>⚠ {{ __("{0} shifts of the last days have no clock-out (or in): complete them", [missing.length]) }}</b>
+					<div class="mt-1 flex flex-wrap gap-2">
+						<button v-for="(m, i) in missing" :key="i" class="rounded-lg border border-amber-300 bg-white px-2 py-0.5 text-xs" @click="openEmployee(m.employee)">
+							{{ m.employee_name }} · {{ m.day.slice(5) }}
+						</button>
+					</div>
+				</div>
+				<div v-if="newCodes" class="rounded-xl border border-sky-300 bg-sky-50 p-3 text-sm">
+					🖐 {{ __("{0} new codes on the fingerprint devices are not linked to an employee", [newCodes]) }}
+					<button class="ms-2 underline" @click="tab = 'fingerprint'">{{ __("Link them") }}</button>
+				</div>
 				<input v-model="day" type="date" class="field w-44" @change="load" />
 				<table class="tbl">
 					<thead><tr><th>{{ __("Name") }}</th><th>{{ __("Status") }}</th><th>{{ __("Shift") }}</th><th>{{ __("In") }}</th><th>{{ __("Out") }}</th><th>{{ __("Late") }}</th><th>{{ __("Hours") }}</th></tr></thead>
@@ -172,8 +184,10 @@
 							<option :value="2">{{ __("2 hours") }}</option>
 						</select>
 					</label>
-					<button class="btn-primary" :disabled="busy" @click="decide(o, 'Approved')">✓ {{ __("Approve") }}</button>
-					<button class="btn-danger" :disabled="busy" @click="decide(o, 'Rejected')">✕ {{ __("Reject") }}</button>
+					<template v-if="canDo('overtime_approve', true)">
+						<button class="btn-primary" :disabled="busy" @click="decide(o, 'Approved')">✓ {{ __("Approve") }}</button>
+						<button class="btn-danger" :disabled="busy" @click="decide(o, 'Rejected')">✕ {{ __("Reject") }}</button>
+					</template>
 				</div>
 			</section>
 
@@ -244,10 +258,11 @@
 			<section v-if="tab === 'punches'" class="mx-auto max-w-6xl space-y-3">
 				<div class="flex flex-wrap items-center gap-2">
 					<input v-model="day" type="date" class="field w-44" @change="load" />
-					<span class="text-sm text-muted-foreground">{{ punches.length }} {{ __("punches") }}</span>
+					<span class="text-sm text-muted-foreground">{{ shownPunches.length }} {{ __("punches") }}</span>
+					<label class="flex items-center gap-1 text-sm"><input v-model="allPunches" type="checkbox" /> {{ __("Show the punches without a photo too") }}</label>
 				</div>
 				<div class="grid gap-3" style="grid-template-columns: repeat(auto-fill, minmax(170px, 1fr))">
-					<div v-for="p in punches" :key="p.name" class="overflow-hidden rounded-xl border bg-card">
+					<div v-for="p in shownPunches" :key="p.name" class="overflow-hidden rounded-xl border bg-card">
 						<a v-if="p.photo" :href="mediaUrl(p.photo)" target="_blank">
 							<img :src="mediaUrl(p.photo)" class="aspect-square w-full object-cover" loading="lazy" alt="" />
 						</a>
@@ -260,12 +275,13 @@
 							</div>
 							<div class="truncate text-[11px] text-muted-foreground">
 								<span v-if="p.branch">🏪 {{ p.branch }}</span>
+								<span> · {{ sourceLabel(p.source) }}</span>
 								<span v-if="String(p.source).includes('offline')"> · 📴 {{ __("offline") }}</span>
 							</div>
 						</div>
 					</div>
 				</div>
-				<p v-if="!punches.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+				<p v-if="!shownPunches.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
 			</section>
 
 			<!-- Reports -->
@@ -401,8 +417,25 @@ const tabs = [
 	{ id: "fingerprint", label: "Fingerprint" },
 ];
 // Tabs a job (made by the owner) doesn't include are hidden; the server checks again.
-const TAB_PART: Record<string, string | string[]> = { today: "attendance", punches: "attendance", overtime: "attendance", requests: ["requests", "requests_approve"], month: "payroll", people: "staff_info", reports: "staff_reports", fingerprint: "staff_info", employee_month: "attendance" };
-const shownTabs = computed(() => tabs.filter((t) => canDo(TAB_PART[t.id])));
+const TAB_PART: Record<string, string | string[]> = { today: "attendance", punches: "attendance", overtime: "attendance", requests: ["requests", "requests_approve"], month: "payroll", people: "staff_info", reports: "staff_reports", fingerprint: "fingerprint", employee_month: "attendance" };
+const shownTabs = computed(() => tabs.filter((t) => canDo(TAB_PART[t.id]) && (t.id !== "month" || canDo("salaries"))));
+// Salaries and hourly rates only for who may see them (Jobs: "See salaries").
+const canPay = computed(() => canDo("salaries"));
+const allPunches = ref(false);
+const shownPunches = computed(() => (allPunches.value ? punches.value : punches.value.filter((p) => p.photo)));
+const sourceLabel = (src: string) => {
+	const s = String(src || "");
+	if (s.startsWith("Fingerprint")) return "🖐 " + __("Fingerprint device");
+	if (s === "Manual") return "✍ " + __("By hand");
+	if (/cashier|till|pos/i.test(s)) return "🧾 " + __("Cashier");
+	return "📱 " + __("Phone");
+};
+const missing = ref<Row[]>([]);
+const newCodes = ref(0);
+function openEmployee(emp: string) {
+	sessionStorage.setItem("xpos_open_employee", emp);
+	tab.value = "employee_month";
+}
 
 const tab = ref("today");
 const error = ref("");
@@ -556,6 +589,10 @@ async function run<T>(fn: () => Promise<T>): Promise<T | undefined> {
 
 async function load() {
 	await run(async () => {
+		if (tab.value === "today") {
+			missing.value = (await call<Row[]>("xpos.api.staff_attendance.missing_recent", { branch: branch.value }).catch(() => [])) || [];
+			newCodes.value = canDo("fingerprint") ? Number((await call<number>("xpos.api.attendance_sync.new_codes").catch(() => 0)) || 0) : 0;
+		}
 		const ot = await call<Row[]>("xpos.api.staff.get_overtime", { status: "Pending", branch: branch.value });
 		overtime.value = ot || [];
 		pendingCount.value = overtime.value.length;

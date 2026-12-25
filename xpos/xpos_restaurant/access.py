@@ -53,6 +53,9 @@ PARTS = [
 	("requests_approve", "Approve advances and leave", E, "Staff"),
 	("staff_cash", "Approve an advance / a bonus paid from the cashier drawer", E, "Staff"),
 	("attendance_edit", "Add or delete punches by hand", E, "Staff"),
+	("overtime_approve", "Approve overtime and early arrival", E, "Staff"),
+	("salaries", "See salaries and hourly rates", V, "Staff"),
+	("fingerprint", "Fingerprint devices page", VE, "Staff"),
 	("payroll", "Month and salaries", VE, "Staff"),
 	("shifts", "Shifts and staff meals", VE, "Staff"),
 	("staff_reports", "Staff reports", V, "Staff"),
@@ -61,6 +64,8 @@ PARTS = [
 	("kitchen_report", "Kitchen times report", V, "Reports"),
 	("costs", "Costs and profit (item cost, stock value, profit)", V, "Reports"),
 ]
+# The owner picks none / view / edit for every part (view on an approval: sees it, can't do it).
+PARTS = [(k, label, VE, section) for k, label, _levels, section in PARTS]
 PART_KEYS = {p[0] for p in PARTS}
 LEVELS = {p[0]: p[2] for p in PARTS}
 
@@ -121,6 +126,13 @@ def parse(raw) -> dict:
 		given.setdefault("supplier_pay", "edit")
 	if "stock_count" in old_powers and given.get("stock_receive") == "edit":
 		given.setdefault("stock_count", "edit")
+	# Parts split out later keep what the job could do before.
+	if "salaries" not in given and given.get("payroll") in ("view", "edit"):
+		given["salaries"] = "view"
+	if "overtime_approve" not in given and given.get("attendance") == "edit":
+		given["overtime_approve"] = "edit"
+	if "fingerprint" not in given and given.get("staff_info") in ("view", "edit"):
+		given["fingerprint"] = given["staff_info"]
 	areas = {key: _fit(key, given.get(key) or "none") for key in LEVELS}
 	powers = [p for p in old_powers if p in POWER_KEYS]
 	limits = {}
@@ -272,3 +284,15 @@ def setup() -> None:
 		if frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": JOB_ROLE, "permlevel": 0}):
 			continue
 		add_permission(doctype, JOB_ROLE, 0, "read")
+
+
+def can_see_pay(user: str | None = None) -> bool:
+	"""Salaries and hourly rates: the owner, the admin, users without a job (as before), or a job
+	given "See salaries"."""
+	from xpos.xpos_restaurant.owner import is_owner
+
+	user = user or frappe.session.user
+	if user == "Administrator" or is_owner(user) or "System Manager" in frappe.get_roles(user):
+		return True
+	lvl = level("salaries", user)
+	return lvl is None or lvl in ("view", "edit")
