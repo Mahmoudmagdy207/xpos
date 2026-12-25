@@ -78,6 +78,22 @@ def custom_fields() -> dict:
 				"insert_after": "branch",
 			},
 			{"fieldname": "xpos_face_photo", "fieldtype": "Attach Image", "label": "Face photo", "read_only": 1, "insert_after": "xpos_face"},
+			{
+				"fieldname": "xpos_shift_hours",
+				"fieldtype": "Float",
+				"label": "Day length (hours)",
+				"description": "Paid normally up to this; more waits in Overtime. Empty: the shift's length.",
+				"insert_after": "xpos_hourly_rate",
+			},
+			{"fieldname": "xpos_allowed_absence", "fieldtype": "Int", "label": "Days off allowed a month", "insert_after": "xpos_shift_hours"},
+			{
+				"fieldname": "xpos_weekly_off",
+				"fieldtype": "Data",
+				"label": "Weekly days off",
+				"description": "Not counted as absence (e.g. Friday).",
+				"insert_after": "xpos_allowed_absence",
+			},
+			{"fieldname": "xpos_count_early", "fieldtype": "Check", "label": "Count arriving early", "insert_after": "xpos_weekly_off"},
 		],
 		"Shift Type": [
 			{
@@ -126,6 +142,9 @@ def custom_fields() -> dict:
 		],
 		"Employee Checkin": [
 			{"fieldname": "xpos_branch", "fieldtype": "Link", "options": "Branch", "label": "Branch", "insert_after": "device_id"},
+			{"fieldname": "xpos_count_early", "fieldtype": "Check", "label": "Count arriving early (this day)", "insert_after": "xpos_branch"},
+			{"fieldname": "xpos_manual_by", "fieldtype": "Link", "options": "User", "label": "Added by hand by", "read_only": 1, "insert_after": "xpos_count_early"},
+			{"fieldname": "xpos_manual_reason", "fieldtype": "Small Text", "label": "Why added by hand", "read_only": 1, "insert_after": "xpos_manual_by"},
 			{"fieldname": "xpos_photo", "fieldtype": "Attach Image", "label": "Photo", "insert_after": "xpos_branch"},
 			{
 				"fieldname": "xpos_kind",
@@ -295,7 +314,8 @@ def session_of(employee: str, ts) -> list:
 	rows = frappe.get_all(
 		"Employee Checkin",
 		filters={"employee": employee, "time": ["between", [ts - timedelta(hours=SESSION_HOURS * 2), ts]]},
-		fields=["name", "log_type", "shift", "time", "xpos_kind"],
+		fields=["name", "log_type", "shift", "time", "xpos_kind"]
+		+ [f for f in ("xpos_branch", "xpos_count_early") if frappe.get_meta("Employee Checkin").has_field(f)],
 		order_by="time asc",
 	)
 	session = []
@@ -399,7 +419,9 @@ def record(
 	if shift and checkin.shift != shift:
 		checkin.db_set("shift", shift, update_modified=False)
 	if action == "out" and first:
-		_overtime_for(employee, shift, first.time, ts)
+		from xpos.xpos_restaurant import attendance_rules as R
+
+		R.overtime_for(employee, session_of(employee, ts + timedelta(seconds=1)))
 	return {"employee": emp.employee_name, "log_type": log_type, "action": action, "shift": shift, "time": str(ts)}
 
 

@@ -54,7 +54,8 @@ def get_employees(branch: str | None = None) -> list[dict]:
 	rows = frappe.get_all(
 		"Employee",
 		filters={"branch": scope} if scope else {},
-		fields=["name", "employee_name", "first_name", "cell_number", "branch", "status", "xpos_hourly_rate", "attendance_device_id", "xpos_meal_item", "xpos_meal_qty"],
+		fields=["name", "employee_name", "first_name", "cell_number", "branch", "status", "xpos_hourly_rate", "attendance_device_id", "xpos_meal_item", "xpos_meal_qty"]
+		+ [f for f in ("xpos_shift_hours", "xpos_allowed_absence", "xpos_weekly_off", "xpos_count_early") if frappe.get_meta("Employee").has_field(f)],
 		order_by="employee_name asc",
 		ignore_permissions=True,
 	)
@@ -102,6 +103,18 @@ def save_employee(data) -> dict:
 			doc.set(field, (data.get(field) or "").strip() or None)
 	if "xpos_hourly_rate" in data:
 		doc.xpos_hourly_rate = flt(data.get("xpos_hourly_rate"))
+	if "xpos_shift_hours" in data:
+		doc.xpos_shift_hours = max(flt(data.get("xpos_shift_hours")), 0)
+	if "xpos_allowed_absence" in data:
+		doc.xpos_allowed_absence = max(cint(data.get("xpos_allowed_absence")), 0)
+	if "xpos_weekly_off" in data:
+		from xpos.xpos_restaurant.attendance_rules import WEEKDAYS
+
+		days = data.get("xpos_weekly_off") or []
+		days = days.split(",") if isinstance(days, str) else days
+		doc.xpos_weekly_off = ",".join(d.strip() for d in days if d.strip() in WEEKDAYS)
+	if "xpos_count_early" in data:
+		doc.xpos_count_early = 1 if cint(data.get("xpos_count_early")) else 0
 	if "xpos_meal_item" in data:
 		item = (data.get("xpos_meal_item") or "").strip() or None
 		if item and not frappe.db.exists("Item", item):
@@ -209,14 +222,39 @@ def get_settings() -> dict:
 		"meal_expiry_enabled": cint(s.meal_expiry_enabled),
 		"meal_expiry_time": str(s.meal_expiry_time or "07:00:00")[:5],
 		"salary_cost_split": s.get("salary_cost_split") or "Home branch",
+		"late_deduct": cint(s.get("late_deduct")),
+		"late_grace_minutes": cint(s.get("late_grace_minutes")),
+		"late_factor": flt(s.get("late_factor") or 1),
+		"absence_pay_allowed": cint(s.get("absence_pay_allowed")),
+		"absence_deduct_over": cint(s.get("absence_deduct_over")),
+		"absence_deduct_kind": s.get("absence_deduct_kind") or "Day wage",
+		"absence_amount": flt(s.get("absence_amount")),
 		"is_owner": is_owner(),
 	}
 
 
 @frappe.whitelist(methods=["POST"])
-def save_settings(meal_expiry_enabled=0, meal_expiry_time: str | None = None, salary_cost_split: str | None = None) -> dict:
+def save_settings(meal_expiry_enabled=0, meal_expiry_time: str | None = None, salary_cost_split: str | None = None, rules=None) -> dict:
 	_guard(True, 'staff_info')
 	s = frappe.get_single("Staff Settings")
+	if rules:
+		# Late / absence money rules: the owner's call.
+		from xpos.xpos_restaurant.owner import is_owner
+
+		if not is_owner():
+			frappe.throw(_("Only the owner changes the late and absence rules."), frappe.PermissionError)
+		r = frappe.parse_json(rules) if isinstance(rules, str) else rules
+		for f in ("late_deduct", "absence_pay_allowed", "absence_deduct_over"):
+			if f in r:
+				s.set(f, 1 if cint(r[f]) else 0)
+		if "late_grace_minutes" in r:
+			s.late_grace_minutes = max(cint(r["late_grace_minutes"]), 0)
+		if "late_factor" in r:
+			s.late_factor = max(flt(r["late_factor"]), 0) or 1
+		if r.get("absence_deduct_kind") in ("Day wage", "Fixed amount"):
+			s.absence_deduct_kind = r["absence_deduct_kind"]
+		if "absence_amount" in r:
+			s.absence_amount = max(flt(r["absence_amount"]), 0)
 	if salary_cost_split and salary_cost_split != (s.get("salary_cost_split") or "Home branch"):
 		from xpos.xpos_restaurant.owner import is_owner
 
@@ -253,52 +291,14 @@ def get_meal_items() -> list[dict]:
 
 
 def _shifts_of(employee: str, start, end) -> list[dict]:
-	"""Clock events grouped into shifts: [{day, shift, in, out, minutes, leave_minutes, on_leave}].
-	A shift is its first punch to its last clock-out; time out on permission is not paid."""
-	checkins = frappe.get_all(
-		"Employee Checkin",
-		filters={"employee": employee, "time": ["between", [f"{start} 00:00:00", f"{end + timedelta(days=1)} 23:59:59"]]},
-		fields=["time", "log_type", "shift", "xpos_kind", "xpos_branch"],
-		order_by="time asc",
-	)
-	sessions: list[list] = []
-	for c in checkins:
-		if not sessions or S.new_session(sessions[-1], get_datetime(c.time)):
-			sessions.append([c])
-		else:
-			sessions[-1].append(c)
+	"""The employee's shifts (first punch to last) counted by the owner's rules: [{day, shift, in,
+	out, minutes (paid normally), late, early, stayed, extra, status, leave_minutes, on_leave}]."""
+	from xpos.xpos_restaurant import attendance_rules as R
 
-	out = []
-	for punches in sessions:
-		first, last = punches[0], punches[-1]
-		found = S.detect_shift(get_datetime(first.time), first.xpos_branch)
-		day = found[1] if found else getdate(first.time)
-		shift = first.shift or (found[0] if found else None)
-		on_leave = last.log_type == "OUT" and last.xpos_kind == "Leave"
-		ended = last.log_type == "OUT" and last.xpos_kind != "Leave" and len(punches) > 1
-		until = last.time if (ended or on_leave) else None
-		minutes = S.worked_minutes(first.time, until, shift, day) if until else 0
-		leave_minutes = 0
-		for i, p in enumerate(punches):
-			if p.log_type == "OUT" and p.xpos_kind == "Leave":
-				back = next((q for q in punches[i + 1 :] if q.log_type == "IN"), None)
-				if back:
-					leave_minutes += int((get_datetime(back.time) - get_datetime(p.time)).total_seconds() / 60)
-					if until:
-						minutes -= S.worked_minutes(p.time, min(get_datetime(back.time), get_datetime(until)), shift, day)
-		out.append(
-			{
-				"day": day,
-				"shift": shift,
-				"branch": first.xpos_branch,
-				"in": first.time,
-				"out": last.time if ended else None,
-				"minutes": max(minutes, 0),
-				"leave_minutes": leave_minutes,
-				"on_leave": on_leave,
-			}
-		)
-	return [r for r in out if start <= getdate(r["day"]) <= end]
+	rows = R.sessions(employee, start, end)
+	for r in rows:
+		r["on_leave"] = r["status"] == "On leave"
+	return rows
 
 
 @frappe.whitelist()
@@ -317,19 +317,17 @@ def get_day(day: str | None = None, branch: str | None = None) -> list[dict]:
 			result.append({**emp, "state": "absent"})
 			continue
 		for sh in shifts:
-			st = frappe.db.get_value("Shift Type", sh["shift"], ["start_time", "end_time"], as_dict=True)
-			start, _end = S._shift_bounds(st, sh["day"]) if st else (None, None)
-			late = max(int((get_datetime(sh["in"]) - start).total_seconds() / 60), 0) if start else 0
+			late = int(sh.get("late") or 0)
 			photo = frappe.db.get_value(
 				"Employee Checkin", {"employee": emp.name, "time": sh["in"], "log_type": "IN"}, "xpos_photo"
-			)
+			) if sh["in"] else None
 			result.append(
 				{
 					**emp,
 					"state": "out" if sh["out"] else "leave" if sh["on_leave"] else "in",
 					"leave_minutes": sh["leave_minutes"],
 					"shift": sh["shift"],
-					"time_in": str(sh["in"]),
+					"time_in": str(sh["in"] or ""),
 					"time_out": str(sh["out"] or ""),
 					"late_minutes": late,
 					"minutes": sh["minutes"],
@@ -416,8 +414,12 @@ def get_month(month: str | None = None, branch: str | None = None) -> dict:
 		hours = round(minutes / 60, 2)
 		leave_days = req["Paid leave"]
 		leave_pay = round(leave_days * leave_hours * rate, 2)
-		gross = round((hours + ot_hours) * rate + leave_pay + req["Bonus"], 2)
-		if not minutes and not ot_hours and not advances and not gross and not req["Deduction"]:
+		from xpos.xpos_restaurant import attendance_rules as R
+
+		money = R.month_money(emp.name, start, end, shifts)
+		gross = round((hours + ot_hours) * rate + leave_pay + req["Bonus"] + money["absence_pay"], 2)
+		deductions = round(req["Deduction"] + money["late_deduction"] + money["absence_deduction"], 2)
+		if not minutes and not ot_hours and not advances and not gross and not deductions:
 			continue
 		rows.append(
 			{
@@ -430,9 +432,15 @@ def get_month(month: str | None = None, branch: str | None = None) -> dict:
 				"gross": gross,
 				"leave_days": leave_days,
 				"bonus": req["Bonus"],
-				"deductions": req["Deduction"],
+				"deductions": deductions,
+				"late_minutes": money["late_minutes"],
+				"late_deduction": money["late_deduction"],
+				"absent": len(money["absent_days"]),
+				"allowed_absence": money["allowed_absence"],
+				"absence_pay": money["absence_pay"],
+				"absence_deduction": money["absence_deduction"],
 				"advances": advances,
-				"net": round(gross - advances - req["Deduction"], 2),
+				"net": round(gross - advances - deductions, 2),
 				"by_branch": {b: round(gross * m / minutes, 2) for b, m in by_branch.items()} if minutes else {emp.branch or "": gross},
 			}
 		)
@@ -707,13 +715,7 @@ def _branch_cost_center(branch: str | None) -> str | None:
 
 
 def _late_minutes(sh: dict) -> int:
-	if not sh.get("shift"):
-		return 0
-	st = frappe.db.get_value("Shift Type", sh["shift"], ["start_time", "end_time"], as_dict=True)
-	if not st:
-		return 0
-	start, _end = S._shift_bounds(st, sh["day"])
-	return max(int((get_datetime(sh["in"]) - start).total_seconds() / 60), 0)
+	return int(sh.get("late") or 0)
 
 
 @frappe.whitelist()

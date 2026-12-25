@@ -47,6 +47,23 @@
 						{{ punch.last.error || __("Last upload: {0} new, {1} already there, {2} without a fingerprint ID", [punch.last.added, punch.last.skipped, punch.last.unknown]) }}
 					</span>
 				</div>
+				<div v-if="mealSettings.is_owner" class="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 text-sm">
+					<b>⏰ {{ __("Late and absence") }}</b>
+					<label class="flex items-center gap-1"><input v-model="mealSettings.late_deduct" type="checkbox" :true-value="1" :false-value="0" @change="saveRules" /> {{ __("Take late minutes off the salary") }}</label>
+					<label v-if="mealSettings.late_deduct" class="flex items-center gap-1">{{ __("Grace (minutes)") }}<input v-model.number="mealSettings.late_grace_minutes" type="number" min="0" class="field w-20" @change="saveRules" /></label>
+					<label v-if="mealSettings.late_deduct" class="flex items-center gap-1">{{ __("A late minute costs (minutes of pay)") }}<input v-model.number="mealSettings.late_factor" type="number" min="0" step="0.5" class="field w-20" @change="saveRules" /></label>
+					<span class="w-full" />
+					<label class="flex items-center gap-1"><input v-model="mealSettings.absence_pay_allowed" type="checkbox" :true-value="1" :false-value="0" @change="saveRules" /> {{ __("Pay the allowed days off") }}</label>
+					<label class="flex items-center gap-1"><input v-model="mealSettings.absence_deduct_over" type="checkbox" :true-value="1" :false-value="0" @change="saveRules" /> {{ __("Deduct days off above the allowed") }}</label>
+					<template v-if="mealSettings.absence_deduct_over">
+						<select v-model="mealSettings.absence_deduct_kind" class="field w-auto" @change="saveRules">
+							<option value="Day wage">{{ __("A day's wage") }}</option>
+							<option value="Fixed amount">{{ __("A fixed amount") }}</option>
+						</select>
+						<input v-if="mealSettings.absence_deduct_kind === 'Fixed amount'" v-model.number="mealSettings.absence_amount" type="number" min="0" class="field w-24" @change="saveRules" />
+					</template>
+					<span class="w-full text-xs text-muted-foreground">{{ __("Absences always show in the employee's month; these choose what they do to the salary.") }}</span>
+				</div>
 				<button class="btn-primary" @click="edit = { first_name: '', branch: branch || '', other_branches: [], xpos_hourly_rate: 0, cell_number: '', pin: '', attendance_device_id: '', xpos_meal_item: null, xpos_meal_qty: 1 }">+ {{ __("New employee") }}</button>
 				<div v-if="edit" class="card grid gap-2 sm:grid-cols-3">
 					<label class="col">{{ __("Name") }}<input v-model.trim="edit.first_name" class="field" /></label>
@@ -75,6 +92,17 @@
 						</select>
 					</label>
 					<label v-if="edit.xpos_meal_item" class="col">{{ __("Meal qty") }}<input v-model.number="edit.xpos_meal_qty" type="number" min="1" class="field" /></label>
+					<label class="col">{{ __("Day length (hours)") }}<input v-model.number="edit.xpos_shift_hours" type="number" min="0" step="0.5" class="field" :placeholder="__('The shift\'s length')" /></label>
+					<label class="col">{{ __("Days off allowed a month") }}<input v-model.number="edit.xpos_allowed_absence" type="number" min="0" class="field" /></label>
+					<label class="col flex-row items-center gap-2"><input v-model="edit.xpos_count_early" type="checkbox" :true-value="1" :false-value="0" /> {{ __("Count arriving early") }}</label>
+					<div class="col sm:col-span-3">
+						{{ __("Weekly days off") }}
+						<div class="flex flex-wrap gap-2 pt-1">
+							<label v-for="w in WEEKDAYS" :key="w" class="flex items-center gap-1 rounded-lg border px-2 py-1 text-xs">
+								<input type="checkbox" :checked="String(edit.xpos_weekly_off || '').split(',').includes(w)" @change="toggleOff(w)" /> {{ __(w) }}
+							</label>
+						</div>
+					</div>
 					<div class="flex gap-2 sm:col-span-3">
 						<button class="btn-primary" :disabled="busy" @click="saveEmployee">{{ __("Save") }}</button>
 						<button class="btn-ghost" @click="edit = null">{{ __("Cancel") }}</button>
@@ -302,6 +330,10 @@
 			</section>
 
 			<!-- Month & payroll -->
+			<section v-if="tab === 'employee_month'" class="mx-auto max-w-6xl">
+				<EmployeeMonth :branch="branch" />
+			</section>
+
 			<section v-if="tab === 'fingerprint'" class="mx-auto max-w-6xl">
 				<FingerprintPanel :branches="branchList" />
 			</section>
@@ -353,6 +385,7 @@ import { usePosStore } from "@/stores/posStore";
 import { __ } from "@/lib/translate";
 import { canDo, loadJobAccess } from "@/composables/useJobAccess";
 import FingerprintPanel from "@/components/staff/FingerprintPanel.vue";
+import EmployeeMonth from "@/components/staff/EmployeeMonth.vue";
 
 type Row = Record<string, any>;
 const posStore = usePosStore();
@@ -364,10 +397,11 @@ const tabs = [
 	{ id: "month", label: "Month & salaries" },
 	{ id: "people", label: "Employees" },
 	{ id: "reports", label: "Reports" },
+	{ id: "employee_month", label: "Employee month" },
 	{ id: "fingerprint", label: "Fingerprint" },
 ];
 // Tabs a job (made by the owner) doesn't include are hidden; the server checks again.
-const TAB_PART: Record<string, string | string[]> = { today: "attendance", punches: "attendance", overtime: "attendance", requests: ["requests", "requests_approve"], month: "payroll", people: "staff_info", reports: "staff_reports", fingerprint: "staff_info" };
+const TAB_PART: Record<string, string | string[]> = { today: "attendance", punches: "attendance", overtime: "attendance", requests: ["requests", "requests_approve"], month: "payroll", people: "staff_info", reports: "staff_reports", fingerprint: "staff_info", employee_month: "attendance" };
 const shownTabs = computed(() => tabs.filter((t) => canDo(TAB_PART[t.id])));
 
 const tab = ref("today");
@@ -454,13 +488,37 @@ function onBranch() {
 	load();
 }
 const punchApi = window.electronAPI?.punches;
-const mealSettings = ref<{ meal_expiry_enabled: number; meal_expiry_time: string; salary_cost_split?: string; is_owner?: boolean }>({
+const mealSettings = ref<{ meal_expiry_enabled: number; meal_expiry_time: string; salary_cost_split?: string; is_owner?: boolean; [k: string]: any }>({
 	meal_expiry_enabled: 0,
 	meal_expiry_time: "07:00",
 	salary_cost_split: "Home branch",
 	is_owner: false,
 });
 const today = new Date().toISOString().slice(0, 10);
+const WEEKDAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+function toggleOff(w: string) {
+	if (!edit.value) return;
+	const set = new Set(String(edit.value.xpos_weekly_off || "").split(",").filter(Boolean));
+	if (set.has(w)) set.delete(w);
+	else set.add(w);
+	edit.value.xpos_weekly_off = [...set].join(",");
+}
+async function saveRules() {
+	const m = mealSettings.value as Record<string, any>;
+	await run(async () => {
+		const rules = {
+			late_deduct: m.late_deduct,
+			late_grace_minutes: m.late_grace_minutes,
+			late_factor: m.late_factor,
+			absence_pay_allowed: m.absence_pay_allowed,
+			absence_deduct_over: m.absence_deduct_over,
+			absence_deduct_kind: m.absence_deduct_kind,
+			absence_amount: m.absence_amount,
+		};
+		mealSettings.value = (await call("xpos.api.staff.save_settings", { meal_expiry_enabled: m.meal_expiry_enabled, meal_expiry_time: m.meal_expiry_time, rules: JSON.stringify(rules) })) || mealSettings.value;
+		showSuccess(__("Saved"));
+	});
+}
 async function saveMealSettings() {
 	await run(async () => {
 		mealSettings.value = (await call("xpos.api.staff.save_settings", { ...mealSettings.value })) || mealSettings.value;

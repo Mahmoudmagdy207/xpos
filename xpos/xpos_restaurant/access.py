@@ -52,6 +52,7 @@ PARTS = [
 	("requests", "Advances and leave (ask)", VE, "Staff"),
 	("requests_approve", "Approve advances and leave", E, "Staff"),
 	("staff_cash", "Approve an advance / a bonus paid from the cashier drawer", E, "Staff"),
+	("attendance_edit", "Add or delete punches by hand", E, "Staff"),
 	("payroll", "Month and salaries", VE, "Staff"),
 	("shifts", "Shifts and staff meals", VE, "Staff"),
 	("staff_reports", "Staff reports", V, "Staff"),

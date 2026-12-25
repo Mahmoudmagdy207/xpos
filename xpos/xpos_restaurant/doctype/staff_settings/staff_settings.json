@@ -7,7 +7,7 @@
  "owner": "Administrator",
  "modified_by": "Administrator",
  "creation": "2026-12-17 13:30:00.000000",
- "modified": "2026-12-21 13:45:00.000000",
+ "modified": "2026-12-25 20:00:00.000000",
  "field_order": [
   "min_overtime_minutes",
   "overtime_multiplier",
@@ -20,7 +20,15 @@
   "payroll_section",
   "salary_cost_split",
   "leave_days_per_year",
-  "leave_day_hours"
+  "leave_day_hours",
+  "rules_section",
+  "late_deduct",
+  "late_grace_minutes",
+  "late_factor",
+  "absence_pay_allowed",
+  "absence_deduct_over",
+  "absence_deduct_kind",
+  "absence_amount"
  ],
  "fields": [
   {
@@ -96,6 +104,50 @@
    "fieldtype": "Float",
    "label": "Hours paid for a leave day",
    "default": "8"
+  },
+  {
+   "fieldname": "rules_section",
+   "fieldtype": "Section Break",
+   "label": "Late and absence"
+  },
+  {
+   "fieldname": "late_deduct",
+   "fieldtype": "Check",
+   "label": "Take late minutes off the salary"
+  },
+  {
+   "fieldname": "late_grace_minutes",
+   "fieldtype": "Int",
+   "label": "Late grace (minutes)",
+   "default": "0"
+  },
+  {
+   "fieldname": "late_factor",
+   "fieldtype": "Float",
+   "label": "Late minute counts as (x minutes of pay)",
+   "default": "1"
+  },
+  {
+   "fieldname": "absence_pay_allowed",
+   "fieldtype": "Check",
+   "label": "Pay the allowed days off"
+  },
+  {
+   "fieldname": "absence_deduct_over",
+   "fieldtype": "Check",
+   "label": "Deduct days off above the allowed"
+  },
+  {
+   "fieldname": "absence_deduct_kind",
+   "fieldtype": "Select",
+   "options": "Day wage\nFixed amount",
+   "default": "Day wage",
+   "label": "Deduct per extra day"
+  },
+  {
+   "fieldname": "absence_amount",
+   "fieldtype": "Currency",
+   "label": "Fixed amount per extra day"
   }
  ],
  "permissions": [

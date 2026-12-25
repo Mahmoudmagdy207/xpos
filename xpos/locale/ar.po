@@ -13759,3 +13759,171 @@ msgstr "ضيف الأجهزة من البرنامج نفسه (الباسورد �
 
 msgid "Delete {0}? It stops pulling until it is paired again (the devices and punches stay)."
 msgstr "حذف {0}؟ هيوقف سحب لحد ما يتربط تاني (الأجهزة والبصمات بتفضل)."
+
+msgid "Employee month"
+msgstr "تقرير موظف"
+
+msgid "Choose the employee"
+msgstr "اختار الموظف"
+
+msgid "Day length"
+msgstr "مدة اليوم"
+
+msgid "hours"
+msgstr "ساعة"
+
+msgid "the shift's length"
+msgstr "مدة الشيفت"
+
+msgid "Days off allowed a month"
+msgstr "أيام الغياب المسموحة في الشهر"
+
+msgid "Weekly days off"
+msgstr "أيام الأجازة الأسبوعية"
+
+msgid "Arriving early counts"
+msgstr "البدري بيتحسب"
+
+msgid "Days worked"
+msgstr "أيام الشغل"
+
+msgid "Hours paid"
+msgstr "الساعات المحسوبة"
+
+msgid "Extra (overtime)"
+msgstr "الزيادة (أوفرتايم)"
+
+msgid "Days to complete"
+msgstr "أيام ناقصة"
+
+msgid "Day"
+msgstr "اليوم"
+
+msgid "Came"
+msgstr "جه"
+
+msgid "Stayed"
+msgstr "قعد"
+
+msgid "Day off"
+msgstr "أجازة"
+
+msgid "{0} min early"
+msgstr "بدري {0} دقيقة"
+
+msgid "below the minimum"
+msgstr "أقل من الحد الأدنى"
+
+msgid "Add the leaving time"
+msgstr "إضافة وقت المشي"
+
+msgid "Add the arriving time"
+msgstr "إضافة وقت الحضور"
+
+msgid "Don't count early"
+msgstr "ماتحسبش البدري"
+
+msgid "Count early"
+msgstr "احسب البدري"
+
+msgid "Add a punch"
+msgstr "إضافة بصمة"
+
+msgid "Add a punch by hand"
+msgstr "إضافة بصمة يدوي"
+
+msgid "Why (e.g. forgot to punch)"
+msgstr "السبب (مثلاً نسي يبصم)"
+
+msgid "No leaving time"
+msgstr "مفيش وقت مشي"
+
+msgid "No arriving time"
+msgstr "مفيش وقت حضور"
+
+msgid "Out with permission"
+msgstr "خارج بإذن"
+
+msgid "Why delete this punch?"
+msgstr "ليه هتمسح البصمة دي؟"
+
+msgid "Day length (hours)"
+msgstr "مدة اليوم (ساعات)"
+
+msgid "The shift's length"
+msgstr "مدة الشيفت"
+
+msgid "Count arriving early"
+msgstr "احسب البدري"
+
+msgid "Late and absence"
+msgstr "التأخير والغياب"
+
+msgid "Take late minutes off the salary"
+msgstr "اخصم دقايق التأخير من المرتب"
+
+msgid "Grace (minutes)"
+msgstr "سماح (دقايق)"
+
+msgid "A late minute costs (minutes of pay)"
+msgstr "دقيقة التأخير بـ (دقايق من الأجر)"
+
+msgid "Pay the allowed days off"
+msgstr "ادفع أيام الغياب المسموحة"
+
+msgid "Deduct days off above the allowed"
+msgstr "اخصم الغياب الزيادة عن المسموح"
+
+msgid "A day's wage"
+msgstr "أجر يوم"
+
+msgid "A fixed amount"
+msgstr "مبلغ ثابت"
+
+msgid "Absences always show in the employee's month; these choose what they do to the salary."
+msgstr "الغياب بيظهر دايماً في تقرير الموظف؛ الاختيارات دي بتحدد بيعمل إيه في المرتب."
+
+msgid "Monday"
+msgstr "الاتنين"
+
+msgid "Tuesday"
+msgstr "التلات"
+
+msgid "Wednesday"
+msgstr "الأربع"
+
+msgid "Thursday"
+msgstr "الخميس"
+
+msgid "Friday"
+msgstr "الجمعة"
+
+msgid "Saturday"
+msgstr "السبت"
+
+msgid "Sunday"
+msgstr "الحد"
+
+msgid "Only the owner changes the late and absence rules."
+msgstr "الأونر بس اللي يغيّر قواعد التأخير والغياب."
+
+msgid "Only the owner, the admin or someone given the power changes punches."
+msgstr "الأونر أو الأدمن أو حد ليه الصلاحية بس اللي يعدّل البصمات."
+
+msgid "Choose in or out."
+msgstr "اختار دخول ولا خروج."
+
+msgid "Write why it is added by hand."
+msgstr "اكتب سبب الإضافة اليدوي."
+
+msgid "Write why it is deleted."
+msgstr "اكتب سبب المسح."
+
+msgid "Add or delete punches by hand"
+msgstr "إضافة أو مسح بصمات يدوي"
+
+msgid "Left at"
+msgstr "مشي"
+
+msgid "Came at"
+msgstr "جه"
