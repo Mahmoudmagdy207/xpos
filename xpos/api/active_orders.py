@@ -14,7 +14,7 @@ from xpos.xpos_restaurant.cashier_rules import actor
 
 PART = "active_orders_edit"
 # What each approval needs (Jobs): lowering / deleting an active order, or a discount.
-PARTS = {"edit": PART, "delete": PART, "discount": "discount"}
+PARTS = {"edit": PART, "delete": PART, "discount": "discount", "staff_cash": "staff_cash"}
 TOKEN_MINUTES = 10
 
 
@@ -53,8 +53,15 @@ def get_my_powers(pos_profile: str, for_user: str = "") -> dict:
 	_till(pos_profile)
 	user = frappe.session.user
 	if for_user and for_user != user:
-		return {"discount": False, "edit": False}
-	return {"discount": may_approve(user, PARTS["discount"]), "edit": may_approve(user, PART)}
+		return {"discount": False, "edit": False, "staff_cash": False, "owner": False}
+	from xpos.xpos_restaurant.owner import is_owner
+
+	return {
+		"discount": may_approve(user, PARTS["discount"]),
+		"edit": may_approve(user, PART),
+		"staff_cash": may_approve(user, PARTS["staff_cash"]),
+		"owner": bool(is_owner(user)),
+	}
 
 
 @frappe.whitelist()
@@ -64,14 +71,17 @@ def get_approvers(pos_profile: str, action: str = "edit") -> list[dict]:
 	_till(pos_profile)
 	part = PARTS.get(action, PART)
 	users = set(frappe.get_all("POS Profile User", filters={"parent": pos_profile}, pluck="user"))
+	users.add("Administrator")  # the admin approves too (it signs in on the cashier)
 	users |= set(frappe.get_all("Has Role", filters={"role": ["in", ["System Manager", "Restaurant Owner"]], "parenttype": "User"}, pluck="parent"))
 	if frappe.get_meta("User").has_field("xpos_job"):
 		users |= set(frappe.get_all("User", filters={"xpos_job": ["is", "set"], "enabled": 1}, pluck="name"))
 	out = []
 	for u in sorted(users):
-		if u in ("Administrator", "Guest") or not may_approve(u, part):
+		if u == "Guest" or not may_approve(u, part):
 			continue
-		out.append({"user": u, "full_name": frappe.db.get_value("User", u, "full_name") or u})
+		from xpos.xpos_restaurant.owner import is_owner
+
+		out.append({"user": u, "full_name": frappe.db.get_value("User", u, "full_name") or u, "owner": bool(is_owner(u))})
 	return out
 
 
@@ -99,7 +109,9 @@ def approve(pos_profile: str, usr: str, pwd: str, action: str, invoice: str = ""
 		json.dumps({"user": user, "action": action, "invoice": invoice, "reason": reason, "by": actor(), "profile": pos_profile}),
 		expires_in_sec=TOKEN_MINUTES * 60,
 	)
-	return {"token": token, "approver": user, "approver_name": frappe.db.get_value("User", user, "full_name") or user}
+	from xpos.xpos_restaurant.owner import is_owner
+
+	return {"token": token, "approver": user, "approver_name": frappe.db.get_value("User", user, "full_name") or user, "owner": bool(is_owner(user))}
 
 
 def _take_token(token: str, action: str) -> dict:

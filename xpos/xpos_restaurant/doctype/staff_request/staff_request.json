@@ -7,7 +7,7 @@
  "owner": "Administrator",
  "modified_by": "Administrator",
  "creation": "2026-12-21 13:45:00.000000",
- "modified": "2026-12-21 13:45:00.000000",
+ "modified": "2026-12-25 16:00:00.000000",
  "autoname": "hash",
  "track_changes": 1,
  "sort_field": "modified",
@@ -91,6 +91,39 @@
    "options": "User",
    "label": "Decided by",
    "read_only": 1
+  },
+  {
+   "fieldname": "xpos_paid_cash",
+   "fieldtype": "Check",
+   "label": "Paid from the cashier drawer",
+   "read_only": 1
+  },
+  {
+   "fieldname": "xpos_pos_profile",
+   "fieldtype": "Link",
+   "options": "POS Profile",
+   "label": "Till",
+   "read_only": 1
+  },
+  {
+   "fieldname": "xpos_offline",
+   "fieldtype": "Check",
+   "label": "Without internet",
+   "read_only": 1
+  },
+  {
+   "fieldname": "xpos_client_id",
+   "fieldtype": "Data",
+   "label": "Cashier request id",
+   "read_only": 1,
+   "hidden": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "xpos_cash_movement",
+   "fieldtype": "Data",
+   "label": "Cash movement",
+   "read_only": 1
   }
  ],
  "field_order": [
@@ -104,7 +137,12 @@
   "reason",
   "status",
   "requested_by",
-  "decided_by"
+  "decided_by",
+  "xpos_paid_cash",
+  "xpos_pos_profile",
+  "xpos_offline",
+  "xpos_client_id",
+  "xpos_cash_movement"
  ],
  "permissions": [
   {

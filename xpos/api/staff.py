@@ -469,14 +469,18 @@ def _advance_account(company: str, create: bool = True) -> str | None:
 
 def _approved_requests(employee: str, start, end) -> dict:
 	"""Approved advances, deductions, bonuses (amounts) and paid leave (days) in the month."""
-	out = {"Advance": 0.0, "Deduction": 0.0, "Bonus": 0.0, "Paid leave": 0.0}
-	for kind, amount, days in frappe.get_all(
+	out = {"Advance": 0.0, "Deduction": 0.0, "Bonus": 0.0, "Paid leave": 0.0, "Bonus paid": 0.0}
+	cash = frappe.get_meta("Staff Request").has_field("xpos_paid_cash")
+	for row in frappe.get_all(
 		"Staff Request",
 		filters={"employee": employee, "status": "Approved", "date": ["between", [start, end]]},
-		fields=["kind", "amount", "days"],
-		as_list=True,
+		fields=["kind", "amount", "days"] + (["xpos_paid_cash"] if cash else []),
 	):
-		out[kind] = out.get(kind, 0) + (flt(days) if kind == "Paid leave" else flt(amount))
+		kind = row.kind
+		# A bonus paid from the cashier drawer was handed over already: not paid again with the salary.
+		if kind == "Bonus" and row.get("xpos_paid_cash"):
+			kind = "Bonus paid"
+		out[kind] = out.get(kind, 0) + (flt(row.days) if kind == "Paid leave" else flt(row.amount))
 	return out
 
 
@@ -511,10 +515,19 @@ def get_requests(status: str | None = None, branch: str | None = None) -> dict:
 	rows = frappe.get_all(
 		"Staff Request",
 		filters=filters,
-		fields=["name", "employee", "employee_name", "branch", "date", "kind", "amount", "days", "reason", "status", "requested_by", "decided_by"],
+		fields=["name", "employee", "employee_name", "branch", "date", "kind", "amount", "days", "reason", "status", "requested_by", "decided_by", "creation"]
+		+ (["xpos_paid_cash", "xpos_offline", "xpos_pos_profile"] if frappe.get_meta("Staff Request").has_field("xpos_paid_cash") else []),
 		order_by="creation desc",
 		limit_page_length=300,
 	)
+	names: dict = {}
+	for r in rows:
+		for f in ("requested_by", "decided_by"):
+			u = r.get(f)
+			if u and u not in names:
+				names[u] = frappe.db.get_value("User", u, "full_name") or u
+			r[f"{f}_name"] = names.get(u, "") if u else ""
+		r["creation"] = str(r.get("creation") or "")[:16]
 	return {"rows": rows, "is_owner": is_owner()}
 
 

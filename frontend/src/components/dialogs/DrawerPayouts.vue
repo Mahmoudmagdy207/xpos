@@ -53,6 +53,14 @@
 					data-testid="drawer-payout-amount"
 				/>
 				<button
+					type="button"
+					class="text-start text-sm font-semibold text-primary underline sm:col-span-4"
+					data-testid="drawer-staff-cash"
+					@click="openStaffCash()"
+				>
+					💵 {{ __("Advance / bonus for an employee") }}
+				</button>
+				<button
 					class="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
 					:disabled="saving || !account || !(amount > 0)"
 					data-testid="drawer-payout-add"
@@ -66,7 +74,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { call, showError, showSuccess } from "@/services/api";
 import { __ } from "@/lib/translate";
 import { usePosStore } from "@/stores/posStore";
@@ -74,6 +82,7 @@ import { useMoney } from "@/composables/useMoney";
 import { isElectron } from "@/services/electronBridge";
 import { isNetworkError } from "@/utils";
 import { pendingActions, queueAction } from "@/services/offlineActions";
+import { isStaffCashAccount, openStaffCash } from "@/services/staffCash";
 
 const CTX_KEY = "xpos_payout_context";
 
@@ -82,7 +91,8 @@ function queued(): Payout[] {
 	const local = String(posStore.posOpeningShift?.name || "");
 	return pendingActions("payout", local).map((a) => {
 		const p = JSON.parse(String(a.args.payload || "{}"));
-		return { name: a.id, amount: Number(a.amount) || 0, remarks: p.reason, expense_account: p.expense_account, pending: true };
+		const remarks = p.staff_cash ? [p.employee_name, p.reason].filter(Boolean).join(" — ") : p.reason;
+		return { name: a.id, amount: Number(a.amount) || 0, remarks, expense_account: p.expense_account, pending: true };
 	});
 }
 
@@ -144,7 +154,7 @@ async function load() {
 			if (!isNetworkError(error) || !isElectron()) throw error;
 			ctx = JSON.parse(localStorage.getItem(`${CTX_KEY}:${profile}`) || "null");
 		}
-		accounts.value = (ctx?.expense_accounts || []).map((r) => r.account);
+		accounts.value = (ctx?.expense_accounts || []).map((r) => r.account).filter((a) => !isStaffCashAccount(a));
 		enabled.value = !!(ctx?.enable_cash_movement && ctx?.allow_pos_expense && accounts.value.length);
 		if (!enabled.value) return;
 		account.value = accounts.value[0];
@@ -195,4 +205,10 @@ async function add() {
 }
 
 onMounted(load);
+// An advance / bonus paid from its own screen: show it here and recount the drawer.
+const onDrawer = () => {
+	void loadPayouts().then(() => emit("changed"));
+};
+onMounted(() => window.addEventListener("xpos:drawer-changed", onDrawer));
+onBeforeUnmount(() => window.removeEventListener("xpos:drawer-changed", onDrawer));
 </script>

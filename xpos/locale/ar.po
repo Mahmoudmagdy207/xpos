@@ -13564,3 +13564,66 @@ msgstr "وقت الموافقة على الخصم"
 
 msgid "Discount approved without internet"
 msgstr "الخصم اتوافق عليه من غير نت"
+
+msgid "Advance / bonus for an employee"
+msgstr "سلفة / مكافأة لموظف"
+
+msgid "Paid from the drawer. Someone with the power (Jobs) approves it."
+msgstr "بتتصرف من الدرج. لازم يوافق حد عنده الصلاحية (الوظائف)."
+
+msgid "Taken off the salary. At most what the employee earned this month so far."
+msgstr "بتتخصم من المرتب. أقصاها اللي الموظف استحقه الشهر ده لحد النهارده."
+
+msgid "Handed over now: not taken off the salary, not paid again."
+msgstr "بتتصرف دلوقتي: مش بتتخصم من المرتب ومش بتتصرف تاني."
+
+msgid "No employees in this branch."
+msgstr "مفيش موظفين في الفرع ده."
+
+msgid "Worked {0} h × {1} = {2}; taken {3}; can take {4}"
+msgstr "اشتغل {0} ساعة × {1} = {2}؛ خد {3}؛ يقدر ياخد {4}"
+
+msgid "Approve an advance"
+msgstr "موافقة على سلفة"
+
+msgid "Approve a bonus"
+msgstr "موافقة على مكافأة"
+
+msgid "Advance paid: {0} to {1}"
+msgstr "اتصرفت سلفة {0} لـ {1}"
+
+msgid "Bonus paid: {0} to {1}"
+msgstr "اتصرفت مكافأة {0} لـ {1}"
+
+msgid "saved on this computer"
+msgstr "متسجلة على الجهاز ده"
+
+msgid "Only the owner or the admin can approve this for someone who has the power to approve it."
+msgstr "اللي عنده صلاحية الموافقة ماينفعش يوافق لنفسه ولا لحد عنده نفس الصلاحية: الأونر أو الأدمن بس."
+
+msgid "The advance is more than what {0} earned this month so far ({1} left)."
+msgstr "السلفة أكبر من اللي {0} استحقه الشهر ده لحد النهارده (فاضل {1})."
+
+msgid "Approve an advance / a bonus paid from the cashier drawer"
+msgstr "الموافقة على سلفة / مكافأة من درج الكاشير"
+
+msgid "Paid from the drawer"
+msgstr "اتصرفت من الدرج"
+
+msgid "by"
+msgstr "صرفها"
+
+msgid "approved by"
+msgstr "وافق"
+
+msgid "Choose advance or bonus."
+msgstr "اختار سلفة ولا مكافأة."
+
+msgid "Paid from the cashier drawer"
+msgstr "اتصرفت من درج الكاشير"
+
+msgid "Cashier request id"
+msgstr "رقم الطلب على الكاشير"
+
+msgid "Cash movement"
+msgstr "حركة الدرج"

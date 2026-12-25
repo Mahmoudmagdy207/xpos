@@ -1015,6 +1015,13 @@ const allMenus = computed<Menu[]>(() => [
 				disabled: () => !posStore.allowPosExpense || !posStore.isShiftOpen,
 				action: () => paymentStore.openCashMovement("expense"),
 			},
+			{
+				id: "staff-cash",
+				label: "Advance / bonus for an employee",
+				icon: ArrowDownCircle,
+				disabled: () => !posStore.allowPosExpense || !posStore.isShiftOpen,
+				action: () => void import("@/services/staffCash").then(({ openStaffCash }) => openStaffCash()),
+			},
 			...(isElectron()
 				? [
 						{ id: "sep-s2", separator: true },

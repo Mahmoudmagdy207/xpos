@@ -45,6 +45,7 @@
 
 			<ClosingDialog v-if="posStore.showClosingDialog" />
 			<DiscountApprovalHost />
+			<StaffCashDialog />
 
 			<ShiftCloseResultDialog v-if="posStore.shiftCloseResult" />
 
@@ -213,6 +214,7 @@ import DefaultLayout from "@/layouts/DefaultLayout.vue";
 import OpeningDialog from "@/components/dialogs/OpeningDialog.vue";
 import ClosingDialog from "@/components/dialogs/ClosingDialog.vue";
 import DiscountApprovalHost from "@/components/dialogs/DiscountApprovalHost.vue";
+import StaffCashDialog from "@/components/dialogs/StaffCashDialog.vue";
 import ShiftCloseResultDialog from "@/components/dialogs/ShiftCloseResultDialog.vue";
 import LanguageToggle from "@/components/LanguageToggle.vue";
 import DeviceGate from "@/components/DeviceGate.vue";
@@ -508,6 +510,7 @@ onMounted(() => {
 			if (name) void import("@/services/offlineDrivers").then(({ primeDriverCache }) => primeDriverCache(name));
 			if (name) void import("@/services/lanTables").then(({ refreshLanTables }) => refreshLanTables(name));
 			if (name) void import("@/services/discountApproval").then(({ primeDiscountPowers }) => primeDiscountPowers());
+			if (name) void import("@/services/staffCash").then(({ primeStaffCash }) => primeStaffCash(name));
 		}, 120_000);
 	}
 	void refreshDeviceRole().then((role) => {
@@ -530,6 +533,7 @@ onMounted(() => {
 			loadCashierRules(name).catch(() => undefined);
 			// Who may give / approve a discount here (kept for use without internet).
 			void import("@/services/discountApproval").then(({ primeDiscountPowers }) => primeDiscountPowers());
+			void import("@/services/staffCash").then(({ primeStaffCash }) => primeStaffCash(name));
 			// Desktop: drivers and orders out kept for sending / settling without internet.
 			if (isElectron()) {
 				void import("@/services/offlineDrivers").then(({ primeDriverCache }) => primeDriverCache(name));

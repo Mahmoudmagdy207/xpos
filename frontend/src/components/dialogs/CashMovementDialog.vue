@@ -51,6 +51,9 @@
 							{{ __("Expense Account") }}
 						</label>
 						<Select v-model="expenseAccount" :items="expenseAccounts" />
+						<button type="button" class="mt-2 text-sm font-semibold text-primary underline" data-testid="open-staff-cash" @click="openStaff">
+							💵 {{ __("Advance / bonus for an employee") }}
+						</button>
 					</div>
 					<div v-else>
 						<label class="text-sm font-semibold text-foreground mb-1.5 block">{{
@@ -161,6 +164,7 @@ import { NumberInput } from "@/components/ui/number-input";
 import { Loader2, ArrowDownCircle, ArrowUpCircle } from "lucide-vue-next";
 import __ from "@/lib/translate";
 import { Select } from "../ui/select";
+import { isStaffCashAccount, openStaffCash } from "@/services/staffCash";
 
 const posStore = usePosStore();
 const { money, moneyPrecision } = useMoney();
@@ -175,12 +179,15 @@ const isSubmitting = ref(false);
 const expenseAccounts = computed(() => {
 	const ctx = paymentStore.cashMovementContext;
 	return (
-		ctx?.expense_accounts.map((ac) => {
-			return {
-				label: ac.account,
-				value: ac.account,
-			};
-		}) || []
+		ctx?.expense_accounts
+			// An employee's advance / bonus has its own screen (employee, approval, limit).
+			.filter((ac) => !isStaffCashAccount(ac.account))
+			.map((ac) => {
+				return {
+					label: ac.account,
+					value: ac.account,
+				};
+			}) || []
 	);
 });
 
@@ -311,5 +318,10 @@ async function submit() {
 
 function close() {
 	paymentStore.closeCashMovement();
+}
+
+function openStaff() {
+	close();
+	openStaffCash();
 }
 </script>

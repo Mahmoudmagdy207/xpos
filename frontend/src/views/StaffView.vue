@@ -181,7 +181,12 @@
 							<td>{{ kindOf(r.kind).icon }} {{ __(kindOf(r.kind).label) }}</td>
 							<td>{{ r.kind === "Paid leave" ? `${r.days} ${__("days")}` : money(r.amount) }}</td>
 							<td>{{ r.date }}</td>
-							<td class="text-xs">{{ r.reason }}</td>
+							<td class="text-xs">
+								{{ r.reason }}
+								<div v-if="r.xpos_paid_cash" class="mt-0.5 text-[11px] text-muted-foreground">
+									💵 {{ __("Paid from the drawer") }} ({{ r.xpos_pos_profile }}) · {{ __("by") }} {{ r.requested_by_name }} · {{ __("approved by") }} {{ r.decided_by_name }}<span v-if="r.xpos_offline"> · 📴 {{ __("Without internet") }}</span>
+								</div>
+							</td>
 							<td>
 								<span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="r.status === 'Approved' ? 'bg-green-100 text-green-800' : r.status === 'Rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'">{{ __(r.status) }}</span>
 							</td>

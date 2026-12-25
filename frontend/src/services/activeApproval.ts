@@ -19,19 +19,22 @@ export interface Approval {
 	offline?: boolean;
 	/** The signed-in user has the power: no one else was asked. */
 	self?: boolean;
+	/** The approver is the owner / the admin. */
+	owner?: boolean;
 	at: string;
 }
 
 type Desk = { db?: { verifyPassword?: (u: string, p: string) => Promise<boolean> } };
 const desk = () => (window as unknown as { electronAPI?: Desk }).electronAPI;
 
-export type ApprovalAction = "edit" | "delete" | "discount";
+export type ApprovalAction = "edit" | "delete" | "discount" | "staff_cash";
 
 /** Who may approve this on the till (kept on this computer for use without internet). */
 export function fetchApprovers(profile: string, action: ApprovalAction) {
-	return call<{ user: string; full_name: string }[]>(
-		action === "discount" ? "xpos.api.active_orders.get_approvers" : "xpos.api.active_orders.get_active_edit_approvers",
-		action === "discount" ? { pos_profile: profile, action } : { pos_profile: profile },
+	const own = action === "discount" || action === "staff_cash";
+	return call<{ user: string; full_name: string; owner?: boolean }[]>(
+		own ? "xpos.api.active_orders.get_approvers" : "xpos.api.active_orders.get_active_edit_approvers",
+		own ? { pos_profile: profile, action } : { pos_profile: profile },
 	);
 }
 
@@ -39,12 +42,13 @@ async function offlineApproval(profile: string, action: ApprovalAction, usr: str
 	const approvers = ((await fetchApprovers(profile, action).catch(() => [])) || []) as {
 		user: string;
 		full_name: string;
+		owner?: boolean;
 	}[];
 	const who = approvers.find((a) => a.user.toLowerCase() === usr.trim().toLowerCase());
 	if (!who) throw new Error(__("This user does not have the power to approve this (or was never seen on this computer)."));
 	const ok = await desk()?.db?.verifyPassword?.(who.user, pwd).catch(() => false);
 	if (!ok) throw new Error(__("Wrong user or password (without internet only users who signed in on this computer can approve)."));
-	return { approver: who.user, approver_name: who.full_name, reason, offline: true, at: localNow() };
+	return { approver: who.user, approver_name: who.full_name, reason, offline: true, owner: !!who.owner, at: localNow() };
 }
 
 export async function requestApproval(
@@ -57,7 +61,7 @@ export async function requestApproval(
 ): Promise<Approval> {
 	if (!isOnline()) return offlineApproval(profile, action, usr, pwd, reason);
 	try {
-		const res = await call<{ token: string; approver: string; approver_name: string }>("xpos.api.active_orders.approve", {
+		const res = await call<{ token: string; approver: string; approver_name: string; owner?: boolean }>("xpos.api.active_orders.approve", {
 			pos_profile: profile,
 			usr: usr.trim(),
 			pwd,
@@ -65,7 +69,7 @@ export async function requestApproval(
 			invoice,
 			reason,
 		});
-		return { approver: res.approver, approver_name: res.approver_name, token: res.token, reason, at: localNow() };
+		return { approver: res.approver, approver_name: res.approver_name, token: res.token, owner: !!res.owner, reason, at: localNow() };
 	} catch (error) {
 		if (isNetworkError(error)) return offlineApproval(profile, action, usr, pwd, reason);
 		throw error;
