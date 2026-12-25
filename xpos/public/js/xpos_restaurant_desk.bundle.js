@@ -106,8 +106,36 @@
 			frappe.set_route(url.replace(/^\/(desk|app)\//, "").split("?")[0].split("/"));
 			return null;
 		}
+		// Shortcuts to our own screens outside the desk (cashier, tables, kitchen): same tab too.
+		if (typeof url === "string" && /^\/xpos\//.test(url) && target === "_blank" && Date.now() - clicked < 1000) {
+			if (window.frappe?.open_in_new_tab) {
+				frappe.open_in_new_tab = false;
+				return open.call(window, url, target, ...rest);
+			}
+			window.location.href = url;
+			return null;
+		}
 		return open.call(window, url, target, ...rest);
 	};
+})();
+
+// The sidebar opens every "URL" link in a new tab (it may point outside the desk). Ours point to
+// our own screens (/desk/..., /xpos/...): open them in the same tab. Ctrl / middle click still
+// opens a new tab.
+(function () {
+	if (window.__xpos_sidebar_same_tab) return;
+	window.__xpos_sidebar_same_tab = true;
+	const own = (a) => {
+		const href = a.getAttribute("href") || "";
+		return href.startsWith("/") && !href.startsWith("//");
+	};
+	const strip = (e) => {
+		const a = e.target?.closest?.('.body-sidebar a[target="_blank"], .sidebar-item-container a[target="_blank"]');
+		if (!a || !own(a)) return;
+		if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;
+		a.removeAttribute("target");
+	};
+	document.addEventListener("click", strip, true);
 })();
 
 // A job the owner made: hide the sidebar links and shortcuts it doesn't include.
