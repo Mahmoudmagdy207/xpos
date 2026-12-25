@@ -14,6 +14,8 @@
 					<tr v-for="d in data.devices" :key="d.name" :class="device === d.name ? 'bg-primary/5' : ''">
 						<td class="font-semibold">
 							<button class="underline" @click="pick(d.name)">{{ d.device_name }}</button>
+							<div v-if="d.agent" class="text-xs text-muted-foreground">🖥 {{ __("Added on {0}", [d.agent_name || d.agent]) }}</div>
+							<div v-if="!d.enabled" class="text-xs text-muted-foreground">⏸ {{ __("Stopped") }}</div>
 							<div v-if="d.last_error" class="text-xs text-red-600">⚠ {{ d.last_error }}</div>
 							<div v-if="Math.abs(d.clock_drift || 0) > 60" class="text-xs text-amber-700">⏰ {{ __("Device clock is off by {0} min", [Math.round((d.clock_drift || 0) / 60)]) }}</div>
 						</td>
@@ -39,10 +41,13 @@
 				<label class="text-xs">{{ __("Brand") }}
 					<select v-model="form.brand" class="field"><option>Hikvision</option><option>ZKTeco</option></select>
 				</label>
-				<label class="text-xs">IP<input v-model="form.ip" dir="ltr" class="field" placeholder="192.168.1.64" /></label>
-				<label class="text-xs">{{ __("Port") }}<input v-model.number="form.port" dir="ltr" type="number" class="field" /></label>
-				<label class="text-xs">{{ __("Device user") }}<input v-model="form.username" dir="ltr" class="field" /></label>
-				<label class="text-xs">{{ __("Device password") }}<input v-model="form.password" dir="ltr" type="password" autocomplete="new-password" class="field" :placeholder="form.name ? __('(unchanged)') : ''" /></label>
+				<template v-if="!form.agent">
+					<label class="text-xs">IP<input v-model="form.ip" dir="ltr" class="field" placeholder="192.168.1.64" /></label>
+					<label class="text-xs">{{ __("Port") }}<input v-model.number="form.port" dir="ltr" type="number" class="field" /></label>
+					<label class="text-xs">{{ __("Device user") }}<input v-model="form.username" dir="ltr" class="field" /></label>
+					<label class="text-xs">{{ __("Device password") }}<input v-model="form.password" dir="ltr" type="password" autocomplete="new-password" class="field" :placeholder="form.name ? __('(unchanged)') : ''" /></label>
+				</template>
+				<p v-else class="text-xs text-muted-foreground sm:col-span-3">{{ __("The IP and the password of this device are set in the attendance sync program on {0}.", [form.agent_name || form.agent]) }}</p>
 				<label class="flex items-center gap-2 text-xs"><input v-model="form.enabled" type="checkbox" /> {{ __("Enabled") }}</label>
 				<div class="flex gap-2 sm:col-span-3">
 					<button class="rounded-lg bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground" :disabled="busy" @click="saveDevice">{{ __("Save") }}</button>
@@ -56,6 +61,7 @@
 			<h3 class="mb-1 font-bold">{{ __("Attendance sync computers") }}</h3>
 			<p class="mb-2 text-xs text-muted-foreground">{{ __("Install the attendance sync program on a computer in the branch (same network as the device) and sign in on it with your user.") }}
 				<a class="underline" href="https://github.com/Mahmoudmagdy207/xpos/releases/download/attendance-latest/Attendance-Sync-Setup.exe">{{ __("Download") }}</a>
+				· {{ __("Add the devices in the program itself (their password stays on that computer).") }}
 			</p>
 			<div v-for="a in data.agents" :key="a.name" class="flex items-center justify-between border-t py-1">
 				<span>{{ a.agent_name }} <span class="text-xs text-muted-foreground" dir="ltr">· {{ String(a.last_seen || "").slice(0, 16) }} · v{{ a.version || "?" }}</span></span>

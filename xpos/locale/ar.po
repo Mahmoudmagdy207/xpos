@@ -13747,3 +13747,12 @@ msgstr "الكمبيوتر ده مش متربط. اربطه تاني من برن
 
 msgid "Device not found."
 msgstr "الجهاز مش موجود."
+
+msgid "Added on {0}"
+msgstr "متضاف من {0}"
+
+msgid "The IP and the password of this device are set in the attendance sync program on {0}."
+msgstr "الـ IP والباسورد بتوع الجهاز ده بيتظبطوا من برنامج مزامنة البصمة على {0}."
+
+msgid "Add the devices in the program itself (their password stays on that computer)."
+msgstr "ضيف الأجهزة من البرنامج نفسه (الباسورد بيفضل على الكمبيوتر ده بس)."

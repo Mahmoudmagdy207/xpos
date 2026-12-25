@@ -35,6 +35,37 @@
 				<button class="ghost" id="now">اسحب دلوقتي</button>
 			</div>
 			<div class="card">
+				<b>أجهزة البصمة</b>
+				<div class="muted">باسورد جهاز البصمة بيتحفظ على الكمبيوتر ده بس ومتشفر.</div>
+				<div id="devList"></div>
+				<div id="devForm" style="display:none">
+					<label>اسم الجهاز</label>
+					<input id="dName" placeholder="بصمة الفرع" />
+					<label>الفرع</label>
+					<select id="dBranch" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:8px"></select>
+					<label>النوع</label>
+					<select id="dBrand" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:8px">
+						<option value="Hikvision">Hikvision</option>
+						<option value="ZKTeco" disabled>ZKTeco (قريب)</option>
+					</select>
+					<label>IP الجهاز</label>
+					<input id="dIp" dir="ltr" placeholder="192.168.1.64" />
+					<label>البورت</label>
+					<input id="dPort" dir="ltr" value="80" />
+					<label>يوزر الجهاز</label>
+					<input id="dUser" dir="ltr" value="admin" />
+					<label>باسورد الجهاز</label>
+					<input id="dPass" type="password" dir="ltr" autocomplete="new-password" />
+					<div>
+						<button class="ghost" id="dTest">اختبار</button>
+						<button id="dSave">حفظ</button>
+						<button class="ghost" id="dCancel">إلغاء</button>
+					</div>
+					<div class="muted" id="dMsg"></div>
+				</div>
+				<button class="ghost" id="dAdd">+ إضافة جهاز</button>
+			</div>
+			<div class="card">
 				<b>ربط الجهاز ده بالسيرفر</b>
 				<div class="muted">يدخل الأونر أو المدير بيوزره مرة واحدة. الباسورد مش بيتحفظ على الجهاز.</div>
 				<label>عنوان السيرفر</label>
@@ -74,6 +105,61 @@
 				}
 			});
 			$("now").onclick = () => window.sync.now();
+			let editing = null;
+			async function loadDevices() {
+				const list = await window.sync.devices();
+				$("devList").innerHTML = "";
+				for (const d of list) {
+					const row = document.createElement("div");
+					row.className = "dev";
+					const t = document.createElement("span");
+					t.textContent = d.device_name + " · " + d.branch + " · " + d.ip + (d.server ? "" : " (لسه مترفعش للسيرفر)");
+					const b = document.createElement("span");
+					const e = document.createElement("button");
+					e.className = "ghost"; e.style.marginTop = "0"; e.textContent = "تعديل";
+					e.onclick = () => openForm(d);
+					const r = document.createElement("button");
+					r.className = "ghost"; r.style.marginTop = "0"; r.style.marginInlineStart = "6px"; r.textContent = "حذف";
+					r.onclick = async () => { if (confirm("حذف الجهاز من البرنامج؟ البصمات اللي اترفعت بتفضل.")) { await window.sync.removeDevice(d.key); loadDevices(); } };
+					b.append(e, r);
+					row.append(t, b);
+					$("devList").append(row);
+				}
+			}
+			async function openForm(d) {
+				editing = d || null;
+				$("devForm").style.display = "block";
+				$("dAdd").style.display = "none";
+				$("dMsg").textContent = "";
+				const br = await window.sync.branches();
+				$("dBranch").innerHTML = "";
+				for (const b of br.branches) { const o = document.createElement("option"); o.value = b; o.textContent = b; $("dBranch").append(o); }
+				if (!br.ok) $("dMsg").textContent = "مش قادر أجيب الفروع من السيرفر: " + br.message;
+				$("dName").value = d ? d.device_name : "";
+				if (d) $("dBranch").value = d.branch;
+				$("dBrand").value = d ? d.brand : "Hikvision";
+				$("dIp").value = d ? d.ip : "";
+				$("dPort").value = d ? d.port : 80;
+				$("dUser").value = d ? d.username : "admin";
+				$("dPass").value = "";
+				$("dPass").placeholder = d && d.hasPassword ? "(زي ما هو)" : "";
+			}
+			const formData = () => ({ key: editing ? editing.key : undefined, device_name: $("dName").value.trim(), branch: $("dBranch").value, brand: $("dBrand").value, ip: $("dIp").value.trim(), port: $("dPort").value, username: $("dUser").value.trim(), password: $("dPass").value });
+			$("dAdd").onclick = () => openForm(null);
+			$("dCancel").onclick = () => { $("devForm").style.display = "none"; $("dAdd").style.display = "inline-block"; };
+			$("dTest").onclick = async () => {
+				$("dMsg").textContent = "بيختبر…";
+				const r = await window.sync.testDevice(formData());
+				$("dMsg").textContent = r.ok ? "الجهاز رد ✓ " + (r.info.model || "") + " · " + (r.info.serial || "") + " · عليه " + r.info.people + " شخص" : "الجهاز مردش: " + r.message;
+			};
+			$("dSave").onclick = async () => {
+				$("dMsg").textContent = "بيحفظ…";
+				const r = await window.sync.saveDevice(formData());
+				if (!r.ok) { $("dMsg").textContent = r.message; return; }
+				$("devForm").style.display = "none"; $("dAdd").style.display = "inline-block";
+				loadDevices();
+			};
+			loadDevices();
 			$("pair").onclick = async () => {
 				$("pairErr").textContent = "";
 				const r = await window.sync.pair({ server: $("server").value, usr: $("usr").value, pwd: $("pwd").value, agentName: $("agent").value });

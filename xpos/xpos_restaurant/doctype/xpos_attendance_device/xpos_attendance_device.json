@@ -7,7 +7,7 @@
  "owner": "Administrator",
  "modified_by": "Administrator",
  "creation": "2026-12-25 18:00:00.000000",
- "modified": "2026-12-25 18:00:00.000000",
+ "modified": "2026-12-25 18:30:00.000000",
  "autoname": "hash",
  "naming_rule": "Random",
  "track_changes": 0,
@@ -26,7 +26,9 @@
   "model",
   "last_sync",
   "clock_drift",
-  "last_error"
+  "last_error",
+  "agent",
+  "agent_key"
  ],
  "fields": [
   {
@@ -55,8 +57,7 @@
   {
    "fieldname": "ip",
    "fieldtype": "Data",
-   "label": "IP address",
-   "reqd": 1
+   "label": "IP address"
   },
   {
    "fieldname": "port",
@@ -111,6 +112,20 @@
    "fieldtype": "Small Text",
    "label": "Last problem",
    "read_only": 1
+  },
+  {
+   "fieldname": "agent",
+   "fieldtype": "Link",
+   "options": "XPOS Attendance Agent",
+   "label": "Added from (computer)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "agent_key",
+   "fieldtype": "Data",
+   "label": "Key on that computer",
+   "read_only": 1,
+   "hidden": 1
   }
  ],
  "permissions": [

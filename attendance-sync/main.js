@@ -177,6 +177,51 @@ async function pullDevice(d, c) {
 	}
 }
 
+// ------------------------------------------------------------------ devices added here
+// Their password stays on this computer (encrypted); the server only gets name, branch, model.
+
+const crypto = require("crypto");
+
+function localDevices() {
+	return config().devices || [];
+}
+
+function unsealed(d) {
+	return { ...d, password: d.pass ? openToken(d.pass) : "" };
+}
+
+function openToken(v) {
+	try {
+		return safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(Buffer.from(v, "base64")) : Buffer.from(v, "base64").toString();
+	} catch {
+		return "";
+	}
+}
+
+async function testDevice(d) {
+	if (d.brand !== "Hikvision") throw new Error(`${d.brand}: not supported yet`);
+	const dev = new Hikvision(d);
+	const info = await dev.info();
+	const people = await dev.people().catch(() => []);
+	return { ...info, people: people.length };
+}
+
+async function registerDevice(d, info = {}) {
+	const res = await api(
+		"xpos.api.attendance_sync.register_device",
+		{ key: d.key, device_name: d.device_name, branch: d.branch, brand: d.brand, ip: d.ip, port: d.port, username: d.username, serial: info.serial || "", model: info.model || "" },
+		{ post: true },
+	);
+	const c = config();
+	const row = (c.devices || []).find((x) => x.key === d.key);
+	if (row) {
+		row.server = res.name;
+		row.registered = JSON.stringify([d.device_name, d.branch, d.brand, d.ip, d.port, d.username]);
+		saveConfig(c);
+	}
+	return res;
+}
+
 async function syncNow() {
 	if (running) return;
 	const c = config();
@@ -193,6 +238,14 @@ async function syncNow() {
 		await flushQueue().catch((e) => log("send later:", e.message));
 		const cfg = await api("xpos.api.attendance_sync.agent_config", { version: VERSION });
 		for (const d of cfg.devices || []) await pullDevice(d, c);
+		for (const ld of localDevices()) {
+			const sig = JSON.stringify([ld.device_name, ld.branch, ld.brand, ld.ip, ld.port, ld.username]);
+			if (!ld.server || ld.registered !== sig) await registerDevice(ld);
+			const fresh = localDevices().find((x) => x.key === ld.key) || ld;
+			if (!fresh.server) continue; // not on the server yet (no internet): next time
+			if (cfg.mine && cfg.mine[fresh.key] === 0) continue; // stopped from the web
+			await pullDevice({ ...unsealed(fresh), name: fresh.server }, config());
+		}
 		await flushQueue();
 		status.state = Object.values(status.devices).every((d) => d.ok) ? "ok" : "warn";
 		status.message = "";
@@ -253,6 +306,56 @@ ipcMain.handle("pair", async (_e, { server, usr, pwd, agentName }) => {
 	} catch (e) {
 		return { ok: false, message: e.message };
 	}
+});
+ipcMain.handle("branches", async () => {
+	try {
+		return { ok: true, branches: await api("xpos.api.attendance_sync.agent_branches") };
+	} catch (e) {
+		return { ok: false, message: e.message, branches: [] };
+	}
+});
+ipcMain.handle("devices", () => localDevices().map(({ pass, ...d }) => ({ ...d, hasPassword: !!pass })));
+ipcMain.handle("test-device", async (_e, d) => {
+	try {
+		const old = localDevices().find((x) => x.key === d.key);
+		const dev = { ...d, password: d.password || (old ? unsealed(old).password : "") };
+		return { ok: true, info: await testDevice(dev) };
+	} catch (e) {
+		return { ok: false, message: e.message };
+	}
+});
+ipcMain.handle("save-device", async (_e, d) => {
+	try {
+		if (!d.ip || !d.branch || !d.device_name) throw new Error("Write the name, the branch and the IP.");
+		const c = config();
+		c.devices = c.devices || [];
+		let row = c.devices.find((x) => x.key === d.key);
+		if (!row) {
+			row = { key: crypto.randomUUID() };
+			c.devices.push(row);
+		}
+		Object.assign(row, { device_name: d.device_name, branch: d.branch, brand: d.brand || "Hikvision", ip: d.ip.trim(), port: Number(d.port) || 80, username: d.username || "admin" });
+		if (d.password) row.pass = sealToken(d.password);
+		saveConfig(c);
+		let info = {};
+		try {
+			info = await testDevice(unsealed(row));
+		} catch (e) {
+			log("saved, device not answering:", e.message);
+		}
+		await registerDevice(row, info).catch((e) => log("register later:", e.message));
+		setTimeout(syncNow, 500);
+		return { ok: true };
+	} catch (e) {
+		return { ok: false, message: e.message };
+	}
+});
+ipcMain.handle("remove-device", async (_e, key) => {
+	const c = config();
+	c.devices = (c.devices || []).filter((x) => x.key !== key);
+	saveConfig(c);
+	await api("xpos.api.attendance_sync.remove_device", { key }, { post: true }).catch(() => undefined);
+	return { ok: true };
 });
 ipcMain.handle("sync", async () => {
 	await syncNow();

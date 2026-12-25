@@ -84,10 +84,69 @@ def agent_config(version: str = "") -> dict:
 	from frappe.utils.password import get_decrypted_password
 
 	devices = []
-	for d in frappe.get_all("XPOS Attendance Device", filters={"enabled": 1}, fields=["name", "device_name", "branch", "brand", "ip", "port", "username"]):
+	# Devices typed on the web (with their password there); the ones added on a computer keep
+	# their password on that computer only, and that computer pulls them itself.
+	for d in frappe.get_all(
+		"XPOS Attendance Device",
+		filters={"enabled": 1, "agent": ["is", "not set"]},
+		fields=["name", "device_name", "branch", "brand", "ip", "port", "username"],
+	):
 		devices.append({**d, "password": get_decrypted_password("XPOS Attendance Device", d.name, "password", raise_exception=False) or ""})
+	enabled = {
+		d.agent_key: d.enabled
+		for d in frappe.get_all("XPOS Attendance Device", filters={"agent": agent}, fields=["agent_key", "enabled"])
+	}
 	frappe.db.commit()
-	return {"devices": devices, "server_time": str(now_datetime()), "interval_minutes": 5}
+	return {"devices": devices, "mine": enabled, "server_time": str(now_datetime()), "interval_minutes": 5}
+
+
+@frappe.whitelist(allow_guest=True)
+def agent_branches() -> list[str]:
+	_agent()
+	return frappe.get_all("Branch", pluck="name", order_by="name")
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def register_device(key: str, device_name: str, branch: str, brand: str = "Hikvision", ip: str = "", port: int = 80, username: str = "", serial: str = "", model: str = "") -> dict:
+	"""A device added on the agent computer (its password stays there): shown on the web to link
+	its people to the employees."""
+	agent = _agent()
+	if not frappe.db.exists("Branch", branch):
+		frappe.throw(_("Choose the branch."))
+	name = frappe.db.get_value("XPOS Attendance Device", {"agent": agent, "agent_key": key}, "name")
+	doc = frappe.get_doc("XPOS Attendance Device", name) if name else frappe.new_doc("XPOS Attendance Device")
+	doc.update(
+		{
+			"device_name": (device_name or "Device")[:100],
+			"branch": branch,
+			"brand": brand if brand in ("Hikvision", "ZKTeco") else "Hikvision",
+			"ip": (ip or "")[:100],
+			"port": cint(port) or 80,
+			"username": (username or "")[:100],
+			"agent": agent,
+			"agent_key": key[:100],
+		}
+	)
+	if serial:
+		doc.serial = serial[:80]
+	if model:
+		doc.model = model[:80]
+	if not name:
+		doc.enabled = 1
+	doc.save(ignore_permissions=True)
+	frappe.db.commit()
+	return {"name": doc.name, "enabled": doc.enabled}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def remove_device(key: str) -> dict:
+	"""Removed on the agent computer: it stops being pulled (its punches stay)."""
+	agent = _agent()
+	name = frappe.db.get_value("XPOS Attendance Device", {"agent": agent, "agent_key": key}, "name")
+	if name:
+		frappe.db.set_value("XPOS Attendance Device", name, "enabled", 0)
+		frappe.db.commit()
+	return {"ok": True}
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -218,12 +277,16 @@ def _process(device: str, code: str) -> int:
 def overview() -> dict:
 	_manager()
 	devices = frappe.get_all(
-		"XPOS Attendance Device", fields=["name", "device_name", "branch", "brand", "ip", "port", "username", "enabled", "serial", "model", "last_sync", "clock_drift", "last_error"], order_by="device_name"
+		"XPOS Attendance Device",
+		fields=["name", "device_name", "branch", "brand", "ip", "port", "username", "enabled", "serial", "model", "last_sync", "clock_drift", "last_error", "agent"],
+		order_by="device_name",
 	)
+	agents = {a.name: a.agent_name for a in frappe.get_all("XPOS Attendance Agent", fields=["name", "agent_name"])}
 	for d in devices:
 		d["people"] = frappe.db.count("XPOS Device Person", {"device": d.name})
 		d["unlinked"] = frappe.db.count("XPOS Device Person", {"device": d.name, "employee": ["is", "not set"]})
 		d["waiting"] = frappe.db.count("XPOS Raw Punch", {"device": d.name, "state": ["in", ["Waiting", "Problem"]]})
+		d["agent_name"] = agents.get(d.agent, "")
 	agents = frappe.get_all("XPOS Attendance Agent", fields=["name", "agent_name", "enabled", "last_seen", "version"], order_by="last_seen desc")
 	return {"devices": devices, "agents": agents, "server_time": str(now_datetime())[:16]}
 
