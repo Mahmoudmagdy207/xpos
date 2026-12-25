@@ -494,6 +494,21 @@ def create_invoice(data: str | dict, local_id: str | None = None):
 	if existing:
 		return existing_sale_response(*existing)
 
+	# A cashier computer sends the payment of an order that is already paid (opened twice, or paid
+	# on two computers without internet): the order is not paid again. Answered as already done so
+	# the computer stops retrying; recorded for the owner to check the drawer.
+	from xpos.xpos_restaurant.devices import desktop_code
+
+	open_name = data.get("name")
+	if open_name and desktop_code():
+		doctype_ = get_invoice_type()
+		if frappe.db.get_value(doctype_, open_name, "docstatus") == 1:
+			frappe.log_error(
+				title="XPOS: order paid twice",
+				message=f"{open_name} was already paid; a second payment from {desktop_code()} (local id {local_id}, total {data.get('grand_total')}) was not recorded.",
+			)
+			return existing_sale_response(doctype_, open_name)
+
 	pos_profile = data.get("pos_profile")
 	customer = data.get("customer")
 	items = data.get("items", [])
