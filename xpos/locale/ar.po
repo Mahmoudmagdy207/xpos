@@ -13756,3 +13756,6 @@ msgstr "الـ IP والباسورد بتوع الجهاز ده بيتظبطوا
 
 msgid "Add the devices in the program itself (their password stays on that computer)."
 msgstr "ضيف الأجهزة من البرنامج نفسه (الباسورد بيفضل على الكمبيوتر ده بس)."
+
+msgid "Delete {0}? It stops pulling until it is paired again (the devices and punches stay)."
+msgstr "حذف {0}؟ هيوقف سحب لحد ما يتربط تاني (الأجهزة والبصمات بتفضل)."

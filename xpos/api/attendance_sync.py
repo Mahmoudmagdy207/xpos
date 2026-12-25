@@ -71,14 +71,33 @@ def pair(agent_name: str) -> dict:
 	token = secrets.token_urlsafe(32)
 	label = (agent_name or "Computer")[:100]
 	# The same computer paired again: it keeps its record (and its devices), with a new key.
-	name = frappe.db.get_value("XPOS Attendance Agent", {"agent_name": label}, "name")
-	if name:
+	same = frappe.get_all("XPOS Attendance Agent", filters={"agent_name": label}, pluck="name", order_by="creation asc")
+	if same:
+		name = same[0]
 		frappe.db.set_value("XPOS Attendance Agent", name, {"token_hash": _hash(token), "enabled": 1, "paired_by": frappe.session.user, "last_seen": now_datetime()})
+		_merge_agents(name, same[1:])
 		return {"token": token, "agent": name}
 	doc = frappe.get_doc(
 		{"doctype": "XPOS Attendance Agent", "agent_name": label, "token_hash": _hash(token), "enabled": 1, "paired_by": frappe.session.user, "last_seen": now_datetime()}
 	).insert(ignore_permissions=True)
 	return {"token": token, "agent": doc.name}
+
+
+def _merge_agents(keep: str, others: list[str]) -> None:
+	"""Older records of the same computer (paired more than once): one stays."""
+	for old in others:
+		frappe.db.set_value("XPOS Attendance Device", {"agent": old}, "agent", keep, update_modified=False)
+		frappe.delete_doc("XPOS Attendance Agent", old, force=1, ignore_permissions=True)
+
+
+def tidy_agents() -> None:
+	"""One record per computer name (the one seen last keeps its key)."""
+	by_name: dict = {}
+	for a in frappe.get_all("XPOS Attendance Agent", fields=["name", "agent_name"], order_by="last_seen desc"):
+		by_name.setdefault(a.agent_name, []).append(a.name)
+	for names in by_name.values():
+		if len(names) > 1:
+			_merge_agents(names[0], names[1:])
 
 
 @frappe.whitelist(allow_guest=True)
@@ -282,6 +301,7 @@ def _process(device: str, code: str) -> int:
 @frappe.whitelist()
 def overview() -> dict:
 	_manager()
+	tidy_agents()
 	devices = frappe.get_all(
 		"XPOS Attendance Device",
 		fields=["name", "device_name", "branch", "brand", "ip", "port", "username", "enabled", "serial", "model", "last_sync", "clock_drift", "last_error", "agent"],
@@ -311,6 +331,14 @@ def save_device(data: str | dict) -> str:
 		doc.password = d["password"]
 	doc.save(ignore_permissions=True)
 	return doc.name
+
+
+@frappe.whitelist(methods=["POST"])
+def remove_agent(agent: str) -> None:
+	"""A computer that doesn't pull anymore: its key stops working (its devices and punches stay)."""
+	_manager(True)
+	frappe.db.set_value("XPOS Attendance Device", {"agent": agent}, "agent", None, update_modified=False)
+	frappe.delete_doc("XPOS Attendance Agent", agent, force=1, ignore_permissions=True)
 
 
 @frappe.whitelist(methods=["POST"])

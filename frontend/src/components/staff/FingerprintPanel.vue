@@ -65,7 +65,10 @@
 			</p>
 			<div v-for="a in data.agents" :key="a.name" class="flex items-center justify-between border-t py-1">
 				<span>{{ a.agent_name }} <span class="text-xs text-muted-foreground" dir="ltr">· {{ String(a.last_seen || "").slice(0, 16) }} · v{{ a.version || "?" }}</span></span>
-				<button class="text-xs underline" @click="toggleAgent(a)">{{ a.enabled ? __("Stop") : __("Allow") }}</button>
+				<span class="flex gap-3">
+					<button class="text-xs underline" @click="toggleAgent(a)">{{ a.enabled ? __("Stop") : __("Allow") }}</button>
+					<button class="text-xs text-red-600 underline" @click="removeAgent(a)">{{ __("Delete") }}</button>
+				</span>
 			</div>
 			<p v-if="!data.agents.length" class="text-xs text-muted-foreground">{{ __("None yet.") }}</p>
 		</div>
@@ -215,6 +218,14 @@ async function saveDevice() {
 async function toggleAgent(a: Row) {
 	await run(async () => {
 		await call("xpos.api.attendance_sync.set_agent", { agent: a.name, enabled: a.enabled ? 0 : 1 });
+		await load();
+	});
+}
+
+async function removeAgent(a: Row) {
+	if (!confirm(__("Delete {0}? It stops pulling until it is paired again (the devices and punches stay).", [a.agent_name]))) return;
+	await run(async () => {
+		await call("xpos.api.attendance_sync.remove_agent", { agent: a.name });
 		await load();
 	});
 }
