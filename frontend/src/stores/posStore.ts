@@ -557,6 +557,20 @@ export const usePosStore = defineStore("pos", () => {
 		return (await serverNameOf(a)) === (await serverNameOf(b));
 	}
 
+	function madeSinceOpening(row: Record<string, unknown>, inv: Record<string, any>, shift: Record<string, any>): boolean {
+		const start = Date.parse(String(shift.period_start_date || "").replace(" ", "T"));
+		const c = row.created_at as unknown;
+		const made =
+			c instanceof Date
+				? c.getTime()
+				: /^\d{4}-\d{2}-\d{2} /.test(String(c || ""))
+					? Date.parse(String(c).replace(" ", "T"))
+					: Date.parse(String(c || ""));
+		if (!Number.isFinite(start) || !Number.isFinite(made)) return false;
+		if (inv.pos_profile && shift.pos_profile && inv.pos_profile !== shift.pos_profile) return false;
+		return made >= start - 60_000;
+	}
+
 	async function localShiftSummary(): Promise<ShiftSummary | null> {
 		const shift = posOpeningShift.value;
 		if (!shift?.name) return null;
@@ -586,7 +600,8 @@ export const usePosStore = defineStore("pos", () => {
 			if (["deleted", "cancelled"].includes(String(row.status))) continue;
 			// The same shift has two names: this computer's id and the server's (once it synced);
 			// a sale may carry either, depending on when it was made.
-			if (!(await sameShift(of, String(shift.name)))) continue;
+			// Or simply made on this computer since the shift opened (one open shift per computer).
+			if (!(await sameShift(of, String(shift.name))) && !madeSinceOpening(row, inv, shift)) continue;
 			// An order still open (held or placed, not paid) is not a sale of the shift.
 			if (inv.is_draft) continue;
 			for (const p of inv.payments || []) add(paid, String(p.mode_of_payment), Number(p.amount) || 0);
