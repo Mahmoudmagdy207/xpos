@@ -335,7 +335,7 @@ def print_log(branch: str | None = None, from_date: str | None = None, to_date: 
 		filters={
 			"branch": ["in", _branches(branch) or [""]],
 			"at": ["between", [f"{start} 00:00:00", f"{end} 23:59:59"]],
-			"kind": "Discount" if kind == "Discount" else ["not in", ["Discount", "Punch by hand"]],
+			"kind": ["in", ["Discount", "Service removed"]] if kind == "Discount" else ["not in", ["Discount", "Punch by hand", "Service removed"]],
 		},
 		fields=["kind", "user", "pos_profile", "branch", "invoice", "manager", "at", "offline", "details"],
 		order_by="at desc",

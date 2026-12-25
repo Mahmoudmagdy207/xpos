@@ -300,6 +300,10 @@ def _invoice_fields() -> list[dict]:
 		{"fieldname": "xpos_discount_reason", "fieldtype": "Small Text", "label": "Discount reason", "insert_after": "xpos_discount_by", "read_only": 1, "no_copy": 1},
 		{"fieldname": "xpos_discount_at", "fieldtype": "Datetime", "label": "Discount approved at", "insert_after": "xpos_discount_reason", "read_only": 1, "no_copy": 1},
 		{"fieldname": "xpos_discount_offline", "fieldtype": "Check", "label": "Discount approved without internet", "insert_after": "xpos_discount_at", "read_only": 1, "no_copy": 1},
+		# Dine-in service charge taken off this order (who allowed it and why).
+		{"fieldname": "xpos_service_removed", "fieldtype": "Check", "label": "Service charge removed", "insert_after": "xpos_discount_offline", "read_only": 1, "no_copy": 1},
+		{"fieldname": "xpos_service_removed_by", "fieldtype": "Link", "options": "User", "label": "Service removed by", "insert_after": "xpos_service_removed", "read_only": 1, "no_copy": 1},
+		{"fieldname": "xpos_service_reason", "fieldtype": "Small Text", "label": "Why the service was removed", "insert_after": "xpos_service_removed_by", "read_only": 1, "no_copy": 1},
 		# The customer did not take it: the driver brought it back (nothing left the stock, the
 		# order was never paid). The owner then marks it sold to someone else or wastes parts.
 		{"fieldname": "xpos_return_reason", "fieldtype": "Small Text", "label": "Return reason", "insert_after": "xpos_delivery_status", "read_only": 1, "depends_on": "eval:doc.xpos_delivery_status=='Returned'"},
@@ -386,6 +390,11 @@ def get_restaurant_fields() -> dict:
 			{"fieldname": "xpos_packing_screen", "fieldtype": "Check", "label": "Packing screen", "insert_after": "xpos_kitchen_section"},
 			# Other settings > Printers: the cashiers share their tables over the shop network offline.
 			{"fieldname": "xpos_lan_tables", "fieldtype": "Check", "label": "Share tables between cashiers (shop network)", "default": "0", "insert_after": "xpos_packing_screen"},
+			# Other settings > Service and tax: dine-in service charge and tax (each one optional).
+			{"fieldname": "xpos_service_enabled", "fieldtype": "Check", "label": "Dine-in service charge", "default": "0", "insert_after": "xpos_lan_tables"},
+			{"fieldname": "xpos_service_rate", "fieldtype": "Percent", "label": "Service charge %", "insert_after": "xpos_service_enabled"},
+			{"fieldname": "xpos_tax_enabled", "fieldtype": "Check", "label": "Tax on the food", "default": "0", "insert_after": "xpos_service_rate"},
+			{"fieldname": "xpos_tax_rate", "fieldtype": "Percent", "label": "Tax %", "insert_after": "xpos_tax_enabled"},
 			{
 				"fieldname": "xpos_packing_copy",
 				"fieldtype": "Select",

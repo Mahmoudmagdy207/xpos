@@ -40,6 +40,9 @@ def apply_restaurant_fields(invoice_doc, data: dict) -> None:
 	from xpos.xpos_restaurant.discounts import apply_discount_fields
 
 	apply_discount_fields(invoice_doc, data)
+	from xpos.api.charges import apply_fields as apply_service_fields
+
+	apply_service_fields(invoice_doc, data)
 	source = data.get("xpos_source")
 	if source in SOURCES:
 		invoice_doc.xpos_source = source
@@ -114,6 +117,9 @@ def restaurant_invoice_details(doc) -> dict:
 		"xpos_discount_reason": doc.get("xpos_discount_reason"),
 		"xpos_discount_offline": doc.get("xpos_discount_offline") or 0,
 		"xpos_discount_at": str(doc.get("xpos_discount_at") or ""),
+		"xpos_service_removed": doc.get("xpos_service_removed") or 0,
+		"xpos_service_removed_by": doc.get("xpos_service_removed_by"),
+		"xpos_service_reason": doc.get("xpos_service_reason"),
 	}
 
 

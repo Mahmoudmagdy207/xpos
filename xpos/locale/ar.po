@@ -7353,7 +7353,7 @@ msgstr "المستودع الهدف مطلوب."
 
 #: frontend/src/components/dialogs/PurchaseInvoiceDetailDialog.vue:144
 msgid "Tax"
-msgstr ""
+msgstr "ضريبة"
 
 #: frontend/src/views/PurchaseInvoiceView.vue:505
 msgid "Tax Amt"
@@ -13993,3 +13993,39 @@ msgstr "اطلب من مدير الفرع يفتح الفواتير."
 
 msgid "This needs the internet."
 msgstr "دي محتاجة نت."
+
+msgid "Service"
+msgstr "خدمة"
+
+msgid "Remove the service charge"
+msgstr "شيل الخدمة"
+
+msgid "Service removed"
+msgstr "الخدمة اتشالت"
+
+msgid "Put it back"
+msgstr "رجّعها"
+
+msgid "Service and tax"
+msgstr "الخدمة والضريبة"
+
+msgid "Dine-in service charge"
+msgstr "خدمة الصالة"
+
+msgid "Tax on the food"
+msgstr "ضريبة على الأكل"
+
+msgid "Each branch: a service charge on dine-in orders and a tax on the food, each one on or off. They show on the invoice; the tax is on the food only."
+msgstr "لكل فرع: خدمة على أوردرات الصالة وضريبة على الأكل، كل واحدة تشتغل أو تتقفل. بيظهروا في الفاتورة، والضريبة على الأكل بس."
+
+msgid "A cashier takes the service off an order only with the Jobs power \"Remove the dine-in service charge\" (or the approval of someone who has it); it shows in Reports > Discounts."
+msgstr "الكاشير يشيل الخدمة من أوردر بس لو عنده صلاحية \"شيل خدمة الصالة\" من الوظائف (أو بموافقة حد عنده الصلاحية)، وبتظهر في التقارير ← الخصومات."
+
+msgid "Remove the dine-in service charge (or approve it)"
+msgstr "شيل خدمة الصالة (أو الموافقة عليها)"
+
+msgid "Only the owner sets the service charge and the tax."
+msgstr "الأونر بس اللي يحدد الخدمة والضريبة."
+
+msgid "Branch not found."
+msgstr "الفرع مش موجود."

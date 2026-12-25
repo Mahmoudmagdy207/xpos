@@ -1,3 +1,4 @@
+import { charges as chargesRef } from "@/services/charges";
 import { isStopped } from "@/services/stoppedItems";
 import { newInvoiceId } from "@/services/invoiceSubmission";
 import { defineStore } from "pinia";
@@ -127,6 +128,10 @@ export const useCartStore = defineStore("cart", () => {
 
 	/** An approved edit of a placed order (lines may be lowered / removed until it is saved). */
 	const editApproval = ref<import("@/services/activeApproval").Approval | null>(null);
+	/** The dine-in service taken off this order, and who allowed it. */
+	const serviceRemoved = ref(false);
+	const serviceApproval = ref<import("@/services/activeApproval").Approval | null>(null);
+	const branchCharges = computed(() => chargesRef.value);
 	/** Who allowed a discount on this order (Jobs power "discount"): travels with the sale. */
 	const discountApproval = ref<import("@/services/activeApproval").Approval | null>(null);
 	let editOriginal: { uid: string; item_code: string; item_name: string; qty: number }[] = [];
@@ -344,6 +349,16 @@ export const useCartStore = defineStore("cart", () => {
 				const taxAmount = taxInclusive ? (net * rate) / divisor : (net * rate) / 100;
 				extraTaxAccounts.set(accountHead, (extraTaxAccounts.get(accountHead) || 0) + taxAmount);
 			}
+		}
+
+		// The branch's own tax (on the food only) and dine-in service, as the server adds them.
+		const food = itemNets.reduce((sum, r) => sum + r.net, 0);
+		const c = branchCharges.value;
+		if (!isReturnMode.value && c.tax_enabled && c.tax_rate) {
+			result.push({ description: `${c.tax_label || __("Tax")} ${c.tax_rate}%`, rate: c.tax_rate, amount: Math.round(food * c.tax_rate) / 100, included_in_print_rate: false });
+		}
+		if (!isReturnMode.value && c.service_enabled && c.service_rate && effectiveOrderType.value === "Dine In" && !serviceRemoved.value) {
+			result.push({ description: `${c.service_label || __("Service")} ${c.service_rate}%`, rate: c.service_rate, amount: Math.round(food * c.service_rate) / 100, included_in_print_rate: false, service: true });
 		}
 
 		for (const [accountHead, amount] of extraTaxAccounts) {
@@ -1659,6 +1674,8 @@ export const useCartStore = defineStore("cart", () => {
 		xposPlaced.value = false;
 		editApproval.value = null;
 		discountApproval.value = null;
+		serviceRemoved.value = false;
+		serviceApproval.value = null;
 		editOriginal = [];
 		items.value = [];
 		effectivePriceList.value = "";
@@ -1929,6 +1946,10 @@ export const useCartStore = defineStore("cart", () => {
 			// (A held order is still free to change: nothing of it went to the kitchen.)
 			const placed = !!Number(result.xpos_placed || 0);
 			xposPlaced.value = placed;
+			serviceRemoved.value = !!Number(result.xpos_service_removed || 0);
+			serviceApproval.value = result.xpos_service_removed_by
+				? { approver: String(result.xpos_service_removed_by), approver_name: String(result.xpos_service_removed_by), reason: String(result.xpos_service_reason || ""), at: "" }
+				: null;
 			// A discount allowed earlier on this order stays allowed (and recorded with it).
 			discountApproval.value = result.xpos_discount_by
 				? {
@@ -2099,6 +2120,12 @@ export const useCartStore = defineStore("cart", () => {
 		}
 
 		if (orderNotes.value) data.pos_notes = orderNotes.value;
+		if (serviceRemoved.value) {
+			const d = data as unknown as Record<string, unknown>;
+			d.xpos_service_removed = 1;
+			d.xpos_service_removed_by = serviceApproval.value?.approver || "";
+			d.xpos_service_reason = serviceApproval.value?.reason || "";
+		}
 		if (discountApproval.value) {
 			const d = data as unknown as Record<string, unknown>;
 			d.xpos_discount_by = discountApproval.value.approver;
@@ -2272,6 +2299,8 @@ export const useCartStore = defineStore("cart", () => {
 		xposPlaced,
 		editApproval,
 		discountApproval,
+		serviceRemoved,
+		serviceApproval,
 		unlockForEdit,
 		removedSinceEdit,
 		showActiveOrders,

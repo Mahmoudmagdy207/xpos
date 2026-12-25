@@ -28,6 +28,7 @@ PARTS = [
 	("delivery", "Drivers report", V, "Selling"),
 	("active_orders_edit", "Approve lowering / deleting an active order (on the cashier)", E, "Selling"),
 	("discount", "Give or approve a discount (on the cashier)", E, "Selling"),
+	("service_remove", "Remove the dine-in service charge (or approve it)", E, "Selling"),
 	("menu_items", "Menu items (names, groups, pictures, on/off)", VE, "Menu"),
 	("menu_prices", "Prices (and branch prices)", E, "Menu"),
 	("menu_recipes", "Recipes", VE, "Menu"),

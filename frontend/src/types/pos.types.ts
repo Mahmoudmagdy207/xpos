@@ -942,6 +942,8 @@ export interface CalculatedTax {
 	rate: number;
 	amount: number;
 	included_in_print_rate: boolean;
+	/** The branch's dine-in service line (can be taken off with approval). */
+	service?: boolean;
 }
 
 export interface Supplier {

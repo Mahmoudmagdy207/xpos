@@ -14,7 +14,7 @@ from xpos.xpos_restaurant.cashier_rules import actor
 
 PART = "active_orders_edit"
 # What each approval needs (Jobs): lowering / deleting an active order, or a discount.
-PARTS = {"edit": PART, "delete": PART, "discount": "discount", "staff_cash": "staff_cash"}
+PARTS = {"edit": PART, "delete": PART, "discount": "discount", "staff_cash": "staff_cash", "service_remove": "service_remove"}
 TOKEN_MINUTES = 10
 
 
@@ -53,13 +53,14 @@ def get_my_powers(pos_profile: str, for_user: str = "") -> dict:
 	_till(pos_profile)
 	user = frappe.session.user
 	if for_user and for_user != user:
-		return {"discount": False, "edit": False, "staff_cash": False, "owner": False}
+		return {"discount": False, "edit": False, "staff_cash": False, "service_remove": False, "owner": False}
 	from xpos.xpos_restaurant.owner import is_owner
 
 	return {
 		"discount": may_approve(user, PARTS["discount"]),
 		"edit": may_approve(user, PART),
 		"staff_cash": may_approve(user, PARTS["staff_cash"]),
+		"service_remove": may_approve(user, PARTS["service_remove"]),
 		"owner": bool(is_owner(user)),
 	}
 

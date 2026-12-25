@@ -49,6 +49,10 @@
 				</span>
 			</div>
 
+			<div v-if="cartStore.serviceRemoved && cartStore.effectiveOrderType === 'Dine In'" class="flex items-center justify-between text-xs text-muted-foreground">
+				<span>🚫 {{ __("Service removed") }}<template v-if="cartStore.serviceApproval?.approver_name"> · {{ cartStore.serviceApproval.approver_name }}</template></span>
+				<button class="underline" @click="cartStore.serviceRemoved = false; cartStore.serviceApproval = null">{{ __("Put it back") }}</button>
+			</div>
 			<template v-if="cartStore.calculatedTaxes.length > 0">
 				<div
 					v-for="(tax, idx) in cartStore.calculatedTaxes"
@@ -63,6 +67,7 @@
 						<span v-if="tax.included_in_print_rate" class="text-[10px] text-blue-500">{{
 							__("incl.")
 						}}</span>
+						<button v-if="tax.service" class="ms-1 rounded px-1 text-xs text-red-600 hover:bg-red-50" :title="__('Remove the service charge')" data-testid="remove-service" @click="removeService()">✕</button>
 					</span>
 					<span
 						class="font-medium"
@@ -493,7 +498,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import { usePosStore } from "@/stores/posStore";
 import { hasPermission } from "@/services/userRights";
 import { useCartStore } from "@/stores/cartStore";
-import { ensureDiscountApproval } from "@/services/discountApproval";
+import { ensureDiscountApproval, removeService } from "@/services/discountApproval";
 import { useAuthStore } from "@/stores/authStore";
 import { useOfferStore } from "@/stores/offerStore";
 import { call, showSuccess, showError, showInfo } from "@/services/api";

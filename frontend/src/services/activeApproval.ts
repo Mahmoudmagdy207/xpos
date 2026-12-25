@@ -27,11 +27,11 @@ export interface Approval {
 type Desk = { db?: { verifyPassword?: (u: string, p: string) => Promise<boolean> } };
 const desk = () => (window as unknown as { electronAPI?: Desk }).electronAPI;
 
-export type ApprovalAction = "edit" | "delete" | "discount" | "staff_cash";
+export type ApprovalAction = "edit" | "delete" | "discount" | "staff_cash" | "service_remove";
 
 /** Who may approve this on the till (kept on this computer for use without internet). */
 export function fetchApprovers(profile: string, action: ApprovalAction) {
-	const own = action === "discount" || action === "staff_cash";
+	const own = action === "discount" || action === "staff_cash" || action === "service_remove";
 	return call<{ user: string; full_name: string; owner?: boolean }[]>(
 		own ? "xpos.api.active_orders.get_approvers" : "xpos.api.active_orders.get_active_edit_approvers",
 		own ? { pos_profile: profile, action } : { pos_profile: profile },

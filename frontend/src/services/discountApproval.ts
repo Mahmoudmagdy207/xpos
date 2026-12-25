@@ -36,7 +36,8 @@ export function primeDiscountPowers(): void {
 	if (!profile) return;
 	void mayGiveDiscount();
 	// Every approval list kept on this computer, so approving works the same without internet.
-	for (const action of ["discount", "staff_cash", "edit"] as const) void fetchApprovers(profile, action).catch(() => undefined);
+	for (const action of ["discount", "staff_cash", "edit", "service_remove"] as const) void fetchApprovers(profile, action).catch(() => undefined);
+	void import("@/services/charges").then(({ loadCharges }) => loadCharges(profile));
 }
 
 /** True when this order may get a discount now (asks for approval when needed). */
@@ -76,5 +77,44 @@ export function answerDiscountGate(a: Approval | null): void {
 	const r = discountGate.resolve;
 	discountGate.open = false;
 	discountGate.resolve = null;
+	r?.(a);
+}
+
+// ---------------------------------------------------------------- the dine-in service charge
+
+/** The approval box for taking the service off an order (mounted once, in the app). */
+export const serviceGate = reactive<{ open: boolean; resolve: ((a: Approval | null) => void) | null }>({ open: false, resolve: null });
+
+async function mayRemoveService(): Promise<boolean> {
+	const profile = usePosStore().profileName || "";
+	const user = useAuthStore().userName;
+	if (!profile || !user || user === "Guest") return false;
+	const res = await call<{ service_remove?: boolean }>("xpos.api.active_orders.get_my_powers", { pos_profile: profile, for_user: user }).catch(() => null);
+	return !!res?.service_remove;
+}
+
+/** Take the service off this order: by someone with the power (Jobs), or the signed-in user. */
+export async function removeService(): Promise<boolean> {
+	const cart = useCartStore();
+	let a: Approval | null = null;
+	if (await mayRemoveService()) {
+		const auth = useAuthStore();
+		a = { approver: auth.userName, approver_name: auth.userFullName || auth.userName, reason: "", offline: !isOnline(), self: true, at: localNow() };
+	} else {
+		a = await new Promise<Approval | null>((resolve) => {
+			serviceGate.resolve = resolve;
+			serviceGate.open = true;
+		});
+	}
+	if (!a) return false;
+	cart.serviceApproval = a;
+	cart.serviceRemoved = true;
+	return true;
+}
+
+export function answerServiceGate(a: Approval | null): void {
+	const r = serviceGate.resolve;
+	serviceGate.open = false;
+	serviceGate.resolve = null;
 	r?.(a);
 }

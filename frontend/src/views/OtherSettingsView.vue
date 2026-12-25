@@ -363,6 +363,10 @@
 			</section>
 
 			<!-- WhatsApp -->
+			<section v-if="tab === 'charges'" class="mx-auto max-w-2xl">
+				<ChargesPanel />
+			</section>
+
 			<section v-if="tab === 'whatsapp'" class="mx-auto max-w-2xl space-y-3">
 				<template v-if="wa">
 					<div class="card space-y-2">
@@ -414,6 +418,7 @@
 </template>
 
 <script setup lang="ts">
+import ChargesPanel from "@/components/settings/ChargesPanel.vue";
 // Cashier settings per till, kitchen stations, tables and WhatsApp ordering: the set-once settings,
 // with only the fields people actually change. The full ERPNext forms stay for the rest.
 import { computed, defineComponent, h, onMounted, ref } from "vue";
@@ -444,6 +449,7 @@ const TABS = [
 	{ id: "printers", label: "Printers", icon: "🖨" },
 	{ id: "tables", label: "Restaurant Tables", icon: "🪑" },
 	{ id: "whatsapp", label: "WhatsApp", icon: "💬" },
+	{ id: "charges", label: "Service and tax", icon: "🧮" },
 ];
 const KIND_ICON: Record<string, string> = { desktop: "💻", app: "📱", browser: "🌐" };
 const params = new URLSearchParams(location.search);
