@@ -297,6 +297,46 @@ def unlock(pos_profile: str, usr: str, pwd: str) -> dict:
 	return {"ok": 1, "manager": frappe.db.get_value("User", manager, "full_name") or manager}
 
 
+@frappe.whitelist()
+def get_invoice_unlockers(pos_profile: str) -> list[dict]:
+	"""Who may open all the invoices on this till (the same rule as unlock): kept on the cashier
+	computer so that without internet it checks the password it already knows for them."""
+	from xpos.xpos_restaurant.branches import user_branches
+
+	_till(pos_profile)
+	branch = frappe.db.get_value("POS Profile", pos_profile, "xpos_branch")
+	roles = ["System Manager", "Restaurant Owner", "Restaurant Manager"]
+	users = set(frappe.get_all("Has Role", filters={"role": ["in", roles], "parenttype": "User"}, pluck="parent"))
+	users.add("Administrator")
+	out = []
+	for u in sorted(users):
+		if u == "Guest" or not frappe.db.get_value("User", u, "enabled"):
+			continue
+		have = set(frappe.get_roles(u))
+		if u != "Administrator" and not ({"System Manager", "Restaurant Owner"} & have):
+			if "Restaurant Manager" not in have:
+				continue
+			allowed = user_branches(u)
+			if allowed is not None and branch not in allowed:
+				continue
+		out.append({"user": u, "full_name": frappe.db.get_value("User", u, "full_name") or u})
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def log_offline_unlock(pos_profile: str, manager: str, at: str = "") -> dict:
+	"""An opening of all the invoices done without internet, recorded when the connection returns."""
+	_till(pos_profile)
+	if manager not in {r["user"] for r in get_invoice_unlockers(pos_profile)}:
+		frappe.throw(_("Only the branch manager or the owner can open the invoices."), frappe.PermissionError)
+	try:
+		when = get_datetime(at) if at else None
+	except Exception:
+		when = None
+	_log("Show all invoices", actor(), pos_profile, manager=manager, at=when, offline=1)
+	return {"ok": 1}
+
+
 @frappe.whitelist(methods=["POST"])
 def lock(pos_profile: str) -> dict:
 	"""The cashier left the invoices screen: back to the branch's rules."""

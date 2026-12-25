@@ -14029,3 +14029,9 @@ msgstr "الأونر بس اللي يحدد الخدمة والضريبة."
 
 msgid "Branch not found."
 msgstr "الفرع مش موجود."
+
+msgid "This amount is more than this employee can take now."
+msgstr "المبلغ ده أكبر من المسموح للموظف ده دلوقتي."
+
+msgid "No internet: this computer's invoices only"
+msgstr "مفيش نت: فواتير الجهاز ده بس"

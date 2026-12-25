@@ -127,7 +127,7 @@ export function staffCashRule(
 	}
 	if (kind === "Advance") {
 		const left = Math.max(0, Math.round((emp.room - queuedAdvances(emp.employee)) * 100) / 100);
-		if (amount - left > 0.005) return tr("The advance is more than what {0} earned this month so far ({1} left).", [emp.employee_name, left]);
+		if (amount - left > 0.005) return tr("This amount is more than this employee can take now.");
 	}
 	return "";
 }

@@ -420,7 +420,10 @@ onMounted(async () => {
 	} catch (error) {
 		if (isNetworkError(error)) {
 			// Server unreachable: work the totals out from the sales kept on this device.
-			const local = await posStore.localShiftSummary().catch(() => null);
+			const local = await Promise.race([
+				posStore.localShiftSummary().catch(() => null),
+				new Promise<null>((r) => setTimeout(() => r(null), 8000)),
+			]);
 			if (local) {
 				posStore.offlineInvoiceCount = local.total_invoices;
 				const data = { ...(local as unknown as ClosingSummary), blind_closing: !!Number((posStore.posProfile as Record<string, unknown> | null)?.hide_expected_amount) && !hasPermission("view_expected_amount"), offline: true };

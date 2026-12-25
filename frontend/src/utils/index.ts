@@ -108,7 +108,15 @@ export function isNetworkError(error: unknown): boolean {
 		msg === "Load failed" ||
 		msg.includes("ERR_INTERNET_DISCONNECTED") ||
 		msg.includes("ERR_NAME_NOT_RESOLVED") ||
-		msg.includes("ERR_CONNECTION_REFUSED")
+		msg.includes("ERR_CONNECTION_REFUSED") ||
+		msg.includes("ERR_TIMED_OUT") ||
+		msg.includes("ERR_CONNECTION_TIMED_OUT") ||
+		msg.includes("ERR_CONNECTION_RESET") ||
+		msg.includes("ERR_CONNECTION_CLOSED") ||
+		msg.includes("ERR_NETWORK_CHANGED") ||
+		msg.includes("ERR_ADDRESS_UNREACHABLE") ||
+		msg.includes("ERR_NAME_RESOLUTION_FAILED") ||
+		msg.includes("ERR_PROXY_CONNECTION_FAILED")
 	);
 }
 

@@ -21,8 +21,9 @@
 					</select>
 					<p v-if="loading" class="mt-1 text-xs text-muted-foreground">{{ __("Loading...") }}</p>
 					<p v-else-if="!list.employees.length" class="mt-1 text-xs text-muted-foreground">{{ __("No employees in this branch.") }}</p>
-					<p v-if="emp && kind === 'Advance'" class="mt-1 text-xs" :class="left > 0 ? 'text-emerald-700' : 'text-red-600'">
-						{{ __("Can take up to {0}", [money(left)]) }}
+					<!-- The cashier never sees what the employee earns or has left: only whether this amount is allowed. -->
+					<p v-if="emp && kind === 'Advance' && amount > 0 && amount > left + 0.005" class="mt-1 text-xs text-red-600" data-testid="staff-cash-over">
+						{{ __("This amount is more than this employee can take now.") }}
 					</p>
 				</div>
 				<div>

@@ -11,7 +11,7 @@ const KEY = "xpos_offline_actions";
 
 export interface OfflineAction {
 	id: string;
-	kind: "payout" | "staff_meal" | "driver_settle" | "driver_return" | "active_edit" | "active_delete";
+	kind: "payout" | "staff_meal" | "driver_settle" | "driver_return" | "active_edit" | "active_delete" | "invoice_unlock";
 	method: string;
 	args: Record<string, unknown>;
 	/** The shift on this computer (a payout belongs to it). */

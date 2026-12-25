@@ -70,7 +70,7 @@ function isOnline(): boolean {
 export async function apiCall<T = unknown>(
 	method: string,
 	args: Record<string, unknown> = {},
-	options: { httpMethod?: "GET" | "POST"; actingUser?: string; lang?: string } = {},
+	options: { httpMethod?: "GET" | "POST"; actingUser?: string; lang?: string; timeoutMs?: number } = {},
 ): Promise<T> {
 	if (!syncContext) throw new Error("Sync context not initialized");
 	if (simulatedOffline) throw new Error("net::ERR_INTERNET_DISCONNECTED (test mode)");
@@ -96,6 +96,25 @@ export async function apiCall<T = unknown>(
 			method: httpMethod,
 			url,
 		});
+		// A connection with no internet behind it (Wi-Fi up, line down) can leave a request open
+		// for minutes: give up and let the caller work as without internet.
+		let done = false;
+		const timer = setTimeout(() => {
+			if (done) return;
+			done = true;
+			try {
+				request.abort();
+			} catch {
+				/* already closed */
+			}
+			reject(new Error("net::ERR_TIMED_OUT"));
+		}, options.timeoutMs ?? 90000);
+		const finish = (fn: () => void) => {
+			if (done) return;
+			done = true;
+			clearTimeout(timer);
+			fn();
+		};
 
 		request.setHeader("Accept", "application/json");
 		if (body !== null) {
@@ -129,18 +148,18 @@ export async function apiCall<T = unknown>(
 				try {
 					const data = JSON.parse(responseBody);
 					if (response.statusCode && response.statusCode >= 400) {
-						reject(new Error(serverErrorText(data) || `HTTP ${response.statusCode}`));
+						finish(() => reject(new Error(serverErrorText(data) || `HTTP ${response.statusCode}`)));
 					} else {
-						resolve(data.message as T);
+						finish(() => resolve(data.message as T));
 					}
 				} catch {
-					reject(new Error(`Invalid JSON response from ${method}`));
+					finish(() => reject(new Error(`Invalid JSON response from ${method}`)));
 				}
 			});
 		});
 
 		request.on("error", (err: Error) => {
-			reject(err);
+			finish(() => reject(err));
 		});
 
 		if (body !== null) {
@@ -681,7 +700,7 @@ async function pushTable(config: SyncTableConfig): Promise<{ synced: number; fai
 
 const checkedShifts = new Set<string>();
 
-async function getServerShiftName(localShiftId: string): Promise<string | null> {
+async function getServerShiftName(localShiftId: string, check = true): Promise<string | null> {
 	const mapRow = await queryOne<{ server_name: string }>(
 		"SELECT `server_name` FROM `sync_id_map` WHERE `local_id` = ? AND `doctype` = 'POS Opening Shift'",
 		[localShiftId],
@@ -691,7 +710,7 @@ async function getServerShiftName(localShiftId: string): Promise<string | null> 
 		[localShiftId],
 	);
 	const name = mapRow?.server_name || shiftRow?.erp_id || null;
-	if (!name || !shiftRow?.pos_profile || checkedShifts.has(localShiftId)) return name;
+	if (!check || !name || !shiftRow?.pos_profile || checkedShifts.has(localShiftId)) return name;
 
 	// Older servers matched shifts only by the local number, so this computer's shift 1 could be
 	// linked to another computer's shift 1. Check once; if it is on another till, push it again.
@@ -928,8 +947,10 @@ export function initSyncEngine(context: SyncContext): void {
 
 	ipcMain.handle("sync:customer-server-name", async (_e, localName: string) => customerServerName(String(localName)));
 
+	// Screens only read the link kept here (no call to the server: it must answer at once, also
+	// with a connection that hangs); the upload checks it against the server.
 	ipcMain.handle("sync:server-shift-name", async (_e, localShiftId: string) =>
-		getServerShiftName(String(localShiftId)),
+		getServerShiftName(String(localShiftId), false),
 	);
 
 	// Renderer server calls go through here so they always carry the API key.

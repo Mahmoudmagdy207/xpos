@@ -672,6 +672,7 @@ export const usePosStore = defineStore("pos", () => {
 		const profile = (posProfile.value || {}) as Record<string, any>;
 		if (!Number(profile.xpos_full_close_report)) return null;
 		return {
+			serverShift: "",
 			shift: JSON.parse(JSON.stringify(posOpeningShift.value || {})),
 			details: JSON.parse(JSON.stringify(closingDetails)),
 			branch: String(profile.xpos_branch || ""),
@@ -689,7 +690,7 @@ export const usePosStore = defineStore("pos", () => {
 			// Desktop: from the sales on this computer (the same with or without internet).
 			const report =
 				isElectron() || !serverShift
-					? await localShiftReport(snap.shift, snap.details as never, { cashier: useAuthStore().userFullName, branch: snap.branch, cash: snap.cash })
+					? await localShiftReport(snap.shift, snap.details as never, { cashier: useAuthStore().userFullName, branch: snap.branch, cash: snap.cash, serverShift: serverShift || snap.serverShift || undefined })
 					: await serverShiftReport(serverShift);
 			// Always the whole report (the manager closes and takes the paper).
 			void blind;
@@ -702,6 +703,7 @@ export const usePosStore = defineStore("pos", () => {
 	async function closeShift(closingDetails: Record<string, unknown>[]): Promise<unknown> {
 		if (!posOpeningShift.value?.name) return;
 		const report = takeCloseReport(closingDetails);
+		if (report) report.serverShift = await knownServerShift().catch(() => "");
 		try {
 			const localShift = String(posOpeningShift.value.name);
 			const serverShift = await serverShiftForClosing();

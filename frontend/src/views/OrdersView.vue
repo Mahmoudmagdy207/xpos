@@ -8,6 +8,7 @@
 			<input v-if="unlockedView" v-model.trim="allSearch" class="rounded-lg border border-border bg-background px-2 py-1 text-sm" :placeholder="__('Search')" @keyup.enter="loadAll" />
 			<span v-if="!unlockedView && cashierRules.last_n" class="text-xs text-muted-foreground">{{ __("Last {0}", [String(cashierRules.last_n)]) }}</span>
 			<span v-if="cashierRules.hide_minutes" class="text-xs text-muted-foreground">· {{ __("{0} minutes", [String(cashierRules.hide_minutes)]) }}</span>
+			<span v-if="unlockedView && allLocal" class="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">📴 {{ __("No internet: this computer's invoices only") }}</span>
 			<span v-if="copiesLeft() >= 0" class="rounded-full bg-muted px-2 py-0.5 text-xs">🧾 {{ __("Customer copies left: {0}", [String(copiesLeft())]) }}</span>
 			<button v-if="!unlockedView" class="ms-auto rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted" data-testid="orders-unlock" @click="unlockOpen = true">🔓 {{ __("Show all invoices") }}</button>
 		</div>
@@ -236,6 +237,7 @@ import ReceiptPreviewDialog from "@/components/dialogs/ReceiptPreviewDialog.vue"
 import { call, showError } from "@/services/api";
 import { isElectron } from "@/services/electronBridge";
 import { getAllPendingInvoices } from "@/services/dbBridge";
+import { queueAction, localNow } from "@/services/offlineActions";
 
 interface LocalInvoice {
 	id: number;
@@ -334,6 +336,8 @@ function formatDateTime(value: string): string {
 onMounted(async () => {
 	await loadLocalInvoices();
 	await loadCashierRules(posStore.profileName);
+	// Keep the managers who may open the invoices on this computer (for use without internet).
+	if (isElectron()) void call("xpos.api.cashier_invoices.get_invoice_unlockers", { pos_profile: posStore.profileName }).catch(() => undefined);
 	if (unlockedView.value) await loadAll();
 	else if (restrictedView.value) await loadRecent();
 });
@@ -366,6 +370,8 @@ const unlockOpen = ref(false);
 const mgrUser = ref("");
 const mgrPass = ref("");
 const unlockError = ref("");
+/** Opened without internet: the list comes from the sales kept on this computer. */
+const allLocal = ref(false);
 
 function hm(d: Date): string {
 	return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -409,8 +415,48 @@ async function loadRecent() {
 	recentRows.value = list;
 }
 
+/** Every sale kept on this computer (sent or not) for the chosen day, with amounts. */
+async function loadAllLocal() {
+	const rows = ((await getAllPendingInvoices().catch(() => [])) || []) as unknown as (LocalInvoice & { server_name?: string; local_id?: string })[];
+	const q = allSearch.value.toLowerCase();
+	const list: RecentRow[] = [];
+	for (const inv of rows) {
+		if (["deleted", "cancelled"].includes(String(inv.status))) continue;
+		const d = parseData(inv.data) || {};
+		if (d.is_draft) continue;
+		const at = new Date(String(inv.created_at || "").replace(" ", "T"));
+		const p = (n: number) => String(n).padStart(2, "0");
+		const day = Number.isNaN(at.getTime()) ? "" : `${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())}`;
+		if (allDay.value && day !== allDay.value) continue;
+		const label = String(inv.server_name || `LOCAL-${inv.id}`);
+		const customer = inv.customer_name || String(d.customer_name || "");
+		if (q && !label.toLowerCase().includes(q) && !customer.toLowerCase().includes(q)) continue;
+		list.push({
+			key: `LOCAL-${inv.id}`,
+			name: inv.server_name ? String(inv.server_name) : `LOCAL-${inv.id}`,
+			label,
+			customer,
+			type: String(d.xpos_order_type || ""),
+			time: hm(at),
+			at: at.getTime() || 0,
+			till: String(d.pos_profile || posStore.profileName),
+			total: Number(d.grand_total ?? inv.grand_total) || 0,
+			local: inv,
+		});
+	}
+	recentRows.value = list.sort((a, b) => b.at - a.at);
+}
+
 async function loadAll() {
 	busy.value = "all";
+	if (allLocal.value) {
+		try {
+			await loadAllLocal();
+		} finally {
+			busy.value = "";
+		}
+		return;
+	}
 	try {
 		const rows = (await call<Record<string, any>[]>("xpos.api.cashier_invoices.all_invoices", { pos_profile: posStore.profileName, day: allDay.value, search: allSearch.value || undefined })) || [];
 		recentRows.value = rows.map((r) => ({
@@ -425,7 +471,10 @@ async function loadAll() {
 			total: Number(r.grand_total) || 0,
 		}));
 	} catch (error) {
-		showError(isNetworkError(error) ? __("Opening the invoices needs the internet.") : error instanceof Error ? error.message : String(error));
+		if (isNetworkError(error) && isElectron()) {
+			allLocal.value = true;
+			await loadAllLocal();
+		} else showError(error instanceof Error ? error.message : String(error));
 	} finally {
 		busy.value = "";
 	}
@@ -542,16 +591,45 @@ async function unlock() {
 		unlockOpen.value = false;
 		await loadAll();
 	} catch (error) {
-		unlockError.value = isNetworkError(error) ? __("Opening the invoices needs the internet.") : error instanceof Error ? error.message : String(error);
+		if (isNetworkError(error) && isElectron()) {
+			try {
+				await unlockOffline();
+			} catch (e) {
+				unlockError.value = e instanceof Error ? e.message : String(e);
+			}
+		} else unlockError.value = error instanceof Error ? error.message : String(error);
 	} finally {
 		mgrPass.value = "";
 		busy.value = "";
 	}
 }
 
+/**
+ * Without internet: the managers who may open the invoices are kept on this computer, and the
+ * password is checked against the one this computer already knows for them (they signed in here
+ * before). The opening is recorded on the server when the connection returns.
+ */
+async function unlockOffline() {
+	const list = ((await call<{ user: string; full_name: string }[]>("xpos.api.cashier_invoices.get_invoice_unlockers", { pos_profile: posStore.profileName }).catch(() => [])) || []) as {
+		user: string;
+		full_name: string;
+	}[];
+	const typed = mgrUser.value.trim().toLowerCase();
+	const who = list.find((u) => u.user.toLowerCase() === typed);
+	if (!who) throw new Error(__("This user does not have the power to approve this (or was never seen on this computer)."));
+	const desk = (window as unknown as { electronAPI?: { db?: { verifyPassword?: (u: string, p: string) => Promise<boolean> } } }).electronAPI;
+	const ok = await desk?.db?.verifyPassword?.(who.user, mgrPass.value).catch(() => false);
+	if (!ok) throw new Error(__("Wrong user or password (without internet only users who signed in on this computer can approve)."));
+	queueAction({ kind: "invoice_unlock", method: "xpos.api.cashier_invoices.log_offline_unlock", args: { pos_profile: posStore.profileName, manager: who.user, at: localNow() }, label: who.full_name });
+	unlockedNow.value = true;
+	unlockOpen.value = false;
+	allLocal.value = true;
+	await loadAll();
+}
+
 onBeforeUnmount(() => {
 	// Leaving the screen closes the invoices again.
-	if (unlockedNow.value) void call("xpos.api.cashier_invoices.lock", { pos_profile: posStore.profileName }).catch(() => undefined);
+	if (unlockedNow.value && !allLocal.value) void call("xpos.api.cashier_invoices.lock", { pos_profile: posStore.profileName }).catch(() => undefined);
 });
 
 async function viewOrder(order: Invoice) {

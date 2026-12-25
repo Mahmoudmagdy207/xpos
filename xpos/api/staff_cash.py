@@ -120,7 +120,8 @@ def _check(employee: dict, kind: str, amount: float, approver: str, room: float)
 	):
 		return _("Only the owner or the admin can approve this for someone who has the power to approve it.")
 	if kind == "Advance" and amount - room > 0.005:
-		return _("The advance is more than what {0} earned this month so far ({1} left).").format(employee.get("employee_name"), room)
+		# No figure: the cashier must not learn what the employee earns or has left.
+		return _("This amount is more than this employee can take now.")
 	return ""
 
 

@@ -25,6 +25,8 @@ export interface ShiftReport {
 	items: { name: string; qty: number; amount: number }[];
 	extras?: { name: string; qty: number; amount: number }[];
 	returned_items?: { name: string; qty: number; amount: number }[];
+	/** Money taken out of the drawer during the shift (expenses, maintenance, advances, bonuses). */
+	payouts?: { label: string; amount: number }[];
 	offline?: boolean;
 }
 
@@ -64,6 +66,9 @@ export function buildShiftReportHtml(r: ShiftReport, opts: { title?: string; bli
 				: `<tr><td>${esc(c.mode)}</td><td class="n">${money(c.expected)}</td><td class="n">${money(c.counted)}</td><td class="n"><b>${money(c.difference)}</b></td></tr>`,
 		)
 		.join("");
+	const outs = (r.payouts || []).map((p) => row(esc(p.label), money(p.amount))).join("");
+	const outsTotal = (r.payouts || []).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+	const payoutsBody = outs ? outs + row(`<b>${esc(__("Total"))}</b>`, `<b>${money(outsTotal)}</b>`, "tot") : "";
 	const list = (rows: { name: string; qty: number; amount: number }[] | undefined) =>
 		(rows || []).map((i) => `<tr><td>${esc(i.name)}</td><td class="c">${qty(i.qty)}</td><td class="n">${money(i.amount)}</td></tr>`).join("");
 	const section = (title: string, body: string, head = "") =>
@@ -90,6 +95,7 @@ export function buildShiftReportHtml(r: ShiftReport, opts: { title?: string; bli
 		${section(__("Sales"), sales)}
 		${section(__("By payment method"), pays)}
 		${section(__("By order type"), types)}
+		${section(__("Paid out of the drawer"), payoutsBody)}
 		${section(__("Closing"), closing, closingHead)}
 		${section(`${__("Items sold")} (${r.items.length})`, list(r.items), itemHead)}
 		${section(__("Extras"), list(r.extras), itemHead)}
@@ -110,7 +116,7 @@ interface LocalShift {
 export async function localShiftReport(
 	shift: LocalShift,
 	counted: { mode_of_payment: string; closing_amount?: number; expected_amount?: number; opening_amount?: number }[],
-	extra: { cashier: string; branch?: string; cash: string },
+	extra: { cashier: string; branch?: string; cash: string; serverShift?: string },
 ): Promise<ShiftReport> {
 	const { getPendingInvoices } = await import("@/services/dbBridge");
 	const rows = ((await getPendingInvoices().catch(() => [])) || []) as Record<string, unknown>[];
@@ -128,7 +134,10 @@ export async function localShiftReport(
 		}
 		const inv = (data || {}) as Record<string, any>;
 		const of = String(inv.pos_opening_shift || inv.pos_opening_shift_local_id || "");
-		if (of !== String(shift.name) || ["deleted", "cancelled"].includes(String(row.status))) continue;
+		// The sale carries this computer's shift id or, once sent, the server's name for it.
+		const mine = of === String(shift.name) || (!!extra.serverShift && of === extra.serverShift);
+		if (!mine || ["deleted", "cancelled"].includes(String(row.status))) continue;
+		if (inv.is_draft) continue;
 		const total = Number(inv.grand_total ?? row.grand_total) || 0;
 		for (const p of inv.payments || []) pays[String(p.mode_of_payment)] = (pays[String(p.mode_of_payment)] || 0) + (Number(p.amount) || 0);
 		if (Number(inv.change_amount)) pays[extra.cash] = (pays[extra.cash] || 0) - Number(inv.change_amount);
@@ -157,9 +166,15 @@ export async function localShiftReport(
 	for (const [m, v] of Object.entries(pendingSettlementTotals(String(shift.name || "")))) pays[m] = (pays[m] || 0) + v;
 	const opening: Record<string, number> = {};
 	for (const b of shift.balance_details || []) opening[b.mode_of_payment] = Number(b.opening_amount ?? b.amount) || 0;
+	// Every payout of the shift made on this computer (sent or not): the drawer gave it out.
+	const { shiftPayouts } = await import("@/services/payoutLedger");
+	const payouts = shiftPayouts(String(shift.name || "")).map((p) => ({ label: p.label || p.account || __("Expense"), amount: round(Number(p.amount) || 0) }));
+	const paidOut = payouts.reduce((a, p) => a + p.amount, 0);
 	const closing = counted.map((c) => {
 		const open = Number(c.opening_amount ?? opening[c.mode_of_payment]) || 0;
-		const expected = c.expected_amount != null ? Number(c.expected_amount) : open + (pays[c.mode_of_payment] || 0);
+		// Worked out here every time (a blind closing screen has no expected amount to pass on):
+		// opening + what came in by this method − what was paid out of the drawer (cash).
+		const expected = open + (pays[c.mode_of_payment] || 0) - (c.mode_of_payment === extra.cash ? paidOut : 0);
 		const got = Number(c.closing_amount) || 0;
 		return { mode: c.mode_of_payment, opening: round(open), expected: round(expected), counted: round(got), difference: round(got - expected) };
 	});
@@ -191,6 +206,7 @@ export async function localShiftReport(
 		items: sorted(groups.items),
 		extras: sorted(groups.extras),
 		returned_items: sorted(groups.returned_items),
+		payouts,
 		offline: true,
 	};
 }
