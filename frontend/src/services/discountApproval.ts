@@ -38,6 +38,9 @@ export function primeDiscountPowers(): void {
 	// Every approval list kept on this computer, so approving works the same without internet.
 	for (const action of ["discount", "staff_cash", "edit", "service_remove"] as const) void fetchApprovers(profile, action).catch(() => undefined);
 	void import("@/services/charges").then(({ loadCharges }) => loadCharges(profile));
+	// Who may count the drawer / open all the invoices (checked here without internet).
+	void call("xpos.api.restaurant.get_drawer_counters", { pos_profile: profile }).catch(() => undefined);
+	void call("xpos.api.cashier_invoices.get_invoice_unlockers", { pos_profile: profile }).catch(() => undefined);
 }
 
 /** True when this order may get a discount now (asks for approval when needed). */

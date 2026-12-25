@@ -553,6 +553,73 @@ def count_drawer_with_manager(
 	return result
 
 
+@frappe.whitelist()
+def get_drawer_counters(pos_profile: str) -> list[dict]:
+	"""Who may count the drawer on this till: kept on the cashier computer, so that without internet
+	it checks the password it already knows for them."""
+	from xpos.api.profiles import user_may_use_profile
+
+	if not user_may_use_profile(pos_profile):
+		frappe.throw(_("You are not allowed to use this POS Profile"), frappe.PermissionError)
+	users = set(frappe.get_all("POS Profile User", filters={"parent": pos_profile}, pluck="user"))
+	users.add("Administrator")
+	users |= set(frappe.get_all("Has Role", filters={"role": ["in", list(COUNTER_ROLES)], "parenttype": "User"}, pluck="parent"))
+	if frappe.get_meta("User").has_field("xpos_job"):
+		users |= set(frappe.get_all("User", filters={"xpos_job": ["is", "set"], "enabled": 1}, pluck="name"))
+	out = []
+	for u in sorted(users):
+		if u == "Guest" or not frappe.db.get_value("User", u, "enabled"):
+			continue
+		if _may_count_drawer(pos_profile, u):
+			out.append({"user": u, "full_name": frappe.utils.get_fullname(u)})
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def record_offline_drawer_count(
+	pos_opening_shift: str, manager: str, counted_amount: float, expected_amount: float, at: str, client_id: str
+) -> dict:
+	"""A drawer count made on the cashier without internet (the manager's password was checked on
+	that computer, against the expected cash it worked out from its own sales). Safe to send twice."""
+	opening = frappe.get_doc("POS Opening Shift", pos_opening_shift)
+	if opening.user != frappe.session.user and not _may_count_drawer(opening.pos_profile):
+		frappe.throw(_("You can only count your own drawer."), frappe.PermissionError)
+	if not _may_count_drawer(opening.pos_profile, manager):
+		frappe.throw(_("This user is not allowed to count the drawer."), frappe.PermissionError)
+	tag = f"offline:{(client_id or '')[:60]}"
+	existing = frappe.db.get_value("Drawer Count", {"pos_opening_shift": opening.name, "notes": ["like", f"%{tag}%"]}, "name")
+	if existing:
+		return {"name": existing, "duplicate": True}
+	from xpos.api.shifts import resolve_cash_mode_of_payment
+
+	counted = flt(counted_amount)
+	expected = flt(expected_amount)
+	difference = flt(counted - expected, 2)
+	try:
+		when = frappe.utils.get_datetime(at)
+	except Exception:
+		when = frappe.utils.now_datetime()
+	doc = frappe.get_doc(
+		{
+			"doctype": "Drawer Count",
+			"pos_opening_shift": opening.name,
+			"cashier": opening.user,
+			"pos_profile": opening.pos_profile,
+			"company": opening.company,
+			"count_time": when,
+			"counted_by": manager,
+			"mode_of_payment": resolve_cash_mode_of_payment(opening.pos_profile),
+			"expected_amount": expected,
+			"counted_amount": counted,
+			"difference": difference,
+			"result": "Balanced" if abs(difference) < 0.01 else ("Short" if difference < 0 else "Over"),
+			"notes": _("Counted without internet (expected worked out on the cashier computer)") + f" · {tag}",
+		}
+	)
+	doc.insert(ignore_permissions=True)
+	return {"name": doc.name}
+
+
 # ---------------------------------------------------------------------------------------------
 # One-tap language switch (Arabic / English), from the POS and from the desk.
 # ---------------------------------------------------------------------------------------------

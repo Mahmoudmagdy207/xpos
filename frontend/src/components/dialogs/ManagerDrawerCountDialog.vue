@@ -95,7 +95,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { Calculator, Loader2 } from "lucide-vue-next";
 import {
 	Dialog,
@@ -106,6 +106,9 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { call } from "@/services/api";
+import { isNetworkError } from "@/utils";
+import { isElectron } from "@/services/electronBridge";
+import { queueAction, localNow } from "@/services/offlineActions";
 import { formatWithGivenSymbol } from "@/composables/useCurrency";
 import { usePosStore } from "@/stores/posStore";
 import __ from "@/lib/translate";
@@ -207,10 +210,58 @@ async function submit() {
 		})) as ManagerCountResult;
 		void printCountReport(result.value);
 	} catch (e) {
-		error.value = (e as Error)?.message || String(e);
+		if (isNetworkError(e) && isElectron()) {
+			try {
+				result.value = await countOffline(String(shift));
+				void printCountReport(result.value);
+			} catch (e2) {
+				error.value = (e2 as Error)?.message || String(e2);
+			}
+		} else error.value = (e as Error)?.message || String(e);
 	} finally {
 		password.value = "";
 		busy.value = false;
 	}
 }
+
+/**
+ * Without internet: the manager's password is checked against the one this computer knows (they
+ * signed in here before), the drawer is compared with the cash this computer worked out (opening
+ * + its sales − payouts), and the count is recorded on the server when the connection returns.
+ */
+async function countOffline(shift: string): Promise<ManagerCountResult> {
+	const list = ((await call<{ user: string; full_name: string }[]>("xpos.api.restaurant.get_drawer_counters", { pos_profile: posStore.profileName }).catch(() => [])) || []) as {
+		user: string;
+		full_name: string;
+	}[];
+	const typed = manager.value.trim().toLowerCase();
+	const who = list.find((u) => u.user.toLowerCase() === typed);
+	if (!who) throw new Error(__("This user is not allowed to count the drawer (or was never seen on this computer)."));
+	const desk = (window as unknown as { electronAPI?: { db?: { verifyPassword?: (u: string, p: string) => Promise<boolean> } } }).electronAPI;
+	const ok = await desk?.db?.verifyPassword?.(who.user, password.value).catch(() => false);
+	if (!ok) throw new Error(__("Wrong user or password (without internet only users who signed in on this computer can approve)."));
+	const summary = await posStore.localShiftSummary();
+	const cash = posStore.cashModeOfPayment;
+	const expected = Math.round((Number(summary?.expected_amounts?.[cash]?.amount) || 0) * 100) / 100;
+	const counted = Number(amount.value) || 0;
+	const difference = Math.round((counted - expected) * 100) / 100;
+	queueAction({
+		kind: "drawer_count",
+		method: "xpos.api.restaurant.record_offline_drawer_count",
+		local_shift: shift,
+		args: { pos_opening_shift: shift, manager: who.user, counted_amount: counted, expected_amount: expected, at: localNow(), client_id: crypto.randomUUID() },
+		label: who.full_name,
+	});
+	return {
+		result: Math.abs(difference) < 0.01 ? "Balanced" : difference < 0 ? "Short" : "Over",
+		difference,
+		counted_amount: counted,
+		counted_by_name: who.full_name,
+	};
+}
+
+onMounted(() => {
+	// Keep who may count the drawer on this computer (for use without internet).
+	if (isElectron()) void call("xpos.api.restaurant.get_drawer_counters", { pos_profile: posStore.profileName }).catch(() => undefined);
+});
 </script>

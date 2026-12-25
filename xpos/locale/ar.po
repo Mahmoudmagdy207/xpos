@@ -14035,3 +14035,9 @@ msgstr "المبلغ ده أكبر من المسموح للموظف ده دلو�
 
 msgid "No internet: this computer's invoices only"
 msgstr "مفيش نت: فواتير الجهاز ده بس"
+
+msgid "This user is not allowed to count the drawer (or was never seen on this computer)."
+msgstr "اليوزر ده مش مسموحله يجرد الدرج (أو عمره ما دخل على الجهاز ده)."
+
+msgid "Counted without internet (expected worked out on the cashier computer)"
+msgstr "اتجرد من غير نت (المتوقع اتحسب على جهاز الكاشير)"
