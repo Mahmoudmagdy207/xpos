@@ -130,6 +130,7 @@
 					<button v-if="powers.return" class="rounded-lg border border-amber-400 px-4 py-2 text-sm font-semibold text-amber-700 hover:bg-amber-50 disabled:opacity-40 dark:hover:bg-amber-950/40" :disabled="!canStart" @click="start('Return')">↩ {{ __("Return") }}</button>
 					<button v-if="powers.free" class="rounded-lg border border-violet-400 px-4 py-2 text-sm font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-40 dark:hover:bg-violet-950/40" :disabled="!canStart || !freeLeft" @click="start('Free')">🎁 {{ __("Make it free") }}</button>
 					<span v-if="blockText" class="text-xs text-muted-foreground">{{ blockText }}</span>
+					<span v-else-if="actingAs && (powers.return || powers.free)" class="text-xs text-muted-foreground">👤 {{ __("In the name of {0}", [actingAs.full_name]) }}</span>
 					<button class="ms-auto rounded-lg border border-border px-4 py-2 text-sm" @click="close">{{ __("Close") }}</button>
 				</template>
 				<template v-else>
@@ -150,9 +151,18 @@ import { useMoney } from "@/composables/useMoney";
 import { usePosStore } from "@/stores/posStore";
 import { showError, showSuccess } from "@/services/api";
 import { isNetworkError } from "@/utils";
-import { loadOrder, myReturnPowers, refundFor, submitReturn, type OrderDetails, type OrderLine, type ReturnKind, type ReturnPowers } from "@/services/orderReturns";
+import { loadOrder, managerReturnPowers, myReturnPowers, refundFor, submitReturn, type OrderDetails, type OrderLine, type ReturnKind, type ReturnPowers } from "@/services/orderReturns";
 
-const props = defineProps<{ open: boolean; invoice: string; localData?: Record<string, any> | null; localId?: string; modes?: string[]; web?: boolean }>();
+const props = defineProps<{
+	open: boolean;
+	invoice: string;
+	localData?: Record<string, any> | null;
+	localId?: string;
+	modes?: string[];
+	web?: boolean;
+	/** The manager / owner who opened the invoices: returns are done with their powers, in their name. */
+	actingAs?: { user: string; full_name: string } | null;
+}>();
 const emit = defineEmits<{ (e: "close"): void; (e: "done"): void }>();
 
 const { money } = useMoney();
@@ -207,7 +217,7 @@ watch(
 		loading.value = true;
 		serverShift.value = await posStore.knownServerShift().catch(() => "");
 		try {
-			const [o, p] = await Promise.all([loadOrder(props.invoice, props.localData, props.localId), myReturnPowers()]);
+			const [o, p] = await Promise.all([loadOrder(props.invoice, props.localData, props.localId), props.actingAs ? managerReturnPowers(props.actingAs.user) : myReturnPowers()]);
 			order.value = o;
 			powers.value = p;
 		} catch (error) {
@@ -270,7 +280,7 @@ async function confirm() {
 	}
 	busy.value = true;
 	try {
-		const res = await submitReturn({ kind: mode.value, order: order.value, qty: { ...qty }, action: { ...action }, mode: refundMode.value, reason: reason.value.trim() });
+		const res = await submitReturn({ manager: props.actingAs?.user, kind: mode.value, order: order.value, qty: { ...qty }, action: { ...action }, mode: refundMode.value, reason: reason.value.trim() });
 		showSuccess(res.queued ? __("Saved on this computer: it goes to the server when the internet is back.") : mode.value === "Free" ? __("The order is free now.") : __("The return is done."));
 		emit("done");
 		close();

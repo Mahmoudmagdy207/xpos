@@ -242,9 +242,21 @@ def create(data, pos_opening_shift: str = "") -> dict:
 	kind = "Free" if data.get("kind") == "Free" else "Return"
 	pos_profile = data.get("pos_profile") or ""
 	user = actor() if pos_profile else frappe.session.user
+	cashier = user
 	if pos_profile:
 		_till(pos_profile)
 	offline = cint(data.get("offline"))
+	# The branch manager / owner who opened the invoices on the till does it, with their own
+	# powers and in their name (the cashier stays signed in).
+	manager = str(data.get("manager") or "")
+	if pos_profile and manager and manager != user:
+		from xpos.api.cashier_invoices import get_invoice_unlockers
+		from xpos.xpos_restaurant.cashier_rules import _unlock_key
+
+		opened_by = frappe.cache.get_value(_unlock_key(user, pos_profile))
+		if not (opened_by == manager or (offline and manager in {r["user"] for r in get_invoice_unlockers(pos_profile)})):
+			frappe.throw(_("Only the branch manager or the owner can open the invoices."), frappe.PermissionError)
+		user = manager
 
 	name = _find(data.get("invoice") or "")
 	if not name:
@@ -318,6 +330,9 @@ def create(data, pos_opening_shift: str = "") -> dict:
 			invoice_shift = ""
 	ret = _build(src, want, ratio, mode, invoice_shift, pos_profile or src.pos_profile, kind, reason)
 	ret.flags.ignore_permissions = True
+	# The order's lines and charges keep their own cost centres (e.g. the main one for a delivery
+	# charge) even when the cashier may only use the branch's: this copies an order, it picks nothing.
+	ret.flags.ignore_user_permissions = True
 	ret.insert()
 	ret.submit()
 	amount = abs(flt(ret.rounded_total or ret.grand_total))
@@ -346,6 +361,7 @@ def create(data, pos_opening_shift: str = "") -> dict:
 			"invoice": src.name,
 			"return_invoice": ret.name,
 			"user": user,
+			"cashier": cashier if cashier != user else None,
 			"pos_profile": pos_profile or src.pos_profile,
 			"branch": branch or None,
 			"pos_opening_shift": shift or None,
@@ -370,6 +386,7 @@ def create(data, pos_opening_shift: str = "") -> dict:
 		}
 	)
 	log.flags.ignore_permissions = True
+	log.flags.ignore_user_permissions = True
 	log.insert()
 	return {"name": log.name, "return_invoice": ret.name, "amount": amount}
 
@@ -377,7 +394,16 @@ def create(data, pos_opening_shift: str = "") -> dict:
 def _build(src, want: dict, ratio: float, mode: str, shift: str, till: str, kind: str, reason: str):
 	from erpnext.controllers.sales_and_purchase_return import make_return_doc
 
-	ret = make_return_doc("Sales Invoice", src.name)
+	# Who may return was checked above (Jobs and the branch); the cashier may be kept to the
+	# branch's cost centre, which the order (or its delivery charge) need not carry.
+	import frappe.model.mapper as mapper
+
+	plain = mapper.get_mapped_doc
+	mapper.get_mapped_doc = lambda *a, **k: plain(*a, **{**k, "ignore_permissions": True})
+	try:
+		ret = make_return_doc("Sales Invoice", src.name)
+	finally:
+		mapper.get_mapped_doc = plain
 	keep = []
 	for it in ret.items:
 		q = want.get(it.get("sales_invoice_item"))
@@ -467,6 +493,7 @@ def _waste(ret, actions: dict, src, reason: str) -> str:
 				}
 			)
 			doc.flags.ignore_permissions = True
+			doc.flags.ignore_user_permissions = True
 			doc.insert()
 			doc.submit()
 			return doc.name
@@ -496,7 +523,7 @@ def list_returns(from_date: str | None = None, to_date: str | None = None, branc
 	rows = frappe.get_all(
 		"XPOS Order Return",
 		filters=filters,
-		fields=["name", "kind", "invoice", "return_invoice", "user", "pos_profile", "branch", "pos_opening_shift", "original_shift", "old_shift", "refund_mode", "refund_amount", "from_drawer", "reason", "items", "at", "offline", "source", "waste_entry"],
+		fields=["name", "kind", "invoice", "return_invoice", "user", "cashier", "pos_profile", "branch", "pos_opening_shift", "original_shift", "old_shift", "refund_mode", "refund_amount", "from_drawer", "reason", "items", "at", "offline", "source", "waste_entry"],
 		order_by="at desc",
 		limit_page_length=1000,
 	)
@@ -505,6 +532,7 @@ def list_returns(from_date: str | None = None, to_date: str | None = None, branc
 		if r.branch and r.branch not in branches:
 			continue
 		r["user_name"] = frappe.utils.get_fullname(r.user)
+		r["cashier_name"] = frappe.utils.get_fullname(r.cashier) if r.get("cashier") else ""
 		r["at"] = str(r.at or "")[:16]
 		try:
 			r["items"] = json.loads(r["items"] or "[]")

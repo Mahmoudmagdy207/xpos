@@ -7,7 +7,7 @@
  "owner": "Administrator",
  "modified_by": "Administrator",
  "creation": "2026-12-26 23:10:00.000000",
- "modified": "2026-12-26 23:10:00.000000",
+ "modified": "2026-12-26 23:58:00.000000",
  "autoname": "hash",
  "naming_rule": "Random",
  "track_changes": 0,
@@ -19,6 +19,7 @@
   "invoice",
   "return_invoice",
   "user",
+  "cashier",
   "pos_profile",
   "branch",
   "pos_opening_shift",
@@ -64,6 +65,12 @@
    "options": "User",
    "in_list_view": 1,
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "cashier",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "On the till of"
   },
   {
    "fieldname": "pos_profile",

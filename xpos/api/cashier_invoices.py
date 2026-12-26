@@ -294,7 +294,7 @@ def unlock(pos_profile: str, usr: str, pwd: str) -> dict:
 			frappe.throw(_("{0} doesn't manage this branch.").format(manager), frappe.PermissionError)
 	frappe.cache.set_value(_unlock_key(who, pos_profile), manager, expires_in_sec=UNLOCK_SECONDS)
 	_log("Show all invoices", who, pos_profile, manager=manager)
-	return {"ok": 1, "manager": frappe.db.get_value("User", manager, "full_name") or manager}
+	return {"ok": 1, "manager": frappe.db.get_value("User", manager, "full_name") or manager, "user": manager}
 
 
 @frappe.whitelist()
@@ -319,7 +319,10 @@ def get_invoice_unlockers(pos_profile: str) -> list[dict]:
 			allowed = user_branches(u)
 			if allowed is not None and branch not in allowed:
 				continue
-		out.append({"user": u, "full_name": frappe.db.get_value("User", u, "full_name") or u})
+		# What they may do on the till once they opened the invoices (return / free), kept here too.
+		from xpos.api.order_returns import powers_of
+
+		out.append({"user": u, "full_name": frappe.db.get_value("User", u, "full_name") or u, "returns": powers_of(u)})
 	return out
 
 

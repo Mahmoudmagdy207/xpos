@@ -49,6 +49,7 @@
 			:invoice="detailsRow?.name || ''"
 			:local-data="detailsRow?.local ? parseData(detailsRow.local.data) : null"
 			:local-id="detailsRow?.localId"
+			:acting-as="openedBy"
 			@close="detailsRow = null"
 			@done="loadAll"
 		/>
@@ -373,6 +374,8 @@ interface RecentRow {
 }
 
 const detailsRow = ref<RecentRow | null>(null);
+/** Who opened the invoices here (their powers and name are used for returns). */
+const openedBy = ref<{ user: string; full_name: string } | null>(null);
 function openDetails(r: RecentRow) {
 	detailsRow.value = r;
 }
@@ -609,7 +612,8 @@ async function unlock() {
 	busy.value = "unlock";
 	unlockError.value = "";
 	try {
-		await call("xpos.api.cashier_invoices.unlock", { pos_profile: posStore.profileName, usr: mgrUser.value, pwd: mgrPass.value });
+		const res = await call<{ manager?: string; user?: string }>("xpos.api.cashier_invoices.unlock", { pos_profile: posStore.profileName, usr: mgrUser.value, pwd: mgrPass.value });
+		if (res?.user) openedBy.value = { user: res.user, full_name: res.manager || res.user };
 		unlockedNow.value = true;
 		unlockOpen.value = false;
 		await loadAll();
@@ -643,6 +647,7 @@ async function unlockOffline() {
 	const desk = (window as unknown as { electronAPI?: { db?: { verifyPassword?: (u: string, p: string) => Promise<boolean> } } }).electronAPI;
 	const ok = await desk?.db?.verifyPassword?.(who.user, mgrPass.value).catch(() => false);
 	if (!ok) throw new Error(__("Wrong user or password (without internet only users who signed in on this computer can approve)."));
+	openedBy.value = { user: who.user, full_name: who.full_name };
 	queueAction({ kind: "invoice_unlock", method: "xpos.api.cashier_invoices.log_offline_unlock", args: { pos_profile: posStore.profileName, manager: who.user, at: localNow() }, label: who.full_name });
 	unlockedNow.value = true;
 	unlockOpen.value = false;

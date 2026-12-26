@@ -132,11 +132,18 @@ export async function myReturnPowers(): Promise<ReturnPowers> {
 	if (!res) return NONE;
 	// Free orders made here and not on the server yet count already.
 	if (res.free && !res.owner && res.free_mode !== "open") {
-		const waiting = pendingActions("order_return").filter((a) => (a.args as { kind?: string }).kind === "Free");
+		const waiting = pendingActions("order_return").filter((a) => (a.args as { kind?: string; manager?: string }).kind === "Free" && !(a.args as { manager?: string }).manager);
 		const used = res.free_mode === "count" ? waiting.length : waiting.reduce((s, a) => s + (Number(a.amount) || 0), 0);
 		return { ...res, free_left: Math.max(0, res.free_left - used) };
 	}
 	return res;
+}
+
+/** The powers of the manager / owner who opened the invoices on this till (kept here offline). */
+export async function managerReturnPowers(user: string): Promise<ReturnPowers> {
+	const pos = usePosStore();
+	const list = (await call<{ user: string; returns?: ReturnPowers }[]>("xpos.api.cashier_invoices.get_invoice_unlockers", { pos_profile: pos.profileName }).catch(() => [])) || [];
+	return list.find((u) => u.user === user)?.returns || NONE;
 }
 
 /** The order in full: from the server (or its last copy here), else from this computer's sale. */
@@ -220,6 +227,8 @@ export function refundFor(order: OrderDetails, qty: Record<string, number>): num
 
 export interface ReturnRequest {
 	kind: ReturnKind;
+	/** The manager / owner who opened the invoices does it in their name. */
+	manager?: string;
 	order: OrderDetails;
 	qty: Record<string, number>;
 	action: Record<string, "restock" | "waste">;
@@ -249,6 +258,7 @@ export async function submitReturn(req: ReturnRequest): Promise<{ queued: boolea
 		pos_profile: pos.profileName,
 		at: localNow(),
 		offline: 0,
+		manager: req.manager || "",
 	};
 	const items: ReturnedLine[] = req.order.items
 		.filter((l) => (req.qty[key(l)] || 0) > 0)
@@ -291,7 +301,7 @@ export async function submitReturn(req: ReturnRequest): Promise<{ queued: boolea
 		queueAction({
 			kind: "order_return",
 			method: "xpos.api.order_returns.create",
-			args: { data: JSON.stringify({ ...data, offline: 1 }), pos_opening_shift: localShift, kind: req.kind },
+			args: { data: JSON.stringify({ ...data, offline: 1 }), pos_opening_shift: localShift, kind: req.kind, manager: req.manager || "" },
 			local_shift: localShift,
 			amount,
 			label: req.order.name,

@@ -14536,3 +14536,12 @@ msgstr "{0} اترجع قبل كده"
 
 msgid "{0}: only {1} left to return."
 msgstr "{0}: الباقي للمرتجع {1} بس."
+
+msgid "In the name of {0}"
+msgstr "باسم {0}"
+
+msgid "on the till of {0}"
+msgstr "على كاشير {0}"
+
+msgid "On the till of"
+msgstr "على كاشير"

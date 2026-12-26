@@ -41,7 +41,7 @@
 						<span class="ms-auto text-lg font-extrabold" dir="ltr">{{ money(r.refund_amount) }}</span>
 					</div>
 					<div class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-						<span>🧑‍💼 {{ r.user_name }}</span>
+						<span>🧑‍💼 {{ r.user_name }}<template v-if="r.cashier_name"> · {{ __("on the till of {0}", [r.cashier_name]) }}</template></span>
 						<span dir="ltr">🕒 {{ r.at }}</span>
 						<span v-if="r.branch">🏪 {{ r.branch }}<template v-if="r.pos_profile"> · {{ r.pos_profile }}</template></span>
 						<span>💳 {{ r.refund_mode || __("No money back") }}</span>
