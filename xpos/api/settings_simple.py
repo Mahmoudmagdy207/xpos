@@ -246,7 +246,14 @@ def get_jobs() -> dict:
 
 	rows = []
 	for j in frappe.get_all("Staff Job", fields=["name", "access", "pos_role"], order_by="name asc"):
-		rows.append({"name": j.name, "pos_role": j.pos_role or "", "users": frappe.db.count("User", {"xpos_job": j.name}), **parse(j.access)})
+		row = {"name": j.name, "pos_role": j.pos_role or "", "users": frappe.db.count("User", {"xpos_job": j.name}), **parse(j.access)}
+		# What each person in the job may still make free (given from here, a number or an amount).
+		free_field = frappe.get_meta("User").has_field("xpos_free_left")
+		row["people"] = [
+			{"user": u.name, "full_name": u.full_name or u.name, "free_left": flt(u.get("xpos_free_left"))}
+			for u in frappe.get_all("User", filters={"xpos_job": j.name, "enabled": 1}, fields=["name", "full_name"] + (["xpos_free_left"] if free_field else []), order_by="full_name asc")
+		]
+		rows.append(row)
 	return {
 		"rows": rows,
 		"areas": [{"key": k, "label": label, "levels": list(levels), "section": section} for k, label, levels, section in PARTS],
@@ -368,6 +375,7 @@ def save_job(data) -> dict:
 				"limits": data.get("limits") or {},
 				"menu_scope": data.get("menu_scope"),
 				"branches": [b for b in (data.get("branches") or []) if frappe.db.exists("Branch", b)],
+				"returns": data.get("returns") or {},
 			}
 		),
 		ensure_ascii=False,

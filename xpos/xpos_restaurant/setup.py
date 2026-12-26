@@ -346,6 +346,10 @@ def _invoice_fields() -> list[dict]:
 			"read_only": 1,
 			"insert_after": "xpos_delivery_location",
 		},
+		# A return made from the orders screen: a return, or an order made free (the customer
+		# had a complaint), with why.
+		{"fieldname": "xpos_return_kind", "fieldtype": "Select", "options": "\nReturn\nFree", "label": "Return kind", "read_only": 1, "insert_after": "xpos_dispatched_by"},
+		{"fieldname": "xpos_return_reason", "fieldtype": "Small Text", "label": "Return reason", "read_only": 1, "insert_after": "xpos_return_kind"},
 	]
 
 
@@ -383,6 +387,8 @@ def get_restaurant_fields() -> dict:
 				"label": "Restaurant job",
 				"insert_after": "role_profile_name",
 			},
+			# Orders this user may still make free (a number or an amount, per their job).
+			{"fieldname": "xpos_free_left", "fieldtype": "Float", "label": "Free orders left", "insert_after": "xpos_job", "read_only": 1},
 		],
 		"Branch": [
 			# Set from Other settings > Kitchen sections.

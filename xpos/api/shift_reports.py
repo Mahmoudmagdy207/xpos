@@ -182,7 +182,8 @@ def _shift_data(name: str) -> dict:
 	invoices = frappe.get_all(
 		"Sales Invoice",
 		filters={"docstatus": 1, "pos_opening_shift": name},
-		fields=["name", "is_return", "grand_total", "discount_amount", "xpos_order_type", "xpos_driver", "xpos_delivery_status"],
+		fields=["name", "is_return", "grand_total", "discount_amount", "xpos_order_type", "xpos_driver", "xpos_delivery_status", "return_against"]
+		+ (["xpos_return_kind", "xpos_return_reason"] if frappe.get_meta("Sales Invoice").has_field("xpos_return_kind") else []),
 		limit_page_length=0,
 	)
 	sales = [i for i in invoices if not cint(i.is_return)]
@@ -284,7 +285,13 @@ def _shift_data(name: str) -> dict:
 				}
 			)
 	gross = sum(flt(i.grand_total) for i in sales)
-	ret = sum(abs(flt(i.grand_total)) for i in returns)
+	# Returns of this shift's orders, free orders, and money paid back here for orders of earlier
+	# shifts (out of this drawer like a payout, not taken off this shift's sales).
+	from xpos.api.order_returns import shift_returns
+
+	sorted_returns = shift_returns(name, returns)
+	ret = sorted_returns["own"]["amount"]
+	free_total = sum(f["amount"] for f in sorted_returns["free"])
 	invoice_discounts = sum(flt(i.discount_amount) for i in sales)
 	return {
 		"name": op.name,
@@ -300,8 +307,11 @@ def _shift_data(name: str) -> dict:
 			"orders": len(sales),
 			"sales": round(gross, 2),
 			"returns": round(ret, 2),
-			"returns_count": len(returns),
-			"net": round(gross - ret, 2),
+			"returns_count": sorted_returns["own"]["count"],
+			"free": round(free_total, 2),
+			"free_count": len(sorted_returns["free"]),
+			"old_refunds": round(sum(o["amount"] for o in sorted_returns["old"]), 2),
+			"net": round(gross - ret - free_total, 2),
 			"discounts": round(invoice_discounts + item_discounts, 2),
 			"average": round(gross / len(sales), 2) if sales else 0,
 			"change": round(change, 2),
@@ -333,4 +343,18 @@ def _shift_data(name: str) -> dict:
 		],
 		# The invoices counted here (the cashier adds only what is not among them).
 		"invoices": [i.name for i in invoices],
+		"free_orders": sorted_returns["free"],
+		"old_refunds": sorted_returns["old"],
+		# Returns made on the cashier that the server has (the cashier adds only the others).
+		"return_ids": sorted_returns["ids"],
+		# Orders of this shift returned / made free later, in another shift (this closing stays as it was).
+		"returned_later": [
+			{"invoice": r.invoice, "kind": r.kind, "amount": flt(r.refund_amount), "shift": r.pos_opening_shift or "", "at": str(r.at or "")[:16]}
+			for r in frappe.get_all(
+				"XPOS Order Return",
+				filters={"original_shift": name, "pos_opening_shift": ["!=", name]},
+				fields=["invoice", "kind", "refund_amount", "pos_opening_shift", "at"],
+				order_by="at asc",
+			)
+		] if frappe.db.exists("DocType", "XPOS Order Return") else [],
 	}

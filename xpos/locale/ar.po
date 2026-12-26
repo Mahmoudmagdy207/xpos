@@ -14278,3 +14278,261 @@ msgstr "الطابعة {0} مش بترد: الورقة هتتطبع لوحدها
 
 msgid "This copy needs the internet."
 msgstr "النسخة دي محتاجة نت."
+
+msgid "A number of orders I give each person (when it runs out I give more)"
+msgstr "عدد أوردرات بديه لكل واحد (لما يخلص أديله تاني)"
+
+msgid "An amount I give each person (when it runs out I give more)"
+msgstr "مبلغ بديه لكل واحد (لما يخلص أديله تاني)"
+
+msgid "Back to the customer"
+msgstr "يرجع للعميل"
+
+msgid "Back to the store"
+msgstr "يرجع للمخزن"
+
+msgid "Can return orders up to"
+msgstr "يقدر يرجّع أوردرات لحد"
+
+msgid "Choose what comes back."
+msgstr "اختار الأصناف اللي راجعة."
+
+msgid "Client id"
+msgstr "رقم الجهاز"
+
+msgid "Confirm free order"
+msgstr "تأكيد المجاني"
+
+msgid "Confirm return"
+msgstr "تأكيد المرتجع"
+
+msgid "Done by"
+msgstr "عمله"
+
+msgid "Done without internet"
+msgstr "اتعمل من غير نت"
+
+msgid "Empty = any order, however old. An older order: the button tells them they can't."
+msgstr "فاضي = أي أوردر مهما كان قديم. الأوردر الأقدم: الزرار يقوله مايقدرش."
+
+msgid "Everything in this order was returned."
+msgstr "الأوردر ده اترجع كله."
+
+msgid "Free amount left for each person"
+msgstr "مبلغ المجاني الباقي لكل واحد"
+
+msgid "Free amount left for you: {0}"
+msgstr "مبلغ المجاني الباقي ليك: {0}"
+
+msgid "Free orders"
+msgstr "أوردرات مجانية"
+
+msgid "Free orders left"
+msgstr "المجاني الباقي"
+
+msgid "Free orders left for each person"
+msgstr "عدد المجاني الباقي لكل واحد"
+
+msgid "Free orders left for you: {0}"
+msgstr "المجاني الباقي ليك: {0}"
+
+msgid "Free orders: open"
+msgstr "المجاني: مفتوح"
+
+msgid "From the drawer"
+msgstr "من الدرج"
+
+msgid "From the web: recorded outside any shift (no cashier drawer changes)."
+msgstr "من الويب: بيتسجل برا أي شيفت (درج الكاشير ما بيتغيرش)."
+
+msgid "From this computer"
+msgstr "من الجهاز ده"
+
+msgid "Give"
+msgstr "إدّيله"
+
+msgid "Lines thrown away"
+msgstr "أصناف اترمت"
+
+msgid "Make an order free (the customer had a complaint)"
+msgstr "تحويل أوردر لمجاني (العميل اشتكى)"
+
+msgid "Make it free"
+msgstr "مجاني"
+
+msgid "Money back"
+msgstr "المبلغ اللي رجع"
+
+msgid "Money back by"
+msgstr "الفلوس رجعت بـ"
+
+msgid "Money back for orders of earlier shifts"
+msgstr "مرتجع أوردرات شيفتات قديمة"
+
+msgid "Money back in all"
+msgstr "إجمالي اللي رجع"
+
+msgid "More than the free amount left for you."
+msgstr "أكتر من مبلغ المجاني الباقي ليك."
+
+msgid "New return / free order"
+msgstr "مرتجع / مجاني جديد"
+
+msgid "No internet: the last copy"
+msgstr "مفيش نت: آخر نسخة"
+
+msgid "No money back"
+msgstr "ما رجعتش فلوس"
+
+msgid "No one has this job yet."
+msgstr "مفيش حد واخد الوظيفة دي لسه."
+
+msgid "No orders found"
+msgstr "لم يتم العثور على طلبات"
+
+msgid "No returns or free orders in these days."
+msgstr "مفيش مرتجعات أو مجاني في الأيام دي."
+
+msgid "Open (no limit)"
+msgstr "مفتوح (من غير حد)"
+
+msgid "Order from an earlier shift"
+msgstr "أوردر من شيفت قديم"
+
+msgid "Order's shift"
+msgstr "شيفت الأوردر"
+
+msgid "Paid back before"
+msgstr "اترجع قبل كده"
+
+msgid "Paid from this shift's drawer (the order is from an earlier shift: shown apart in the closing, not taken off this shift's sales)."
+msgstr "بتطلع من درج الشيفت ده (الأوردر من شيفت قديم: بيظهر لوحده في التقفيلة، ومش بيتخصم من مبيعات الشيفت ده)."
+
+msgid "Paid from this shift's drawer."
+msgstr "بتطلع من درج الشيفت ده."
+
+msgid "Paid from this shift's drawer; not taken off this shift's sales."
+msgstr "طلعت من درج الشيفت ده، ومش متخصومة من مبيعاته."
+
+msgid "Return an order (cashier and the web)"
+msgstr "مرتجع أوردر (الكاشير والويب)"
+
+msgid "Return kind"
+msgstr "نوع المرتجع"
+
+msgid "Return reason"
+msgstr "سبب المرتجع"
+
+msgid "Returned later in another shift"
+msgstr "اترجع بعدين في شيفت تاني"
+
+msgid "Returns and free orders"
+msgstr "المرتجعات والمجاني"
+
+msgid "Returns of this order"
+msgstr "مرتجعات الأوردر ده"
+
+msgid "Returns up to {0} hours back"
+msgstr "مرتجع لحد {0} ساعة"
+
+msgid "Saved on this computer: it goes to the server when the internet is back."
+msgstr "اتحفظ على الجهاز: هيترفع للسيرفر لما النت يرجع."
+
+msgid "The order is free now."
+msgstr "الأوردر بقى مجاني."
+
+msgid "The receipt layout is not available offline. Reprint this sale from Order History once back online."
+msgstr "شكل الفاتورة مش متاح من غير نت. اطبعها تاني من الأوردرات لما النت يرجع."
+
+msgid "The return is done."
+msgstr "المرتجع اتعمل."
+
+msgid "The whole order"
+msgstr "الأوردر كله"
+
+msgid "This closing stays as it was; the money came out of the other shift's drawer."
+msgstr "التقفيلة دي زي ما هي، والفلوس طلعت من درج الشيفت التاني."
+
+msgid "This order can't be returned."
+msgstr "الأوردر ده ماينفعش يترجع."
+
+msgid "This order is from another branch."
+msgstr "الأوردر ده من فرع تاني."
+
+msgid "This order is not on the server yet."
+msgstr "الأوردر ده لسه ماترفعش على السيرفر."
+
+msgid "This order is older than your job allows ({0} hours)."
+msgstr "الأوردر ده أقدم من المسموح لوظيفتك ({0} ساعة)."
+
+msgid "This order needs the internet (it was never opened on this computer)."
+msgstr "الأوردر ده محتاج نت (عمره ما اتفتح على الجهاز ده)."
+
+msgid "Unknown payment method {0}."
+msgstr "طريقة دفع مش معروفة {0}."
+
+msgid "User not found"
+msgstr "المستخدم مش موجود"
+
+msgid "Waste entry"
+msgstr "قيد الهالك"
+
+msgid "Waste from returned order {0}"
+msgstr "هالك من مرتجع الأوردر {0}"
+
+msgid "Web"
+msgstr "الويب"
+
+msgid "Which order?"
+msgstr "أنهي أوردر؟"
+
+msgid "Why is it free?"
+msgstr "ليه مجاني؟"
+
+msgid "Why is it thrown away?"
+msgstr "ليه هيترمي؟"
+
+msgid "Write why it is thrown away."
+msgstr "اكتب ليه هيترمي."
+
+msgid "Write why the order is free."
+msgstr "اكتب ليه الأوردر مجاني."
+
+msgid "You are not allowed to use this POS Profile"
+msgstr "مش مسموحلك تستخدم الكاشير ده"
+
+msgid "You have no free orders left. Ask the owner."
+msgstr "المجاني بتاعك خلص. اطلب من الأونر."
+
+msgid "Your job doesn't include making an order free."
+msgstr "وظيفتك ما فيهاش تحويل أوردر لمجاني."
+
+msgid "Your job doesn't include returning orders."
+msgstr "وظيفتك ما فيهاش مرتجع أوردرات."
+
+msgid "days back"
+msgstr "يوم ورا"
+
+msgid "free amount left {0}"
+msgstr "مبلغ المجاني الباقي {0}"
+
+msgid "free orders left {0}"
+msgstr "المجاني الباقي {0}"
+
+msgid "hours back"
+msgstr "ساعة ورا"
+
+msgid "shift"
+msgstr "شيفت"
+
+msgid "written off as waste"
+msgstr "اتسجلت هالك"
+
+msgid "{0} orders"
+msgstr "{0} أوردر"
+
+msgid "{0} returned before"
+msgstr "{0} اترجع قبل كده"
+
+msgid "{0}: only {1} left to return."
+msgstr "{0}: الباقي للمرتجع {1} بس."

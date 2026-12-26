@@ -18,7 +18,7 @@ export interface ShiftReport {
 	closed?: string;
 	closed_by?: string;
 	status?: string;
-	totals: { orders: number; sales: number; returns: number; returns_count: number; net: number; discounts: number; average: number };
+	totals: { orders: number; sales: number; returns: number; returns_count: number; net: number; discounts: number; average: number; free?: number; free_count?: number; old_refunds?: number };
 	payments: { mode: string; amount: number }[];
 	order_types: { type: string; orders: number; amount: number }[];
 	closing: { mode: string; opening: number; expected: number; counted: number; difference: number }[];
@@ -34,7 +34,25 @@ export interface ShiftReport {
 	driver_types?: { type: "Shop" | "External"; orders: number; amount: number }[];
 	/** The invoices the server counted (the cashier adds only what is not among them). */
 	invoices?: string[];
+	/** Orders of this shift made free (the customer had a complaint), with why. */
+	free_orders?: Refund[];
+	/** Money paid back in this shift for orders of earlier shifts (out of this drawer). */
+	old_refunds?: Refund[];
+	/** Returns made on the cashier that the server has (the cashier adds only the others). */
+	return_ids?: string[];
+	/** Orders of this shift returned later, in another shift (web). */
+	returned_later?: { invoice: string; kind: string; amount: number; shift: string; at: string }[];
 	offline?: boolean;
+}
+
+export interface Refund {
+	invoice: string;
+	kind: string;
+	amount: number;
+	mode?: string;
+	reason?: string;
+	time?: string;
+	shift?: string;
 }
 
 function esc(v: unknown): string {
@@ -59,6 +77,7 @@ export function buildShiftReportHtml(r: ShiftReport, opts: { title?: string; bli
 		row(esc(__("Average order")), money(t.average)),
 		row(esc(__("Discounts")), money(t.discounts)),
 		row(`${esc(__("Returns"))} (${t.returns_count})`, money(t.returns)),
+		...(t.free_count ? [row(`${esc(__("Free orders"))} (${t.free_count})`, money(t.free || 0))] : []),
 		row(`<b>${esc(__("Net"))}</b>`, `<b>${money(t.net)}</b>`, "tot"),
 	].join("");
 	const pays = r.payments.map((p) => row(esc(p.mode), money(p.amount))).join("");
@@ -84,6 +103,14 @@ export function buildShiftReportHtml(r: ShiftReport, opts: { title?: string; bli
 		(r.drivers || [])
 			.map((d) => `<tr><td>${esc(d.name)} <small>(${esc(kind(d.type))})${d.out ? ` · ${esc(__("{0} still out", [d.out]))}` : ""}</small></td><td class="c">${d.orders}</td><td class="n">${money(d.amount)}</td></tr>`)
 			.join("");
+	const refundRows = (list: Refund[] | undefined, withShift: boolean) => {
+		const rows = (list || [])
+			.map((f) => row(`${esc(f.invoice)}${f.kind === "Free" ? ` <small>(${esc(__("Free"))})</small>` : ""}${withShift && f.shift ? ` <small>· ${esc(__("shift"))} ${esc(f.shift)}</small>` : ""}${f.mode ? ` <small>· ${esc(f.mode)}</small>` : ""}${f.reason ? `<br><small>${esc(f.reason)}</small>` : ""}`, money(f.amount)))
+			.join("");
+		const total = (list || []).reduce((a, f) => a + (Number(f.amount) || 0), 0);
+		return rows ? rows + row(`<b>${esc(__("Total"))}</b>`, `<b>${money(total)}</b>`, "tot") : "";
+	};
+	const laterBody = (r.returned_later || []).map((x) => row(`${esc(x.invoice)} <small>(${esc(__(x.kind === "Free" ? "Free" : "Return"))}) · ${esc(x.shift || __("Web"))} · ${esc(x.at)}</small>`, money(x.amount))).join("");
 	const mealsBody = (r.meals || []).map((m) => row(`${esc(m.employee)} — ${esc(m.item)}`, `× ${m.qty}`)).join("");
 	const list = (rows: { name: string; qty: number; amount: number }[] | undefined) =>
 		(rows || []).map((i) => `<tr><td>${esc(i.name)}</td><td class="c">${qty(i.qty)}</td><td class="n">${money(i.amount)}</td></tr>`).join("");
@@ -112,10 +139,13 @@ export function buildShiftReportHtml(r: ShiftReport, opts: { title?: string; bli
 		${section(__("By payment method"), pays)}
 		${section(__("By order type"), types)}
 		${section(__("Paid out of the drawer"), payoutsBody)}
+		${section(__("Money back for orders of earlier shifts"), refundRows(r.old_refunds, true))}
+		${section(__("Free orders"), refundRows(r.free_orders, false))}
 		${section(__("Closing"), closing, closingHead)}
 		${section(`${__("Items sold")} (${r.items.length})`, list(r.items), itemHead)}
 		${section(__("Extras"), list(r.extras), itemHead)}
 		${section(__("Returned items"), list(r.returned_items), itemHead)}
+		${section(__("Returned later in another shift"), laterBody)}
 		${section(__("Orders out with drivers"), driversBody)}
 		${section(__("Staff meals"), mealsBody)}
 		<div class="foot">${esc(printed)}${r.offline ? " · 📴" : ""}</div>
@@ -134,7 +164,7 @@ interface LocalShift {
 export async function localShiftReport(
 	shift: LocalShift,
 	counted: { mode_of_payment: string; closing_amount?: number; expected_amount?: number; opening_amount?: number }[],
-	extra: { cashier: string; branch?: string; cash: string; serverShift?: string; exclude?: Set<string> },
+	extra: { cashier: string; branch?: string; cash: string; serverShift?: string; exclude?: Set<string>; excludeReturns?: Set<string> },
 ): Promise<ShiftReport> {
 	const { getPendingInvoices } = await import("@/services/dbBridge");
 	const rows = ((await getPendingInvoices().catch(() => [])) || []) as Record<string, unknown>[];
@@ -187,6 +217,30 @@ export async function localShiftReport(
 			g.amount += Math.abs(Number(it.amount ?? (Number(it.rate) || 0) * (Number(it.qty) || 0)) || 0);
 		}
 	}
+	// Returns / free orders made on this computer in this shift (the server's are counted there).
+	let free = 0;
+	const freeOrders: Refund[] = [];
+	const oldRefunds: Refund[] = [];
+	const { shiftReturns } = await import("@/services/orderReturns");
+	for (const e of shiftReturns(String(shift.name || ""))) {
+		if (extra.excludeReturns?.has(e.client_id)) continue;
+		if (e.mode) pays[e.mode] = (pays[e.mode] || 0) - e.amount;
+		const entry: Refund = { invoice: e.label, kind: e.kind, amount: round(e.amount), mode: e.mode, reason: e.reason, time: e.at.slice(11, 16), shift: e.order_shift };
+		if (e.old) oldRefunds.push(entry);
+		else if (e.kind === "Free") {
+			free += e.amount;
+			freeOrders.push(entry);
+		} else {
+			retCount++;
+			ret += e.amount;
+		}
+		if (e.kind === "Return" && !e.old)
+			for (const it of e.items) {
+				const g = (groups.returned_items[String(it.item_code || it.name)] ||= { name: it.name, qty: 0, amount: 0 });
+				g.qty += it.qty;
+				g.amount += it.amount;
+			}
+	}
 	// Driver settlements of server orders made without internet.
 	const { pendingSettlementTotals } = await import("@/services/offlineDrivers");
 	for (const [m, v] of Object.entries(pendingSettlementTotals(String(shift.name || "")))) pays[m] = (pays[m] || 0) + v;
@@ -222,10 +276,15 @@ export async function localShiftReport(
 			sales: round(gross),
 			returns: round(ret),
 			returns_count: retCount,
-			net: round(gross - ret),
+			free: round(free),
+			free_count: freeOrders.length,
+			old_refunds: round(oldRefunds.reduce((a, o) => a + o.amount, 0)),
+			net: round(gross - ret - free),
 			discounts: round(discounts),
 			average: orders ? round(gross / orders) : 0,
 		},
+		free_orders: freeOrders,
+		old_refunds: oldRefunds,
 		payments: Object.entries(pays).map(([mode, amount]) => ({ mode, amount: round(amount) })),
 		order_types: Object.values(types).map((t) => ({ ...t, amount: round(t.amount) })).sort((a, b) => b.amount - a.amount),
 		closing,
@@ -298,7 +357,7 @@ export async function fullShiftReport(
 		fresh = !!server;
 	}
 	if (!server) server = cachedServerReport(localName);
-	const local = await localShiftReport(shift, counted, { ...extra, exclude: new Set(server?.invoices || []) });
+	const local = await localShiftReport(shift, counted, { ...extra, exclude: new Set(server?.invoices || []), excludeReturns: new Set(server?.return_ids || []) });
 	if (!server) return local;
 	const round = (n: number) => Math.round(n * 100) / 100;
 	const addRows = <T extends { amount: number }>(a: T[], b: T[], key: (x: T) => string, plus: (x: T, y: T) => void) => {
@@ -322,6 +381,9 @@ export async function fullShiftReport(
 			sales,
 			returns: round(t.returns + lt.returns),
 			returns_count: t.returns_count + lt.returns_count,
+			free: round((t.free || 0) + (lt.free || 0)),
+			free_count: (t.free_count || 0) + (lt.free_count || 0),
+			old_refunds: round((t.old_refunds || 0) + (lt.old_refunds || 0)),
 			net: round(t.net + lt.net),
 			discounts: round(t.discounts + lt.discounts),
 			average: orders ? round(sales / orders) : 0,
@@ -344,6 +406,8 @@ export async function fullShiftReport(
 			x.amount = round(x.amount + y.amount);
 		}),
 		meals: server.meals?.length ? server.meals : local.meals,
+		free_orders: [...(server.free_orders || []), ...(local.free_orders || [])],
+		old_refunds: [...(server.old_refunds || []), ...(local.old_refunds || [])],
 		offline: !fresh,
 	};
 	const drivers = addRows(server.drivers || [], local.drivers || [], (x) => x.driver, (x, y) => {

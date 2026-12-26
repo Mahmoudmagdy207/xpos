@@ -20,7 +20,8 @@
 						<div class="flex items-center gap-2 text-sm font-semibold">
 							<User class="h-3 w-3" /> {{ r.customer || __("Unknown Customer") }}
 							<Badge v-if="r.type" variant="secondary" class="text-[10px]">{{ __(r.type) }}</Badge>
-							<Badge v-if="r.local" variant="warning" class="text-[10px]">{{ __("Pending sync") }}</Badge>
+							<Badge v-if="r.local && r.local.status !== 'synced'" variant="warning" class="text-[10px]">{{ __("Pending sync") }}</Badge>
+							<Badge v-if="r.isReturn" variant="destructive" class="text-[10px]">↩ {{ __("Return") }}</Badge>
 						</div>
 						<div class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
 							<span dir="ltr">{{ r.label }}</span>
@@ -28,7 +29,8 @@
 							<span v-if="r.till && r.till !== posStore.profileName">🖥 {{ r.till }}</span>
 						</div>
 					</div>
-					<b v-if="r.total !== undefined" class="text-sm">{{ money(r.total) }}</b>
+					<b v-if="r.total !== undefined" class="text-sm" :class="r.isReturn ? 'text-red-600' : ''">{{ money(r.total) }}</b>
+					<button v-if="unlockedView && !r.isReturn" class="rounded-lg border border-primary/40 px-3 py-1.5 text-sm text-primary hover:bg-primary/5" data-testid="order-details-btn" @click="openDetails(r)">📋 {{ __("Details") }}</button>
 					<button class="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted" :disabled="busy === r.key" @click="reprintKitchenFor(r)">🍳 {{ __("Kitchen again") }}</button>
 					<button class="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted" :disabled="busy === r.key" @click="printOrder(r)">🧾 {{ __("Print the order") }}</button>
 					<button
@@ -41,6 +43,15 @@
 				</div>
 			</Card>
 		</div>
+
+		<OrderDetailsDialog
+			:open="!!detailsRow"
+			:invoice="detailsRow?.name || ''"
+			:local-data="detailsRow?.local ? parseData(detailsRow.local.data) : null"
+			:local-id="detailsRow?.localId"
+			@close="detailsRow = null"
+			@done="loadAll"
+		/>
 
 		<div v-if="unlockOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" @click.self="unlockOpen = false">
 			<form class="w-full max-w-sm space-y-3 rounded-2xl bg-card p-4" autocomplete="off" @submit.prevent="unlock">
@@ -232,6 +243,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { FileText, ChevronRight, User, Calendar as CalendarIcon, Clock, CloudOff } from "lucide-vue-next";
 import ListView from "@/components/core/ListView.vue";
+import OrderDetailsDialog from "@/components/orders/OrderDetailsDialog.vue";
 import __ from "@/lib/translate";
 import ReceiptPreviewDialog from "@/components/dialogs/ReceiptPreviewDialog.vue";
 import { call, showError } from "@/services/api";
@@ -355,6 +367,14 @@ interface RecentRow {
 	local?: LocalInvoice;
 	till?: string;
 	total?: number;
+	isReturn?: boolean;
+	/** The cashier computer's own id of the sale (to find it on the server later). */
+	localId?: string;
+}
+
+const detailsRow = ref<RecentRow | null>(null);
+function openDetails(r: RecentRow) {
+	detailsRow.value = r;
 }
 
 const { openInvoicePrintView } = usePrintInvoice();
@@ -442,6 +462,8 @@ async function loadAllLocal() {
 			till: String(d.pos_profile || posStore.profileName),
 			total: Number(d.grand_total ?? inv.grand_total) || 0,
 			local: inv,
+			isReturn: !!d.is_return,
+			localId: inv.local_id ? String(inv.local_id) : undefined,
 		});
 	}
 	recentRows.value = list.sort((a, b) => b.at - a.at);
@@ -469,6 +491,7 @@ async function loadAll() {
 			at: new Date(String(r.creation || "").replace(" ", "T")).getTime() || 0,
 			till: r.pos_profile,
 			total: Number(r.grand_total) || 0,
+			isReturn: !!r.is_return,
 		}));
 	} catch (error) {
 		if (isNetworkError(error) && isElectron()) {

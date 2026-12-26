@@ -61,6 +61,19 @@
 					<div class="text-xs text-muted-foreground">
 						<template v-for="a in jobs.areas" :key="a.key"><span v-if="j.areas[a.key] !== 'none'" class="me-2 inline-block">{{ j.areas[a.key] === "edit" ? "✏️" : "👁" }} {{ __(a.label) }}</span></template>
 					</div>
+					<div v-if="j.areas.order_return === 'edit' && j.returns?.hours" class="text-xs text-amber-700">↩ {{ __("Returns up to {0} hours back", [String(j.returns.hours)]) }}</div>
+					<div v-if="j.areas.order_free === 'edit'" class="rounded-lg bg-violet-50 p-2 text-xs dark:bg-violet-950/40">
+						<div class="mb-1 font-bold text-violet-800 dark:text-violet-200">🎁 {{ j.returns?.free_mode === "open" ? __("Free orders: open") : j.returns?.free_mode === "amount" ? __("Free amount left for each person") : __("Free orders left for each person") }}</div>
+						<template v-if="j.returns?.free_mode !== 'open'">
+							<div v-for="p in j.people || []" :key="p.user" class="flex flex-wrap items-center gap-2 py-0.5">
+								<span class="min-w-32">{{ p.full_name }}</span>
+								<b>{{ p.free_left }}</b>
+								<input v-model.number="p.give" type="number" min="1" class="field w-20 !py-0.5" :placeholder="__('Add')" />
+								<button class="btn-ghost !py-0.5 text-xs" :disabled="!p.give" @click="giveFree(p, j)">＋ {{ __("Give") }}</button>
+							</div>
+							<p v-if="!(j.people || []).length" class="text-muted-foreground">{{ __("No one has this job yet.") }}</p>
+						</template>
+					</div>
 					<div v-if="Object.values(j.limits || {}).some((v) => Number(v) > 0)" class="text-xs text-amber-700">
 						💰 <template v-for="l in jobs.limits" :key="l.key"><span v-if="j.limits[l.key]" class="me-2">{{ __(l.label) }}: {{ j.limits[l.key] }}</span></template>
 					</div>
@@ -113,6 +126,23 @@
 						<div class="text-sm font-bold">🍔 {{ __("Menu changes") }}</div>
 						<label class="flex items-center gap-2 text-sm"><input v-model="job.menu_scope" type="radio" value="all" /> {{ __("On the whole menu (every branch)") }}</label>
 						<label class="flex items-center gap-2 text-sm"><input v-model="job.menu_scope" type="radio" value="branch" /> {{ __("In their branches only: a price becomes the branch's price, turning an item off stops it in the branch, a new item shows in the branch only") }}</label>
+					</div>
+					<div v-if="job.areas.order_return === 'edit' || job.areas.order_free === 'edit'" class="space-y-2 rounded-xl border border-amber-300 p-3">
+						<div class="text-sm font-bold">↩ {{ __("Returns and free orders") }}</div>
+						<label v-if="job.areas.order_return === 'edit'" class="row">
+							{{ __("Can return orders up to") }}
+							<span class="flex items-center gap-1">
+								<input v-model.number="job.returnValue" type="number" min="0" class="field w-24" :placeholder="__('Any time')" />
+								<select v-model="job.returnUnit" class="field w-auto"><option value="hours">{{ __("hours back") }}</option><option value="days">{{ __("days back") }}</option></select>
+							</span>
+						</label>
+						<p v-if="job.areas.order_return === 'edit'" class="text-xs text-muted-foreground">{{ __("Empty = any order, however old. An older order: the button tells them they can't.") }}</p>
+						<div v-if="job.areas.order_free === 'edit'" class="space-y-1">
+							<div class="text-sm">{{ __("Free orders") }}</div>
+							<label class="flex items-center gap-2 text-sm"><input v-model="job.returns.free_mode" type="radio" value="count" /> {{ __("A number of orders I give each person (when it runs out I give more)") }}</label>
+							<label class="flex items-center gap-2 text-sm"><input v-model="job.returns.free_mode" type="radio" value="amount" /> {{ __("An amount I give each person (when it runs out I give more)") }}</label>
+							<label class="flex items-center gap-2 text-sm"><input v-model="job.returns.free_mode" type="radio" value="open" /> {{ __("Open (no limit)") }}</label>
+						</div>
 					</div>
 					<div class="space-y-1">
 						<div class="text-sm font-bold">💰 {{ __("Money limits") }}</div>
@@ -404,6 +434,9 @@ function newJob(template?: Row) {
 		pos_role: defaultRole,
 		branches: [],
 		menu_scope: "all",
+		returns: { hours: 0, free_mode: "count" },
+		returnUnit: "hours",
+		returnValue: null,
 	};
 }
 function toggleJobBranch(b: string) {
@@ -420,7 +453,26 @@ function editJob(j: Row) {
 		pos_role: j.pos_role || jobs.value.pos_roles[0] || "",
 		branches: [...(j.branches || [])],
 		menu_scope: j.menu_scope || "all",
+		returns: { hours: Number(j.returns?.hours) || 0, free_mode: j.returns?.free_mode || "count" },
+		...returnPeriod(Number(j.returns?.hours) || 0),
 	};
+}
+/** Hours shown as days when they make whole days. */
+function returnPeriod(hours: number) {
+	if (!hours) return { returnUnit: "hours", returnValue: null };
+	return hours % 24 === 0 ? { returnUnit: "days", returnValue: hours / 24 } : { returnUnit: "hours", returnValue: hours };
+}
+async function giveFree(person: Row, j: Row) {
+	const amount = Number(person.give) || 0;
+	if (!amount) return;
+	try {
+		const res = await call<{ free_left: number }>("xpos.api.order_returns.give_free", { user: person.user, amount });
+		person.free_left = res.free_left;
+		person.give = null;
+		okMsg.value = `✓ ${person.full_name}: ${j.returns?.free_mode === "amount" ? __("free amount left {0}", [String(res.free_left)]) : __("free orders left {0}", [String(res.free_left)])}`;
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	}
 }
 function copyJob(j: Row) {
 	editJob(j);
@@ -470,6 +522,8 @@ async function saveJob() {
 	error.value = "";
 	okMsg.value = "";
 	try {
+		const v = Number(job.value.returnValue) || 0;
+		job.value.returns = { ...(job.value.returns || {}), hours: job.value.returnUnit === "days" ? v * 24 : v };
 		await call("xpos.api.settings_simple.save_job", { data: JSON.stringify(job.value) });
 		okMsg.value = `✓ ${__("Saved")}: ${job.value.name}`;
 		job.value = null;

@@ -638,6 +638,13 @@ export const usePosStore = defineStore("pos", () => {
 			add(paid, m, v);
 			add(expected, m, v);
 		}
+		// Money paid back for returns / free orders made here in this shift (any order's shift).
+		const { shiftReturns } = await import("@/services/orderReturns");
+		for (const r of shiftReturns(String(shift.name))) {
+			if (!r.mode) continue;
+			add(paid, r.mode, -r.amount);
+			add(expected, r.mode, -r.amount);
+		}
 		if (!Object.keys(expected).length) add(expected, cash, 0);
 		return {
 			net_total: net,
@@ -740,6 +747,12 @@ export const usePosStore = defineStore("pos", () => {
 		try {
 			const localShift = String(posOpeningShift.value.name);
 			const serverShift = await serverShiftForClosing();
+			// What was done here without internet (payouts, returns...) reaches the shift first,
+			// so the server's expected amount has it (never waiting long).
+			if (isElectron()) {
+				const { flushOfflineActions } = await import("@/services/offlineActions");
+				await Promise.race([flushOfflineActions().catch(() => undefined), new Promise((r) => setTimeout(r, 8000))]);
+			}
 			const result = await call("xpos.api.shifts.close_shift", {
 				opening_shift: serverShift,
 				closing_details: JSON.stringify(closingDetails),

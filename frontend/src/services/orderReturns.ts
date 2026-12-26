@@ -1,0 +1,302 @@
+/**
+ * Returning an order, or making it free, from the orders screen.
+ *
+ * Who may do it comes from Jobs (kept on this computer, so it works without internet): no power,
+ * no button. The return is made on the server; without internet the desktop program keeps it and
+ * sends it when the server answers (made there once, by its client id).
+ *
+ * Every return made here is also written down on this computer (per shift), so the shift report
+ * and the drawer count take the money out of the drawer at once, with or without internet. Cash
+ * paid back comes out of the drawer of the shift it was paid in, even for an order of an earlier
+ * shift (shown apart, not taken off this shift's sales).
+ */
+import { call } from "@/services/api";
+import { isElectron } from "@/services/electronBridge";
+import { isNetworkError, isOnline } from "@/utils";
+import { localNow, queueAction, pendingActions } from "@/services/offlineActions";
+import { usePosStore } from "@/stores/posStore";
+import { useAuthStore } from "@/stores/authStore";
+
+export type ReturnKind = "Return" | "Free";
+
+export interface ReturnPowers {
+	return: boolean;
+	hours: number;
+	free: boolean;
+	free_mode: "open" | "count" | "amount";
+	free_left: number;
+	owner: boolean;
+}
+
+export interface OrderLine {
+	row: string;
+	uid: string;
+	item_code: string;
+	item_name: string;
+	qty: number;
+	rate: number;
+	amount: number;
+	returned: number;
+	modifier_of: string;
+	notes: string;
+	recipe: boolean;
+	stock: number;
+}
+
+export interface OrderDetails {
+	name: string;
+	local_id?: string;
+	customer_name: string;
+	order_type: string;
+	table: string;
+	till: string;
+	branch?: string;
+	cashier: string;
+	posting_date: string;
+	posting_time: string;
+	shift: string;
+	items: OrderLine[];
+	taxes: { label: string; amount: number }[];
+	discount: number;
+	items_total: number;
+	grand_total: number;
+	payments: { mode: string; amount: number }[];
+	change: number;
+	driver?: string;
+	contact: Record<string, string>;
+	history: { kind: ReturnKind; user_name: string; refund_amount: number; refund_mode: string; reason: string; at: string; items: ReturnedLine[] }[];
+	refunded: number;
+	age_hours: number;
+	/** Read from this computer (no internet). */
+	offline?: boolean;
+}
+
+export interface ReturnedLine {
+	row: string;
+	uid?: string;
+	item_code?: string;
+	name: string;
+	qty: number;
+	amount: number;
+	action: "restock" | "waste";
+}
+
+/** A return written down on this computer (for the shift report and the drawer). */
+export interface ReturnEntry {
+	client_id: string;
+	local_shift: string;
+	kind: ReturnKind;
+	invoice: string;
+	label: string;
+	old: boolean;
+	order_shift: string;
+	mode: string;
+	amount: number;
+	reason: string;
+	items: ReturnedLine[];
+	at: string;
+	sent?: boolean;
+}
+
+const NONE: ReturnPowers = { return: false, hours: 0, free: false, free_mode: "count", free_left: 0, owner: false };
+const LEDGER = "xpos_returns";
+
+function readLedger(): ReturnEntry[] {
+	try {
+		return JSON.parse(localStorage.getItem(LEDGER) || "[]");
+	} catch {
+		return [];
+	}
+}
+function writeLedger(list: ReturnEntry[]) {
+	try {
+		// Two weeks are plenty for any shift still open on this computer.
+		const since = Date.now() - 14 * 86400_000;
+		localStorage.setItem(LEDGER, JSON.stringify(list.filter((e) => new Date(e.at.replace(" ", "T")).getTime() > since)));
+	} catch {
+		/* storage full */
+	}
+}
+
+/** Returns written down on this computer for a shift (sent or not). */
+export function shiftReturns(localShift: string): ReturnEntry[] {
+	return readLedger().filter((e) => e.local_shift === localShift);
+}
+
+/** What the signed-in user may do (kept on this computer for use without internet). */
+export async function myReturnPowers(): Promise<ReturnPowers> {
+	const pos = usePosStore();
+	const user = useAuthStore().userName;
+	if (!user || user === "Guest") return NONE;
+	const res = await call<ReturnPowers>("xpos.api.order_returns.get_my_return_powers", { pos_profile: pos.profileName || "", for_user: user }).catch(() => null);
+	if (!res) return NONE;
+	// Free orders made here and not on the server yet count already.
+	if (res.free && !res.owner && res.free_mode !== "open") {
+		const waiting = pendingActions("order_return").filter((a) => (a.args as { kind?: string }).kind === "Free");
+		const used = res.free_mode === "count" ? waiting.length : waiting.reduce((s, a) => s + (Number(a.amount) || 0), 0);
+		return { ...res, free_left: Math.max(0, res.free_left - used) };
+	}
+	return res;
+}
+
+/** The order in full: from the server (or its last copy here), else from this computer's sale. */
+export async function loadOrder(invoice: string, localData?: Record<string, any> | null, localId?: string): Promise<OrderDetails> {
+	const pos = usePosStore();
+	if (!invoice.startsWith("LOCAL-")) {
+		try {
+			return await call<OrderDetails>("xpos.api.order_returns.get_order", { invoice, pos_profile: pos.profileName });
+		} catch (error) {
+			if (!localData || !isNetworkError(error)) throw error;
+		}
+	}
+	if (!localData) throw new Error("__offline__");
+	return fromLocal(localData, invoice, localId);
+}
+
+function fromLocal(d: Record<string, any>, label: string, localId?: string): OrderDetails {
+	const items: OrderLine[] = ((d.items as Record<string, any>[]) || []).map((i, n) => {
+		const qty = Number(i.qty) || 0;
+		const rate = Number(i.rate) || 0;
+		return {
+			row: "",
+			uid: String(i.xpos_line_uid || i.row_id || `#${n}`),
+			item_code: String(i.item_code || ""),
+			item_name: String(i.item_name || i.item_code || ""),
+			qty,
+			rate,
+			amount: Number(i.amount ?? rate * qty - (Number(i.discount_amount) || 0) * qty) || 0,
+			returned: 0,
+			modifier_of: String(i.xpos_modifier_of || ""),
+			notes: String(i.additional_notes || i.pos_notes || ""),
+			recipe: false,
+			stock: 0,
+		};
+	});
+	// Returns of it made on this computer already.
+	for (const e of readLedger().filter((x) => x.invoice === (localId || label) || x.label === label)) {
+		for (const r of e.items) {
+			const line = items.find((i) => i.uid === r.uid);
+			if (line) line.returned += r.qty;
+		}
+	}
+	const created = String(d.posting_date || "") + " " + String(d.posting_time || "");
+	return {
+		name: label,
+		local_id: localId,
+		customer_name: String(d.customer_name || d.customer || ""),
+		order_type: String(d.xpos_order_type || ""),
+		table: String(d.xpos_table || ""),
+		till: String(d.pos_profile || ""),
+		cashier: "",
+		posting_date: String(d.posting_date || ""),
+		posting_time: String(d.posting_time || "").slice(0, 5),
+		shift: String(d.pos_opening_shift || ""),
+		items,
+		taxes: [],
+		discount: Number(d.discount_amount) || 0,
+		items_total: items.reduce((s, i) => s + i.amount, 0),
+		grand_total: Number(d.rounded_total || d.grand_total) || 0,
+		payments: ((d.payments as Record<string, any>[]) || []).filter((p) => Number(p.amount)).map((p) => ({ mode: String(p.mode_of_payment), amount: Number(p.amount) || 0 })),
+		change: Number(d.change_amount) || 0,
+		contact: {},
+		history: [],
+		refunded: 0,
+		age_hours: created.trim() ? (Date.now() - new Date(created.trim().replace(" ", "T")).getTime()) / 3600_000 : 0,
+		offline: true,
+	};
+}
+
+/** Money back for the chosen quantities (the order's discount and charges in proportion). */
+export function refundFor(order: OrderDetails, qty: Record<string, number>): number {
+	const key = (l: OrderLine) => l.row || l.uid;
+	const value = order.items.reduce((s, l) => s + (l.amount / (l.qty || 1)) * (qty[key(l)] || 0), 0);
+	const left = order.items.reduce((s, l) => s + (l.amount / (l.qty || 1)) * (l.qty - l.returned), 0);
+	const all = order.items.every((l) => (qty[key(l)] || 0) >= l.qty - l.returned - 1e-9);
+	const paidLeft = Math.max(0, order.grand_total - order.refunded);
+	if (all && left > 0) return Math.round(paidLeft * 100) / 100;
+	const ratio = order.items_total ? order.grand_total / order.items_total : 1;
+	return Math.min(paidLeft, Math.round(value * ratio * 100) / 100);
+}
+
+export interface ReturnRequest {
+	kind: ReturnKind;
+	order: OrderDetails;
+	qty: Record<string, number>;
+	action: Record<string, "restock" | "waste">;
+	mode: string;
+	reason: string;
+}
+
+/** Make the return now, or keep it here until the server answers. */
+export async function submitReturn(req: ReturnRequest): Promise<{ queued: boolean; amount: number }> {
+	const pos = usePosStore();
+	const key = (l: OrderLine) => l.row || l.uid;
+	const lines = req.order.items
+		.filter((l) => (req.qty[key(l)] || 0) > 0)
+		.map((l) => ({ row: l.row, uid: l.uid, qty: req.qty[key(l)], action: req.kind === "Free" ? "waste" : req.action[key(l)] || "waste" }));
+	const amount = refundFor(req.order, req.qty);
+	const client_id = crypto.randomUUID();
+	const localShift = String(pos.posOpeningShift?.name || "");
+	const serverShift = await pos.knownServerShift().catch(() => "");
+	const invoice = req.order.offline ? req.order.local_id || req.order.name : req.order.name;
+	const data = {
+		client_id,
+		kind: req.kind,
+		invoice,
+		lines,
+		refund_mode: req.mode,
+		reason: req.reason,
+		pos_profile: pos.profileName,
+		at: localNow(),
+		offline: 0,
+	};
+	const items: ReturnedLine[] = req.order.items
+		.filter((l) => (req.qty[key(l)] || 0) > 0)
+		.map((l) => ({
+			row: l.row,
+			uid: l.uid,
+			item_code: l.item_code,
+			name: l.item_name,
+			qty: req.qty[key(l)],
+			amount: Math.round((l.amount / (l.qty || 1)) * req.qty[key(l)] * 100) / 100,
+			action: (req.kind === "Free" ? "waste" : req.action[key(l)] || "waste") as "restock" | "waste",
+		}));
+	const orderShift = String(req.order.shift || "");
+	const entry: ReturnEntry = {
+		client_id,
+		local_shift: localShift,
+		kind: req.kind,
+		invoice,
+		label: req.order.name,
+		old: !!orderShift && orderShift !== localShift && orderShift !== serverShift,
+		order_shift: orderShift,
+		mode: req.mode,
+		amount,
+		reason: req.reason,
+		items,
+		at: data.at,
+	};
+	let queued = false;
+	if (isOnline() && (!isElectron() || serverShift)) {
+		try {
+			await call("xpos.api.order_returns.create", { data: JSON.stringify(data), pos_opening_shift: serverShift || localShift });
+			entry.sent = true;
+		} catch (error) {
+			if (!isNetworkError(error) || !isElectron()) throw error;
+			queued = true;
+		}
+	} else if (isElectron()) queued = true;
+	else throw new Error("__offline__");
+	if (queued) {
+		queueAction({
+			kind: "order_return",
+			method: "xpos.api.order_returns.create",
+			args: { data: JSON.stringify({ ...data, offline: 1 }), pos_opening_shift: localShift, kind: req.kind },
+			local_shift: localShift,
+			amount,
+			label: req.order.name,
+		});
+	}
+	if (isElectron()) writeLedger([...readLedger(), { ...entry, sent: entry.sent && !queued }]);
+	return { queued, amount };
+}

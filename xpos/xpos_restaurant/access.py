@@ -29,6 +29,8 @@ PARTS = [
 	("active_orders_edit", "Approve lowering / deleting an active order (on the cashier)", E, "Selling"),
 	("discount", "Give or approve a discount (on the cashier)", E, "Selling"),
 	("service_remove", "Remove the dine-in service charge (or approve it)", E, "Selling"),
+	("order_return", "Return an order (cashier and the web)", E, "Selling"),
+	("order_free", "Make an order free (the customer had a complaint)", E, "Selling"),
 	("menu_items", "Menu items (names, groups, pictures, on/off)", VE, "Menu"),
 	("menu_prices", "Prices (and branch prices)", E, "Menu"),
 	("menu_recipes", "Recipes", VE, "Menu"),
@@ -145,7 +147,14 @@ def parse(raw) -> dict:
 		limits[key] = max(0.0, value)
 	scope = "branch" if data.get("menu_scope") == "branch" else "all"
 	branches = [b for b in (data.get("branches") or []) if isinstance(b, str) and b]
-	return {"areas": areas, "powers": powers, "limits": limits, "menu_scope": scope, "branches": branches}
+	ret = data.get("returns") or {}
+	try:
+		hours = max(0.0, float(ret.get("hours") or 0))
+	except (TypeError, ValueError):
+		hours = 0.0
+	free_mode = ret.get("free_mode") if ret.get("free_mode") in ("open", "count", "amount") else "count"
+	returns = {"hours": hours, "free_mode": free_mode}
+	return {"areas": areas, "powers": powers, "limits": limits, "menu_scope": scope, "branches": branches, "returns": returns}
 
 
 def job_of(user: str | None = None) -> dict | None:

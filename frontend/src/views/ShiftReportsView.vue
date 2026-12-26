@@ -82,6 +82,7 @@
 								<div><span>{{ __("Average order") }}</span><b>{{ money(shift.totals.average) }}</b></div>
 								<div><span>{{ __("Discounts") }}</span><b>{{ money(shift.totals.discounts) }}</b></div>
 								<div><span>{{ __("Returns") }} ({{ shift.totals.returns_count }})</span><b>{{ money(shift.totals.returns) }}</b></div>
+								<div v-if="shift.totals.free_count"><span>{{ __("Free orders") }} ({{ shift.totals.free_count }})</span><b>{{ money(shift.totals.free) }}</b></div>
 								<div><span>{{ __("Net") }}</span><b>{{ money(shift.totals.net) }}</b></div>
 							</div>
 						</section>
@@ -167,6 +168,38 @@
 									</td>
 									<td class="num">{{ d.orders }}</td>
 									<td class="num">{{ money(d.amount) }}</td>
+								</tr>
+							</table>
+						</section>
+
+						<section v-if="(shift.old_refunds || []).length" class="card">
+							<h3>↩ {{ __("Money back for orders of earlier shifts") }}</h3>
+							<p class="muted text-xs">{{ __("Paid from this shift's drawer; not taken off this shift's sales.") }}</p>
+							<table class="tbl">
+								<tr v-for="(f, i) in shift.old_refunds" :key="i">
+									<td>{{ f.invoice }} <span class="muted">· {{ __("shift") }} {{ f.shift }}{{ f.kind === "Free" ? " · " + __("Free") : "" }}{{ f.mode ? " · " + f.mode : "" }}</span><div v-if="f.reason" class="muted">✎ {{ f.reason }}</div></td>
+									<td class="num">{{ money(f.amount) }}</td>
+								</tr>
+							</table>
+						</section>
+
+						<section v-if="(shift.free_orders || []).length" class="card">
+							<h3>🎁 {{ __("Free orders") }}</h3>
+							<table class="tbl">
+								<tr v-for="(f, i) in shift.free_orders" :key="i">
+									<td>{{ f.invoice }} <span class="muted">{{ f.mode ? "· " + f.mode : "" }}</span><div v-if="f.reason" class="muted">✎ {{ f.reason }}</div></td>
+									<td class="num">{{ money(f.amount) }}</td>
+								</tr>
+							</table>
+						</section>
+
+						<section v-if="(shift.returned_later || []).length" class="card">
+							<h3>📌 {{ __("Returned later in another shift") }}</h3>
+							<p class="muted text-xs">{{ __("This closing stays as it was; the money came out of the other shift's drawer.") }}</p>
+							<table class="tbl">
+								<tr v-for="(x, i) in shift.returned_later" :key="i">
+									<td>{{ x.invoice }} <span class="muted">· {{ x.kind === "Free" ? __("Free") : __("Return") }} · {{ x.shift || __("Web") }} · <span dir="ltr">{{ x.at }}</span></span></td>
+									<td class="num">{{ money(x.amount) }}</td>
 								</tr>
 							</table>
 						</section>

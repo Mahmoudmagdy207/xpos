@@ -11,7 +11,7 @@ const KEY = "xpos_offline_actions";
 
 export interface OfflineAction {
 	id: string;
-	kind: "payout" | "staff_meal" | "driver_settle" | "driver_return" | "active_edit" | "active_delete" | "invoice_unlock" | "drawer_count" | "meal_send" | "meal_give" | "meal_return" | "address_save";
+	kind: "payout" | "staff_meal" | "driver_settle" | "driver_return" | "active_edit" | "active_delete" | "invoice_unlock" | "drawer_count" | "meal_send" | "meal_give" | "meal_return" | "address_save" | "order_return";
 	method: string;
 	args: Record<string, unknown>;
 	/** The shift on this computer (a payout belongs to it). */
@@ -93,7 +93,8 @@ export async function flushOfflineActions(): Promise<void> {
 				if (isNetworkError(error)) {
 					offline = true;
 					left.push(a);
-				} else if ((a.errors || 0) < 20) {
+				} else if ((a.errors || 0) < 20 || (a.kind === "order_return" && (a.errors || 0) < 2000)) {
+					// A return keeps trying (its order may still be on its way to the server).
 					left.push({ ...a, errors: (a.errors || 0) + 1, last_error: String((error as Error)?.message || error).slice(0, 300) });
 				}
 			}

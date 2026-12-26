@@ -1,0 +1,172 @@
+{
+ "doctype": "DocType",
+ "name": "XPOS Order Return",
+ "module": "XPOS Restaurant",
+ "custom": 0,
+ "engine": "InnoDB",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "creation": "2026-12-26 23:10:00.000000",
+ "modified": "2026-12-26 23:10:00.000000",
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "track_changes": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "in_create": 1,
+ "field_order": [
+  "kind",
+  "invoice",
+  "return_invoice",
+  "user",
+  "pos_profile",
+  "branch",
+  "pos_opening_shift",
+  "original_shift",
+  "old_shift",
+  "refund_mode",
+  "refund_amount",
+  "from_drawer",
+  "reason",
+  "items",
+  "waste_entry",
+  "client_id",
+  "at",
+  "offline",
+  "source"
+ ],
+ "fields": [
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "What",
+   "options": "Return\nFree",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "invoice",
+   "fieldtype": "Link",
+   "label": "Order",
+   "options": "Sales Invoice",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "return_invoice",
+   "fieldtype": "Link",
+   "label": "Return invoice",
+   "options": "Sales Invoice"
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "Done by",
+   "options": "User",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "pos_profile",
+   "fieldtype": "Link",
+   "label": "Till",
+   "options": "POS Profile"
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Branch",
+   "options": "Branch",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "pos_opening_shift",
+   "fieldtype": "Link",
+   "label": "Shift",
+   "options": "POS Opening Shift"
+  },
+  {
+   "fieldname": "original_shift",
+   "fieldtype": "Link",
+   "label": "Order's shift",
+   "options": "POS Opening Shift"
+  },
+  {
+   "fieldname": "old_shift",
+   "fieldtype": "Check",
+   "label": "Order from an earlier shift"
+  },
+  {
+   "fieldname": "refund_mode",
+   "fieldtype": "Data",
+   "label": "Money back by"
+  },
+  {
+   "fieldname": "refund_amount",
+   "fieldtype": "Currency",
+   "label": "Money back",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "from_drawer",
+   "fieldtype": "Check",
+   "label": "Paid from the drawer"
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Reason"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Long Text",
+   "label": "Items"
+  },
+  {
+   "fieldname": "waste_entry",
+   "fieldtype": "Link",
+   "label": "Waste entry",
+   "options": "Stock Entry"
+  },
+  {
+   "fieldname": "client_id",
+   "fieldtype": "Data",
+   "label": "Client id",
+   "unique": 1
+  },
+  {
+   "fieldname": "at",
+   "fieldtype": "Datetime",
+   "label": "At",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "offline",
+   "fieldtype": "Check",
+   "label": "Done without internet"
+  },
+  {
+   "fieldname": "source",
+   "fieldtype": "Data",
+   "label": "From"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Restaurant Owner",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Restaurant Manager",
+   "read": 1,
+   "report": 1
+  }
+ ]
+}
