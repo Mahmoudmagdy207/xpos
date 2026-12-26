@@ -306,6 +306,33 @@ def queue_meal(employee: str, ts, branch: str | None = None, shift: str | None =
 	return frappe.db.get_value("Item", item, "item_name") or item
 
 
+def catch_up_meal(doc, method=None) -> None:
+	"""Employee saved with a meal (new or changed): if they already clocked in for today's shift
+	and got no meal for it, the meal waits for the cashier now instead of from their next clock-in."""
+	if not doc.get("xpos_meal_item"):
+		return
+	if not doc.is_new() and not (doc.has_value_changed("xpos_meal_item") or doc.has_value_changed("xpos_meal_qty")):
+		return
+	now = now_datetime()
+	first_in = frappe.get_all(
+		"Employee Checkin",
+		filters={"employee": doc.name, "log_type": "IN", "time": [">=", now - timedelta(hours=16)]},
+		fields=["time"],
+		order_by="time asc",
+		limit=1,
+	)
+	if not first_in:
+		return
+	ts = get_datetime(first_in[0].time)
+	expiry = _meal_expiry(ts)
+	if expiry and expiry <= now:
+		return
+	try:
+		queue_meal(doc.name, ts, doc.get("branch"))
+	except Exception:
+		frappe.log_error(title="Staff meal after the employee was saved")
+
+
 @frappe.whitelist(methods=["POST"])
 def clock(pin: str, photo: str | None = None) -> dict:
 	"""The employee types their PIN on the attendance phone."""

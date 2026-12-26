@@ -187,6 +187,7 @@ extend_doctype_class = {
 
 doc_events = {
 	"Address": {"on_update": "xpos.xpos_restaurant.customer_contact.on_address_change"},
+	"Employee": {"on_update": "xpos.api.attendance.catch_up_meal"},
 	"Item": {"validate": "xpos.xpos_restaurant.menu.hide_raw_material"},
 	"Journal Entry": {
 		"before_insert": "xpos.api.customer_credit.read_latest_before_spend",
