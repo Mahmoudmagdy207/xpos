@@ -199,6 +199,8 @@ def send_with_driver(
 	loc = parse_location(location)
 	if loc:
 		doc.xpos_delivery_location = loc
+		if doc.customer:
+			frappe.db.set_value("Customer", doc.customer, "xpos_delivery_location", loc)
 	doc.save()
 	_save_contact(doc.customer, phone, address)
 	return dispatch(name, driver)
@@ -211,7 +213,11 @@ def get_customer_contact(customer: str) -> dict:
 
 	probe = frappe._dict(customer=customer, xpos_contact_phone=None, xpos_delivery_address=None)
 	_fill_delivery_contact(probe)
-	return {"phone": probe.xpos_contact_phone or "", "address": probe.xpos_delivery_address or ""}
+	return {
+		"phone": probe.xpos_contact_phone or "",
+		"address": probe.xpos_delivery_address or "",
+		"location": frappe.db.get_value("Customer", customer, "xpos_delivery_location") or "",
+	}
 
 
 @frappe.whitelist()

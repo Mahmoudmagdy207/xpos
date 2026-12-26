@@ -523,6 +523,7 @@ export interface InvoiceData {
 	pos_delivery_charges?: string;
 	pos_delivery_charges_rate?: number;
 	xpos_order_type?: string;
+	xpos_delivery_location?: string;
 	xpos_table?: string;
 }
 

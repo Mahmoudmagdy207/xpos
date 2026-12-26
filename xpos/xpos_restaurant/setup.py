@@ -443,6 +443,13 @@ def get_restaurant_fields() -> dict:
 				"insert_after": "mobile_no",
 			},
 			{
+				# The customer's door on the map ('lat,lng'), set by the cashier: the next order has it.
+				"fieldname": "xpos_delivery_location",
+				"fieldtype": "Data",
+				"label": "Delivery location (map)",
+				"insert_after": "xpos_delivery_address",
+			},
+			{
 				# The id a cashier computer gave a customer it added offline (so a resend never doubles it).
 				"fieldname": "xpos_local_id",
 				"fieldtype": "Data",
@@ -493,6 +500,12 @@ def get_restaurant_fields() -> dict:
 				"label": "Delivered by branch",
 				"insert_after": "xpos_color",
 			},
+			# The zone's own map picture (drawn here from OpenStreetMap data) for the cashier without internet.
+			{"fieldname": "xpos_map_image", "fieldtype": "Attach", "label": "Zone map picture", "hidden": 1, "insert_after": "xpos_branch"},
+			{"fieldname": "xpos_map_bounds", "fieldtype": "Data", "label": "Zone map corners", "hidden": 1, "insert_after": "xpos_map_image"},
+			{"fieldname": "xpos_map_labels", "fieldtype": "Long Text", "label": "Zone map names", "hidden": 1, "insert_after": "xpos_map_bounds"},
+			{"fieldname": "xpos_map_at", "fieldtype": "Datetime", "label": "Zone map made at", "hidden": 1, "insert_after": "xpos_map_labels"},
+			{"fieldname": "xpos_map_error", "fieldtype": "Small Text", "label": "Zone map error", "hidden": 1, "insert_after": "xpos_map_at"},
 		],
 		"Item": _modifier_fields("description")
 		+ [

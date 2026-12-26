@@ -204,14 +204,14 @@ watch(
 			const [list, contact] = await Promise.all([
 				call<Driver[]>("xpos.api.delivery.get_drivers", { pos_profile: props.posProfile }),
 				props.customer
-					? call<{ phone: string; address: string }>("xpos.api.delivery.get_customer_contact", { customer: props.customer })
-					: Promise.resolve({ phone: "", address: "" }),
+					? call<{ phone: string; address: string; location?: string }>("xpos.api.delivery.get_customer_contact", { customer: props.customer })
+					: Promise.resolve({ phone: "", address: "", location: "" }),
 			]);
 			drivers.value = list || [];
 			if (props.posProfile) keepDrivers(props.posProfile, drivers.value as never);
 			phone.value = props.initial?.phone || contact?.phone || "";
 			address.value = props.initial?.address || contact?.address || "";
-			location.value = props.initial?.location || "";
+			location.value = props.initial?.location || contact?.location || "";
 		} catch (error) {
 			const kept = props.posProfile ? cachedDrivers(props.posProfile) : [];
 			if ((isNetworkError(error) || !navigator.onLine) && props.posProfile) {

@@ -49,6 +49,12 @@ def apply_restaurant_fields(invoice_doc, data: dict) -> None:
 	for fieldname in ("xpos_contact_phone", "xpos_delivery_address"):
 		if data.get(fieldname) is not None:
 			invoice_doc.set(fieldname, data.get(fieldname))
+	if data.get("xpos_delivery_location") and invoice_doc.meta.has_field("xpos_delivery_location"):
+		from xpos.api.zones import parse_location
+
+		loc = parse_location(data.get("xpos_delivery_location"))
+		if loc:
+			invoice_doc.xpos_delivery_location = loc
 	if invoice_doc.xpos_order_type == "Delivery":
 		_fill_delivery_contact(invoice_doc)
 		# Sent with a driver and settled on the desktop without internet: it arrives already paid.
@@ -90,6 +96,13 @@ def _fill_delivery_contact(invoice_doc) -> None:
 			) or {}
 			text = "، ".join(v for v in (row.get("address_line1"), row.get("address_line2"), row.get("city")) if v)
 			invoice_doc.xpos_delivery_address = text or None
+	# The customer's door on the map (set by a cashier before): the driver's QR on the ticket.
+	meta = getattr(invoice_doc, "meta", None)
+	if meta and meta.has_field("xpos_delivery_location") and frappe.get_meta("Customer").has_field("xpos_delivery_location"):
+		if invoice_doc.get("xpos_delivery_location"):
+			frappe.db.set_value("Customer", customer, "xpos_delivery_location", invoice_doc.xpos_delivery_location, update_modified=False)
+		elif invoice_doc.get("xpos_order_type") == "Delivery":
+			invoice_doc.xpos_delivery_location = frappe.db.get_value("Customer", customer, "xpos_delivery_location") or None
 
 
 def apply_restaurant_item_fields(item, item_data: dict, copy_notes: bool = False) -> None:

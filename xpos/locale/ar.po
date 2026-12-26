@@ -14107,3 +14107,54 @@ msgstr "مكان البصمة (مرسوم)"
 
 msgid "Corners drawn on the map: staff clock in only inside it (instead of the radius)."
 msgstr "أركان مرسومة على الخريطة: الموظفين يبصموا جوه المكان ده بس (بدل الدايرة)."
+
+msgid "Customer's location"
+msgstr "مكان العميل"
+
+msgid "Tap the customer's door inside the delivery area, or paste the location link they sent."
+msgstr "دوس على باب العميل جوه منطقة التوصيل، أو الصق لينك اللوكيشن اللي بعته."
+
+msgid "Search: street, building number, place…"
+msgstr "دوّر: شارع، رقم عمارة، مكان…"
+
+msgid "No delivery area is drawn for this branch yet (Delivery zones on the web)."
+msgstr "مفيش منطقة توصيل مرسومة للفرع ده لسه (مناطق التوصيل على الويب)."
+
+msgid "No point yet."
+msgstr "لسه ما اتحددش مكان."
+
+msgid "Remove the location"
+msgstr "شيل المكان"
+
+msgid "This place is outside the delivery areas."
+msgstr "المكان ده برا مناطق التوصيل."
+
+msgid "No location found in this link: open it and copy the link with the numbers, or tap on the map."
+msgstr "اللينك ده مفيهوش مكان: افتحه وانسخ اللينك اللي فيه الأرقام، أو دوس على الخريطة."
+
+msgid "Not found: write the address by hand and tap the door on the map."
+msgstr "مش لاقيه: اكتب العنوان بإيدك ودوس على الباب على الخريطة."
+
+msgid "Location set — change"
+msgstr "المكان متحدد — غيّره"
+
+msgid "Customer's location on the map"
+msgstr "مكان العميل على الخريطة"
+
+msgid "Zone map picture"
+msgstr "صورة خريطة المنطقة"
+
+msgid "Zone map corners"
+msgstr "أركان خريطة المنطقة"
+
+msgid "Zone map names"
+msgstr "أسامي خريطة المنطقة"
+
+msgid "Zone map made at"
+msgstr "خريطة المنطقة اتعملت"
+
+msgid "Zone map error"
+msgstr "خطأ خريطة المنطقة"
+
+msgid "Delivery location (map)"
+msgstr "مكان التوصيل (على الخريطة)"

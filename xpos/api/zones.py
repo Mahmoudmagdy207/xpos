@@ -144,6 +144,7 @@ def save_zone(zone) -> dict:
 		doc.cost_center = frappe.get_cached_value("Company", company, "cost_center")
 	doc.default_rate = flt(zone.get("fee"))
 	doc.disabled = 0 if zone.get("active", True) else 1
+	redraw = doc.is_new() or doc.get("xpos_zone") != json.dumps(polygon) or not doc.get("xpos_map_image")
 	doc.xpos_zone = json.dumps(polygon)
 	doc.xpos_min_order = flt(zone.get("min_order"))
 	doc.xpos_color = zone.get("color") or "#EB5C0D"
@@ -156,6 +157,11 @@ def save_zone(zone) -> dict:
 	doc.save()
 	if doc.label != label:
 		frappe.db.set_value(ZONE_DOCTYPE, doc.name, "label", label)
+	# Its map picture for the cashier without internet: made again by itself when the zone changes.
+	if redraw:
+		from xpos.api.zone_maps import queue
+
+		queue(doc.name)
 	# Zones only work if the tills pick delivery fees.
 	for profile in frappe.get_all("POS Profile", filters={"company": doc.company, "disabled": 0}, pluck="name"):
 		if not frappe.db.get_value("POS Profile", profile, "use_delivery_charges"):

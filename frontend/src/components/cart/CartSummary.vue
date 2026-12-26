@@ -352,6 +352,15 @@
 						{{ __("Remove") }}
 					</button>
 				</div>
+				<!-- The customer's door on the map: picks the zone fee and prints the QR for the driver. -->
+				<button
+					class="flex w-full items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs font-semibold"
+					:class="cartStore.deliveryContact?.location ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-border bg-background hover:border-blue-400'"
+					data-testid="customer-location-btn"
+					@click="showLocation = true"
+				>
+					📍 {{ cartStore.deliveryContact?.location ? __("Location set — change") : __("Customer's location on the map") }}
+				</button>
 				<div v-if="isLoadingDelivery" class="text-xs text-muted-foreground">
 					{{ __("Loading...") }}
 				</div>
@@ -482,6 +491,14 @@
 		@choose="dispatchWithDriver"
 	/>
 	<DriverSettleDialog :open="showDriverSettle" @close="showDriverSettle = false" />
+	<CustomerLocationDialog
+		:open="showLocation"
+		:pos-profile="posStore.profileName"
+		:initial="cartStore.deliveryContact?.location || ''"
+		:customer="isWalkInCustomer() ? '' : cartStore.customer?.name"
+		@close="showLocation = false"
+		@picked="onLocationPicked"
+	/>
 	<ApprovalDialog
 		:open="showEditApproval"
 		action="edit"
@@ -532,6 +549,7 @@ import {
 	Unlock,
 } from "lucide-vue-next";
 import DriverDialog, { type Driver } from "@/components/delivery/DriverDialog.vue";
+import CustomerLocationDialog from "@/components/delivery/CustomerLocationDialog.vue";
 import ApprovalDialog from "@/components/dialogs/ApprovalDialog.vue";
 import DriverSettleDialog from "@/components/delivery/DriverSettleDialog.vue";
 import type { DeliveryCharge } from "@/types/pos.types";
@@ -813,6 +831,23 @@ function addGiftCard() {
 	showGiftCard.value = false;
 }
 const showDelivery = ref(false);
+const showLocation = ref(false);
+/** The customer's door picked on the map: its zone's fee, the QR on the ticket, kept on the customer. */
+async function onLocationPicked(location: string, zone: string) {
+	showLocation.value = false;
+	cartStore.deliveryContact = location || cartStore.deliveryContact?.phone || cartStore.deliveryContact?.address
+		? { ...(cartStore.deliveryContact || {}), location }
+		: null;
+	if (zone) {
+		const charges = availableDeliveryCharges.value.length ? availableDeliveryCharges.value : await loadDeliveryCharges();
+		const c = (charges || []).find((x) => x.name === zone);
+		if (c) selectDeliveryCharge(c);
+	}
+	const customer = cartStore.customer?.name;
+	if (location && customer && !isWalkInCustomer()) {
+		void call("xpos.api.zone_maps.save_customer_location", { customer, location }).catch(() => undefined);
+	}
+}
 const isLoadingDelivery = ref(false);
 const availableDeliveryCharges = ref<DeliveryCharge[]>([]);
 const discountType = ref("percentage");
