@@ -32,7 +32,9 @@ let pushIntervalId: ReturnType<typeof setInterval> | null = null;
 let syncContext: SyncContext | null = null;
 let syncCycleCount = 0;
 
-const DELETION_CHECK_EVERY = 5;
+// Items taken off the menu (disabled / deleted on the server) leave this computer: checked on the
+// first cycle after start and every 2 cycles (~10 minutes) after that.
+const DELETION_CHECK_EVERY = 2;
 const DELETION_MIN_LOCAL_FLOOR = 20;
 const DELETION_MAX_RATIO = 0.5;
 
@@ -830,7 +832,7 @@ async function runSyncCycle(manual = false): Promise<void> {
 			}
 		}
 
-		if (syncCycleCount % DELETION_CHECK_EVERY === 0) {
+		if (syncCycleCount === 1 || syncCycleCount % DELETION_CHECK_EVERY === 0) {
 			for (const table of pullTables) {
 				if (!isOnline()) break;
 				try {
