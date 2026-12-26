@@ -11,7 +11,7 @@
 import { orderNumber, pushToScreens, refreshLanScreens } from "@/services/lanScreens";
 import { call, showError, showInfo, showSuccess, isNetworkError } from "@/services/api";
 import { printHtml } from "@/composables/usePrintInvoice";
-import { canPrintToNetwork, printToNetwork, stationOverride } from "@/services/networkPrinter";
+import { canPrintToNetwork, networkOnly, printNetworkOnly, printToNetwork, stationOverride } from "@/services/networkPrinter";
 import { __ } from "@/lib/translate";
 import type { CartItem } from "@/types/pos.types";
 
@@ -709,6 +709,7 @@ export function printKitchenTickets(tickets: KitchenTicket[]): void {
 		printHtml(buildKitchenTicketsHtml(tickets));
 		return;
 	}
+	const only = networkOnly();
 	// Each station's tickets go to that station's IP printer; the rest use the print dialog.
 	const byPrinter = new Map<string, KitchenTicket[]>();
 	const dialog: KitchenTicket[] = [];
@@ -726,10 +727,19 @@ export function printKitchenTickets(tickets: KitchenTicket[]): void {
 			paper_width: first.paper_width,
 		}).then((ok) => {
 			if (!ok) {
+				// Network printer only on this device: it waits for the printer (no print window).
+				if (only) {
+					void printNetworkOnly(buildKitchenTicketsHtml(group), { ip: first.printer_ip!, port: first.printer_port, paper_width: first.paper_width });
+					return;
+				}
 				showError(__("Kitchen printer {0} did not answer; printing here instead", [first.printer_ip!]));
 				printHtml(buildKitchenTicketsHtml(group));
 			}
 		});
 	}
-	if (dialog.length) printHtml(buildKitchenTicketsHtml(dialog));
+	// Sections without a printer of their own: the receipt printer when this device prints to the network only.
+	if (dialog.length) {
+		if (only) void printNetworkOnly(buildKitchenTicketsHtml(dialog));
+		else printHtml(buildKitchenTicketsHtml(dialog));
+	}
 }

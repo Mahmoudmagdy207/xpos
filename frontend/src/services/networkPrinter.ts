@@ -137,3 +137,95 @@ export function cachedReceiptPrinter(): NetworkPrinter | null {
 		return null;
 	}
 }
+
+// ------------------------------------------------------------------ network printer only (per device)
+
+const ONLY_KEY = "xpos_network_print_only";
+const QUEUE_KEY = "xpos_network_print_queue";
+
+/**
+ * This device prints only to its network printers: the print window never opens. Set per device
+ * (the Printers screen) by the owner / admin. A paper the printer does not take waits here and
+ * prints by itself when the printer answers again.
+ */
+export function networkOnly(): boolean {
+	return canPrintToNetwork() && localStorage.getItem(ONLY_KEY) === "1";
+}
+export function setNetworkOnly(on: boolean): void {
+	if (on) localStorage.setItem(ONLY_KEY, "1");
+	else localStorage.removeItem(ONLY_KEY);
+}
+
+interface QueuedPrint {
+	id: string;
+	html: string;
+	printer: NetworkPrinter;
+	at: number;
+}
+function queue(): QueuedPrint[] {
+	try {
+		return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]") as QueuedPrint[];
+	} catch {
+		return [];
+	}
+}
+function saveQueue(list: QueuedPrint[]) {
+	try {
+		localStorage.setItem(QUEUE_KEY, JSON.stringify(list.slice(-40)));
+	} catch {
+		/* full: the oldest go */
+		try {
+			localStorage.setItem(QUEUE_KEY, JSON.stringify(list.slice(-10)));
+		} catch {
+			/* nothing more to do */
+		}
+	}
+}
+export function waitingPrints(): number {
+	return queue().length;
+}
+
+async function notify(kind: "error" | "success", text: string) {
+	const api = await import("@/services/api");
+	if (kind === "error") api.showError(text);
+	else api.showSuccess(text);
+}
+
+let retrying = false;
+async function retryQueue() {
+	if (retrying) return;
+	const list = queue();
+	if (!list.length) return;
+	retrying = true;
+	try {
+		const left: QueuedPrint[] = [];
+		let printed = 0;
+		for (const job of list) {
+			// Papers older than a day are dropped (nobody needs yesterday's ticket).
+			if (Date.now() - job.at > 86400000) continue;
+			if (await printToNetwork(job.html, job.printer)) printed++;
+			else left.push(job);
+		}
+		saveQueue([...left, ...queue().filter((j) => !list.some((o) => o.id === j.id))]);
+		if (printed) {
+			const { __ } = await import("@/lib/translate");
+			void notify("success", __("{0} waiting paper(s) printed", [printed]));
+		}
+	} finally {
+		retrying = false;
+	}
+}
+if (typeof window !== "undefined") setInterval(() => void retryQueue(), 15000);
+
+/** Network-only printing: to the printer now, or wait for it (never the print window). */
+export async function printNetworkOnly(html: string, printer?: NetworkPrinter | null): Promise<void> {
+	const { __ } = await import("@/lib/translate");
+	const target = printer?.ip ? printer : cachedReceiptPrinter();
+	if (!target?.ip) {
+		void notify("error", __("No network printer is set for this device (Printers)."));
+		return;
+	}
+	if (await printToNetwork(html, target)) return;
+	saveQueue([...queue(), { id: `${Date.now()}${Math.random().toString(36).slice(2, 6)}`, html, printer: target, at: Date.now() }]);
+	void notify("error", __("Printer {0} is not answering: the paper will print by itself when it is back.", [target.ip]));
+}

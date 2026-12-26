@@ -6,14 +6,21 @@ import { buildReceiptHtml } from "@/services/receiptTemplate";
 import type { ReceiptSnapshot } from "@/types/pos.types";
 import { __ } from "@/lib/translate";
 import { get_full_url } from "@/utils";
-import { cachedReceiptPrinter, canPrintToNetwork, printToNetwork } from "@/services/networkPrinter";
+import { cachedReceiptPrinter, canPrintToNetwork, networkOnly, printNetworkOnly, printToNetwork } from "@/services/networkPrinter";
 
 function insideAndroidApp(): boolean {
 	return !!(window as unknown as { XPOSAndroid?: unknown }).XPOSAndroid;
 }
 
 /** A receipt goes to the network receipt printer when there is one (Android app), else the dialog. */
+/** Same as networkOnly() without waiting for an import (it is read from this device's storage). */
+function networkOnlySync(): boolean {
+	return localStorage.getItem("xpos_network_print_only") === "1" && canPrintToNetwork();
+}
+
 export async function printReceiptHtml(html: string): Promise<void> {
+	// This device prints only to its network printer: never the print window.
+	if (networkOnly()) return printNetworkOnly(html);
 	// 1) the network (IP) printer, 2) the Windows printer chosen for this computer, 3) the dialog.
 	const printer = cachedReceiptPrinter();
 	if (printer && canPrintToNetwork()) {
@@ -48,6 +55,11 @@ export interface PrintInvoiceOptions {
  */
 export function printHtml(html: string): HTMLIFrameElement {
 	const frame = document.createElement("iframe");
+	// Network printer only on this device: the paper goes to it (or waits), no print window.
+	if (networkOnlySync()) {
+		void printNetworkOnly(html);
+		return frame;
+	}
 	// Inside the Android app: hand the document to Android printing (a WebView cannot print an iframe).
 	const android = (window as unknown as { XPOSAndroid?: { printHtml?: (h: string, t: string) => void } })
 		.XPOSAndroid;
@@ -112,6 +124,16 @@ export function usePrintInvoice() {
 		name: string,
 		doctype: string = posStore.invoiceType || resolveDoctype(),
 	) {
+		if (networkOnlySync()) {
+			const format = await resolveInvoicePrintFormat(doctype, name);
+			const url = get_full_url(
+				`/printview?doctype=${encodeURIComponent(doctype)}&name=${encodeURIComponent(name)}&format=${encodeURIComponent(format)}&no_letterhead=0`,
+			);
+			const res = await fetch(url, { credentials: "include" }).catch(() => null);
+			if (res?.ok) await printReceiptHtml(await res.text());
+			else showError(__("This copy needs the internet."));
+			return;
+		}
 		const printWindow = insideAndroidApp() ? null : window.open("about:blank", "_blank");
 		const format = await resolveInvoicePrintFormat(doctype, name);
 		const url = get_full_url(

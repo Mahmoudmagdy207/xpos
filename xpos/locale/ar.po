@@ -14248,3 +14248,33 @@ msgstr "من برا"
 
 msgid "{0} still out"
 msgstr "{0} لسه برا"
+
+msgid "Print to the network printer only (no print window)"
+msgstr "اطبع على طابعة الشبكة بس (من غير رسالة الطباعة)"
+
+msgid "On this device only. Receipts, kitchen tickets and reports go to the network printers; if a printer does not answer, the paper waits and prints by itself when it is back."
+msgstr "على الجهاز ده بس. الرسيت وورق المطبخ والتقارير يروحوا لطابعات الشبكة، ولو طابعة ما ردتش الورقة تستنى وتتطبع لوحدها أول ما ترجع."
+
+msgid "Only the owner or the admin changes this."
+msgstr "الأونر أو الأدمن بس اللي يغيّر ده."
+
+msgid "{0} paper(s) waiting for the printer"
+msgstr "{0} ورقة مستنية الطابعة"
+
+msgid "This device prints to the network printer only"
+msgstr "الجهاز ده بقى يطبع على طابعة الشبكة بس"
+
+msgid "The print window may open again on this device"
+msgstr "رسالة الطباعة ممكن تظهر تاني على الجهاز ده"
+
+msgid "{0} waiting paper(s) printed"
+msgstr "اتطبع {0} ورقة كانت مستنية"
+
+msgid "No network printer is set for this device (Printers)."
+msgstr "مفيش طابعة شبكة متحددة للجهاز ده (الطابعات)."
+
+msgid "Printer {0} is not answering: the paper will print by itself when it is back."
+msgstr "الطابعة {0} مش بترد: الورقة هتتطبع لوحدها أول ما ترجع."
+
+msgid "This copy needs the internet."
+msgstr "النسخة دي محتاجة نت."

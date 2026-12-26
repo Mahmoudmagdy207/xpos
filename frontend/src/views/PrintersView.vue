@@ -33,6 +33,21 @@
 						{{ __("Test printing works in the Android app and the desktop app.") }}
 					</p>
 
+					<!-- This device: network printers only, the print window never opens (owner / admin). -->
+					<section v-if="canTest" class="rounded-xl border border-border bg-card p-4" data-testid="network-only-card">
+						<label class="flex items-start gap-3">
+							<input v-model="onlyNetwork" type="checkbox" class="mt-1 h-5 w-5" :disabled="!canOwner" data-testid="network-only" @change="saveNetworkOnly" />
+							<span>
+								<b class="block">{{ __("Print to the network printer only (no print window)") }}</b>
+								<span class="text-sm text-muted-foreground">
+									{{ __("On this device only. Receipts, kitchen tickets and reports go to the network printers; if a printer does not answer, the paper waits and prints by itself when it is back.") }}
+								</span>
+								<span v-if="!canOwner" class="mt-1 block text-xs text-amber-700">{{ __("Only the owner or the admin changes this.") }}</span>
+								<span v-if="waiting" class="mt-1 block text-xs text-red-700">{{ __("{0} paper(s) waiting for the printer", [waiting]) }}</span>
+							</span>
+						</label>
+					</section>
+
 					<!-- This computer only: a Windows printer that prints without the dialog. -->
 					<section v-if="windowsPrinters.length" class="rounded-xl border border-border bg-card p-4">
 						<h2 class="mb-1 flex items-center gap-2 text-base font-bold">
@@ -152,7 +167,10 @@ import {
 	cachedReceiptPrinter,
 	canPrintToNetwork,
 	getPrinterOverrides,
+	networkOnly,
 	printToNetwork,
+	setNetworkOnly,
+	waitingPrints,
 	refreshReceiptPrinter,
 	setPrinterOverrides,
 } from "@/services/networkPrinter";
@@ -204,6 +222,23 @@ const loading = ref(true);
 const saving = ref(false);
 const testing = ref("");
 const canEdit = ref(false);
+const onlyNetwork = ref(networkOnly());
+const canOwner = ref(false);
+const waiting = ref(waitingPrints());
+setInterval(() => (waiting.value = waitingPrints()), 5000);
+function saveNetworkOnly() {
+	setNetworkOnly(onlyNetwork.value);
+	showSuccess(onlyNetwork.value ? __("This device prints to the network printer only") : __("The print window may open again on this device"));
+}
+onMounted(async () => {
+	const { getCurrentRole } = await import("@/services/userRights").catch(() => ({ getCurrentRole: () => "" }) as never);
+	canOwner.value = getCurrentRole?.() === "Administrator";
+	try {
+		canOwner.value = Boolean(await call<boolean>("xpos.api.auth.is_system_manager")) || canOwner.value;
+	} catch {
+		/* keep what this computer knows */
+	}
+});
 const rows = ref<PrinterRow[]>([]);
 const canTest = computed(() => canPrintToNetwork());
 // "This device only": printers typed here are used by this computer before the server's —
