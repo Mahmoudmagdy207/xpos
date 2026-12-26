@@ -71,7 +71,7 @@
 			</div>
 
 			<DialogFooter class="border-t border-border px-5 py-4">
-				<Button variant="outline" class="gap-1.5" @click="print">
+				<Button variant="outline" class="gap-1.5" @click="printFull">
 					<Printer class="w-4 h-4" />
 					{{ __("Print") }}
 				</Button>
@@ -175,6 +175,14 @@ function print() {
 		<table><tr><th>${escapeHtml(__("Method"))}</th><th class="n">${escapeHtml(__("You Counted"))}</th><th class="n">${escapeHtml(__("Difference"))}</th></tr>${lines}</table>
 		<div class="c" style="margin-top:2mm">${escapeHtml(__("Invoices"))}: ${escapeHtml(r.total_invoices ?? 0)}</div>
 	</body></html>`);
+}
+
+/** The Print button: the full shift report (the same as the web's), the short result if not ready. */
+async function printFull() {
+	for (let i = 0; i < 20 && !posStore.lastShiftReport; i++) await new Promise((r) => setTimeout(r, 250));
+	if (!posStore.lastShiftReport) return print();
+	const { printShiftReport } = await import("@/services/shiftReportPrint");
+	await printShiftReport(posStore.lastShiftReport);
 }
 
 function close() {

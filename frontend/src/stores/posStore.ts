@@ -670,8 +670,10 @@ export const usePosStore = defineStore("pos", () => {
 	/** The full shift report at closing (branch option), printed after the shift is closed. */
 	function takeCloseReport(closingDetails: Record<string, unknown>[]) {
 		const profile = (posProfile.value || {}) as Record<string, any>;
-		if (!Number(profile.xpos_full_close_report)) return null;
+		// Always made (the result window's Print button prints it); printed by itself only when the
+		// branch asks for the full report at closing.
 		return {
+			print: !!Number(profile.xpos_full_close_report),
 			serverShift: "",
 			shift: JSON.parse(JSON.stringify(posOpeningShift.value || {})),
 			details: JSON.parse(JSON.stringify(closingDetails)),
@@ -680,21 +682,39 @@ export const usePosStore = defineStore("pos", () => {
 			cash: cashModeOfPayment.value,
 		};
 	}
+	// Every 5 minutes online: a copy of the server's report of this shift, so the paper printed
+	// without internet is the same (it adds only the sales the server does not have yet).
+	if (typeof window !== "undefined" && isElectron()) {
+		const keep = async () => {
+			const local = String(posOpeningShift.value?.name || "");
+			if (!local || !navigator.onLine) return;
+			const server = await knownServerShift().catch(() => "");
+			if (!server) return;
+			const { cacheServerShiftReport } = await import("@/services/shiftReportPrint");
+			await cacheServerShiftReport(local, server);
+		};
+		setTimeout(() => void keep(), 60000);
+		setInterval(() => void keep(), 5 * 60000);
+	}
+	/** The full report of the shift just closed (the result window's Print button prints it). */
+	const lastShiftReport = ref<import("@/services/shiftReportPrint").ShiftReport | null>(null);
 	async function printCloseReport(snap: ReturnType<typeof takeCloseReport>, serverShift?: string) {
 		if (!snap) return;
 		try {
-			const { localShiftReport, serverShiftReport, printShiftReport } = await import("@/services/shiftReportPrint");
+			const { fullShiftReport, serverShiftReport, printShiftReport } = await import("@/services/shiftReportPrint");
 			const { cashierRules } = await import("@/services/cashierRules");
 			const { useAuthStore } = await import("@/stores/authStore");
 			const blind = snap.blind || !!(cashierRules.value.restricted && cashierRules.value.no_reports);
-			// Desktop: from the sales on this computer (the same with or without internet).
+			// The same paper as the web's report, with or without internet: the server's report plus
+			// this computer's sales it has not received yet.
 			const report =
 				isElectron() || !serverShift
-					? await localShiftReport(snap.shift, snap.details as never, { cashier: useAuthStore().userFullName, branch: snap.branch, cash: snap.cash, serverShift: serverShift || snap.serverShift || undefined })
+					? await fullShiftReport(snap.shift, snap.details as never, { cashier: useAuthStore().userFullName, branch: snap.branch, cash: snap.cash, serverShift: serverShift || snap.serverShift || undefined })
 					: await serverShiftReport(serverShift);
+			lastShiftReport.value = report;
 			// Always the whole report (the manager closes and takes the paper).
 			void blind;
-			await printShiftReport(report);
+			if (snap.print !== false) await printShiftReport(report);
 		} catch (error) {
 			console.error("Full shift report failed", error);
 		}
@@ -714,6 +734,7 @@ export const usePosStore = defineStore("pos", () => {
 				);
 			}
 		}
+		lastShiftReport.value = null;
 		const report = takeCloseReport(closingDetails);
 		if (report) report.serverShift = await knownServerShift().catch(() => "");
 		try {
@@ -724,7 +745,7 @@ export const usePosStore = defineStore("pos", () => {
 				closing_details: JSON.stringify(closingDetails),
 			});
 			const closed = result as Record<string, any> | undefined;
-			shiftCloseResult.value = closed?.reconciliation ? { ...closed, full_report: !!report } : null;
+			shiftCloseResult.value = closed?.reconciliation ? { ...closed, full_report: !!report?.print } : null;
 			void printCloseReport(report, serverShift);
 			if (isElectron()) await window.electronAPI!.db.closePosShift(localShift);
 			resetAfterClose();
@@ -762,7 +783,7 @@ export const usePosStore = defineStore("pos", () => {
 				}));
 				void printCloseReport(report);
 				shiftCloseResult.value = {
-					full_report: !!report,
+					full_report: !!report?.print,
 					offline: true,
 					name: queued.local_id,
 					reconciliation: rows,
@@ -884,6 +905,7 @@ export const usePosStore = defineStore("pos", () => {
 		openingData,
 		showClosingDialog,
 		shiftCloseResult,
+		lastShiftReport,
 		printFormats,
 		lastInvoiceName,
 		invoiceType,

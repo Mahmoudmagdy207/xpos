@@ -152,9 +152,22 @@
 						</section>
 
 						<section v-if="shift.drivers.length" class="card">
-							<h3>🛵 {{ __("Drivers settled") }}</h3>
+							<h3>🛵 {{ __("Orders out with drivers") }}</h3>
 							<table class="tbl">
-								<tr v-for="d in shift.drivers" :key="d.driver"><td>{{ d.name }}</td><td class="num">{{ d.orders }}</td><td class="num">{{ money(d.amount) }}</td></tr>
+								<tr v-for="k in shift.driver_types || []" :key="k.type" class="font-semibold">
+									<td>{{ k.type === "External" ? __("Outside drivers") : __("Shop drivers") }}</td>
+									<td class="num">{{ k.orders }}</td>
+									<td class="num">{{ money(k.amount) }}</td>
+								</tr>
+								<tr v-for="d in shift.drivers" :key="d.driver">
+									<td>
+										{{ d.name }}
+										<span class="muted">({{ d.type === "External" ? __("Outside driver") : __("Shop driver") }})</span>
+										<span v-if="d.out" class="muted"> · {{ __("{0} still out", [d.out]) }}</span>
+									</td>
+									<td class="num">{{ d.orders }}</td>
+									<td class="num">{{ money(d.amount) }}</td>
+								</tr>
 							</table>
 						</section>
 

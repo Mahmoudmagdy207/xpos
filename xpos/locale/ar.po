@@ -14233,3 +14233,18 @@ msgstr "المكان على الخريطة"
 
 msgid "Deleted (kept for old invoices)"
 msgstr "اتمسحت (محفوظة للفواتير القديمة)"
+
+msgid "Orders out with drivers"
+msgstr "الأوردرات اللي خرجت مع طيارين"
+
+msgid "Outside drivers"
+msgstr "طيارين من برا"
+
+msgid "Shop drivers"
+msgstr "طيارين المحل"
+
+msgid "Outside driver"
+msgstr "من برا"
+
+msgid "{0} still out"
+msgstr "{0} لسه برا"

@@ -235,15 +235,29 @@ def _shift_data(name: str) -> dict:
 		order_by="creation asc",
 	) if frappe.db.exists("DocType", "POS Cash Movement") else []
 
-	# Drivers settled into this shift
+	# Orders that went out with a driver in this shift (settled, or still out), by driver, each
+	# marked shop driver / outside driver, and the two kinds added up.
+	out_now = frappe.get_all(
+		"Sales Invoice",
+		filters={"docstatus": 0, "pos_opening_shift": name, "xpos_driver": ["is", "set"], "xpos_delivery_status": "Out"},
+		fields=["name", "grand_total", "xpos_driver"],
+		limit_page_length=0,
+	) if frappe.get_meta("Sales Invoice").has_field("xpos_driver") else []
 	drivers = {}
-	for i in sales:
-		if i.xpos_driver and i.xpos_delivery_status == "Settled":
-			d = drivers.setdefault(i.xpos_driver, {"driver": i.xpos_driver, "orders": 0, "amount": 0.0})
-			d["orders"] += 1
-			d["amount"] += flt(i.grand_total)
+	for i, still_out in [(i, False) for i in sales if i.xpos_driver] + [(i, True) for i in out_now]:
+		d = drivers.setdefault(i.xpos_driver, {"driver": i.xpos_driver, "orders": 0, "amount": 0.0, "out": 0})
+		d["orders"] += 1
+		d["amount"] += flt(i.grand_total)
+		if still_out:
+			d["out"] += 1
+	kinds = {"Shop": {"type": "Shop", "orders": 0, "amount": 0.0}, "External": {"type": "External", "orders": 0, "amount": 0.0}}
 	for d in drivers.values():
-		d["name"] = frappe.db.get_value("Delivery Driver", d["driver"], "driver_name") or d["driver"]
+		info = frappe.db.get_value("Delivery Driver", d["driver"], ["driver_name", "driver_type"], as_dict=True) or {}
+		d["name"] = info.get("driver_name") or d["driver"]
+		d["type"] = "External" if info.get("driver_type") == "External" else "Shop"
+		d["amount"] = round(d["amount"], 2)
+		kinds[d["type"]]["orders"] += d["orders"]
+		kinds[d["type"]]["amount"] = round(kinds[d["type"]]["amount"] + d["amount"], 2)
 
 	# Staff meals handed over by this cashier during the shift
 	end = closing.period_end_date if closing else frappe.utils.now_datetime()
@@ -298,7 +312,6 @@ def _shift_data(name: str) -> dict:
 		"items": item_groups["items"],
 		"extras": item_groups["extras"],
 		"returned_items": item_groups["returns"],
-		"meals": _meals(name),
 		"cash_moves": [
 			{
 				"type": m.movement_type,
@@ -310,5 +323,14 @@ def _shift_data(name: str) -> dict:
 			for m in moves
 		],
 		"drivers": sorted(drivers.values(), key=lambda x: -x["amount"]),
-		"meals": meals,
+		"driver_types": [k for k in kinds.values() if k["orders"]],
+		"meals": [{"employee": m.employee_name, "item": m.item_name, "qty": flt(m.qty) or 1, "employee_name": m.employee_name, "item_name": m.item_name, "given_at": m.given_at} for m in meals],
+		# Money out of the drawer (the same section the cashier's paper has).
+		"payouts": [
+			{"label": (m.remarks or (m.expense_account or "").rsplit(" - ", 1)[0] or _("Expense")), "amount": flt(m.amount)}
+			for m in moves
+			if m.movement_type != "Deposit"
+		],
+		# The invoices counted here (the cashier adds only what is not among them).
+		"invoices": [i.name for i in invoices],
 	}

@@ -163,7 +163,7 @@ async function printCountReport(res: ManagerCountResult | null) {
 	const shift = posStore.posOpeningShift as Record<string, any> | null;
 	if (!res || !shift || !Number(profile.xpos_full_close_report)) return;
 	try {
-		const { localShiftReport, serverShiftReport, printShiftReport } = await import("@/services/shiftReportPrint");
+		const { fullShiftReport, serverShiftReport, printShiftReport } = await import("@/services/shiftReportPrint");
 		const { cashierRules } = await import("@/services/cashierRules");
 		const { useAuthStore } = await import("@/stores/authStore");
 		const { isElectron } = await import("@/services/electronBridge");
@@ -174,7 +174,12 @@ async function printCountReport(res: ManagerCountResult | null) {
 			!!(cashierRules.value.restricted && cashierRules.value.no_reports);
 		// Desktop: from the sales on this computer.
 		const report = isElectron()
-			? await localShiftReport(shift as never, [{ mode_of_payment: cash, closing_amount: res.counted_amount }], { cashier: useAuthStore().userFullName, branch: String(profile.xpos_branch || ""), cash })
+			? await fullShiftReport(shift as never, [{ mode_of_payment: cash, closing_amount: res.counted_amount }], {
+					cashier: useAuthStore().userFullName,
+					branch: String(profile.xpos_branch || ""),
+					cash,
+					serverShift: (await posStore.knownServerShift().catch(() => "")) || undefined,
+				})
 			: await serverShiftReport(String(shift.name));
 		const row = report.closing.find((c) => c.mode === cash);
 		const fromServer = !isElectron();

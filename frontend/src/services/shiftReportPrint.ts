@@ -29,6 +29,11 @@ export interface ShiftReport {
 	payouts?: { label: string; amount: number }[];
 	/** Staff meals handed over in the shift (no money). */
 	meals?: { employee: string; item: string; qty: number }[];
+	/** Orders out with drivers: each driver (shop / outside) and the two kinds added up. */
+	drivers?: { driver: string; name: string; type?: "Shop" | "External"; orders: number; amount: number; out?: number }[];
+	driver_types?: { type: "Shop" | "External"; orders: number; amount: number }[];
+	/** The invoices the server counted (the cashier adds only what is not among them). */
+	invoices?: string[];
 	offline?: boolean;
 }
 
@@ -60,17 +65,25 @@ export function buildShiftReportHtml(r: ShiftReport, opts: { title?: string; bli
 	const types = r.order_types.map((o) => `<tr><td>${esc(__(o.type))}</td><td class="c">${o.orders}</td><td class="n">${money(o.amount)}</td></tr>`).join("");
 	const closingHead = opts.blind
 		? `<tr><th>${esc(__("Method"))}</th><th class="n">${esc(__("Opening"))}</th><th class="n">${esc(__("Counted"))}</th></tr>`
-		: `<tr><th>${esc(__("Method"))}</th><th class="n">${esc(__("Expected"))}</th><th class="n">${esc(__("Counted"))}</th><th class="n">${esc(__("Difference"))}</th></tr>`;
+		: `<tr><th>${esc(__("Method"))}</th><th class="n">${esc(__("Opening"))}</th><th class="n">${esc(__("Expected"))}</th><th class="n">${esc(__("Counted"))}</th><th class="n">${esc(__("Difference"))}</th></tr>`;
 	const closing = r.closing
 		.map((c) =>
 			opts.blind
 				? `<tr><td>${esc(c.mode)}</td><td class="n">${money(c.opening)}</td><td class="n">${money(c.counted)}</td></tr>`
-				: `<tr><td>${esc(c.mode)}</td><td class="n">${money(c.expected)}</td><td class="n">${money(c.counted)}</td><td class="n"><b>${money(c.difference)}</b></td></tr>`,
+				: `<tr><td>${esc(c.mode)}</td><td class="n">${money(c.opening)}</td><td class="n">${money(c.expected)}</td><td class="n">${money(c.counted)}</td><td class="n"><b>${money(c.difference)}</b></td></tr>`,
 		)
 		.join("");
 	const outs = (r.payouts || []).map((p) => row(esc(p.label), money(p.amount))).join("");
 	const outsTotal = (r.payouts || []).reduce((a, p) => a + (Number(p.amount) || 0), 0);
 	const payoutsBody = outs ? outs + row(`<b>${esc(__("Total"))}</b>`, `<b>${money(outsTotal)}</b>`, "tot") : "";
+	const kind = (t?: string) => (t === "External" ? __("Outside driver") : __("Shop driver"));
+	const driversBody =
+		(r.driver_types || [])
+			.map((k) => `<tr class="tot"><td><b>${esc(k.type === "External" ? __("Outside drivers") : __("Shop drivers"))}</b></td><td class="c"><b>${k.orders}</b></td><td class="n"><b>${money(k.amount)}</b></td></tr>`)
+			.join("") +
+		(r.drivers || [])
+			.map((d) => `<tr><td>${esc(d.name)} <small>(${esc(kind(d.type))})${d.out ? ` · ${esc(__("{0} still out", [d.out]))}` : ""}</small></td><td class="c">${d.orders}</td><td class="n">${money(d.amount)}</td></tr>`)
+			.join("");
 	const mealsBody = (r.meals || []).map((m) => row(`${esc(m.employee)} — ${esc(m.item)}`, `× ${m.qty}`)).join("");
 	const list = (rows: { name: string; qty: number; amount: number }[] | undefined) =>
 		(rows || []).map((i) => `<tr><td>${esc(i.name)}</td><td class="c">${qty(i.qty)}</td><td class="n">${money(i.amount)}</td></tr>`).join("");
@@ -103,6 +116,7 @@ export function buildShiftReportHtml(r: ShiftReport, opts: { title?: string; bli
 		${section(`${__("Items sold")} (${r.items.length})`, list(r.items), itemHead)}
 		${section(__("Extras"), list(r.extras), itemHead)}
 		${section(__("Returned items"), list(r.returned_items), itemHead)}
+		${section(__("Orders out with drivers"), driversBody)}
 		${section(__("Staff meals"), mealsBody)}
 		<div class="foot">${esc(printed)}${r.offline ? " · 📴" : ""}</div>
 	</body></html>`;
@@ -120,7 +134,7 @@ interface LocalShift {
 export async function localShiftReport(
 	shift: LocalShift,
 	counted: { mode_of_payment: string; closing_amount?: number; expected_amount?: number; opening_amount?: number }[],
-	extra: { cashier: string; branch?: string; cash: string; serverShift?: string },
+	extra: { cashier: string; branch?: string; cash: string; serverShift?: string; exclude?: Set<string> },
 ): Promise<ShiftReport> {
 	const { getPendingInvoices } = await import("@/services/dbBridge");
 	const rows = ((await getPendingInvoices().catch(() => [])) || []) as Record<string, unknown>[];
@@ -129,6 +143,7 @@ export async function localShiftReport(
 	const types: Record<string, { type: string; orders: number; amount: number }> = {};
 	const groups: Record<"items" | "extras" | "returned_items", Record<string, { name: string; qty: number; amount: number }>> = { items: {}, extras: {}, returned_items: {} };
 	let orders = 0, gross = 0, ret = 0, retCount = 0, discounts = 0;
+	const drivers: Record<string, { driver: string; name: string; type?: "Shop" | "External"; orders: number; amount: number }> = {};
 	for (const row of rows) {
 		let data: unknown = row.data;
 		try {
@@ -142,7 +157,14 @@ export async function localShiftReport(
 		const mine = of === String(shift.name) || (!!extra.serverShift && of === extra.serverShift);
 		if (!mine || ["deleted", "cancelled"].includes(String(row.status))) continue;
 		if (inv.is_draft) continue;
+		// Already counted by the server's report (merged with this one).
+		if (extra.exclude && row.server_name && extra.exclude.has(String(row.server_name))) continue;
 		const total = Number(inv.grand_total ?? row.grand_total) || 0;
+		if (inv.xpos_driver && !inv.is_return) {
+			const dr = (drivers[String(inv.xpos_driver)] ||= { driver: String(inv.xpos_driver), name: String(inv.xpos_driver), orders: 0, amount: 0 });
+			dr.orders++;
+			dr.amount += total;
+		}
 		for (const p of inv.payments || []) pays[String(p.mode_of_payment)] = (pays[String(p.mode_of_payment)] || 0) + (Number(p.amount) || 0);
 		if (Number(inv.change_amount)) pays[extra.cash] = (pays[extra.cash] || 0) - Number(inv.change_amount);
 		if (inv.is_return) {
@@ -212,8 +234,145 @@ export async function localShiftReport(
 		returned_items: sorted(groups.returned_items),
 		payouts,
 		meals: (await import("@/services/staffMealOrders")).shiftMeals(String(shift.name || "")),
+		...(await driverParts(Object.values(drivers), String(shift.pos_profile || ""))),
 		offline: true,
 	};
+}
+
+/** Driver names and kinds (shop / outside) from the list this till keeps, and the two totals. */
+async function driverParts(list: NonNullable<ShiftReport["drivers"]>, profile: string) {
+	const { cachedDrivers } = await import("@/services/offlineDrivers");
+	const known = new Map((cachedDrivers(profile) as { name: string; driver_name?: string; driver_type?: string }[]).map((d) => [d.name, d]));
+	const drivers = list.map((d) => {
+		const k = known.get(d.driver);
+		return { ...d, name: k?.driver_name || d.name, type: (d.type || (k?.driver_type === "External" ? "External" : "Shop")) as "Shop" | "External", amount: Math.round(d.amount * 100) / 100 };
+	});
+	return { drivers: drivers.sort((a, b) => b.amount - a.amount), driver_types: kinds(drivers) };
+}
+function kinds(drivers: NonNullable<ShiftReport["drivers"]>): NonNullable<ShiftReport["driver_types"]> {
+	const out: Record<string, { type: "Shop" | "External"; orders: number; amount: number }> = {};
+	for (const d of drivers) {
+		const t = d.type === "External" ? "External" : "Shop";
+		const k = (out[t] ||= { type: t, orders: 0, amount: 0 });
+		k.orders += d.orders;
+		k.amount = Math.round((k.amount + d.amount) * 100) / 100;
+	}
+	return Object.values(out);
+}
+
+const CACHE = "xpos_shift_report:";
+/** Keep the server's report of this computer's shift (for the same paper without internet). */
+export async function cacheServerShiftReport(localShift: string, serverShift: string): Promise<ShiftReport | null> {
+	if (!localShift || !serverShift) return null;
+	try {
+		const r = await serverShiftReport(serverShift);
+		localStorage.setItem(CACHE + localShift, JSON.stringify(r));
+		return r;
+	} catch {
+		return null;
+	}
+}
+function cachedServerReport(localShift: string): ShiftReport | null {
+	try {
+		return JSON.parse(localStorage.getItem(CACHE + localShift) || "null") as ShiftReport | null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * The same full report everywhere, online or not: the server's (asked now, or the last copy kept
+ * here) plus the sales of this computer it does not have yet (never twice), the closing worked out
+ * from what was counted.
+ */
+export async function fullShiftReport(
+	shift: LocalShift,
+	counted: { mode_of_payment: string; closing_amount?: number; expected_amount?: number; opening_amount?: number }[],
+	extra: { cashier: string; branch?: string; cash: string; serverShift?: string },
+): Promise<ShiftReport> {
+	const localName = String(shift.name || "");
+	let server: ShiftReport | null = null;
+	let fresh = false;
+	if (extra.serverShift && navigator.onLine) {
+		server = await cacheServerShiftReport(localName, extra.serverShift);
+		fresh = !!server;
+	}
+	if (!server) server = cachedServerReport(localName);
+	const local = await localShiftReport(shift, counted, { ...extra, exclude: new Set(server?.invoices || []) });
+	if (!server) return local;
+	const round = (n: number) => Math.round(n * 100) / 100;
+	const addRows = <T extends { amount: number }>(a: T[], b: T[], key: (x: T) => string, plus: (x: T, y: T) => void) => {
+		const map = new Map(a.map((x) => [key(x), { ...x }]));
+		for (const y of b) {
+			const x = map.get(key(y));
+			if (x) plus(x, y);
+			else map.set(key(y), { ...y });
+		}
+		return [...map.values()];
+	};
+	const t = server.totals;
+	const lt = local.totals;
+	const orders = t.orders + lt.orders;
+	const sales = round(t.sales + lt.sales);
+	const out: ShiftReport = {
+		...server,
+		totals: {
+			...t,
+			orders,
+			sales,
+			returns: round(t.returns + lt.returns),
+			returns_count: t.returns_count + lt.returns_count,
+			net: round(t.net + lt.net),
+			discounts: round(t.discounts + lt.discounts),
+			average: orders ? round(sales / orders) : 0,
+		},
+		payments: addRows(server.payments, local.payments, (x) => x.mode, (x, y) => (x.amount = round(x.amount + y.amount))),
+		order_types: addRows(server.order_types, local.order_types, (x) => x.type, (x, y) => {
+			x.orders += y.orders;
+			x.amount = round(x.amount + y.amount);
+		}),
+		items: addRows(server.items, local.items, (x) => x.name, (x, y) => {
+			x.qty += y.qty;
+			x.amount = round(x.amount + y.amount);
+		}),
+		extras: addRows(server.extras || [], local.extras || [], (x) => x.name, (x, y) => {
+			x.qty += y.qty;
+			x.amount = round(x.amount + y.amount);
+		}),
+		returned_items: addRows(server.returned_items || [], local.returned_items || [], (x) => x.name, (x, y) => {
+			x.qty += y.qty;
+			x.amount = round(x.amount + y.amount);
+		}),
+		meals: server.meals?.length ? server.meals : local.meals,
+		offline: !fresh,
+	};
+	const drivers = addRows(server.drivers || [], local.drivers || [], (x) => x.driver, (x, y) => {
+		x.orders += y.orders;
+		x.amount = round(x.amount + y.amount);
+	});
+	out.drivers = drivers.sort((a, b) => b.amount - a.amount);
+	out.driver_types = kinds(drivers);
+	// Payouts: the server's, plus the ones made here it has not received yet.
+	const { pendingActions } = await import("@/services/offlineActions");
+	const waiting = pendingActions("payout", localName).map((a) => ({ label: a.label || __("Expense"), amount: round(Number(a.amount) || 0) }));
+	out.payouts = [...(server.payouts || []), ...waiting];
+	// The closing: as the server closed it, or worked out now from what was counted.
+	if (!server.closing?.length) {
+		const paidOut = out.payouts.reduce((a, p) => a + p.amount, 0);
+		const opening: Record<string, number> = {};
+		for (const b of shift.balance_details || []) opening[b.mode_of_payment] = Number(b.opening_amount ?? b.amount) || 0;
+		const pays = Object.fromEntries(out.payments.map((p) => [p.mode, p.amount]));
+		out.closing = counted.map((c) => {
+			const open = Number(c.opening_amount ?? opening[c.mode_of_payment]) || 0;
+			const expected = round(open + (pays[c.mode_of_payment] || 0) - (c.mode_of_payment === extra.cash ? paidOut : 0));
+			const got = Number(c.closing_amount) || 0;
+			return { mode: c.mode_of_payment, opening: round(open), expected, counted: round(got), difference: round(got - expected) };
+		});
+		out.closed = local.closed;
+		out.closed_by = local.closed_by;
+		out.status = "Closed";
+	}
+	return out;
 }
 
 /** The report of a shift from the server (web, drawer count). */
