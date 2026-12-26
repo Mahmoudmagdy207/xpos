@@ -14074,3 +14074,36 @@ msgstr "الشغالة"
 
 msgid "Bring back"
 msgstr "رجّعه"
+
+msgid "Search for a place (e.g. Dijla compound, 6th of October)"
+msgstr "دوّر على مكان (مثلاً: كمبوند دجلة، 6 أكتوبر)"
+
+msgid "Not found: try a nearby well-known place and zoom in."
+msgstr "مش لاقيه: دوّر على مكان معروف جنبه وقرّب بإيدك."
+
+msgid "The search needs the internet."
+msgstr "البحث محتاج نت."
+
+msgid "Circle"
+msgstr "دايرة"
+
+msgid "Draw by hand"
+msgstr "ارسم بإيدي"
+
+msgid "Corners: {0}"
+msgstr "الأركان: {0}"
+
+msgid "Clear the drawing"
+msgstr "امسح الرسمة"
+
+msgid "Tap the corners of the place on the map (3 at least). Staff can clock in only inside it."
+msgstr "دوس على أركان المكان على الخريطة (3 على الأقل). الموظفين يقدروا يبصموا جوه المكان ده بس."
+
+msgid "Draw the place on the map (at least 3 points)."
+msgstr "ارسم المكان على الخريطة (3 أركان على الأقل)."
+
+msgid "Attendance area (drawn)"
+msgstr "مكان البصمة (مرسوم)"
+
+msgid "Corners drawn on the map: staff clock in only inside it (instead of the radius)."
+msgstr "أركان مرسومة على الخريطة: الموظفين يبصموا جوه المكان ده بس (بدل الدايرة)."

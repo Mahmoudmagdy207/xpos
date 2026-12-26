@@ -210,20 +210,33 @@ def get_branch_places() -> list[dict]:
 	return frappe.get_all(
 		"Branch",
 		filters={"name": ["in", visible_branches() or [""]]},
-		fields=["name", "xpos_lat", "xpos_lng", "xpos_radius"],
+		fields=["name", "xpos_lat", "xpos_lng", "xpos_radius", "xpos_area"],
 		order_by="name asc",
 	)
 
 
 @frappe.whitelist(methods=["POST"])
-def save_branch_place(branch: str, lat, lng, radius=200) -> dict:
-	"""Where the branch staff may clock in (set on the map)."""
+def save_branch_place(branch: str, lat, lng, radius=200, area=None) -> dict:
+	"""Where the branch staff may clock in (set on the map): a circle (point + radius), or an area
+	drawn by hand (its corners; the point becomes its middle)."""
+	import json
+
 	_guard(True, 'attendance')
 	_scope(branch)
 	if not frappe.db.exists("Branch", branch):
 		frappe.throw(_("Choose the branch."))
 	radius = max(min(cint(radius) or 200, 2000), 20)
-	frappe.db.set_value("Branch", branch, {"xpos_lat": flt(lat), "xpos_lng": flt(lng), "xpos_radius": radius})
+	corners = []
+	if area:
+		raw = frappe.parse_json(area) if isinstance(area, str) else area
+		corners = [[flt(p[0]), flt(p[1])] for p in (raw or []) if isinstance(p, (list, tuple)) and len(p) >= 2]
+		if len(corners) < 3:
+			frappe.throw(_("Draw the place on the map (at least 3 points)."))
+		lat = sum(p[0] for p in corners) / len(corners)
+		lng = sum(p[1] for p in corners) / len(corners)
+	frappe.db.set_value(
+		"Branch", branch, {"xpos_lat": flt(lat), "xpos_lng": flt(lng), "xpos_radius": radius, "xpos_area": json.dumps(corners) if corners else None}
+	)
 	return {"ok": True}
 
 

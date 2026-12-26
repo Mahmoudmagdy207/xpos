@@ -73,6 +73,7 @@
 
 			<section class="relative flex-1">
 				<div ref="mapEl" class="absolute inset-0" />
+				<MapSearch @pick="goTo" />
 			</section>
 		</main>
 	</div>
@@ -82,6 +83,7 @@
 import { isEmbedded } from "@/services/embed";
 import { onBeforeUnmount, onMounted, ref, nextTick } from "vue";
 import { ArrowLeft, MapPinned } from "lucide-vue-next";
+import MapSearch from "@/components/MapSearch.vue";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { call, showError, showSuccess } from "@/services/api";
@@ -113,6 +115,12 @@ const canEdit = hasPermission("view_expected_amount");
 const money = (v: number) => formatWithGivenSymbol(posStore.invoiceCurrency, Number(v || 0));
 
 let map: L.Map | null = null;
+/** A place found by the search: the map goes there (drawing stays by hand). */
+function goTo(lat: number, lng: number, bounds: [[number, number], [number, number]] | null) {
+	if (!map) return;
+	if (bounds) map.fitBounds(bounds, { maxZoom: 17 });
+	else map.setView([lat, lng], 16);
+}
 const layers = L.layerGroup();
 let editLayer: L.Polygon | L.Polyline | null = null;
 

@@ -152,7 +152,7 @@ def _kiosk_branch() -> str:
 @frappe.whitelist()
 def kiosk_info() -> dict:
 	branch = _kiosk_branch()
-	b = frappe.db.get_value("Branch", branch, ["xpos_lat", "xpos_lng", "xpos_radius"], as_dict=True) or {}
+	b = frappe.db.get_value("Branch", branch, ["xpos_lat", "xpos_lng", "xpos_radius", "xpos_area"], as_dict=True) or {}
 	_seen()
 	out = {
 		"branch": branch,
@@ -163,7 +163,7 @@ def kiosk_info() -> dict:
 	# For clocking while the internet is down: where the branch is and who works here (their saved
 	# faces), so the phone can recognise staff and keep the punches until it is back online.
 	if out["has_location"]:
-		out.update(lat=flt(b.xpos_lat), lng=flt(b.xpos_lng))
+		out.update(lat=flt(b.xpos_lat), lng=flt(b.xpos_lng), area=_area(b.get("xpos_area")))
 	out["staff"] = [
 		{"e": r.name, "n": r.employee_name, "f": _faces(r.xpos_face)}
 		for r in frappe.get_all("Employee", filters={"status": "Active", "xpos_face": ["is", "set"]}, fields=["name", "employee_name", "branch", "xpos_face"])
@@ -180,6 +180,44 @@ def _distance_m(lat1, lng1, lat2, lng2) -> float:
 	return 2 * 6371000 * asin(sqrt(a))
 
 
+def _area(raw) -> list[list[float]]:
+	"""The attendance area drawn on the map (corners), or [] for the circle."""
+	try:
+		pts = frappe.parse_json(raw) if raw else []
+		pts = [[flt(p[0]), flt(p[1])] for p in pts if isinstance(p, list) and len(p) >= 2]
+		return pts if len(pts) >= 3 else []
+	except Exception:
+		return []
+
+
+def _area_gap(lat: float, lng: float, area: list[list[float]]) -> float:
+	"""0 inside the drawn area, else the metres to its nearest edge."""
+	from math import cos, radians
+
+	inside = False
+	j = len(area) - 1
+	for i in range(len(area)):
+		yi, xi = area[i]
+		yj, xj = area[j]
+		if (yi > lat) != (yj > lat) and lng < (xj - xi) * (lat - yi) / ((yj - yi) or 1e-12) + xi:
+			inside = not inside
+		j = i
+	if inside:
+		return 0.0
+	# Flat metres around the point (fine for a few hundred metres).
+	kx = 111320 * cos(radians(lat))
+	ky = 110540
+	best = float("inf")
+	for i in range(len(area)):
+		ax, ay = (area[i][1] - lng) * kx, (area[i][0] - lat) * ky
+		bx, by = (area[i - 1][1] - lng) * kx, (area[i - 1][0] - lat) * ky
+		dx, dy = bx - ax, by - ay
+		t = max(0.0, min(1.0, -(ax * dx + ay * dy) / ((dx * dx + dy * dy) or 1e-12)))
+		px, py = ax + t * dx, ay + t * dy
+		best = min(best, (px * px + py * py) ** 0.5)
+	return best
+
+
 def _place_checked() -> bool:
 	return not cint(frappe.db.get_single_value("Staff Settings", "skip_phone_location") or 0)
 
@@ -187,11 +225,18 @@ def _place_checked() -> bool:
 def _check_place(branch: str, lat, lng, accuracy=None) -> None:
 	if not _place_checked():
 		return  # the phone stays in the branch (Staff Settings)
-	b = frappe.db.get_value("Branch", branch, ["xpos_lat", "xpos_lng", "xpos_radius"], as_dict=True) or {}
+	b = frappe.db.get_value("Branch", branch, ["xpos_lat", "xpos_lng", "xpos_radius", "xpos_area"], as_dict=True) or {}
 	if not b.get("xpos_lat"):
 		return  # no location saved for the branch yet
 	if lat in (None, "") or lng in (None, ""):
 		frappe.throw(_("Turn on the location on this phone."))
+	area = _area(b.get("xpos_area"))
+	if area:
+		# Drawn by hand: inside it, or out by no more than the phone's own accuracy (max 100 m).
+		gap = _area_gap(flt(lat), flt(lng), area)
+		if gap > min(flt(accuracy or 0), 100):
+			frappe.throw(_("You are {0} m away from the branch. Clock in at the branch.").format(int(gap)))
+		return
 	gap = _distance_m(flt(b.xpos_lat), flt(b.xpos_lng), flt(lat), flt(lng))
 	allowed = cint(b.xpos_radius or 200) + min(flt(accuracy or 0), 100)
 	if gap > allowed:
