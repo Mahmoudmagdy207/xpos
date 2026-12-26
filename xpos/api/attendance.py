@@ -309,9 +309,13 @@ def queue_meal(employee: str, ts, branch: str | None = None, shift: str | None =
 def catch_up_meal(doc, method=None) -> None:
 	"""Employee saved with a meal (new or changed): if they already clocked in for today's shift
 	and got no meal for it, the meal waits for the cashier now instead of from their next clock-in."""
-	if not doc.get("xpos_meal_item"):
-		return
 	if not doc.is_new() and not (doc.has_value_changed("xpos_meal_item") or doc.has_value_changed("xpos_meal_qty")):
+		return
+	if not doc.get("xpos_meal_item"):
+		# The meal was taken off the employee: one still waiting at the till goes (one already sent
+		# to the kitchen stays an active order: the cashier hands it over or deletes it).
+		for name in frappe.get_all("Staff Meal", filters={"employee": doc.name, "status": "Waiting"}, pluck="name"):
+			frappe.db.set_value("Staff Meal", name, "status", "Skipped")
 		return
 	now = now_datetime()
 	# A meal still waiting at the till (not sent to the kitchen yet) takes the new item / qty.
