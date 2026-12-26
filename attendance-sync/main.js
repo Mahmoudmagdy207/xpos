@@ -151,17 +151,29 @@ async function pullDevice(d, c) {
 	try {
 		const info = await dev.info();
 		const drift = await dev.clockDrift();
-		// From the last pull (10 minutes back, the server keeps each punch once); first time: 45 days.
+		// Always the last 2 days at least (from the last pull if that is older; first time: 45 days).
+		// The server keeps each punch once, so asking again costs nothing — while a narrow window
+		// loses punches whenever this computer's clock and the device's differ or the clock was
+		// changed by hand (a cursor saved with a wrong clock skipped real punches).
 		const cursor = c.cursors[d.name] ? new Date(c.cursors[d.name]) : new Date(Date.now() - 45 * 86400000);
-		const from = new Date(cursor.getTime() - 10 * 60000);
-		const to = new Date(Date.now() + 60000);
-		const punches = await dev.punches(from, to);
+		const from = new Date(Math.min(cursor.getTime() - 10 * 60000, Date.now() - 2 * 86400000));
+		// Up to a day ahead: a device clock running ahead of this computer still gets its new punches.
+		const to = new Date(Date.now() + 86400000);
+		const all = await dev.punches(from, to);
+		// Only the ones not sent before (kept 4 days on this computer).
+		const seen = readJson("seen.json", {});
+		const key = (p) => `${d.name}|${p.code}|${p.time}`;
+		const punches = all.filter((p) => !seen[key(p)]);
+		const now = Date.now();
+		for (const p of punches) seen[key(p)] = now;
+		for (const k of Object.keys(seen)) if (now - seen[k] > 4 * 86400000) delete seen[k];
 		if (punches.length) {
 			const q = queue();
 			q.push({ device: d.name, punches });
 			saveQueue(q);
 		}
-		c.cursors[d.name] = to.toISOString();
+		writeJson("seen.json", seen);
+		c.cursors[d.name] = new Date().toISOString();
 		saveConfig(c);
 		st.count = punches.length;
 		// The people (new ones show up on the web to be linked) — every hour is enough.
