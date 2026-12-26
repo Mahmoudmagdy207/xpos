@@ -107,10 +107,14 @@ export const useOfferStore = defineStore("offers", () => {
 		const key = `xpos_delivery_charges:${posProfile}`;
 		const kept = (): DeliveryCharge[] => {
 			try {
-				const rows = JSON.parse(localStorage.getItem(key) || "[]") as (DeliveryCharge & { xpos_branch?: string; xpos_archived?: number })[];
-				// Only this till's branch zones, even from a copy kept before that rule.
-				const branch = String((usePosStore().posProfile as Record<string, unknown> | null)?.xpos_branch || "");
-				return rows.filter((c) => branch && c.xpos_branch === branch && !c.xpos_archived);
+				const rows = JSON.parse(localStorage.getItem(key) || "[]") as (DeliveryCharge & { xpos_branch?: string; xpos_till_branch?: string; xpos_archived?: number })[];
+				// Only this till's branch zones: the branch comes with each fee kept (or the till's own,
+				// for a copy kept before that).
+				const own = String((usePosStore().posProfile as Record<string, unknown> | null)?.xpos_branch || "");
+				return rows.filter((c) => {
+					const branch = c.xpos_till_branch || own;
+					return !!branch && c.xpos_branch === branch && !c.xpos_archived;
+				});
 			} catch {
 				return [];
 			}
