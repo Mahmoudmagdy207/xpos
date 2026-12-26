@@ -22,10 +22,11 @@ OVERPASS = "https://overpass-api.de/api/interpreter"
 MAX_SIDE = 2600  # pixels of the longest side of the picture
 MARGIN = 0.12  # around the zone (part of its size)
 
+# Street widths in metres (drawn to scale, at least a couple of pixels).
 ROAD_WIDTH = {
-	"motorway": 9, "trunk": 9, "primary": 8, "secondary": 7, "tertiary": 6,
-	"unclassified": 5, "residential": 5, "living_street": 4, "service": 3, "pedestrian": 3,
-	"footway": 2, "path": 2, "track": 2,
+	"motorway": 18, "trunk": 16, "primary": 14, "secondary": 12, "tertiary": 10,
+	"unclassified": 8, "residential": 8, "living_street": 6, "service": 5, "pedestrian": 4,
+	"footway": 2, "path": 2, "track": 3,
 }
 
 
@@ -79,7 +80,9 @@ def draw(polygon: list[list[float]], elements: list[dict]) -> tuple[bytes, list,
 		x, y = _merc(lat, lng)
 		return (x - x0) / span_x * width, (y1 - y) / span_y * height
 
-	img = Image.new("RGB", (width, height), (242, 239, 233))
+	# Metres per pixel (for streets drawn to scale).
+	mpp = (span_x * 6378137 * math.cos(math.radians((s + n) / 2))) / width
+	img = Image.new("RGB", (width, height), (229, 223, 211))
 	d = ImageDraw.Draw(img)
 	labels, numbers = [], []
 
@@ -98,7 +101,7 @@ def draw(polygon: list[list[float]], elements: list[dict]) -> tuple[bytes, list,
 		if el.get("type") == "way" and t.get("building"):
 			p = pts(el)
 			if len(p) >= 3:
-				d.polygon(p, fill=(218, 208, 200), outline=(190, 178, 168))
+				d.polygon(p, fill=(201, 187, 172), outline=(160, 146, 132))
 			num = t.get("addr:housenumber")
 			if num and el.get("geometry"):
 				g = el["geometry"]
@@ -107,15 +110,15 @@ def draw(polygon: list[list[float]], elements: list[dict]) -> tuple[bytes, list,
 	roads.sort(key=lambda el: ROAD_WIDTH.get((el.get("tags") or {}).get("highway"), 3))
 	for casing in (True, False):
 		for el in roads:
-			wdt = ROAD_WIDTH.get(el["tags"]["highway"], 3)
+			metres = ROAD_WIDTH.get(el["tags"]["highway"], 4)
+			wdt = max(2, int(round(metres / mpp)))
 			p = pts(el)
 			if len(p) < 2:
 				continue
 			if casing:
-				d.line(p, fill=(200, 196, 188), width=wdt + 3, joint="curve")
+				d.line(p, fill=(150, 142, 130), width=wdt + max(2, wdt // 4), joint="curve")
 			else:
-				big = wdt >= 7
-				d.line(p, fill=(255, 226, 160) if big else (255, 255, 255), width=wdt, joint="curve")
+				d.line(p, fill=(255, 214, 120) if metres >= 12 else (255, 255, 255), width=wdt, joint="curve")
 	for el in roads:
 		name = (el.get("tags") or {}).get("name")
 		g = el.get("geometry") or []
