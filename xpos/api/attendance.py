@@ -334,6 +334,15 @@ def catch_up_meal(doc, method=None) -> None:
 	expiry = _meal_expiry(ts)
 	if expiry and expiry <= now:
 		return
+	# Taken off the employee earlier today and given back: that same meal waits again.
+	removed = frappe.db.get_value(
+		"Staff Meal", {"employee": doc.name, "meal_date": getdate(ts), "status": "Skipped", "given_by": ["is", "not set"]}, "name"
+	)
+	if removed:
+		frappe.db.set_value(
+			"Staff Meal", removed, {"status": "Waiting", "item": doc.xpos_meal_item, "qty": flt(doc.get("xpos_meal_qty")) or 1, "expires_at": expiry}
+		)
+		return
 	try:
 		queue_meal(doc.name, ts, doc.get("branch"))
 	except Exception:
