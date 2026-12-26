@@ -524,6 +524,8 @@ export interface InvoiceData {
 	pos_delivery_charges_rate?: number;
 	xpos_order_type?: string;
 	xpos_delivery_location?: string;
+	xpos_delivery_address?: string;
+	xpos_contact_phone?: string;
 	xpos_table?: string;
 }
 

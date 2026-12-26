@@ -472,6 +472,16 @@ def get_restaurant_fields() -> dict:
 				"in_list_view": 1,
 			},
 		],
+		# A customer's delivery addresses (several), each with its details and its door on the map.
+		"Address": [
+			{"fieldname": "xpos_area", "fieldtype": "Data", "label": "Area / compound", "insert_after": "address_line2"},
+			{"fieldname": "xpos_street", "fieldtype": "Data", "label": "Street", "insert_after": "xpos_area"},
+			{"fieldname": "xpos_building", "fieldtype": "Data", "label": "Building", "insert_after": "xpos_street"},
+			{"fieldname": "xpos_floor", "fieldtype": "Data", "label": "Floor", "insert_after": "xpos_building"},
+			{"fieldname": "xpos_apartment", "fieldtype": "Data", "label": "Apartment", "insert_after": "xpos_floor"},
+			{"fieldname": "xpos_landmark", "fieldtype": "Data", "label": "Landmark", "insert_after": "xpos_apartment"},
+			{"fieldname": "xpos_location", "fieldtype": "Data", "label": "Location on the map", "insert_after": "xpos_landmark"},
+		],
 		"Delivery Charges": [
 			{
 				"fieldname": "xpos_zone",
@@ -506,6 +516,8 @@ def get_restaurant_fields() -> dict:
 			{"fieldname": "xpos_map_labels", "fieldtype": "Long Text", "label": "Zone map names", "hidden": 1, "insert_after": "xpos_map_bounds"},
 			{"fieldname": "xpos_map_at", "fieldtype": "Datetime", "label": "Zone map made at", "hidden": 1, "insert_after": "xpos_map_labels"},
 			{"fieldname": "xpos_map_error", "fieldtype": "Small Text", "label": "Zone map error", "hidden": 1, "insert_after": "xpos_map_at"},
+			# Deleted from the zones page but used by old invoices: kept for them, shown nowhere.
+			{"fieldname": "xpos_archived", "fieldtype": "Check", "label": "Deleted (kept for old invoices)", "hidden": 1, "insert_after": "xpos_map_error"},
 		],
 		"Item": _modifier_fields("description")
 		+ [

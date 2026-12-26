@@ -84,7 +84,8 @@ def get_customers(search_term: str = "", limit: int = 20, pos_profile: str | Non
 			c.tax_id,
 			c.customer_type,
 			c.gender,
-			c.discount
+			c.discount,
+			c.xpos_delivery_address
 		FROM `tabCustomer` c
 		WHERE {conditions}
 		ORDER BY c.customer_name ASC

@@ -221,7 +221,7 @@ def get_branch_map(pos_profile: str) -> dict:
 		return {"zones": []}
 	rows = frappe.get_all(
 		ZONE_DOCTYPE,
-		filters={"disabled": 0, "xpos_branch": branch},
+		filters={"disabled": 0, "xpos_branch": branch, "xpos_archived": 0},
 		fields=["name", "label", "default_rate", "xpos_zone", "xpos_color", "xpos_map_image", "xpos_map_bounds", "xpos_map_labels", "xpos_map_at"],
 	)
 	out = []

@@ -38,6 +38,15 @@ function fmtTime(time: string): string {
 }
 
 /** What the manager can change from the Receipt Design screen. */
+/** An address without the "-" placeholders kept for empty parts (old addresses: "street، -، -"). */
+export function cleanAddress(text?: string | null): string {
+	return String(text || "")
+		.split(/[،,]/)
+		.map((p) => p.trim())
+		.filter((p) => p && !/^[-—]+$/.test(p))
+		.join("، ");
+}
+
 export interface ReceiptDesign {
 	font: string;
 	font_size: number;
@@ -290,7 +299,7 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 	const deliveryHtml = dl
 		? `<div class="delivery-block">
         ${dl.phone ? `<div class="meta-row"><span class="meta-label">${L("Phone")}:</span><span class="meta-value" dir="ltr">${esc(dl.phone)}</span></div>` : ""}
-        ${dl.address ? `<div class="delivery-address"><b>${L("Address")}:</b> ${esc(dl.address)}</div>` : ""}
+        ${cleanAddress(dl.address) ? `<div class="delivery-address"><b>${L("Address")}:</b> ${esc(cleanAddress(dl.address))}</div>` : ""}
         ${dl.zone ? `<div class="meta-row"><span class="meta-label">${L("Zone")}:</span><span class="meta-value">${esc(dl.zone)}</span></div>` : ""}
         ${dl.driver ? `<div class="meta-row"><span class="meta-label">${L("Driver")}:</span><span class="meta-value">${esc(dl.driver)}</span></div>` : ""}
         ${qrHtml}

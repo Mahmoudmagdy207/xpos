@@ -91,11 +91,9 @@ def _fill_delivery_contact(invoice_doc) -> None:
 				"parent",
 			)
 		if address:
-			row = frappe.db.get_value(
-				"Address", address, ["address_line1", "address_line2", "city"], as_dict=True
-			) or {}
-			text = "، ".join(v for v in (row.get("address_line1"), row.get("address_line2"), row.get("city")) if v)
-			invoice_doc.xpos_delivery_address = text or None
+			from xpos.api.customer_addresses import address_text
+
+			invoice_doc.xpos_delivery_address = address_text(frappe.get_doc("Address", address)) or None
 	# The customer's door on the map (set by a cashier before): the driver's QR on the ticket.
 	meta = getattr(invoice_doc, "meta", None)
 	if meta and meta.has_field("xpos_delivery_location") and frappe.get_meta("Customer").has_field("xpos_delivery_location"):

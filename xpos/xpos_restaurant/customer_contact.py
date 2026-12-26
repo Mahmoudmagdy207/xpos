@@ -8,8 +8,11 @@ from frappe import _
 def address_text(address: str | None) -> str:
 	if not address:
 		return ""
-	row = frappe.db.get_value("Address", address, ["address_line1", "address_line2", "city"], as_dict=True) or {}
-	return "، ".join(v for v in (row.get("address_line1"), row.get("address_line2"), row.get("city")) if v and v != "-")
+	if not frappe.db.exists("Address", address):
+		return ""
+	from xpos.api.customer_addresses import address_text as text_of
+
+	return text_of(frappe.get_doc("Address", address))
 
 
 def customer_address(customer: str) -> str:

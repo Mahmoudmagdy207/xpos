@@ -3,6 +3,7 @@ import { ref, type Ref } from "vue";
 import { call, isNetworkError } from "@/services/api";
 import { cacheOffers, getCachedOffers } from "@/services/dbBridge";
 import type { POSOffer, POSCoupon, GiftCoupon, DeliveryCharge } from "@/types/pos.types";
+import { usePosStore } from "@/stores/posStore";
 import __ from "@/lib/translate";
 
 function couponErrorMessage(error: unknown): string {
@@ -106,7 +107,10 @@ export const useOfferStore = defineStore("offers", () => {
 		const key = `xpos_delivery_charges:${posProfile}`;
 		const kept = (): DeliveryCharge[] => {
 			try {
-				return JSON.parse(localStorage.getItem(key) || "[]") as DeliveryCharge[];
+				const rows = JSON.parse(localStorage.getItem(key) || "[]") as (DeliveryCharge & { xpos_branch?: string; xpos_archived?: number })[];
+				// Only this till's branch zones, even from a copy kept before that rule.
+				const branch = String((usePosStore().posProfile as Record<string, unknown> | null)?.xpos_branch || "");
+				return rows.filter((c) => branch && c.xpos_branch === branch && !c.xpos_archived);
 			} catch {
 				return [];
 			}
@@ -122,7 +126,8 @@ export const useOfferStore = defineStore("offers", () => {
 				customer: customer || "",
 			});
 			deliveryCharges.value = result || [];
-			if ((!customer || !localStorage.getItem(key)) && deliveryCharges.value.length) {
+			// The copy for offline follows every list the server gives (an emptied list too).
+			{
 				try {
 					localStorage.setItem(key, JSON.stringify(deliveryCharges.value));
 				} catch {

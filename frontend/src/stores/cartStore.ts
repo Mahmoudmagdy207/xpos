@@ -2139,6 +2139,11 @@ export const useCartStore = defineStore("cart", () => {
 		if (effectiveOrderType.value) data.xpos_order_type = effectiveOrderType.value;
 		// The customer's door picked on the map: the QR on the ticket for the driver.
 		if (deliveryContact.value?.location && !isReturnMode.value) data.xpos_delivery_location = deliveryContact.value.location;
+		// The address / phone chosen for this order (the customer may have several).
+		if (deliveryContact.value && !isReturnMode.value && effectiveOrderType.value === "Delivery") {
+			if (deliveryContact.value.address) data.xpos_delivery_address = deliveryContact.value.address;
+			if (deliveryContact.value.phone) data.xpos_contact_phone = deliveryContact.value.phone;
+		}
 		if (xposTable.value) data.xpos_table = xposTable.value;
 		if (deliveryDate.value) data.pos_delivery_date = deliveryDate.value;
 		if (salesPerson.value) data.sales_person = salesPerson.value;

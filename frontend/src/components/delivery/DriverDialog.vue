@@ -1,6 +1,6 @@
 <template>
 	<Dialog :open="open" @update:open="(val: boolean) => !val && emit('close')">
-		<DialogScrollContent class="max-w-md p-0 gap-0 overflow-hidden" data-testid="driver-dialog">
+		<DialogScrollContent class="max-w-md p-0 gap-0 max-h-[94dvh] overflow-y-auto" data-testid="driver-dialog">
 			<DialogHeader class="px-5 pt-5 pb-3 border-b border-border">
 				<DialogTitle class="flex items-center gap-2">
 					<Bike class="h-5 w-5 text-primary" />
@@ -102,6 +102,7 @@
 </template>
 
 <script setup lang="ts">
+import { cleanAddress } from "@/services/receiptTemplate";
 import { computed, ref, watch } from "vue";
 import { Bike, Loader2 } from "lucide-vue-next";
 import { Dialog, DialogDescription, DialogHeader, DialogScrollContent, DialogTitle } from "@/components/ui/dialog";
@@ -180,7 +181,7 @@ watch(
 		const useCache = () => {
 			drivers.value = props.posProfile ? (cachedDrivers(props.posProfile) as never) : [];
 			phone.value = props.initial?.phone || "";
-			address.value = props.initial?.address || "";
+			address.value = cleanAddress(props.initial?.address || "");
 			location.value = props.initial?.location || "";
 			// The customer's phone and address as this computer keeps them.
 			if (props.customer && window.electronAPI?.db?.getCustomer) {
@@ -189,7 +190,7 @@ watch(
 					.then((c) => {
 						const row = (c || {}) as { mobile_no?: string; xpos_delivery_address?: string };
 						if (!phone.value) phone.value = row.mobile_no || "";
-						if (!address.value) address.value = row.xpos_delivery_address || "";
+						if (!address.value) address.value = cleanAddress(row.xpos_delivery_address);
 					})
 					.catch(() => undefined);
 			}
@@ -210,7 +211,7 @@ watch(
 			drivers.value = list || [];
 			if (props.posProfile) keepDrivers(props.posProfile, drivers.value as never);
 			phone.value = props.initial?.phone || contact?.phone || "";
-			address.value = props.initial?.address || contact?.address || "";
+			address.value = cleanAddress(props.initial?.address || contact?.address || "");
 			location.value = props.initial?.location || contact?.location || "";
 		} catch (error) {
 			const kept = props.posProfile ? cachedDrivers(props.posProfile) : [];

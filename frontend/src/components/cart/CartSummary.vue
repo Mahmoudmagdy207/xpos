@@ -352,6 +352,18 @@
 						{{ __("Remove") }}
 					</button>
 				</div>
+				<!-- The customer's saved addresses (or a new one): on the ticket for the driver. -->
+				<button
+					v-if="!isWalkInCustomer()"
+					class="flex w-full items-start gap-2 rounded-md border px-2.5 py-1.5 text-start text-xs font-semibold"
+					:class="cartStore.deliveryContact?.address ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-border bg-background hover:border-blue-400'"
+					data-testid="customer-address-btn"
+					@click="showAddress = true"
+				>
+					🏠
+					<span class="flex-1" dir="auto">{{ cartStore.deliveryContact?.address || (cartStore.customer as { xpos_delivery_address?: string } | null)?.xpos_delivery_address || __("Choose the delivery address") }}</span>
+					<span class="text-primary">{{ __("Change") }}</span>
+				</button>
 				<!-- The customer's door on the map: picks the zone fee and prints the QR for the driver. -->
 				<button
 					class="flex w-full items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs font-semibold"
@@ -491,6 +503,14 @@
 		@choose="dispatchWithDriver"
 	/>
 	<DriverSettleDialog :open="showDriverSettle" @close="showDriverSettle = false" />
+	<CustomerAddressDialog
+		:open="showAddress"
+		:customer="cartStore.customer?.name || ''"
+		:customer-name="cartStore.customerName"
+		:pos-profile="posStore.profileName"
+		@close="showAddress = false"
+		@chosen="onAddressChosen"
+	/>
 	<CustomerLocationDialog
 		:open="showLocation"
 		:pos-profile="posStore.profileName"
@@ -550,6 +570,7 @@ import {
 } from "lucide-vue-next";
 import DriverDialog, { type Driver } from "@/components/delivery/DriverDialog.vue";
 import CustomerLocationDialog from "@/components/delivery/CustomerLocationDialog.vue";
+import CustomerAddressDialog from "@/components/delivery/CustomerAddressDialog.vue";
 import ApprovalDialog from "@/components/dialogs/ApprovalDialog.vue";
 import DriverSettleDialog from "@/components/delivery/DriverSettleDialog.vue";
 import type { DeliveryCharge } from "@/types/pos.types";
@@ -832,6 +853,27 @@ function addGiftCard() {
 }
 const showDelivery = ref(false);
 const showLocation = ref(false);
+const showAddress = ref(false);
+/** An address chosen / added: on this order (and its door picks the zone fee when it has one). */
+async function onAddressChosen(a: { text: string; location: string; name: string }) {
+	showAddress.value = false;
+	cartStore.deliveryContact = {
+		...(cartStore.deliveryContact || {}),
+		phone: cartStore.deliveryContact?.phone || String(cartStore.customer?.mobile_no || ""),
+		address: a.text,
+		location: a.location || cartStore.deliveryContact?.location || "",
+	};
+	if (a.location) {
+		const [lat, lng] = a.location.split(",").map(Number);
+		const { loadZoneMaps, inside } = await import("@/services/zoneMap");
+		const zone = (await loadZoneMaps(posStore.profileName).catch(() => [])).find((z) => inside(lat, lng, z.polygon));
+		if (zone) {
+			const charges = availableDeliveryCharges.value.length ? availableDeliveryCharges.value : await loadDeliveryCharges();
+			const c = (charges || []).find((x) => x.name === zone.name);
+			if (c) selectDeliveryCharge(c);
+		} else showError(__("This place is outside the delivery areas."));
+	}
+}
 /** The customer's door picked on the map: its zone's fee, the QR on the ticket, kept on the customer. */
 async function onLocationPicked(location: string, zone: string) {
 	showLocation.value = false;

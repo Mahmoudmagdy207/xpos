@@ -14158,3 +14158,78 @@ msgstr "خطأ خريطة المنطقة"
 
 msgid "Delivery location (map)"
 msgstr "مكان التوصيل (على الخريطة)"
+
+msgid "Street {0}"
+msgstr "شارع {0}"
+
+msgid "Building {0}"
+msgstr "عمارة {0}"
+
+msgid "Floor {0}"
+msgstr "الدور {0}"
+
+msgid "Flat {0}"
+msgstr "شقة {0}"
+
+msgid "Near {0}"
+msgstr "جنب {0}"
+
+msgid "Delivery address"
+msgstr "عنوان التوصيل"
+
+msgid "Choose one of the customer's addresses, or add a new one."
+msgstr "اختار عنوان من عناوين العميل، أو ضيف عنوان جديد."
+
+msgid "on the map"
+msgstr "على الخريطة"
+
+msgid "No saved address yet."
+msgstr "مفيش عنوان محفوظ لسه."
+
+msgid "New address"
+msgstr "عنوان جديد"
+
+msgid "Name of the address (Home, Work…)"
+msgstr "اسم العنوان (البيت، الشغل…)"
+
+msgid "Area / compound"
+msgstr "المنطقة / الكمبوند"
+
+msgid "Street"
+msgstr "الشارع"
+
+msgid "Building"
+msgstr "العمارة"
+
+msgid "Floor"
+msgstr "الدور"
+
+msgid "Apartment"
+msgstr "الشقة"
+
+msgid "Landmark (e.g. next to the mosque)"
+msgstr "علامة مميزة (مثلاً: جنب المسجد)"
+
+msgid "Save and use"
+msgstr "احفظ واستخدمه"
+
+msgid "Choose the delivery address"
+msgstr "اختار عنوان التوصيل"
+
+msgid "Write the address."
+msgstr "اكتب العنوان."
+
+msgid "Choose the customer."
+msgstr "اختار العميل."
+
+msgid "This address belongs to another customer."
+msgstr "العنوان ده تبع عميل تاني."
+
+msgid "Landmark"
+msgstr "علامة مميزة"
+
+msgid "Location on the map"
+msgstr "المكان على الخريطة"
+
+msgid "Deleted (kept for old invoices)"
+msgstr "اتمسحت (محفوظة للفواتير القديمة)"

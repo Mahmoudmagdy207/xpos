@@ -47,6 +47,8 @@ def _inside(lat: float, lng: float, polygon: list[list[float]]) -> bool:
 
 def _zones(include_disabled: bool = False) -> list[dict]:
 	filters = {} if include_disabled else {"disabled": 0}
+	if frappe.get_meta(ZONE_DOCTYPE).has_field("xpos_archived"):
+		filters["xpos_archived"] = 0
 	rows = frappe.get_all(
 		ZONE_DOCTYPE,
 		filters=filters,
@@ -173,12 +175,22 @@ def save_zone(zone) -> dict:
 def delete_zone(name: str) -> dict:
 	if not _may_manage():
 		frappe.throw(_("Only a manager can change delivery zones."), frappe.PermissionError)
-	used = frappe.db.exists("Sales Invoice", {"pos_delivery_charges": name})
+	used = any(
+		frappe.db.exists(dt, {"pos_delivery_charges": name})
+		for dt in ("Sales Invoice", "POS Invoice")
+		if frappe.db.exists("DocType", dt) and frappe.get_meta(dt).has_field("pos_delivery_charges")
+	)
 	if used:
-		# Keep history: switch it off instead.
-		frappe.db.set_value(ZONE_DOCTYPE, name, "disabled", 1)
-		return {"disabled": True}
-	frappe.delete_doc(ZONE_DOCTYPE, name, ignore_permissions=True)
+		# Old invoices point at it: it stays for them, switched off and gone from every list.
+		frappe.db.set_value(ZONE_DOCTYPE, name, {"disabled": 1, "xpos_archived": 1})
+		return {"deleted": True, "kept_for_invoices": True}
+	# What points at it goes first: its map pictures and customers' addresses.
+	for f in frappe.get_all("File", filters={"attached_to_doctype": ZONE_DOCTYPE, "attached_to_name": name}, pluck="name"):
+		frappe.delete_doc("File", f, ignore_permissions=True)
+	if frappe.get_meta("Address").has_field("delivery_charges"):
+		for a in frappe.get_all("Address", filters={"delivery_charges": name}, pluck="name"):
+			frappe.db.set_value("Address", a, "delivery_charges", None)
+	frappe.delete_doc(ZONE_DOCTYPE, name, ignore_permissions=True, force=True)
 	return {"deleted": True}
 
 

@@ -81,6 +81,9 @@
 									<span v-if="cust.email_id && cust.mobile_no">&bull;</span>
 									<span v-if="cust.email_id" class="truncate">{{ cust.email_id }}</span>
 								</div>
+								<p v-if="cust.xpos_delivery_address" class="truncate text-[11px] text-muted-foreground" dir="auto">
+									📍 {{ cust.xpos_delivery_address }}
+								</p>
 							</div>
 							<ChevronRight
 								class="w-4 h-4 text-muted-foreground/40 group-hover:text-primary transition-colors"

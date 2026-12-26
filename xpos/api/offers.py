@@ -139,7 +139,7 @@ def get_applicable_delivery_charges(
 	branch = frappe.db.get_value("POS Profile", pos_profile, "xpos_branch") if pos_profile else None
 	if not frappe.get_meta("Delivery Charges").has_field("xpos_branch"):
 		return charges
-	return [c for c in charges if branch and c.get("xpos_branch") == branch]
+	return [c for c in charges if branch and c.get("xpos_branch") == branch and not c.get("xpos_archived")]
 
 
 def _is_coupon_active(coupon_data: dict | object, today: Any):
