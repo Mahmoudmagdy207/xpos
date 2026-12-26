@@ -14065,3 +14065,12 @@ msgstr "اتبعتت للمطبخ بواسطة"
 
 msgid "Sent to the kitchen at"
 msgstr "اتبعتت للمطبخ الساعة"
+
+msgid "e.g. no onion, well done"
+msgstr "مثلاً: من غير بصل، سبايسي زيادة"
+
+msgid "On the menu"
+msgstr "الشغالة"
+
+msgid "Bring back"
+msgstr "رجّعه"

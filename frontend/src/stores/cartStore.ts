@@ -631,7 +631,8 @@ export const useCartStore = defineStore("cart", () => {
 		}
 
 		const existing = items.value.find(
-			(i: CartItem) => i.item_code === item.item_code && !i.serial_no && !i.batch_no,
+			// A line with a kitchen note stays on its own (the next one comes without the note).
+			(i: CartItem) => i.item_code === item.item_code && !i.serial_no && !i.batch_no && !i.pos_notes,
 		);
 
 		if (existing) {
@@ -757,6 +758,7 @@ export const useCartStore = defineStore("cart", () => {
 				(i: CartItem) =>
 					i.item_code === item.item_code &&
 					!i.serial_no &&
+					!i.pos_notes &&
 					i.uom === (uom || item.uom || item.stock_uom) &&
 					i.batch_no === (batchNo || ""),
 			);
@@ -894,6 +896,7 @@ export const useCartStore = defineStore("cart", () => {
 				i.item_code === item.item_code &&
 				!i.xpos_modifier_parent &&
 				(i.xpos_modifier_sig || "") === sig &&
+				(i.pos_notes || "") === note &&
 				!i.serial_no &&
 				!i.batch_no,
 		);

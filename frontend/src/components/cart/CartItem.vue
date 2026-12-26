@@ -176,6 +176,15 @@
 					{{ __("Auto") }}
 				</span>
 
+				<button
+					v-if="!item.xpos_modifier_parent"
+					class="ms-1 px-1.5 py-0.5 rounded text-[10px] font-medium transition-all"
+					:class="item.pos_notes ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-muted text-muted-foreground hover:bg-amber-50'"
+					data-testid="cart-note-btn"
+					@click.stop="openNote"
+				>
+					✎ {{ __("Note") }}
+				</button>
 				<template v-if="!item.pos_is_free_item">
 					<button
 						@click="showDiscountInput = !showDiscountInput"
@@ -190,6 +199,22 @@
 						{{ hasItemDiscount ? formatDiscount : "Disc" }}
 					</button>
 				</template>
+			</div>
+
+			<!-- A note for the kitchen on this line (printed under the item on the kitchen ticket). -->
+			<div v-if="showNote" class="mt-1.5 flex items-center gap-1" @click.stop>
+				<input
+					ref="noteInput"
+					v-model="noteText"
+					dir="auto"
+					maxlength="140"
+					:placeholder="__('e.g. no onion, well done')"
+					class="h-7 flex-1 rounded border border-amber-300 bg-background px-2 text-[11px] focus:outline-none focus:ring-1 focus:ring-amber-400"
+					data-testid="cart-note-input"
+					@keydown.enter.prevent="saveNote"
+					@keydown.escape.prevent="showNote = false"
+				/>
+				<Button size="sm" class="h-7 px-2 text-[11px]" data-testid="cart-note-save" @click="saveNote">{{ __("Save") }}</Button>
 			</div>
 
 			<div
@@ -278,6 +303,18 @@ const emit = defineEmits(["update-qty", "update-rate", "update-discount", "updat
 
 const posStore = usePosStore();
 const cartStore = useCartStore();
+const showNote = ref(false);
+const noteText = ref("");
+const noteInput = ref<HTMLInputElement | null>(null);
+function openNote() {
+	noteText.value = String(props.item.pos_notes || "");
+	showNote.value = !showNote.value;
+	if (showNote.value) nextTick(() => noteInput.value?.focus());
+}
+function saveNote() {
+	cartStore.updateItemNotes(props.index, noteText.value.trim());
+	showNote.value = false;
+}
 const { money, moneyRate, percent, qty } = useMoney();
 const itemStore = useItemStore();
 

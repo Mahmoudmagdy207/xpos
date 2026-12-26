@@ -22,6 +22,15 @@
 		<div v-if="tab === 'items'" class="flex min-h-0 flex-1">
 			<aside class="flex w-80 flex-none flex-col border-e border-border bg-card/50">
 				<div class="space-y-2 p-3">
+					<!-- Items taken off the menu are kept apart, so the list holds only what is sold. -->
+					<div class="flex gap-1 rounded-lg bg-muted p-1 text-xs">
+						<button class="flex-1 rounded-md px-2 py-1 font-semibold" :class="!showStopped ? 'bg-card text-primary shadow' : 'text-muted-foreground'" data-testid="menu-active-tab" @click="showStopped = false">
+							{{ __("On the menu") }} ({{ activeCount }})
+						</button>
+						<button class="flex-1 rounded-md px-2 py-1 font-semibold" :class="showStopped ? 'bg-card text-primary shadow' : 'text-muted-foreground'" data-testid="menu-stopped-tab" @click="showStopped = true">
+							⏸ {{ __("Stopped") }} ({{ stoppedCount }})
+						</button>
+					</div>
 					<input v-model.trim="search" class="field w-full" :placeholder="__('Search')" />
 					<div class="flex items-center gap-2">
 						<select v-model="groupFilter" class="field flex-1">
@@ -45,7 +54,16 @@
 							<div v-else class="flex h-9 w-9 flex-none items-center justify-center rounded-md bg-muted">🍽️</div>
 							<span class="flex-1 truncate">{{ it.item_name }}</span>
 							<span class="text-xs font-semibold">{{ money(it.price) }}</span>
-							<span v-if="!it.has_recipe" :title="__('No recipe')" class="text-xs">⚠️</span>
+							<span v-if="!it.has_recipe && !showStopped" :title="__('No recipe')" class="text-xs">⚠️</span>
+							<span
+								v-if="showStopped && can('items')"
+								role="button"
+								class="rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+								data-testid="menu-restore"
+								@click.stop="restore(it)"
+							>
+								↩ {{ __("Bring back") }}
+							</span>
 						</button>
 					</template>
 				</div>
@@ -359,11 +377,25 @@ const grp = reactive<Row>({ name: "", isNew: false, group_name: "", min_select: 
 const money = (v: number) => Number(v || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
 const matLabel = (m: Material) => `${m.item_name} — ${m.item}`;
 const materialOf = (code: string) => data.value.materials.find((m) => m.item === code);
-const usedGroups = computed(() => [...new Set(data.value.items.map((i) => i.group))].sort());
+const showStopped = ref(false);
+const activeCount = computed(() => data.value.items.filter((i) => !i.disabled).length);
+const stoppedCount = computed(() => data.value.items.filter((i) => i.disabled).length);
+const shown = computed(() => data.value.items.filter((i) => !!i.disabled === showStopped.value));
+const usedGroups = computed(() => [...new Set(shown.value.map((i) => i.group))].sort());
 const listItems = computed(() => {
 	const q = search.value.toLowerCase();
-	return data.value.items.filter((i) => (!q || i.item_name.toLowerCase().includes(q)) && (!groupFilter.value || i.group === groupFilter.value));
+	return shown.value.filter((i) => (!q || i.item_name.toLowerCase().includes(q)) && (!groupFilter.value || i.group === groupFilter.value));
 });
+/** A stopped item back on the menu (the cashiers can sell it again). */
+async function restore(it: MenuItem) {
+	try {
+		await call("xpos.api.menu_simple.set_item_active", { item: it.item, active: 1 });
+		it.disabled = 0;
+		flash();
+	} catch (e) {
+		fail(e);
+	}
+}
 const listGroups = computed(() => [...new Set(listItems.value.map((i) => i.group))]);
 const recipeCost = computed(() => form.recipe.reduce((a, r) => a + (r.qty || 0) * (materialOf(r.item)?.rate || 0), 0));
 const margin = computed(() => (form.price ? Math.round(((form.price - recipeCost.value) / form.price) * 100) : 0));
