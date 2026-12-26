@@ -133,7 +133,13 @@ def get_applicable_delivery_charges(
 		get_applicable_delivery_charges as resolve_delivery_charges,
 	)
 
-	return resolve_delivery_charges(company, pos_profile, customer, shipping_address_name)
+	charges = resolve_delivery_charges(company, pos_profile, customer, shipping_address_name)
+	# Each delivery zone belongs to a branch: a till lists only its own branch's zones, and a zone
+	# with no branch chosen shows nowhere until one is.
+	branch = frappe.db.get_value("POS Profile", pos_profile, "xpos_branch") if pos_profile else None
+	if not frappe.get_meta("Delivery Charges").has_field("xpos_branch"):
+		return charges
+	return [c for c in charges if branch and c.get("xpos_branch") == branch]
 
 
 def _is_coupon_active(coupon_data: dict | object, today: Any):
