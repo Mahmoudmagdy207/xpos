@@ -42,13 +42,24 @@
 						<b v-else>{{ o.customer_name }}</b>
 						<span v-if="o.xpos_table && o.customer_name" class="text-sm text-muted-foreground">· {{ o.customer_name }}</span>
 						<span v-if="o.xpos_source === 'WhatsApp'" class="rounded bg-green-100 px-1.5 text-xs text-green-800">🌐 {{ __("Online orders") }}</span>
-						<span v-if="o.local" class="rounded bg-amber-100 px-1.5 text-xs text-amber-800">📴 {{ __("On this computer") }}</span>
-						<span class="ms-auto font-bold">{{ money(o.grand_total) }}</span>
+						<span v-if="o.local && !o.staff_meal" class="rounded bg-amber-100 px-1.5 text-xs text-amber-800">📴 {{ __("On this computer") }}</span>
+						<span v-if="o.staff_meal" class="text-sm text-muted-foreground">· {{ o.staff_meal.item_name }} × {{ o.staff_meal.qty }}</span>
+						<span v-if="o.staff_meal" class="ms-auto rounded bg-emerald-100 px-1.5 text-xs text-emerald-800">{{ __("No money") }}</span>
+						<span v-else class="ms-auto font-bold">{{ money(o.grand_total) }}</span>
 					</div>
 					<div class="mt-1 flex flex-wrap gap-2 text-xs text-muted-foreground">
 						<span v-if="o.xpos_contact_phone" dir="ltr">{{ o.xpos_contact_phone }}</span>
 						<span v-if="o.xpos_delivery_address">{{ o.xpos_delivery_address }}</span>
 						<span class="ms-auto" :class="minutes(o) >= 45 ? 'text-red-600 font-semibold' : ''">⏱ {{ __("{0} min", [minutes(o)]) }}</span>
+						<span
+							v-if="o.staff_meal"
+							role="button"
+							class="rounded border border-emerald-300 bg-emerald-50 px-2 font-semibold text-emerald-700 hover:bg-emerald-100"
+							data-testid="meal-handed-over"
+							@click.stop="handOver(o)"
+						>
+							✓ {{ __("Handed over") }}
+						</span>
 						<span
 							role="button"
 							class="rounded border border-red-200 px-2 text-red-600 hover:bg-red-50"
@@ -107,7 +118,7 @@ let timer: ReturnType<typeof setInterval> | null = null;
 const money = (v: number) => formatWithGivenSymbol(posStore.invoiceCurrency, Number(v || 0));
 // A table named "Table 1" is not shown as "Table Table 1".
 const tableLabel = (t: string) => (/^\d+$/.test(String(t).trim()) ? `${__("Table")} ${t}` : t);
-const icon = (o: ActiveOrder) => (o.xpos_order_type === "Delivery" ? "🛵" : o.xpos_table || o.xpos_order_type === "Dine In" ? "🪑" : "🛍");
+const icon = (o: ActiveOrder) => (o.staff_meal ? "🍽️" : o.xpos_order_type === "Delivery" ? "🛵" : o.xpos_table || o.xpos_order_type === "Dine In" ? "🪑" : "🛍");
 function minutes(o: ActiveOrder): number {
 	const t = Date.parse(String(o.creation || "").replace(" ", "T"));
 	return Number.isFinite(t) ? Math.max(0, Math.round((nowMs.value - t) / 60000)) : 0;
@@ -136,6 +147,7 @@ async function load() {
 }
 
 async function open(o: ActiveOrder) {
+	if (o.staff_meal) return; // handed over or taken off with its own buttons
 	if (!cartStore.isEmpty && cartStore.currentDraftName !== o.name) {
 		showError(__("Place or clear the order on the cart first."));
 		return;
@@ -159,7 +171,7 @@ async function open(o: ActiveOrder) {
 
 const deleting = ref<ActiveOrder | null>(null);
 function askDelete(o: ActiveOrder) {
-	if (cartStore.currentDraftName === o.name) {
+	if (!o.staff_meal && cartStore.currentDraftName === o.name) {
 		showError(__("Close the order on the cart first."));
 		return;
 	}
@@ -169,6 +181,17 @@ async function doDelete(a: Approval) {
 	const o = deleting.value;
 	deleting.value = null;
 	if (!o) return;
+	if (o.staff_meal) {
+		try {
+			const { returnMeal } = await import("@/services/staffMealOrders");
+			await returnMeal(posStore.posProfile as never, String(posStore.posOpeningShift?.name || ""), o.staff_meal, a, authStore.userFullName);
+			showSuccess(__("{0}'s meal taken off (approved by {1}): it waits at the till again.", [o.staff_meal.employee_name, a.approver_name]));
+			await load();
+		} catch (e) {
+			showError(e instanceof Error ? e.message : String(e));
+		}
+		return;
+	}
 	try {
 		const { table } = await deleteActiveOrder(posStore.posProfile as never, o, a, authStore.userFullName);
 		if (table) void import("@/services/lanTables").then(({ announceTable }) => announceTable(table, "Free", o.name));
@@ -176,6 +199,21 @@ async function doDelete(a: Approval) {
 		await load();
 	} catch (e) {
 		showError(e instanceof Error ? e.message : String(e));
+	}
+}
+
+async function handOver(o: ActiveOrder) {
+	if (!o.staff_meal || opening.value) return;
+	opening.value = true;
+	try {
+		const { deliverMeal } = await import("@/services/staffMealOrders");
+		await deliverMeal(posStore.posProfile as never, String(posStore.posOpeningShift?.name || ""), o.staff_meal);
+		showSuccess(__("{0}'s meal handed over", [o.staff_meal.employee_name]));
+		await load();
+	} catch (e) {
+		showError(e instanceof Error ? e.message : String(e));
+	} finally {
+		opening.value = false;
 	}
 }
 

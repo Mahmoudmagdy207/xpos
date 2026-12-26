@@ -14,7 +14,7 @@
 // Web and phone: who clocked in and has a meal waiting at the till (checked every minute).
 import { onMounted, onUnmounted, ref, watch } from "vue";
 import StaffMealsDialog, { type StaffMeal } from "@/components/dialogs/StaffMealsDialog.vue";
-import { call, showSuccess } from "@/services/api";
+import { showSuccess } from "@/services/api";
 import { usePosStore } from "@/stores/posStore";
 import __ from "@/lib/translate";
 
@@ -26,10 +26,12 @@ let loaded = false;
 
 async function load() {
 	// No till yet means no branch: wait for it, or every branch's meals would show.
-	if (!posStore.isShiftOpen || !posStore.profileName || !navigator.onLine) return;
+	if (!posStore.isShiftOpen || !posStore.profileName) return;
 	try {
 		const before = new Set(meals.value.map((m) => m.name));
-		meals.value = (await call<StaffMeal[]>("xpos.api.staff_meals.get_waiting", { pos_profile: posStore.profileName })) || [];
+		// Offline: the last list read, with what was sent / taken off on this computer.
+		const { loadMeals, mealsNow } = await import("@/services/staffMealOrders");
+		meals.value = mealsNow(await loadMeals(posStore.profileName)).waiting;
 		const fresh = meals.value.filter((m) => !before.has(m.name));
 		if (loaded && fresh.length) showSuccess(__("{0} clocked in: {1}", [fresh[0].employee_name, fresh[0].item_name]));
 		loaded = true;

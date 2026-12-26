@@ -556,10 +556,12 @@ onMounted(async () => {
 	}
 });
 async function loadStaffMeals() {
-	if (!posStore.isShiftOpen || !offlineStore.isOnline) return;
+	if (!posStore.isShiftOpen || !posStore.profileName) return;
 	try {
 		const before = new Set(staffMeals.value.map((m) => m.name));
-		staffMeals.value = (await call<StaffMeal[]>("xpos.api.staff_meals.get_waiting", { pos_profile: posStore.profileName })) || [];
+		// Offline: the last list read, with what was sent / taken off on this computer.
+		const { loadMeals, mealsNow } = await import("@/services/staffMealOrders");
+		staffMeals.value = mealsNow(await loadMeals(posStore.profileName)).waiting as StaffMeal[];
 		const fresh = staffMeals.value.filter((m) => !before.has(m.name));
 		setTimeout(() => (mealsLoaded = true));
 		if (mealsLoaded && fresh.length) showSuccess(__("{0} clocked in: {1}", [fresh[0].employee_name, fresh[0].item_name]));

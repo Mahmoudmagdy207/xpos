@@ -440,6 +440,9 @@ def close_shift(opening_shift: str, closing_details: str | list[dict] | None):
 		# A closing made offline and sent later already happened: it is not refused for this.
 		if not frappe.flags.get("xpos_deferred_close"):
 			assert_no_active_orders(opening.pos_profile, opening.user)
+			from xpos.api.staff_meals import assert_no_sent_meals
+
+			assert_no_sent_meals(opening.user, opening.pos_profile)
 
 	closing_details = json.loads(closing_details) if isinstance(closing_details, str) else closing_details
 	doctype = get_invoice_type()

@@ -164,6 +164,15 @@ def print_shift(name: str) -> dict:
 	return data
 
 
+def _meals(name: str) -> list[dict]:
+	try:
+		from xpos.api.staff_meals import shift_meals
+
+		return shift_meals(name)
+	except Exception:
+		return []
+
+
 def _shift_data(name: str) -> dict:
 	till = _check_shift(name)
 	op = frappe.get_doc("POS Opening Shift", name)
@@ -289,6 +298,7 @@ def _shift_data(name: str) -> dict:
 		"items": item_groups["items"],
 		"extras": item_groups["extras"],
 		"returned_items": item_groups["returns"],
+		"meals": _meals(name),
 		"cash_moves": [
 			{
 				"type": m.movement_type,

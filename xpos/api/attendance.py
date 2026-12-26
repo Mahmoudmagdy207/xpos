@@ -314,6 +314,9 @@ def catch_up_meal(doc, method=None) -> None:
 	if not doc.is_new() and not (doc.has_value_changed("xpos_meal_item") or doc.has_value_changed("xpos_meal_qty")):
 		return
 	now = now_datetime()
+	# A meal still waiting at the till (not sent to the kitchen yet) takes the new item / qty.
+	for name in frappe.get_all("Staff Meal", filters={"employee": doc.name, "status": "Waiting"}, pluck="name"):
+		frappe.db.set_value("Staff Meal", name, {"item": doc.xpos_meal_item, "qty": flt(doc.get("xpos_meal_qty")) or 1})
 	first_in = frappe.get_all(
 		"Employee Checkin",
 		filters={"employee": doc.name, "log_type": "IN", "time": [">=", now - timedelta(hours=16)]},

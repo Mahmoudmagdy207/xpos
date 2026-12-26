@@ -19,7 +19,11 @@
   "status",
   "given_by",
   "given_at",
-  "stock_entry"
+  "stock_entry",
+  "sent_by",
+  "sent_at",
+  "pos_opening_shift",
+  "pos_profile"
  ],
  "fields": [
   {
@@ -74,7 +78,7 @@
   {
    "fieldname": "status",
    "fieldtype": "Select",
-   "options": "Waiting\nGiven\nSkipped\nExpired",
+   "options": "Waiting\nSent\nGiven\nSkipped\nExpired",
    "default": "Waiting",
    "label": "Status",
    "in_list_view": 1,
@@ -98,6 +102,31 @@
    "fieldtype": "Link",
    "options": "Stock Entry",
    "label": "Stock entry",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sent_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Sent to the kitchen by",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sent_at",
+   "fieldtype": "Datetime",
+   "label": "Sent to the kitchen at",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pos_opening_shift",
+   "fieldtype": "Data",
+   "label": "Shift",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pos_profile",
+   "fieldtype": "Data",
+   "label": "Till",
    "read_only": 1
   }
  ],

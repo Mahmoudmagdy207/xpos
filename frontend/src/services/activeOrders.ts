@@ -25,6 +25,8 @@ export interface ActiveOrder {
 	owner?: string | null;
 	/** Kept on this computer (placed or changed without internet). */
 	local?: boolean;
+	/** A staff meal sent to the kitchen (no money): handed over or taken off from the list. */
+	staff_meal?: import("@/services/staffMealOrders").ServerMeal;
 }
 
 type Row = Record<string, any>;
@@ -110,7 +112,27 @@ export async function fetchActiveOrders(profile: string): Promise<ActiveOrder[]>
 	}
 	const { drafts, replaced, closed } = await localState(profile);
 	const fromServer = server.filter((o) => !replaced.has(o.name) && !closed.has(o.name));
-	return [...fromServer, ...drafts].sort((a, b) => String(a.creation).localeCompare(String(b.creation)));
+	const meals = await mealOrders(profile);
+	return [...fromServer, ...drafts, ...meals].sort((a, b) => String(a.creation).localeCompare(String(b.creation)));
+}
+
+/** Staff meals sent to the kitchen and not handed over yet. */
+async function mealOrders(profile: string): Promise<ActiveOrder[]> {
+	try {
+		const { loadMeals, mealsNow, mealLabel, mealRef } = await import("@/services/staffMealOrders");
+		return mealsNow(await loadMeals(profile)).sent.map((m) => ({
+			name: mealRef(m.name),
+			customer_name: mealLabel(m.employee_name),
+			grand_total: 0,
+			creation: String(m.sent_at || ""),
+			xpos_order_type: "Staff meal",
+			xpos_placed_by: m.sent_by || null,
+			local: m.here,
+			staff_meal: m,
+		}));
+	} catch {
+		return [];
+	}
 }
 
 let refreshing = false;

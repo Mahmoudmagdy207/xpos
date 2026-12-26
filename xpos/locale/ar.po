@@ -14041,3 +14041,27 @@ msgstr "اليوزر ده مش مسموحله يجرد الدرج (أو عمره
 
 msgid "Counted without internet (expected worked out on the cashier computer)"
 msgstr "اتجرد من غير نت (المتوقع اتحسب على جهاز الكاشير)"
+
+msgid "Staff meal"
+msgstr "وجبة موظف"
+
+msgid "No money"
+msgstr "من غير فلوس"
+
+msgid "Staff who clocked in. Send the meal to the kitchen: it goes to the active orders until it is handed over."
+msgstr "الموظفين اللي بصموا. ابعت الوجبة للمطبخ: هتفضل في الأوردرات النشطة لحد ما تتسلم."
+
+msgid "{0}'s meal sent to the kitchen (Active orders)"
+msgstr "وجبة {0} اتبعتت للمطبخ (الأوردرات النشطة)"
+
+msgid "{0}'s meal taken off (approved by {1}): it waits at the till again."
+msgstr "وجبة {0} اتشالت (بموافقة {1}) ورجعت لقايمة الوجبات."
+
+msgid "{0} staff meal(s) sent to the kitchen are still open: hand them over (Active orders) before closing the shift."
+msgstr "فيه {0} وجبة موظفين اتبعتت للمطبخ ولسه ما اتسلمتش: سلّمها من الأوردرات النشطة قبل قفل الشيفت."
+
+msgid "Sent to the kitchen by"
+msgstr "اتبعتت للمطبخ بواسطة"
+
+msgid "Sent to the kitchen at"
+msgstr "اتبعتت للمطبخ الساعة"

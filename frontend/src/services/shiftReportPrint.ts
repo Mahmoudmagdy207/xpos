@@ -27,6 +27,8 @@ export interface ShiftReport {
 	returned_items?: { name: string; qty: number; amount: number }[];
 	/** Money taken out of the drawer during the shift (expenses, maintenance, advances, bonuses). */
 	payouts?: { label: string; amount: number }[];
+	/** Staff meals handed over in the shift (no money). */
+	meals?: { employee: string; item: string; qty: number }[];
 	offline?: boolean;
 }
 
@@ -69,6 +71,7 @@ export function buildShiftReportHtml(r: ShiftReport, opts: { title?: string; bli
 	const outs = (r.payouts || []).map((p) => row(esc(p.label), money(p.amount))).join("");
 	const outsTotal = (r.payouts || []).reduce((a, p) => a + (Number(p.amount) || 0), 0);
 	const payoutsBody = outs ? outs + row(`<b>${esc(__("Total"))}</b>`, `<b>${money(outsTotal)}</b>`, "tot") : "";
+	const mealsBody = (r.meals || []).map((m) => row(`${esc(m.employee)} — ${esc(m.item)}`, `× ${m.qty}`)).join("");
 	const list = (rows: { name: string; qty: number; amount: number }[] | undefined) =>
 		(rows || []).map((i) => `<tr><td>${esc(i.name)}</td><td class="c">${qty(i.qty)}</td><td class="n">${money(i.amount)}</td></tr>`).join("");
 	const section = (title: string, body: string, head = "") =>
@@ -100,6 +103,7 @@ export function buildShiftReportHtml(r: ShiftReport, opts: { title?: string; bli
 		${section(`${__("Items sold")} (${r.items.length})`, list(r.items), itemHead)}
 		${section(__("Extras"), list(r.extras), itemHead)}
 		${section(__("Returned items"), list(r.returned_items), itemHead)}
+		${section(__("Staff meals"), mealsBody)}
 		<div class="foot">${esc(printed)}${r.offline ? " · 📴" : ""}</div>
 	</body></html>`;
 }
@@ -207,6 +211,7 @@ export async function localShiftReport(
 		extras: sorted(groups.extras),
 		returned_items: sorted(groups.returned_items),
 		payouts,
+		meals: (await import("@/services/staffMealOrders")).shiftMeals(String(shift.name || "")),
 		offline: true,
 	};
 }

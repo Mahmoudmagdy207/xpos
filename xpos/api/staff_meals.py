@@ -6,7 +6,7 @@ hands it over and the meal (or its recipe) leaves stock as a Material Issue."""
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, flt, now_datetime, nowdate
+from frappe.utils import add_days, flt, get_datetime, now_datetime, nowdate
 
 MEAL_ACCOUNT = "وجبات الموظفين"
 
@@ -26,10 +26,11 @@ def get_waiting(pos_profile: str | None = None) -> list[dict]:
 		where status='Waiting' and expires_at < %(now)s""",
 		{"now": now_datetime()},
 	)
+	# Waiting at the till, and sent to the kitchen (an active order until it is handed over).
 	rows = frappe.get_all(
 		"Staff Meal",
-		filters={"status": "Waiting"},
-		fields=["name", "employee", "employee_name", "item", "qty", "meal_date", "creation", "branch"],
+		filters={"status": ["in", ["Waiting", "Sent"]]},
+		fields=["name", "employee", "employee_name", "item", "qty", "meal_date", "creation", "branch", "status", "sent_by", "sent_at", "pos_profile", "pos_opening_shift"],
 		order_by="creation asc",
 		ignore_permissions=True,
 	)
@@ -40,8 +41,94 @@ def get_waiting(pos_profile: str | None = None) -> list[dict]:
 	branch = profile_branch(pos_profile) or desktop_branch()
 	rows = [r for r in rows if not branch or not r.branch or r.branch == branch]
 	for r in rows:
-		r.item_name = frappe.db.get_value("Item", r.item, "item_name") or r.item
+		r.item_name, r.item_group, r.uom = frappe.db.get_value("Item", r.item, ["item_name", "item_group", "stock_uom"]) or (r.item, "", "")
+		r.item_name = r.item_name or r.item
 	return rows
+
+
+def _when(at):
+	try:
+		return get_datetime(at) if at else now_datetime()
+	except Exception:
+		return now_datetime()
+
+
+@frappe.whitelist(methods=["POST"])
+def send(name: str, pos_profile: str, pos_opening_shift: str = "", at: str = "") -> dict:
+	"""The cashier sent the meal to the kitchen: it is an active order of this cashier until it is
+	handed over (the shift does not close before). Safe to send twice."""
+	from xpos.xpos_restaurant.cashier_rules import actor
+
+	_require_pos_user()
+	meal = frappe.get_doc("Staff Meal", name)
+	if meal.status != "Waiting":
+		return {"status": meal.status}
+	meal.db_set(
+		{"status": "Sent", "sent_by": actor(), "sent_at": _when(at), "pos_profile": pos_profile, "pos_opening_shift": pos_opening_shift or ""}
+	)
+	return {"status": "Sent"}
+
+
+@frappe.whitelist(methods=["POST"])
+def return_meal(name: str, pos_profile: str, token: str = "", approver: str = "", reason: str = "", at: str = "") -> dict:
+	"""A meal sent to the kitchen by mistake, taken off the active orders with an approval (like
+	deleting an active order): it waits at the till again. The kitchen cancellation is sent by the
+	cashier (printed / on the screens). Safe to send twice."""
+	from xpos.api.active_orders import _log, _take_token, may_approve
+
+	_require_pos_user()
+	offline = 0
+	if token:
+		data = _take_token(token, "delete")
+		approver, reason = data["user"], data.get("reason") or reason
+	else:
+		offline = 1
+		if not may_approve(approver):
+			frappe.throw(_("Not permitted"), frappe.PermissionError)
+	meal = frappe.get_doc("Staff Meal", name)
+	if meal.status != "Sent":
+		return {"status": meal.status, "duplicate": True}
+	meal.db_set({"status": "Waiting", "sent_by": None, "sent_at": None, "pos_opening_shift": None})
+	item_name = frappe.db.get_value("Item", meal.item, "item_name") or meal.item
+	_log(
+		"Active order delete",
+		pos_profile,
+		name,
+		approver,
+		f"{_('Staff meal: {0}').format(meal.employee_name)} — {item_name} × {flt(meal.qty):g} — {reason or ''}",
+		offline=offline,
+		at=_when(at),
+	)
+	return {"status": "Waiting"}
+
+
+def assert_no_sent_meals(user: str | None, pos_profile: str | None = None) -> None:
+	"""Before a shift closes: the staff meals this cashier sent to the kitchen are handed over (or
+	taken off) first, like the active orders."""
+	if not user:
+		return
+	rows = frappe.get_all("Staff Meal", filters={"status": "Sent", "sent_by": user}, fields=["employee_name"])
+	if rows:
+		frappe.throw(
+			_("{0} staff meal(s) sent to the kitchen are still open: hand them over (Active orders) before closing the shift.").format(len(rows))
+			+ "<br>"
+			+ "، ".join(r.employee_name for r in rows[:20]),
+			title=_("Finish the active orders first"),
+		)
+
+
+def shift_meals(opening_shift: str) -> list[dict]:
+	"""The staff meals handed over in a shift (the closing report lists them; no money)."""
+	rows = frappe.get_all(
+		"Staff Meal",
+		filters={"status": "Given", "pos_opening_shift": opening_shift},
+		fields=["employee_name", "item", "qty"],
+		order_by="given_at asc",
+	)
+	return [
+		{"employee": r.employee_name, "item": frappe.db.get_value("Item", r.item, "item_name") or r.item, "qty": flt(r.qty) or 1}
+		for r in rows
+	]
 
 
 def _meal_account(company: str) -> str:
@@ -69,13 +156,15 @@ def _components(item: str, qty: float) -> list[tuple[str, float]]:
 
 
 @frappe.whitelist(methods=["POST"])
-def give(name: str, pos_profile: str, skip: int = 0) -> dict:
-	"""The cashier handed the meal over (or it was skipped)."""
+def give(name: str, pos_profile: str, skip: int = 0, pos_opening_shift: str = "", at: str = "") -> dict:
+	"""The cashier handed the meal over (or it was skipped). Safe to send twice."""
 	_require_pos_user()
 	meal = frappe.get_doc("Staff Meal", name)
-	if meal.status != "Waiting":
+	if meal.status not in ("Waiting", "Sent"):
 		return {"status": meal.status}
-	if meal.expires_at and meal.expires_at < now_datetime():
+	if pos_opening_shift and not meal.get("pos_opening_shift"):
+		meal.db_set("pos_opening_shift", pos_opening_shift)
+	if meal.status == "Waiting" and meal.expires_at and meal.expires_at < now_datetime() and not at:
 		meal.db_set("status", "Expired")
 		frappe.throw(_("This meal was removed (not handed over in time)."))
 	if int(skip or 0):
@@ -109,5 +198,5 @@ def give(name: str, pos_profile: str, skip: int = 0) -> dict:
 		se.insert()
 		se.submit()
 		entry = se.name
-	meal.db_set({"status": "Given", "given_by": frappe.session.user, "given_at": now_datetime(), "stock_entry": entry})
+	meal.db_set({"status": "Given", "given_by": frappe.session.user, "given_at": _when(at), "stock_entry": entry})
 	return {"status": "Given", "stock_entry": entry}

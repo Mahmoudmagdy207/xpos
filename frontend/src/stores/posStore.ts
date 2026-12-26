@@ -702,6 +702,18 @@ export const usePosStore = defineStore("pos", () => {
 
 	async function closeShift(closingDetails: Record<string, unknown>[]): Promise<unknown> {
 		if (!posOpeningShift.value?.name) return;
+		// Staff meals sent to the kitchen from here and not handed over: like the active orders.
+		{
+			const { loadMeals, mealsNow } = await import("@/services/staffMealOrders");
+			const open = mealsNow(await loadMeals(String(posProfile.value?.name || ""))).sent.filter((m) => m.here);
+			if (open.length) {
+				throw new Error(
+					__("{0} staff meal(s) sent to the kitchen are still open: hand them over (Active orders) before closing the shift.", [open.length]) +
+						" " +
+						open.map((m) => m.employee_name).join("، "),
+				);
+			}
+		}
 		const report = takeCloseReport(closingDetails);
 		if (report) report.serverShift = await knownServerShift().catch(() => "");
 		try {
