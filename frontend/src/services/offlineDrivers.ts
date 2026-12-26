@@ -19,6 +19,8 @@ export interface CachedDriver {
 	driver_name: string;
 	phone?: string;
 	driver_type?: string;
+	/** Added on this computer without internet (not on the server yet). */
+	local?: boolean;
 }
 
 export interface OutOrderLite {
@@ -48,6 +50,8 @@ const K_DRIVERS = "xpos_cached_drivers";
 const K_METHODS = "xpos_cached_delivery_methods";
 const K_OUT = "xpos_cached_out_orders";
 const K_LOCAL = "xpos_local_out_orders";
+const K_NEW_DRIVERS = "xpos_local_drivers";
+const K_DRIVER_MAP = "xpos_driver_map";
 
 function get<T>(key: string, fallback: T): T {
 	try {
@@ -64,8 +68,64 @@ function put(key: string, value: unknown) {
 	}
 }
 
-export const keepDrivers = (profile: string, list: CachedDriver[]) => put(`${K_DRIVERS}:${profile}`, list);
+/** The server's list, plus the drivers added here that are not on the server yet. */
+export const keepDrivers = (profile: string, list: CachedDriver[]) => {
+	const known = new Set(list.map((d) => d.name));
+	const waiting = newDrivers().filter((d) => d.profile === profile && !driverMap()[d.name] && !known.has(d.name));
+	put(`${K_DRIVERS}:${profile}`, [...waiting.map(({ profile: _p, ...d }) => d), ...list]);
+};
 export const cachedDrivers = (profile: string) => get<CachedDriver[]>(`${K_DRIVERS}:${profile}`, []);
+
+interface NewDriver extends CachedDriver {
+	profile: string;
+}
+const newDrivers = () => get<NewDriver[]>(K_NEW_DRIVERS, []);
+const driverMap = () => get<Record<string, string>>(K_DRIVER_MAP, {});
+
+/** A driver added without internet: kept here and usable at once; added on the server later. */
+export function addDriverOffline(profile: string, name: string, phone: string, type: "Shop" | "External"): CachedDriver {
+	const driver: CachedDriver = { name: `NEWDRV-${crypto.randomUUID().slice(0, 8)}`, driver_name: name.trim(), phone: phone.trim(), driver_type: type, local: true };
+	put(K_NEW_DRIVERS, [...newDrivers(), { ...driver, profile }]);
+	put(`${K_DRIVERS}:${profile}`, [driver, ...cachedDrivers(profile)]);
+	return driver;
+}
+
+/** The server's name of a driver (a driver added here: once it is on the server). */
+export function serverDriver(name: string): string | null {
+	if (!name.startsWith("NEWDRV-")) return name;
+	return driverMap()[name] || null;
+}
+
+/** What the server needs to find (or add) a driver added here, carried on the sale. */
+export function driverInfo(name: string): { name: string; phone: string; type: string } | null {
+	const d = newDrivers().find((x) => x.name === name);
+	return d ? { name: d.driver_name, phone: d.phone || "", type: d.driver_type || "Shop" } : null;
+}
+
+let addingDrivers = false;
+/** Internet back: the drivers added here go to the server (their orders follow). */
+export async function pushLocalDrivers(): Promise<void> {
+	if (addingDrivers || !navigator.onLine) return;
+	addingDrivers = true;
+	try {
+		const map = driverMap();
+		for (const d of newDrivers()) {
+			if (map[d.name]) continue;
+			try {
+				const res = await call<{ name: string }>("xpos.api.delivery.add_driver", { driver_name: d.driver_name, phone: d.phone || "", driver_type: d.driver_type || "Shop", pos_profile: d.profile });
+				if (res?.name) {
+					map[d.name] = res.name;
+					put(K_DRIVER_MAP, map);
+					put(`${K_DRIVERS}:${d.profile}`, cachedDrivers(d.profile).map((x) => (x.name === d.name ? { ...x, name: res.name, local: false } : x)));
+				}
+			} catch {
+				/* next time */
+			}
+		}
+	} finally {
+		addingDrivers = false;
+	}
+}
 export const keepMethods = (profile: string, list: { mode: string; type: string }[]) => put(`${K_METHODS}:${profile}`, list);
 export const cachedMethods = (profile: string) => get<{ mode: string; type: string }[]>(`${K_METHODS}:${profile}`, []);
 export const keepOutOrders = (profile: string, list: OutOrderLite[]) => put(`${K_OUT}:${profile}`, list);
@@ -103,6 +163,19 @@ export function sendOutOffline(opts: {
 	shift: string;
 }): OutOrderLite {
 	const list = localOut();
+	// An outside driver takes the delivery fee from the customer: it comes off the bill (as online).
+	const external = opts.driver.driver_type === "External";
+	const fee = external ? Number(opts.data.pos_delivery_charges_rate) || 0 : 0;
+	const extra: Record<string, unknown> = {};
+	if (external) {
+		// Kept, so an order sent up still out goes with its charge (the server takes it off itself).
+		extra.xpos_saved_delivery = { name: opts.data.pos_delivery_charges || null, rate: fee };
+		extra.pos_delivery_charges = null;
+		extra.pos_delivery_charges_rate = 0;
+		extra.xpos_driver_fee = fee;
+	}
+	const info = driverInfo(opts.driver.name);
+	if (info) extra.xpos_driver_new = info;
 	const n = (Number(localStorage.getItem("xpos_local_out_seq")) || 0) + 1;
 	localStorage.setItem("xpos_local_out_seq", String(n));
 	const order: LocalOut = {
@@ -112,10 +185,11 @@ export function sendOutOffline(opts: {
 		address: opts.address,
 		driver: opts.driver.name,
 		driver_name: opts.driver.driver_name,
-		driver_fee: 0,
-		grand_total: opts.grand_total,
+		driver_fee: fee,
+		grand_total: Math.round((opts.grand_total - fee) * 100) / 100,
 		data: {
 			...opts.data,
+			...extra,
 			xpos_order_type: "Delivery",
 			xpos_contact_phone: opts.phone,
 			xpos_delivery_address: opts.address,
@@ -216,6 +290,7 @@ export async function pushLocalOutOrders(): Promise<void> {
 	if (pushing || !navigator.onLine) return;
 	pushing = true;
 	try {
+		await pushLocalDrivers();
 		const sent = new Set<string>();
 		for (const o of localOut()) {
 			const server = await window.electronAPI?.serverShiftName?.(o.shift).catch(() => null);
@@ -227,12 +302,23 @@ export async function pushLocalOutOrders(): Promise<void> {
 				if (!real) continue;
 				data.customer = real;
 			}
+			// A driver added here: once it is on the server.
+			const driver = serverDriver(o.driver);
+			if (!driver) continue;
 			delete data.xpos_driver;
 			delete data.xpos_dispatched_at;
+			delete data.xpos_driver_new;
+			const saved = data.xpos_saved_delivery as { name?: string | null; rate?: number } | undefined;
+			if (saved?.name) {
+				data.pos_delivery_charges = saved.name;
+				data.pos_delivery_charges_rate = saved.rate || 0;
+				delete data.xpos_driver_fee;
+			}
+			delete data.xpos_saved_delivery;
 			try {
 				const out = await call<{ name: string }>("xpos.api.delivery.send_with_driver", {
 					data: JSON.stringify(data),
-					driver: o.driver,
+					driver,
 					phone: o.phone,
 					address: o.address,
 					location: o.location || "",

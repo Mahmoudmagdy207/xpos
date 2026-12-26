@@ -699,6 +699,8 @@ async function dispatchWithDriver(
 		showDriverDialog.value = false;
 		cartStore.clearAll();
 		showSuccess(__("Out with {0}: {1}", [out.driver_name || driver.driver_name, out.name]));
+		// The orders out kept on this computer stay current (closing / settling without internet).
+		if (isElectron()) void import("@/services/offlineDrivers").then(({ primeDriverCache }) => primeDriverCache(profileName));
 		void printDeliverySlip(out).catch(() => undefined); // in the background: the cashier goes on
 	} catch (error: unknown) {
 		showError(extractErrorMessage(error));
@@ -711,10 +713,6 @@ async function dispatchWithDriver(
 async function dispatchOffline(driver: Driver, contact: { phone: string; address: string; prepaid?: string; location?: string }) {
 	if (!isElectron() || !window.electronAPI?.db) {
 		showError(__("Sending with a driver needs the internet."));
-		return;
-	}
-	if ((driver as { driver_type?: string }).driver_type === "External" || contact.prepaid) {
-		showError(__("An outside driver or an order paid online needs the internet."));
 		return;
 	}
 	if (!contact.phone || !contact.address) {
@@ -753,6 +751,11 @@ async function dispatchOffline(driver: Driver, contact: { phone: string; address
 			await window.electronAPI.db.deletePendingInvoice(heldRowId).catch(() => undefined);
 			cartStore.forgetOpenLocalHeld();
 		}
+		// Paid online before leaving: settled now (a paid sale on this computer); the driver collects nothing.
+		if (contact.prepaid) {
+			const { settleOffline } = await import("@/services/offlineDrivers");
+			await settleOffline([out], () => contact.prepaid!, shiftName, profileName);
+		}
 		showDriverDialog.value = false;
 		cartStore.clearAll();
 		showSuccess(__("Out with {0}: {1}", [driver.driver_name, out.name]));
@@ -764,8 +767,9 @@ async function dispatchOffline(driver: Driver, contact: { phone: string; address
 			address: contact.address,
 			location: contact.location,
 			driver_name: driver.driver_name,
-			driver_fee: 0,
+			driver_fee: out.driver_fee || 0,
 			grand_total: out.grand_total,
+			prepaid: contact.prepaid || undefined,
 			posting_date: now.toISOString().slice(0, 10),
 			posting_time: now.toTimeString().slice(0, 8),
 			items: (receipt.items || []).map((i: Record<string, any>) => ({ item_code: i.item_code, item_name: i.item_name, qty: Number(i.qty) || 0, rate: Number(i.rate) || 0, amount: Number(i.amount) || 0 })),

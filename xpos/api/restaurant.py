@@ -59,6 +59,9 @@ def apply_restaurant_fields(invoice_doc, data: dict) -> None:
 		_fill_delivery_contact(invoice_doc)
 		# Sent with a driver and settled on the desktop without internet: it arrives already paid.
 		driver = data.get("xpos_driver")
+		# A driver added on the cashier without internet: found (or added) here by name and phone.
+		if driver and not frappe.db.exists("Delivery Driver", driver) and data.get("xpos_driver_new"):
+			driver = _driver_from_till(data.get("xpos_driver_new"), invoice_doc.get("pos_profile"))
 		if driver and data.get("xpos_delivery_status") == "Settled" and invoice_doc.meta.has_field("xpos_driver") and frappe.db.exists("Delivery Driver", driver):
 			from frappe.utils import get_datetime, now_datetime
 
@@ -72,7 +75,23 @@ def apply_restaurant_fields(invoice_doc, data: dict) -> None:
 			from xpos.xpos_restaurant.cashier_rules import actor
 
 			invoice_doc.xpos_dispatched_by = actor()
-			invoice_doc.xpos_driver_fee = 0
+			# An outside driver took the delivery fee from the customer (it is off the bill).
+			external = frappe.db.get_value("Delivery Driver", driver, "driver_type") == "External"
+			invoice_doc.xpos_driver_fee = flt(data.get("xpos_driver_fee")) if external else 0
+
+
+def _driver_from_till(info, pos_profile: str | None) -> str | None:
+	"""The driver a cashier computer added without internet ({name, phone, type})."""
+	try:
+		info = frappe.parse_json(info) if isinstance(info, str) else (info or {})
+		if not (info.get("name") or "").strip():
+			return None
+		from xpos.api.delivery import add_driver
+
+		return add_driver(info.get("name"), info.get("phone"), info.get("type") or "Shop", pos_profile).get("name")
+	except Exception:
+		frappe.log_error(title="Driver added offline", message=frappe.get_traceback())
+		return None
 
 
 def _fill_delivery_contact(invoice_doc) -> None:

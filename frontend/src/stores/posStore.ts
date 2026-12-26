@@ -777,6 +777,24 @@ export const usePosStore = defineStore("pos", () => {
 							open.slice(0, 10).map((o) => o.xpos_table || o.customer_name).join("، "),
 					);
 				}
+				// And, as the server: every order this cashier sent out with a driver settled first.
+				const { offlineOutOrders } = await import("@/services/offlineDrivers");
+				const out = offlineOutOrders(String(posProfile.value?.name || ""));
+				if (out.length) {
+					const byDriver: Record<string, { n: number; total: number }> = {};
+					for (const o of out) {
+						const d = (byDriver[o.driver_name || o.driver] ||= { n: 0, total: 0 });
+						d.n++;
+						d.total += Number(o.grand_total) || 0;
+					}
+					throw new Error(
+						__("{0} delivery order(s) are still out with drivers. Settle them before closing the shift.", [out.length]) +
+							" " +
+							Object.entries(byDriver)
+								.map(([d, v]) => `${d}: ${v.n} — ${v.total.toFixed(2)}`)
+								.join("، "),
+					);
+				}
 				// Server unreachable: keep the count on this device and close the till; it is sent
 				// (and reconciled) when the connection returns. See services/pendingClosings.ts.
 				const { queueClosing } = await import("@/services/pendingClosings");

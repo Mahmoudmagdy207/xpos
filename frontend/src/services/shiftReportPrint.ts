@@ -300,10 +300,12 @@ export async function localShiftReport(
 
 /** Driver names and kinds (shop / outside) from the list this till keeps, and the two totals. */
 async function driverParts(list: NonNullable<ShiftReport["drivers"]>, profile: string) {
-	const { cachedDrivers } = await import("@/services/offlineDrivers");
+	const { cachedDrivers, driverInfo } = await import("@/services/offlineDrivers");
 	const known = new Map((cachedDrivers(profile) as { name: string; driver_name?: string; driver_type?: string }[]).map((d) => [d.name, d]));
 	const drivers = list.map((d) => {
-		const k = known.get(d.driver);
+		// A driver added on this computer without internet (it may be on the server by now).
+		const added = driverInfo(d.driver);
+		const k = known.get(d.driver) || (added ? { name: d.driver, driver_name: added.name, driver_type: added.type } : undefined);
 		return { ...d, name: k?.driver_name || d.name, type: (d.type || (k?.driver_type === "External" ? "External" : "Shop")) as "Shop" | "External", amount: Math.round(d.amount * 100) / 100 };
 	});
 	return { drivers: drivers.sort((a, b) => b.amount - a.amount), driver_types: kinds(drivers) };

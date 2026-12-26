@@ -108,7 +108,7 @@ import { Bike, Loader2 } from "lucide-vue-next";
 import { Dialog, DialogDescription, DialogHeader, DialogScrollContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { call, showError } from "@/services/api";
-import { cachedDrivers, keepDrivers, keepMethods } from "@/services/offlineDrivers";
+import { addDriverOffline, cachedDrivers, cachedMethods, keepDrivers, keepMethods } from "@/services/offlineDrivers";
 import { isNetworkError } from "@/utils";
 import { useOfflineStore } from "@/stores/offlineStore";
 import __ from "@/lib/translate";
@@ -176,7 +176,8 @@ watch(
 					keepMethods(props.posProfile!, ms || []);
 					onlineMethods.value = (ms || []).filter((m) => m.type !== "Cash");
 				})
-				.catch(() => (onlineMethods.value = []));
+				// No internet: the methods this till keeps (paid online works offline too).
+				.catch(() => (onlineMethods.value = cachedMethods(props.posProfile!).filter((m) => m.type !== "Cash")));
 		}
 		const useCache = () => {
 			drivers.value = props.posProfile ? (cachedDrivers(props.posProfile) as never) : [];
@@ -229,6 +230,17 @@ watch(
 );
 
 async function addAndChoose() {
+	// No internet: kept on this computer and used at once; added on the server later.
+	const offlineAdd = () => {
+		const d = addDriverOffline(props.posProfile || "", newName.value, newPhone.value, newType.value);
+		newName.value = newPhone.value = "";
+		choose(d as never);
+	};
+	if (!newName.value.trim()) {
+		showError(__("Write the driver's name."));
+		return;
+	}
+	if ((!navigator.onLine || !offlineStore.isOnline) && props.posProfile) return offlineAdd();
 	try {
 		const d = await call<Driver>("xpos.api.delivery.add_driver", {
 			driver_name: newName.value,
@@ -239,6 +251,7 @@ async function addAndChoose() {
 		newName.value = newPhone.value = "";
 		choose(d);
 	} catch (error) {
+		if (isNetworkError(error) && props.posProfile) return offlineAdd();
 		showError(error instanceof Error ? error.message : String(error));
 	}
 }
