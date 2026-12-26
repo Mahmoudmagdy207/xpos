@@ -150,7 +150,20 @@ async function pullDevice(d, c) {
 	const dev = new Hikvision(d);
 	try {
 		const info = await dev.info();
-		const drift = await dev.clockDrift();
+		let drift = await dev.clockDrift(serverNow());
+		// "Set the clock by itself": once an hour, when the device is off by more than a minute.
+		const ck = `clock:${d.name}`;
+		if (c.autoClock && serverOffset != null && Math.abs(drift) > 60 && (!c.cursors[ck] || Date.now() - Date.parse(c.cursors[ck]) > 3600000)) {
+			c.cursors[ck] = new Date().toISOString();
+			saveConfig(c);
+			try {
+				await dev.setClock(serverNow());
+				log(d.device_name, "clock set, was off by", drift, "s");
+				drift = await dev.clockDrift(serverNow());
+			} catch (e) {
+				log(d.device_name, "clock not set:", e.message);
+			}
+		}
 		// Always the last 2 days at least (from the last pull if that is older; first time: 45 days).
 		// The server keeps each punch once, so asking again costs nothing — while a narrow window
 		// loses punches whenever this computer's clock and the device's differ or the clock was
@@ -248,6 +261,31 @@ async function registerDevice(d, info = {}) {
 	return res;
 }
 
+// ------------------------------------------------------------------ the right time (the server's)
+
+let serverOffset = null; // ms to add to this computer's clock to get the server's
+function noteServerTime(cfg, asked) {
+	const t = Number(cfg && cfg.server_epoch);
+	if (!t) return;
+	const back = Date.now();
+	serverOffset = Math.round(t * 1000 - (asked + back) / 2);
+}
+const serverNow = () => Date.now() + (serverOffset || 0);
+
+/** Every device this computer pulls (from the web, and added here), ready to talk to. */
+async function everyDevice() {
+	const asked = Date.now();
+	const cfg = await api("xpos.api.attendance_sync.agent_config", { version: VERSION });
+	noteServerTime(cfg, asked);
+	const out = [];
+	for (const d of cfg.devices || []) out.push({ id: d.name, label: d.device_name || d.name, name: d.name, dev: d });
+	for (const ld of localDevices()) {
+		if (!ld.server) continue;
+		out.push({ id: ld.server, label: ld.device_name, name: ld.server, dev: { ...unsealed(ld), name: ld.server } });
+	}
+	return out;
+}
+
 async function syncNow() {
 	if (running) return;
 	const c = config();
@@ -262,7 +300,9 @@ async function syncNow() {
 	push();
 	try {
 		await flushQueue().catch((e) => log("send later:", e.message));
+		const asked = Date.now();
 		const cfg = await api("xpos.api.attendance_sync.agent_config", { version: VERSION });
+		noteServerTime(cfg, asked);
 		for (const d of cfg.devices || []) await pullDevice(d, c);
 		for (const ld of localDevices()) {
 			const sig = JSON.stringify([ld.device_name, ld.branch, ld.brand, ld.ip, ld.port, ld.username]);
@@ -390,6 +430,65 @@ ipcMain.handle("remove-device", async (_e, key) => {
 	saveConfig(c);
 	await api("xpos.api.attendance_sync.remove_device", { key }, { post: true }).catch(() => undefined);
 	return { ok: true };
+});
+ipcMain.handle("device-choices", async () => {
+	try {
+		return { ok: true, devices: (await everyDevice()).map((d) => ({ id: d.id, label: d.label })), autoClock: !!config().autoClock };
+	} catch (e) {
+		return { ok: false, message: e.message, devices: [], autoClock: !!config().autoClock };
+	}
+});
+// Pull a period chosen by hand and send it (the server keeps each punch once).
+ipcMain.handle("pull-range", async (_e, { id, from, to }) => {
+	try {
+		const f = new Date(from);
+		const t = new Date(to);
+		if (Number.isNaN(f.getTime()) || Number.isNaN(t.getTime()) || f >= t) throw new Error("Choose a start before the end.");
+		const list = (await everyDevice()).filter((d) => !id || d.id === id);
+		if (!list.length) throw new Error("No device.");
+		let total = 0;
+		for (const d of list) {
+			const punches = await new Hikvision(d.dev).punches(f, t);
+			total += punches.length;
+			if (punches.length) {
+				const q = queue();
+				q.push({ device: d.name, punches });
+				saveQueue(q);
+			}
+			log(d.label, "pulled by hand", f.toISOString(), "→", t.toISOString(), ":", punches.length);
+		}
+		await flushQueue();
+		const waiting = queue().reduce((s, i) => s + i.punches.length, 0);
+		return { ok: true, count: total, waiting };
+	} catch (e) {
+		return { ok: false, message: e.message };
+	}
+});
+// Set the device clock to the server's time now.
+ipcMain.handle("set-clock", async (_e, { id }) => {
+	try {
+		const list = (await everyDevice()).filter((d) => !id || d.id === id);
+		if (serverOffset == null) throw new Error("No time from the server.");
+		const out = [];
+		for (const d of list) {
+			const dev = new Hikvision(d.dev);
+			const before = await dev.clockDrift(serverNow());
+			await dev.setClock(serverNow());
+			const after = await dev.clockDrift(serverNow());
+			log(d.label, "clock set by hand, was", before, "s, now", after, "s");
+			await api("xpos.api.attendance_sync.report", { device: d.name, ok: 1, clock_drift: after }, { post: true }).catch(() => undefined);
+			out.push({ label: d.label, before, after });
+		}
+		return { ok: true, devices: out };
+	} catch (e) {
+		return { ok: false, message: e.message };
+	}
+});
+ipcMain.handle("auto-clock", (_e, on) => {
+	const c = config();
+	c.autoClock = !!on;
+	saveConfig(c);
+	return c.autoClock;
 });
 ipcMain.handle("sync", async () => {
 	await syncNow();

@@ -101,16 +101,38 @@ class Hikvision {
 		return { serial: tag("serialNumber"), model: tag("model"), name: tag("deviceName") };
 	}
 
-	/** Seconds the device clock is ahead (+) or behind (-) this computer. */
-	async clockDrift() {
+	/** Seconds the device clock is ahead (+) or behind (-) the right time (now = ms, the server's). */
+	async clockDrift(now = Date.now()) {
 		try {
 			const xml = await this.request("GET", "/ISAPI/System/time");
 			const t = (xml.match(/<localTime>([^<]+)</) || [])[1];
 			if (!t) return 0;
-			return Math.round((Date.parse(t) - Date.now()) / 1000);
+			return Math.round((Date.parse(t) - now) / 1000);
 		} catch {
 			return 0;
 		}
+	}
+
+	/**
+	 * Set the device clock to the given moment (ms), in the device's own time zone. Reads the
+	 * device's time settings and sends them back with the new time (manual mode), so the zone and
+	 * the rest stay as they were.
+	 */
+	async setClock(ms) {
+		const xml = await this.request("GET", "/ISAPI/System/time");
+		const cur = (xml.match(/<localTime>([^<]+)</) || [])[1] || "";
+		const m = cur.match(/([+-])(\d{2}):?(\d{2})$/);
+		const offMin = m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : -new Date(ms).getTimezoneOffset();
+		const local = new Date(ms + offMin * 60000);
+		const pad = (n) => String(Math.abs(n)).padStart(2, "0");
+		const stamp =
+			`${local.getUTCFullYear()}-${pad(local.getUTCMonth() + 1)}-${pad(local.getUTCDate())}T${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}:${pad(local.getUTCSeconds())}` +
+			`${offMin >= 0 ? "+" : "-"}${pad(Math.floor(Math.abs(offMin) / 60))}:${pad(Math.abs(offMin) % 60)}`;
+		let body = xml;
+		body = /<timeMode>[^<]*<\/timeMode>/.test(body) ? body.replace(/<timeMode>[^<]*<\/timeMode>/, "<timeMode>manual</timeMode>") : body.replace(/<Time([^>]*)>/, "<Time$1><timeMode>manual</timeMode>");
+		body = /<localTime>[^<]*<\/localTime>/.test(body) ? body.replace(/<localTime>[^<]*<\/localTime>/, `<localTime>${stamp}</localTime>`) : body.replace(/<\/Time>/, `<localTime>${stamp}</localTime></Time>`);
+		await this.request("PUT", "/ISAPI/System/time", body, "application/xml");
+		return stamp;
 	}
 
 	/** Everyone on the device: [{code, name}]. */

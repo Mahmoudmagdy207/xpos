@@ -9,5 +9,9 @@ contextBridge.exposeInMainWorld("sync", {
 	testDevice: (d) => ipcRenderer.invoke("test-device", d),
 	saveDevice: (d) => ipcRenderer.invoke("save-device", d),
 	removeDevice: (key) => ipcRenderer.invoke("remove-device", key),
+	deviceChoices: () => ipcRenderer.invoke("device-choices"),
+	pullRange: (args) => ipcRenderer.invoke("pull-range", args),
+	setClock: (args) => ipcRenderer.invoke("set-clock", args),
+	autoClock: (on) => ipcRenderer.invoke("auto-clock", on),
 	onStatus: (fn) => ipcRenderer.on("status", (_e, s) => fn(s)),
 });

@@ -34,6 +34,24 @@
 				<div id="devices"></div>
 				<button class="ghost" id="now">اسحب دلوقتي</button>
 			</div>
+			<div class="card" id="toolsCard">
+				<b>سحب فترة بإيدك</b>
+				<div class="muted">اختار الفترة اللي البصمات فيها ما اترفعتش. اللي اترفع قبل كده مش هيتسجل مرتين.</div>
+				<label>الجهاز</label>
+				<select id="rDev" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:8px"></select>
+				<label>من</label>
+				<input id="rFrom" type="datetime-local" dir="ltr" />
+				<label>لحد</label>
+				<input id="rTo" type="datetime-local" dir="ltr" />
+				<button id="rPull">اسحب وارفع</button>
+				<div class="muted" id="rMsg"></div>
+				<hr style="border:0;border-top:1px solid #f3f4f6;margin:14px 0" />
+				<b>ساعة جهاز البصمة</b>
+				<div class="muted">بتتظبط على وقت السيرفر (مظبوط دايماً).</div>
+				<label style="display:flex;align-items:center;gap:8px;font-weight:400"><input id="autoClock" type="checkbox" style="width:auto" /> اظبط الساعة لوحدها (كل ساعة لو الفرق أكتر من دقيقة)</label>
+				<button class="ghost" id="setClock">اظبط الساعة دلوقتي</button>
+				<div class="muted" id="cMsg"></div>
+			</div>
 			<div class="card">
 				<b>أجهزة البصمة</b>
 				<div class="muted">باسورد جهاز البصمة بيتحفظ على الكمبيوتر ده بس ومتشفر.</div>
@@ -174,6 +192,43 @@
 				loadDevices();
 			};
 			loadDevices();
+			const two = (n) => String(n).padStart(2, "0");
+			const localInput = (d) => d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + "T" + two(d.getHours()) + ":" + two(d.getMinutes());
+			const secs = (n) => (Math.abs(n) < 60 ? Math.abs(n) + " ثانية" : Math.round(Math.abs(n) / 60) + " دقيقة") + (n > 0 ? " قدام" : n < 0 ? " ورا" : "");
+			async function loadTools() {
+				const r = await window.sync.deviceChoices();
+				$("rDev").innerHTML = "";
+				const all = document.createElement("option"); all.value = ""; all.textContent = "كل الأجهزة"; $("rDev").append(all);
+				for (const d of r.devices) { const o = document.createElement("option"); o.value = d.id; o.textContent = d.label; $("rDev").append(o); }
+				$("autoClock").checked = !!r.autoClock;
+				if (!r.ok) $("rMsg").textContent = "مش قادر أوصل للسيرفر: " + r.message;
+				if (!$("rFrom").value) {
+					const now = new Date();
+					const start = new Date(now); start.setHours(0, 0, 0, 0);
+					$("rFrom").value = localInput(start);
+					$("rTo").value = localInput(now);
+				}
+			}
+			loadTools();
+			$("rPull").onclick = async () => {
+				$("rPull").disabled = true;
+				$("rMsg").textContent = "بيسحب…";
+				const r = await window.sync.pullRange({ id: $("rDev").value, from: $("rFrom").value, to: $("rTo").value });
+				$("rPull").disabled = false;
+				$("rMsg").textContent = r.ok
+					? "اتسحب " + r.count + " بصمة واترفعت ✓" + (r.waiting ? " (مستني يترفع: " + r.waiting + ")" : "")
+					: "ما اتسحبش: " + (r.message === "Choose a start before the end." ? "خلي \"من\" قبل \"لحد\"." : arMsg(r.message));
+			};
+			$("setClock").onclick = async () => {
+				$("setClock").disabled = true;
+				$("cMsg").textContent = "بيظبط…";
+				const r = await window.sync.setClock({ id: $("rDev").value });
+				$("setClock").disabled = false;
+				$("cMsg").textContent = r.ok
+					? r.devices.map((d) => d.label + ": كانت " + secs(d.before) + " ← دلوقتي " + (Math.abs(d.after) <= 2 ? "مظبوطة ✓" : secs(d.after))).join(" · ")
+					: "الجهاز رفض: " + arMsg(r.message);
+			};
+			$("autoClock").onchange = () => window.sync.autoClock($("autoClock").checked);
 			$("pair").onclick = async () => {
 				$("pairErr").textContent = "";
 				const r = await window.sync.pair({ server: $("server").value, usr: $("usr").value, pwd: $("pwd").value, agentName: $("agent").value });

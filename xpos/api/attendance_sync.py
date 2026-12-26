@@ -122,7 +122,10 @@ def agent_config(version: str = "") -> dict:
 		for d in frappe.get_all("XPOS Attendance Device", filters={"agent_key": ["is", "set"]}, fields=["agent_key", "enabled"])
 	}
 	frappe.db.commit()
-	return {"devices": devices, "mine": enabled, "server_time": str(now_datetime()), "interval_minutes": 5}
+	import time
+
+	# server_epoch: the right time (this server keeps its clock right), for setting device clocks.
+	return {"devices": devices, "mine": enabled, "server_time": str(now_datetime()), "server_epoch": time.time(), "interval_minutes": 5}
 
 
 @frappe.whitelist(allow_guest=True)
