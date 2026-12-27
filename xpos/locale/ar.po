@@ -14596,3 +14596,6 @@ msgstr "رجع للمخزن من مرتجع الأوردر {0}"
 
 msgid "Back to the store entry"
 msgstr "قيد الرجوع للمخزن"
+
+msgid "Its recipe: choose what goes back to the store"
+msgstr "مكوناتها: اختار اللي يرجع للمخزن"

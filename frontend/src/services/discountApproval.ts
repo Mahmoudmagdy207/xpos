@@ -42,7 +42,7 @@ export function primeDiscountPowers(): void {
 	void call("xpos.api.restaurant.get_drawer_counters", { pos_profile: profile }).catch(() => undefined);
 	void call("xpos.api.cashier_invoices.get_invoice_unlockers", { pos_profile: profile }).catch(() => undefined);
 	// Who may return an order / make it free (from Jobs).
-	void import("@/services/orderReturns").then(({ myReturnPowers }) => myReturnPowers()).catch(() => undefined);
+	void import("@/services/orderReturns").then(({ myReturnPowers, allRecipes }) => Promise.all([myReturnPowers(), allRecipes()])).catch(() => undefined);
 }
 
 /** True when this order may get a discount now (asks for approval when needed). */

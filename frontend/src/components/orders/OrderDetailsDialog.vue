@@ -42,7 +42,16 @@
 									<div v-if="l.notes" class="text-xs text-amber-700">✎ {{ l.notes }}</div>
 									<div v-if="l.returned" class="text-xs text-red-600">↩ {{ __("{0} returned before", [qtyText(l.returned)]) }}</div>
 									<!-- back to the store, or waste -->
-									<div v-if="mode === 'Return' && (qty[key(l)] || 0) > 0" class="mt-1 flex gap-1">
+									<!-- A meal: each part of its recipe -->
+									<div v-if="mode === 'Return' && (qty[key(l)] || 0) > 0 && l.parts?.length" class="mt-1 space-y-1 rounded-lg bg-muted/50 p-1.5">
+										<div class="text-[11px] text-muted-foreground">{{ __("Its recipe: choose what goes back to the store") }}</div>
+										<div v-for="pt in l.parts" :key="pt.item_code" class="flex flex-wrap items-center gap-1 text-xs">
+											<span class="min-w-0 flex-1">{{ pt.item_name }} <span class="text-muted-foreground" dir="ltr">× {{ qtyText(Math.round(pt.qty * (qty[key(l)] || 0) * 1000) / 1000) }} {{ pt.uom }}</span></span>
+											<button type="button" class="rounded-md border px-1.5 py-0.5" :class="partChoice(l, pt.item_code) === 'restock' ? 'border-green-600 bg-green-50 text-green-700 dark:bg-green-950/40' : 'border-border'" @click="setPart(l, pt.item_code, 'restock')">📦 {{ __("Back to the store") }}</button>
+											<button type="button" class="rounded-md border px-1.5 py-0.5" :class="partChoice(l, pt.item_code) === 'waste' ? 'border-red-600 bg-red-50 text-red-700 dark:bg-red-950/40' : 'border-border'" @click="setPart(l, pt.item_code, 'waste')">🗑 {{ __("Waste") }}</button>
+										</div>
+									</div>
+									<div v-else-if="mode === 'Return' && (qty[key(l)] || 0) > 0" class="mt-1 flex gap-1">
 										<button type="button" class="rounded-md border px-2 py-0.5 text-xs" :class="action[key(l)] === 'restock' ? 'border-green-600 bg-green-50 text-green-700 dark:bg-green-950/40' : 'border-border'" @click="action[key(l)] = 'restock'">📦 {{ __("Back to the store") }}</button>
 										<button type="button" class="rounded-md border px-2 py-0.5 text-xs" :class="action[key(l)] === 'waste' ? 'border-red-600 bg-red-50 text-red-700 dark:bg-red-950/40' : 'border-border'" @click="action[key(l)] = 'waste'">🗑 {{ __("Waste") }}</button>
 									</div>
@@ -181,6 +190,11 @@ const powers = ref<ReturnPowers>({ return: false, hours: 0, free: false, free_mo
 const mode = ref<ReturnKind | null>(null);
 const qty = reactive<Record<string, number>>({});
 const action = reactive<Record<string, "restock" | "waste">>({});
+const partAction = reactive<Record<string, Record<string, "restock" | "waste">>>({});
+const partChoice = (l: OrderLine, code: string) => partAction[key(l)]?.[code] || "waste";
+function setPart(l: OrderLine, code: string, v: "restock" | "waste") {
+	partAction[key(l)] = { ...(partAction[key(l)] || {}), [code]: v };
+}
 const refundMode = ref("");
 const reason = ref("");
 const busy = ref(false);
@@ -208,7 +222,12 @@ const blockText = computed(() => {
 });
 const anyQty = computed(() => Object.values(qty).some((n) => n > 0));
 const refund = computed(() => (order.value ? refundFor(order.value, qty) : 0));
-const needReason = computed(() => mode.value === "Free" || (mode.value === "Return" && order.value?.items.some((l) => (qty[key(l)] || 0) > 0 && action[key(l)] === "waste")));
+const needReason = computed(
+	() =>
+		mode.value === "Free" ||
+		(mode.value === "Return" &&
+			order.value?.items.some((l) => (qty[key(l)] || 0) > 0 && (l.parts?.length ? l.parts.some((pt) => partChoice(l, pt.item_code) === "waste") : action[key(l)] === "waste"))),
+);
 const oldShift = computed(() => {
 	const s = String(order.value?.shift || "");
 	return !!s && s !== String(posStore.posOpeningShift?.name || "") && s !== serverShift.value;
@@ -246,6 +265,7 @@ function start(kind: ReturnKind) {
 	formError.value = "";
 	reason.value = "";
 	for (const k of Object.keys(qty)) delete qty[k];
+	for (const k of Object.keys(partAction)) delete partAction[k];
 	for (const l of order.value.items) {
 		// Cooked food (a recipe) can't go back on the shelf; a closed can can.
 		action[key(l)] = l.stock && !l.recipe ? "restock" : "waste";
@@ -301,6 +321,7 @@ async function confirm() {
 			order: order.value,
 			qty: { ...qty },
 			action: { ...action },
+			partAction: JSON.parse(JSON.stringify(partAction)),
 			mode: sh ? sh.cash_mode : refundMode.value,
 			webShift: sh?.name,
 			reason: reason.value.trim(),

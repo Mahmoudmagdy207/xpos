@@ -113,9 +113,36 @@ def _age_hours(doc) -> float:
 	return (now_datetime() - when).total_seconds() / 3600
 
 
+def recipe_parts(codes=None) -> dict:
+	"""Each meal's recipe: {meal: [{item_code, item_name, qty (per meal), uom, stock}]}."""
+	filters = {"parent": ["in", list(codes) or [""]]} if codes is not None else {}
+	rows = frappe.get_all("Product Bundle Item", filters=filters, fields=["parent", "item_code", "qty", "uom", "idx"], order_by="parent asc, idx asc")
+	out = {}
+	for r in rows:
+		out.setdefault(r.parent, []).append(
+			{
+				"item_code": r.item_code,
+				"item_name": frappe.get_cached_value("Item", r.item_code, "item_name") or r.item_code,
+				"qty": flt(r.qty),
+				"uom": r.uom or frappe.get_cached_value("Item", r.item_code, "stock_uom") or "",
+				"stock": cint(frappe.get_cached_value("Item", r.item_code, "is_stock_item")),
+			}
+		)
+	return out
+
+
+@frappe.whitelist()
+def get_all_recipes() -> dict:
+	"""Every meal's recipe, kept on the cashier computer (a return without internet shows them)."""
+	if frappe.session.user == "Guest":
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	return recipe_parts()
+
+
 def _order_data(doc) -> dict:
 	returned = _returned(doc.name)
-	bundles = set(frappe.get_all("Product Bundle", filters={"new_item_code": ["in", [r.item_code for r in doc.items] or [""]]}, pluck="new_item_code"))
+	recipes = recipe_parts({r.item_code for r in doc.items})
+	bundles = set(recipes)
 	contact = {}
 	for f in ("xpos_delivery_address", "xpos_contact_phone", "contact_mobile", "xpos_delivery_location"):
 		if doc.meta.has_field(f) and doc.get(f):
@@ -155,6 +182,7 @@ def _order_data(doc) -> dict:
 				"modifier_of": r.get("xpos_modifier_of") or "",
 				"notes": r.get("pos_notes") or "",
 				"recipe": r.item_code in bundles,
+				"parts": recipes.get(r.item_code, []),
 				"stock": cint(frappe.get_cached_value("Item", r.item_code, "is_stock_item")),
 			}
 		)
@@ -362,6 +390,7 @@ def create(data, pos_opening_shift: str = "") -> dict:
 	by_uid = {r.get("xpos_line_uid"): r for r in src.items if r.get("xpos_line_uid")}
 	want = {}
 	actions = {}
+	part_actions = {}
 	for line in data.get("lines") or []:
 		row = by_row.get(line.get("row")) or by_uid.get(line.get("uid") or "")
 		qty = flt(line.get("qty"))
@@ -372,6 +401,11 @@ def create(data, pos_opening_shift: str = "") -> dict:
 			frappe.throw(_("{0}: only {1} left to return.").format(row.item_name, frappe.utils.fmt_money(left, precision=0) if left == int(left) else left))
 		want[row.name] = qty
 		actions[row.name] = "waste" if kind == "Free" or line.get("action") == "waste" else "restock"
+		# A meal: each of its materials back to the store or thrown away.
+		chosen = line.get("parts") if isinstance(line.get("parts"), dict) else {}
+		part_actions[row.name] = {code: ("restock" if kind != "Free" and a == "restock" else "waste") for code, a in chosen.items()}
+		if part_actions[row.name]:
+			actions[row.name] = "restock" if "restock" in part_actions[row.name].values() else "waste"
 	if not want:
 		frappe.throw(_("Choose what comes back."))
 
@@ -428,7 +462,7 @@ def create(data, pos_opening_shift: str = "") -> dict:
 
 	# What goes back on the shelf comes in by a stock entry (the order's food was taken out when it
 	# was sold; waste simply stays out). Never stops the return.
-	waste_entry = _restock(src, want, actions, reason) if cint(src.update_stock) else ""
+	waste_entry = _restock(src, want, actions, reason, part_actions) if cint(src.update_stock) else ""
 
 	if kind == "Free" and not p["owner"] and p["free_mode"] != "open" and frappe.get_meta("User").has_field("xpos_free_left"):
 		used = 1 if p["free_mode"] == "count" else amount
@@ -438,6 +472,7 @@ def create(data, pos_opening_shift: str = "") -> dict:
 		at = get_datetime(data.get("at")) if data.get("at") else now_datetime()
 	except Exception:
 		at = now_datetime()
+	recipes_of = recipe_parts({by_row[r].item_code for r in want})
 	cash_mode = ""
 	if invoice_shift:
 		from xpos.api.shifts import resolve_cash_mode_of_payment
@@ -462,7 +497,18 @@ def create(data, pos_opening_shift: str = "") -> dict:
 			"reason": reason,
 			"items": json.dumps(
 				[
-					{"row": r, "item_code": by_row[r].item_code, "name": by_row[r].item_name, "qty": q, "amount": round(flt(by_row[r].amount) / flt(by_row[r].qty or 1) * q, 2), "action": actions[r]}
+					{
+						"row": r,
+						"item_code": by_row[r].item_code,
+						"name": by_row[r].item_name,
+						"qty": q,
+						"amount": round(flt(by_row[r].amount) / flt(by_row[r].qty or 1) * q, 2),
+						"action": actions[r],
+						"parts": [
+							{"item_code": pt["item_code"], "name": pt["item_name"], "qty": round(pt["qty"] * q, 3), "uom": pt["uom"], "action": (part_actions.get(r) or {}).get(pt["item_code"], actions[r])}
+							for pt in recipes_of.get(by_row[r].item_code, [])
+						],
+					}
 					for r, q in want.items()
 				],
 				ensure_ascii=False,
@@ -550,9 +596,10 @@ def _build(src, want: dict, ratio: float, mode: str, shift: str, till: str, kind
 	return ret
 
 
-def _restock(src, want: dict, actions: dict, reason: str) -> str:
-	"""Lines back to the store: the item (or its recipe's materials) comes in again."""
+def _restock(src, want: dict, actions: dict, reason: str, part_actions: dict | None = None) -> str:
+	"""Lines back to the store: the item (or the materials of its recipe chosen) comes in again."""
 	rows = {}
+	part_actions = part_actions or {}
 	by_row = {r.name: r for r in src.items}
 	for row, q in want.items():
 		if actions.get(row) != "restock":
@@ -562,6 +609,11 @@ def _restock(src, want: dict, actions: dict, reason: str) -> str:
 		if not wh:
 			continue
 		parts = frappe.get_all("Product Bundle Item", filters={"parent": it.item_code}, fields=["item_code", "qty"]) if frappe.db.exists("Product Bundle", it.item_code) else []
+		chosen = part_actions.get(row) or {}
+		if parts and chosen:
+			parts = [p for p in parts if chosen.get(p.item_code) == "restock"]
+			if not parts:
+				continue
 		for code, qty in [(p.item_code, flt(p.qty) * q) for p in parts] or [(it.item_code, q * flt(it.conversion_factor or 1))]:
 			if not cint(frappe.get_cached_value("Item", code, "is_stock_item")) or qty <= 0:
 				continue

@@ -28,6 +28,15 @@ export interface ReturnPowers {
 	owner: boolean;
 }
 
+export interface RecipePart {
+	item_code: string;
+	item_name: string;
+	/** Per one meal. */
+	qty: number;
+	uom: string;
+	stock: number;
+}
+
 export interface OrderLine {
 	row: string;
 	uid: string;
@@ -41,6 +50,8 @@ export interface OrderLine {
 	notes: string;
 	recipe: boolean;
 	stock: number;
+	/** The meal's recipe (each part back to the store or thrown away on a return). */
+	parts?: RecipePart[];
 }
 
 export interface OrderDetails {
@@ -79,6 +90,12 @@ export interface ReturnedLine {
 	qty: number;
 	amount: number;
 	action: "restock" | "waste";
+	parts?: { item_code: string; name: string; qty: number; uom: string; action: "restock" | "waste" }[];
+}
+
+/** Every meal's recipe (kept on this computer, so a return without internet shows them). */
+export async function allRecipes(): Promise<Record<string, RecipePart[]>> {
+	return (await call<Record<string, RecipePart[]>>("xpos.api.order_returns.get_all_recipes").catch(() => null)) || {};
 }
 
 /** A return written down on this computer (for the shift report and the drawer). */
@@ -157,7 +174,13 @@ export async function loadOrder(invoice: string, localData?: Record<string, any>
 		}
 	}
 	if (!localData) throw new Error("__offline__");
-	return fromLocal(localData, invoice, localId);
+	const order = fromLocal(localData, invoice, localId);
+	const recipes = await allRecipes();
+	for (const l of order.items) {
+		l.parts = recipes[l.item_code] || [];
+		l.recipe = l.parts.length > 0;
+	}
+	return order;
 }
 
 function fromLocal(d: Record<string, any>, label: string, localId?: string): OrderDetails {
@@ -248,8 +271,21 @@ export interface ReturnRequest {
 	order: OrderDetails;
 	qty: Record<string, number>;
 	action: Record<string, "restock" | "waste">;
+	/** For a meal: each part of its recipe (line key → item code → choice). */
+	partAction?: Record<string, Record<string, "restock" | "waste">>;
 	mode: string;
 	reason: string;
+}
+
+const lineKey = (l: OrderLine) => l.row || l.uid;
+/** Each part of a meal's recipe: what was chosen (thrown away unless chosen back to the store). */
+function partsOf(req: ReturnRequest, l: OrderLine): Record<string, "restock" | "waste"> {
+	const chosen = req.partAction?.[lineKey(l)] || {};
+	return Object.fromEntries((l.parts || []).map((pt) => [pt.item_code, req.kind === "Free" ? "waste" : chosen[pt.item_code] || "waste"]));
+}
+function lineAction(req: ReturnRequest, l: OrderLine): "restock" | "waste" {
+	if (l.parts?.length) return Object.values(partsOf(req, l)).includes("restock") ? "restock" : "waste";
+	return req.action[lineKey(l)] || "waste";
 }
 
 /** Make the return now, or keep it here until the server answers. */
@@ -258,7 +294,7 @@ export async function submitReturn(req: ReturnRequest): Promise<{ queued: boolea
 	const key = (l: OrderLine) => l.row || l.uid;
 	const lines = req.order.items
 		.filter((l) => (req.qty[key(l)] || 0) > 0)
-		.map((l) => ({ row: l.row, uid: l.uid, qty: req.qty[key(l)], action: req.kind === "Free" ? "waste" : req.action[key(l)] || "waste" }));
+		.map((l) => ({ row: l.row, uid: l.uid, qty: req.qty[key(l)], action: req.kind === "Free" ? "waste" : lineAction(req, l), parts: l.parts?.length ? partsOf(req, l) : undefined }));
 	const amount = refundFor(req.order, req.qty);
 	const client_id = crypto.randomUUID();
 	const localShift = String(pos.posOpeningShift?.name || "");
@@ -286,7 +322,8 @@ export async function submitReturn(req: ReturnRequest): Promise<{ queued: boolea
 			name: l.item_name,
 			qty: req.qty[key(l)],
 			amount: Math.round((l.amount / (l.qty || 1)) * req.qty[key(l)] * 100) / 100,
-			action: (req.kind === "Free" ? "waste" : req.action[key(l)] || "waste") as "restock" | "waste",
+			action: (req.kind === "Free" ? "waste" : lineAction(req, l)) as "restock" | "waste",
+			parts: (l.parts || []).map((pt) => ({ item_code: pt.item_code, name: pt.item_name, qty: Math.round(pt.qty * req.qty[key(l)] * 1000) / 1000, uom: pt.uom, action: partsOf(req, l)[pt.item_code] })),
 		}));
 	const orderShift = String(req.order.shift || "");
 	const entry: ReturnEntry = {

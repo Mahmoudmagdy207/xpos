@@ -51,10 +51,21 @@
 						<span v-if="r.offline" class="chip">📴 {{ __("Done without internet") }}</span>
 					</div>
 					<div class="mt-2 flex flex-wrap gap-1">
-						<span v-for="(it, i) in r.items" :key="i" class="line" :class="it.action === 'waste' ? 'waste' : 'back'">
-							{{ it.name }} × {{ qty(it.qty) }}
-							<small>{{ it.action === "waste" ? "🗑 " + __("Waste") : "📦 " + __("Back to the store") }}</small>
-						</span>
+						<template v-for="(it, i) in r.items" :key="i">
+							<span v-if="!(it.parts || []).length" class="line" :class="it.action === 'waste' ? 'waste' : 'back'">
+								{{ it.name }} × {{ qty(it.qty) }}
+								<small>{{ it.action === "waste" ? "🗑 " + __("Waste") : "📦 " + __("Back to the store") }}</small>
+							</span>
+							<div v-else class="w-full rounded-lg border border-border p-1.5">
+								<b class="text-sm">{{ it.name }} × {{ qty(it.qty) }}</b>
+								<div class="mt-1 flex flex-wrap gap-1">
+									<span v-for="(pt, j) in it.parts" :key="j" class="line" :class="pt.action === 'waste' ? 'waste' : 'back'">
+										{{ pt.name }} <span dir="ltr">× {{ qty(pt.qty) }} {{ pt.uom }}</span>
+										<small>{{ pt.action === "waste" ? "🗑" : "📦" }}</small>
+									</span>
+								</div>
+							</div>
+						</template>
 					</div>
 					<p v-if="r.reason" class="mt-2 rounded-lg bg-amber-50 px-2 py-1 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">✎ {{ r.reason }}</p>
 				</article>
