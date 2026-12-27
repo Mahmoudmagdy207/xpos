@@ -2,3 +2,4 @@ node_modules
 release
 service/bin/
 service/version.txt
+service/*.js

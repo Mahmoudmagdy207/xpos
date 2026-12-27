@@ -60,22 +60,6 @@
         "filter": [
           "**/*"
         ]
-      },
-      {
-        "from": "service.js",
-        "to": "service/service.js"
-      },
-      {
-        "from": "core.js",
-        "to": "service/core.js"
-      },
-      {
-        "from": "hikvision.js",
-        "to": "service/hikvision.js"
-      },
-      {
-        "from": "dpapi.js",
-        "to": "service/dpapi.js"
       }
     ]
   }
