@@ -347,6 +347,8 @@ def _shift_data(name: str) -> dict:
 		"old_refunds": sorted_returns["old"],
 		# Returns made on the cashier that the server has (the cashier adds only the others).
 		"return_ids": sorted_returns["ids"],
+		# Orders still out with a driver when this was read (already in the drivers list here).
+		"out_invoices": [i.name for i in out_now],
 		# Orders of this shift returned / made free later, in another shift (this closing stays as it was).
 		"returned_later": [
 			{"invoice": r.invoice, "kind": r.kind, "amount": flt(r.refund_amount), "shift": r.pos_opening_shift or "", "at": str(r.at or "")[:16]}

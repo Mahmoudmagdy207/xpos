@@ -230,6 +230,17 @@ export function pendingSettlementTotals(localShift: string): Record<string, numb
 	return out;
 }
 
+/** Orders of the server settled here without internet (not settled on the server yet). */
+export function pendingSettledOrders(localShift: string): { name: string; amount: number; driver: string; driver_name: string; customer?: string }[] {
+	const out: { name: string; amount: number; driver: string; driver_name: string; customer?: string }[] = [];
+	for (const a of pendingActions("driver_settle", localShift)) {
+		const meta = JSON.parse(String(a.args.orders || "[]")) as { name: string; amount: number; driver: string; driver_name: string; customer?: string }[];
+		const rows = JSON.parse(String(a.args.invoices || "[]")) as { name: string; amount?: number }[];
+		for (const r of rows) out.push(meta.find((m) => m.name === r.name) || { name: r.name, amount: Number(r.amount) || 0, driver: "", driver_name: "" });
+	}
+	return out;
+}
+
 /** Settle the driver without internet. */
 export async function settleOffline(
 	orders: OutOrderLite[],
@@ -270,10 +281,14 @@ export async function settleOffline(
 	put(K_LOCAL, keep);
 	for (const o of orders.filter((x) => !x.local)) serverRows.push({ name: o.name, mode: modeOf(o.name), amount: o.grand_total });
 	if (serverRows.length) {
+		// The orders themselves too (for this shift's report until the server has them settled).
+		const meta = orders
+			.filter((x) => !x.local)
+			.map((o) => ({ name: o.name, amount: o.grand_total, driver: o.driver, driver_name: o.driver_name, customer: o.customer_name }));
 		queueAction({
 			kind: "driver_settle",
 			method: "xpos.api.delivery.settle",
-			args: { invoices: JSON.stringify(serverRows), pos_opening_shift: "" },
+			args: { invoices: JSON.stringify(serverRows), pos_opening_shift: "", orders: JSON.stringify(meta) },
 			local_shift: shift,
 			amount: serverRows.reduce((s, r) => s + r.amount, 0),
 		});

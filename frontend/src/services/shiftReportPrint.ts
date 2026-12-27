@@ -40,6 +40,8 @@ export interface ShiftReport {
 	old_refunds?: Refund[];
 	/** Returns made on the cashier that the server has (the cashier adds only the others). */
 	return_ids?: string[];
+	/** Orders still out with a driver when the server's report was read. */
+	out_invoices?: string[];
 	/** Orders of this shift returned later, in another shift (web). */
 	returned_later?: { invoice: string; kind: string; amount: number; shift: string; at: string }[];
 	offline?: boolean;
@@ -164,7 +166,7 @@ interface LocalShift {
 export async function localShiftReport(
 	shift: LocalShift,
 	counted: { mode_of_payment: string; closing_amount?: number; expected_amount?: number; opening_amount?: number }[],
-	extra: { cashier: string; branch?: string; cash: string; serverShift?: string; exclude?: Set<string>; excludeReturns?: Set<string> },
+	extra: { cashier: string; branch?: string; cash: string; serverShift?: string; exclude?: Set<string>; excludeReturns?: Set<string>; outOnServer?: Set<string> },
 ): Promise<ShiftReport> {
 	const { getPendingInvoices } = await import("@/services/dbBridge");
 	const rows = ((await getPendingInvoices().catch(() => [])) || []) as Record<string, unknown>[];
@@ -242,9 +244,33 @@ export async function localShiftReport(
 				g.amount += it.amount;
 			}
 	}
-	// Driver settlements of server orders made without internet.
-	const { pendingSettlementTotals } = await import("@/services/offlineDrivers");
+	// Driver settlements of server orders made without internet: their money, and the orders
+	// themselves (a sale of this shift as soon as the driver hands the money in).
+	const { pendingSettlementTotals, pendingSettledOrders } = await import("@/services/offlineDrivers");
 	for (const [m, v] of Object.entries(pendingSettlementTotals(String(shift.name || "")))) pays[m] = (pays[m] || 0) + v;
+	const { keptCopy } = await import("@/services/api");
+	for (const o of pendingSettledOrders(String(shift.name || ""))) {
+		if (extra.exclude?.has(o.name)) continue;
+		orders++;
+		gross += o.amount;
+		const t = (types.Delivery ||= { type: "Delivery", orders: 0, amount: 0 });
+		t.orders++;
+		t.amount += o.amount;
+		// Already in the server's drivers list while it was out.
+		if (o.driver && !extra.outOnServer?.has(o.name)) {
+			const dr = (drivers[o.driver] ||= { driver: o.driver, name: o.driver_name || o.driver, orders: 0, amount: 0 });
+			dr.orders++;
+			dr.amount += o.amount;
+		}
+		// Its items, when this computer read the order before.
+		const doc = keptCopy<{ items?: Record<string, any>[] }>("xpos.api.invoices.get_invoice_details", { invoice_name: o.name });
+		for (const it of doc?.items || []) {
+			const key = it.xpos_modifier_of ? "extras" : "items";
+			const g = (groups[key][String(it.item_code || it.item_name)] ||= { name: String(it.item_name || it.item_code || ""), qty: 0, amount: 0 });
+			g.qty += Math.abs(Number(it.qty) || 0);
+			g.amount += Math.abs(Number(it.amount) || 0);
+		}
+	}
 	const opening: Record<string, number> = {};
 	for (const b of shift.balance_details || []) opening[b.mode_of_payment] = Number(b.opening_amount ?? b.amount) || 0;
 	// Every payout of the shift made on this computer (sent or not): the drawer gave it out.
@@ -360,7 +386,7 @@ export async function fullShiftReport(
 		fresh = !!server;
 	}
 	if (!server) server = cachedServerReport(localName);
-	const local = await localShiftReport(shift, counted, { ...extra, exclude: new Set(server?.invoices || []), excludeReturns: new Set(server?.return_ids || []) });
+	const local = await localShiftReport(shift, counted, { ...extra, exclude: new Set(server?.invoices || []), excludeReturns: new Set(server?.return_ids || []), outOnServer: new Set(server?.out_invoices || []) });
 	if (!server) return local;
 	const round = (n: number) => Math.round(n * 100) / 100;
 	const addRows = <T extends { amount: number }>(a: T[], b: T[], key: (x: T) => string, plus: (x: T, y: T) => void) => {

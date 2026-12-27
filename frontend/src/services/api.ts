@@ -291,6 +291,11 @@ function keptRead<T>(key: string): { found: boolean; value?: T } {
 	}
 }
 
+/** The last answer kept on this computer for a read (no request). */
+export function keptCopy<T = unknown>(method: string, args: Record<string, unknown>): T | undefined {
+	return keptRead<T>(readCacheKey(method, args)).value;
+}
+
 export function call<T = unknown>(
 	method: string,
 	args: Record<string, unknown> = {},
