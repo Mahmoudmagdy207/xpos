@@ -131,7 +131,7 @@ def pay_staff(payload: str | dict) -> dict:
 	from xpos.api.active_orders import _take_token
 	from xpos.api.cash_movements import _create_cash_movement_record, ensure_cash_movement_allowed
 	from xpos.api.profiles import resolve_pos_profile
-	from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_bank_cash_account
+	from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_mode_of_payment_account as get_bank_cash_account  # no Company permission check (see staff_cash)
 
 	p = json.loads(payload) if isinstance(payload, str) else dict(payload or {})
 	pos_profile = p.get("pos_profile")

@@ -6,7 +6,9 @@ import json
 
 import frappe
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import (
-	get_bank_cash_account,
+	# The account of a payment method, without checking the user may read the Company (a cashier
+	# kept to the branch's warehouse may not: the Company's default warehouse is another).
+	get_mode_of_payment_account as get_bank_cash_account,
 )
 from frappe import _
 from frappe.utils import cint, flt, now_datetime, nowdate

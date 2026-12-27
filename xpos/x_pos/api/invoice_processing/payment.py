@@ -1,5 +1,5 @@
 import frappe
-from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_bank_cash_account
+from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_mode_of_payment_account as get_bank_cash_account  # no Company permission check (see staff_cash)
 from erpnext.accounts.party import get_party_account
 from frappe import _
 from frappe.utils import (
