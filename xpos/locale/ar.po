@@ -14545,3 +14545,48 @@ msgstr "على كاشير {0}"
 
 msgid "On the till of"
 msgstr "على كاشير"
+
+msgid "Drawer of the shift of {0} · {1}"
+msgstr "درج شيفت {0} · {1}"
+
+msgid "Cash from the drawer"
+msgstr "كاش من الدرج"
+
+msgid "Returns safe"
+msgstr "خزنة المرتجعات"
+
+msgid "Returns safe balance: {0}"
+msgstr "رصيد خزنة المرتجعات: {0}"
+
+msgid "the drawer does not change"
+msgstr "الدرج مش بيتأثر"
+
+msgid "Not enough in the returns safe: put money in it from the cash book."
+msgstr "رصيد خزنة المرتجعات مش مكفي: حط فيها فلوس من دفتر الخزنة."
+
+msgid "Taken from that shift's drawer: it shows in its closing and drawer count."
+msgstr "بتطلع من درج الشيفت ده، وبتظهر في تقفيلته وجرد درجه."
+
+msgid "Recorded outside any shift (no cashier drawer changes)."
+msgstr "بيتسجل برا أي شيفت (درج الكاشير ما بيتغيرش)."
+
+msgid "Of which customer compensation ({0} orders, already off the sales)"
+msgstr "منها تعويضات العملاء ({0} أوردر، متخصومة من المبيعات)"
+
+msgid "Put money in the returns safe"
+msgstr "حط فلوس في خزنة المرتجعات"
+
+msgid "Put in"
+msgstr "حط"
+
+msgid "balance now {0}"
+msgstr "الرصيد دلوقتي {0}"
+
+msgid "Into the returns safe"
+msgstr "إيداع في خزنة المرتجعات"
+
+msgid "Choose another cash box to take the money from."
+msgstr "اختار خزنة تانية تاخد منها الفلوس."
+
+msgid "That shift is not open anymore."
+msgstr "الشيفت ده اتقفل."

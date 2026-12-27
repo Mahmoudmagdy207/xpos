@@ -87,6 +87,7 @@
 				<div v-for="b in pl.branches" :key="b.branch" class="card space-y-1 text-sm">
 					<b class="text-base">🏪 {{ b.branch }}</b>
 					<div class="flex justify-between"><span>{{ __("Sales") }}</span><b>{{ money(b.sales) }}</b></div>
+					<div v-if="b.compensation?.count" class="flex justify-between text-xs text-violet-700"><span>🎁 {{ __("Of which customer compensation ({0} orders, already off the sales)", [b.compensation.count]) }}</span><span>{{ money(b.compensation.amount) }}</span></div>
 					<div class="flex justify-between text-muted-foreground"><span>− {{ __("Cost of materials") }}</span><span>{{ money(b.cogs) }}</span></div>
 					<div class="flex justify-between border-t pt-1"><span>{{ __("Gross profit") }}</span><b>{{ money(b.gross) }}</b></div>
 					<div v-for="e in b.expenses" :key="e.name" class="flex justify-between text-muted-foreground"><span>− {{ e.name }}</span><span>{{ money(e.amount) }}</span></div>

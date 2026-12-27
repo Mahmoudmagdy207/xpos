@@ -101,8 +101,10 @@
 						</div>
 						<label class="block text-sm">
 							{{ __("Money back by") }}
-							<select v-model="refundMode" class="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm">
-								<option v-for="m in modes" :key="m" :value="m">{{ m }}</option>
+							<select v-model="refundMode" class="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" data-testid="refund-source">
+								<option v-for="sh in web ? sources.shifts || [] : []" :key="sh.name" :value="'shift:' + sh.name">💵 {{ __("Drawer of the shift of {0} · {1}", [sh.user_name, sh.till]) }}</option>
+								<option v-for="m in modes" :key="m" :value="m">{{ !web && m === posStore.cashModeOfPayment ? "💵 " + __("Cash from the drawer") : m }}</option>
+								<option value="__safe__">🔐 {{ __("Returns safe") }}</option>
 								<option value="">{{ __("No money back") }}</option>
 							</select>
 						</label>
@@ -115,7 +117,12 @@
 								<span>{{ refundMode ? __("Back to the customer") : __("Value") }}</span>
 								<span dir="ltr">{{ money(refund) }}</span>
 							</div>
-							<p v-if="web && refundMode" class="mt-1 text-xs text-muted-foreground">🌐 {{ __("From the web: recorded outside any shift (no cashier drawer changes).") }}</p>
+							<p v-if="refundMode === '__safe__'" class="mt-1 text-xs" :class="refund > (sources.safe?.balance || 0) ? 'text-red-600' : 'text-muted-foreground'">
+								🔐 {{ __("Returns safe balance: {0}", [money(sources.safe?.balance || 0)]) }} · {{ __("the drawer does not change") }}
+								<template v-if="refund > (sources.safe?.balance || 0)"><br />⚠ {{ __("Not enough in the returns safe: put money in it from the cash book.") }}</template>
+							</p>
+							<p v-else-if="refundMode.startsWith('shift:')" class="mt-1 text-xs text-muted-foreground">💵 {{ __("Taken from that shift's drawer: it shows in its closing and drawer count.") }}</p>
+							<p v-else-if="web && refundMode" class="mt-1 text-xs text-muted-foreground">🌐 {{ __("Recorded outside any shift (no cashier drawer changes).") }}</p>
 							<p v-else-if="refundMode && refundMode === posStore.cashModeOfPayment" class="mt-1 text-xs text-muted-foreground">💵 {{ oldShift ? __("Paid from this shift's drawer (the order is from an earlier shift: shown apart in the closing, not taken off this shift's sales).") : __("Paid from this shift's drawer.") }}</p>
 							<p v-if="mode === 'Free' && powers.free_mode !== 'open' && !powers.owner" class="mt-1 text-xs text-amber-700">🎁 {{ powers.free_mode === "count" ? __("Free orders left for you: {0}", [qtyText(powers.free_left)]) : __("Free amount left for you: {0}", [money(powers.free_left)]) }}</p>
 						</div>
@@ -151,7 +158,7 @@ import { useMoney } from "@/composables/useMoney";
 import { usePosStore } from "@/stores/posStore";
 import { showError, showSuccess } from "@/services/api";
 import { isNetworkError } from "@/utils";
-import { loadOrder, managerReturnPowers, myReturnPowers, refundFor, submitReturn, type OrderDetails, type OrderLine, type ReturnKind, type ReturnPowers } from "@/services/orderReturns";
+import { loadOrder, loadSources, managerReturnPowers, myReturnPowers, refundFor, type ReturnSources, submitReturn, type OrderDetails, type OrderLine, type ReturnKind, type ReturnPowers } from "@/services/orderReturns";
 
 const props = defineProps<{
 	open: boolean;
@@ -184,6 +191,7 @@ const left = (l: OrderLine) => Math.max(0, l.qty - l.returned);
 const qtyText = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, ""));
 
 const modes = computed(() => {
+	if (props.web) return sources.value.modes || [];
 	if (props.modes?.length) return props.modes;
 	const list = posStore.paymentMethods.map((m) => m.mode_of_payment);
 	return list.length ? list : [posStore.cashModeOfPayment];
@@ -206,6 +214,7 @@ const oldShift = computed(() => {
 	return !!s && s !== String(posStore.posOpeningShift?.name || "") && s !== serverShift.value;
 });
 const serverShift = ref("");
+const sources = ref<ReturnSources>({ safe: { name: "", balance: 0 } });
 
 watch(
 	() => [props.open, props.invoice],
@@ -220,6 +229,7 @@ watch(
 			const [o, p] = await Promise.all([loadOrder(props.invoice, props.localData, props.localId), props.actingAs ? managerReturnPowers(props.actingAs.user) : myReturnPowers()]);
 			order.value = o;
 			powers.value = p;
+			sources.value = await loadSources(o.name, !!props.web);
 		} catch (error) {
 			const msg = error instanceof Error ? error.message : String(error);
 			loadError.value = msg === "__offline__" || isNetworkError(error) ? __("This order needs the internet (it was never opened on this computer).") : msg;
@@ -241,7 +251,11 @@ function start(kind: ReturnKind) {
 		action[key(l)] = l.stock && !l.recipe ? "restock" : "waste";
 	}
 	const paid = order.value.payments[0]?.mode;
-	refundMode.value = paid && modes.value.includes(paid) ? paid : modes.value.includes(posStore.cashModeOfPayment) ? posStore.cashModeOfPayment : modes.value[0] || "";
+	if (props.web) {
+		// From the web: an open shift's drawer of the branch if there is one, else the returns safe.
+		const sh = sources.value.shifts?.[0];
+		refundMode.value = paid && paid !== posStore.cashModeOfPayment && modes.value.includes(paid) ? paid : sh ? `shift:${sh.name}` : "__safe__";
+	} else refundMode.value = paid && modes.value.includes(paid) ? paid : modes.value.includes(posStore.cashModeOfPayment) ? posStore.cashModeOfPayment : modes.value[0] || "";
 	if (kind === "Free") selectAll();
 }
 
@@ -280,7 +294,17 @@ async function confirm() {
 	}
 	busy.value = true;
 	try {
-		const res = await submitReturn({ manager: props.actingAs?.user, kind: mode.value, order: order.value, qty: { ...qty }, action: { ...action }, mode: refundMode.value, reason: reason.value.trim() });
+		const sh = refundMode.value.startsWith("shift:") ? sources.value.shifts?.find((x) => `shift:${x.name}` === refundMode.value) : null;
+		const res = await submitReturn({
+			manager: props.actingAs?.user,
+			kind: mode.value,
+			order: order.value,
+			qty: { ...qty },
+			action: { ...action },
+			mode: sh ? sh.cash_mode : refundMode.value,
+			webShift: sh?.name,
+			reason: reason.value.trim(),
+		});
 		showSuccess(res.queued ? __("Saved on this computer: it goes to the server when the internet is back.") : mode.value === "Free" ? __("The order is free now.") : __("The return is done."));
 		emit("done");
 		close();

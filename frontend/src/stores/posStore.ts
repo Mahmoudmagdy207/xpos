@@ -641,7 +641,7 @@ export const usePosStore = defineStore("pos", () => {
 		// Money paid back for returns / free orders made here in this shift (any order's shift).
 		const { shiftReturns } = await import("@/services/orderReturns");
 		for (const r of shiftReturns(String(shift.name))) {
-			if (!r.mode) continue;
+			if (!r.mode || r.mode === "__safe__") continue;
 			add(paid, r.mode, -r.amount);
 			add(expected, r.mode, -r.amount);
 		}

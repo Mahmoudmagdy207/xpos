@@ -77,6 +77,21 @@
 
 			<!-- Cash book -->
 			<section v-if="tab === 'book'" class="mx-auto max-w-5xl space-y-2">
+				<!-- Money into a branch's returns safe -->
+				<div v-if="canDo('cash_book')" class="card grid gap-2 text-sm">
+					<b>🔐 {{ __("Put money in the returns safe") }}</b>
+					<div class="flex flex-wrap items-end gap-2">
+						<label class="col">{{ __("Branch") }}
+							<select v-model="fund.branch" class="field w-auto"><option v-for="b in ctx.branches" :key="b" :value="b">🏪 {{ b }}</option></select>
+						</label>
+						<label class="col">{{ __("From") }}
+							<select v-model="fund.mode" class="field w-auto"><option v-for="m in ctx.modes.filter((x) => !String(x.mode).startsWith('خزنة المرتجعات'))" :key="m.mode" :value="m.mode">{{ m.mode }}</option></select>
+						</label>
+						<label class="col">{{ __("Amount") }} <input v-model.number="fund.amount" type="number" min="0" class="field w-32" /></label>
+						<label class="col">{{ __("Note") }} <input v-model="fund.note" class="field w-48" /></label>
+						<button class="btn-primary" :disabled="busy || !fund.amount || !fund.branch || !fund.mode" @click="fundSafe">{{ __("Put in") }}</button>
+					</div>
+				</div>
 				<div class="flex flex-wrap gap-3 text-sm">
 					<span>{{ __("Balance at the start") }}: <b>{{ money(book.opening) }}</b></span>
 					<span>{{ __("Balance now") }}: <b class="text-lg">{{ money(book.closing) }}</b></span>
@@ -194,6 +209,26 @@ async function load() {
 		if (tab.value === "counts") counts.value = (await call<Row[]>("xpos.api.cash_simple.get_drawer_counts", { branch: branch.value || null, ...range })) || [];
 	} catch (e) {
 		error.value = e instanceof Error ? e.message : String(e);
+	}
+}
+
+const fund = reactive({ branch: "", mode: "", amount: 0, note: "" });
+async function fundSafe() {
+	busy.value = true;
+	error.value = "";
+	okMsg.value = "";
+	try {
+		const r = await call<{ safe: string; balance: number }>("xpos.api.cash_simple.fund_returns_safe", { ...fund });
+		okMsg.value = `✓ ${r.safe}: ${__("balance now {0}", [money(r.balance)])}`;
+		fund.amount = 0;
+		fund.note = "";
+		ctx.value = (await call<typeof ctx.value>("xpos.api.cash_simple.get_cash_context")) || ctx.value;
+		mode.value = r.safe;
+		await load();
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	} finally {
+		busy.value = false;
 	}
 }
 

@@ -220,6 +220,82 @@ def _web_guard() -> None:
 	require(["sales_reports", "shift_reports"], False, lambda: bool({"Restaurant Manager", "Restaurant Owner", "System Manager"} & set(frappe.get_roles())))
 
 
+# ---------------------------------------------------------------- the returns safe (one per branch)
+
+SAFE = "__safe__"
+
+
+def safe_title(branch: str | None) -> str:
+	return f"خزنة المرتجعات - {branch}" if branch else "خزنة المرتجعات"
+
+
+def returns_safe(branch: str | None) -> str:
+	"""The branch's returns safe: a cash box of its own (shown in the cash book with its balance),
+	made the first time it is needed."""
+	name = safe_title(branch)
+	if frappe.db.exists("Mode of Payment", name):
+		return name
+	company = frappe.defaults.get_user_default("Company") or frappe.db.get_value("Company", {}, "name")
+	cash = frappe.get_cached_value("Company", company, "default_cash_account") or frappe.db.get_value(
+		"Account", {"company": company, "account_type": "Cash", "is_group": 0}, "name"
+	)
+	parent = frappe.db.get_value("Account", cash, "parent_account") if cash else None
+	parent = parent or frappe.db.get_value("Account", {"company": company, "account_type": "Cash", "is_group": 1}, "name") or frappe.db.get_value(
+		"Account", {"company": company, "root_type": "Asset", "is_group": 1, "parent_account": ["is", "set"]}, "name"
+	)
+	account = frappe.db.get_value("Account", {"company": company, "account_name": name}, "name")
+	if not account:
+		acc = frappe.get_doc({"doctype": "Account", "account_name": name, "parent_account": parent, "company": company, "account_type": "Cash", "is_group": 0})
+		acc.flags.ignore_permissions = True
+		acc.insert()
+		account = acc.name
+	mop = frappe.get_doc({"doctype": "Mode of Payment", "mode_of_payment": name, "type": "Cash", "enabled": 1, "accounts": [{"company": company, "default_account": account}]})
+	mop.flags.ignore_permissions = True
+	mop.insert()
+	return mop.name
+
+
+def safe_balance(branch: str | None) -> float:
+	name = safe_title(branch)
+	account = frappe.db.get_value("Mode of Payment Account", {"parent": name}, "default_account")
+	if not account:
+		return 0.0
+	return flt(frappe.db.sql("SELECT SUM(debit - credit) FROM `tabGL Entry` WHERE account = %s AND is_cancelled = 0", account)[0][0])
+
+
+@frappe.whitelist()
+def get_return_sources(invoice: str = "", branch: str = "", pos_profile: str = "") -> dict:
+	"""Where the money can come from: the returns safe (its balance), and from the web the open
+	shifts of the order's branch (their drawer) and the other payment methods."""
+	if pos_profile:
+		_till(pos_profile)
+		branch = frappe.db.get_value("POS Profile", pos_profile, "xpos_branch") or ""
+	else:
+		_web_guard()
+		name = _find(invoice)
+		if name:
+			branch = frappe.db.get_value("POS Profile", frappe.db.get_value("Sales Invoice", name, "pos_profile"), "xpos_branch") or ""
+		if not _branch_ok(frappe.session.user, branch):
+			frappe.throw(_("This order is from another branch."), frappe.PermissionError)
+	out = {"branch": branch, "safe": {"name": safe_title(branch), "balance": round(safe_balance(branch), 2)}}
+	if not pos_profile:
+		from xpos.api.shifts import resolve_cash_mode_of_payment
+
+		tills = frappe.get_all("POS Profile", filters={"xpos_branch": branch}, pluck="name") if branch else []
+		shifts = frappe.get_all(
+			"POS Opening Shift",
+			filters={"status": "Open", "docstatus": 1, "pos_profile": ["in", tills or [""]]},
+			fields=["name", "user", "pos_profile", "period_start_date"],
+			order_by="creation desc",
+		)
+		out["shifts"] = [
+			{"name": x.name, "user_name": frappe.utils.get_fullname(x.user), "till": x.pos_profile, "since": str(x.period_start_date or "")[:16], "cash_mode": resolve_cash_mode_of_payment(x.pos_profile)}
+			for x in shifts
+		]
+		out["modes"] = frappe.get_all("Mode of Payment", filters={"enabled": 1, "type": ["!=", "Cash"]}, pluck="name", order_by="name asc")
+	return out
+
+
 # ---------------------------------------------------------------- making the return
 
 
@@ -317,18 +393,31 @@ def create(data, pos_opening_shift: str = "") -> dict:
 		if shift and not frappe.db.exists("POS Opening Shift", shift):
 			shift = ""
 	mode = str(data.get("refund_mode") or "")
+	pos_profile_for_shift = ""
+	from_safe = mode == SAFE
+	if from_safe:
+		# Paid from the branch's returns safe: no drawer changes (the cashier's closing stays as is).
+		mode = returns_safe(branch)
+	elif not pos_profile and data.get("web_shift"):
+		# From the web, out of an open shift's drawer of the order's branch.
+		ws = frappe.db.get_value("POS Opening Shift", data.get("web_shift"), ["name", "status", "docstatus", "pos_profile"], as_dict=True)
+		if not ws or ws.status != "Open" or ws.docstatus != 1 or (frappe.db.get_value("POS Profile", ws.pos_profile, "xpos_branch") or "") != branch:
+			frappe.throw(_("That shift is not open anymore."))
+		shift = ws.name
+		pos_profile_for_shift = ws.pos_profile
 	if mode and not frappe.db.exists("Mode of Payment", mode):
 		frappe.throw(_("Unknown payment method {0}.").format(mode))
 
 	# A return made on a cashier computer without internet that arrives after its shift closed
 	# stays under that shift (like a late sale); otherwise it can't go on a closed shift.
-	invoice_shift = shift
-	if shift and frappe.db.get_value("POS Opening Shift", shift, "status") != "Open":
+	invoice_shift = "" if from_safe else shift
+	if invoice_shift and frappe.db.get_value("POS Opening Shift", shift, "status") != "Open":
 		from xpos.xpos_restaurant.devices import desktop_code
 
 		if not desktop_code():
 			invoice_shift = ""
-	ret = _build(src, want, ratio, mode, invoice_shift, pos_profile or src.pos_profile, kind, reason)
+	till = pos_profile or pos_profile_for_shift or src.pos_profile
+	ret = _build(src, want, ratio, mode, invoice_shift, till, kind, reason)
 	ret.flags.ignore_permissions = True
 	# The order's lines and charges keep their own cost centres (e.g. the main one for a delivery
 	# charge) even when the cashier may only use the branch's: this copies an order, it picks nothing.
@@ -350,10 +439,10 @@ def create(data, pos_opening_shift: str = "") -> dict:
 	except Exception:
 		at = now_datetime()
 	cash_mode = ""
-	if shift:
+	if invoice_shift:
 		from xpos.api.shifts import resolve_cash_mode_of_payment
 
-		cash_mode = resolve_cash_mode_of_payment(pos_profile)
+		cash_mode = resolve_cash_mode_of_payment(till)
 	log = frappe.get_doc(
 		{
 			"doctype": "XPOS Order Return",
@@ -364,12 +453,12 @@ def create(data, pos_opening_shift: str = "") -> dict:
 			"cashier": cashier if cashier != user else None,
 			"pos_profile": pos_profile or src.pos_profile,
 			"branch": branch or None,
-			"pos_opening_shift": shift or None,
+			"pos_opening_shift": invoice_shift or None,
 			"original_shift": src.get("pos_opening_shift") or None,
-			"old_shift": 1 if shift and src.get("pos_opening_shift") and src.get("pos_opening_shift") != shift else 0,
+			"old_shift": 1 if invoice_shift and src.get("pos_opening_shift") and src.get("pos_opening_shift") != shift else 0,
 			"refund_mode": mode,
 			"refund_amount": amount,
-			"from_drawer": 1 if shift and mode and mode == cash_mode else 0,
+			"from_drawer": 1 if invoice_shift and mode and mode == cash_mode else 0,
 			"reason": reason,
 			"items": json.dumps(
 				[
@@ -382,7 +471,7 @@ def create(data, pos_opening_shift: str = "") -> dict:
 			"client_id": client_id or frappe.generate_hash(length=16),
 			"at": at,
 			"offline": offline,
-			"source": "cashier" if pos_profile else "web",
+			"source": ("cashier" if pos_profile else "web") + (" safe" if from_safe else ""),
 		}
 	)
 	log.flags.ignore_permissions = True

@@ -223,7 +223,8 @@ export async function localShiftReport(
 	const oldRefunds: Refund[] = [];
 	const { shiftReturns } = await import("@/services/orderReturns");
 	for (const e of shiftReturns(String(shift.name || ""))) {
-		if (extra.excludeReturns?.has(e.client_id)) continue;
+		// Paid from the returns safe: not this shift's (the drawer doesn't change), as on the server.
+		if (extra.excludeReturns?.has(e.client_id) || e.mode === "__safe__") continue;
 		if (e.mode) pays[e.mode] = (pays[e.mode] || 0) - e.amount;
 		const entry: Refund = { invoice: e.label, kind: e.kind, amount: round(e.amount), mode: e.mode, reason: e.reason, time: e.at.slice(11, 16), shift: e.order_shift };
 		if (e.old) oldRefunds.push(entry);

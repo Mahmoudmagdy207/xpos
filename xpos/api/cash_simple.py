@@ -297,3 +297,42 @@ def get_drawer_counts(branch: str | None = None, from_date: str | None = None, t
 			limit_page_length=300,
 		)
 	]
+
+
+@frappe.whitelist(methods=["POST"])
+def fund_returns_safe(branch: str, amount: float, mode: str, note: str | None = None) -> dict:
+	"""Money put in the branch's returns safe, taken from another cash box (e.g. the cash)."""
+	_guard(True, "cash_book")
+	check_branch(branch)
+	amount = flt(amount)
+	if amount <= 0:
+		frappe.throw(_("Write the amount."))
+	from xpos.api.order_returns import returns_safe
+
+	company = _company()
+	safe = returns_safe(branch)
+	to_acc = frappe.db.get_value("Mode of Payment Account", {"parent": safe, "company": company}, "default_account")
+	from_acc = frappe.db.get_value("Mode of Payment Account", {"parent": mode, "company": company}, "default_account")
+	if not from_acc:
+		frappe.throw(_("{0} has no account set.").format(mode))
+	if from_acc == to_acc:
+		frappe.throw(_("Choose another cash box to take the money from."))
+	cc = _branch_cost_center(branch) or frappe.get_cached_value("Company", company, "cost_center")
+	je = frappe.get_doc(
+		{
+			"doctype": "Journal Entry",
+			"company": company,
+			"posting_date": nowdate(),
+			"user_remark": (_("Into the returns safe") + (f" — {note.strip()}" if (note or "").strip() else "") + f" — {branch}"),
+			"accounts": [
+				{"account": to_acc, "debit_in_account_currency": amount, "cost_center": cc},
+				{"account": from_acc, "credit_in_account_currency": amount, "cost_center": cc},
+			],
+		}
+	)
+	je.flags.ignore_permissions = True
+	je.insert()
+	je.submit()
+	from xpos.api.order_returns import safe_balance
+
+	return {"name": je.name, "safe": safe, "balance": round(safe_balance(branch), 2)}

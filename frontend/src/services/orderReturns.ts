@@ -225,10 +225,26 @@ export function refundFor(order: OrderDetails, qty: Record<string, number>): num
 	return Math.min(paidLeft, Math.round(value * ratio * 100) / 100);
 }
 
+export interface ReturnSources {
+	branch?: string;
+	safe: { name: string; balance: number };
+	shifts?: { name: string; user_name: string; till: string; since: string; cash_mode: string }[];
+	modes?: string[];
+}
+
+/** Where the money can come from (the returns safe and its balance; from the web, open shifts). */
+export async function loadSources(invoice: string, web: boolean): Promise<ReturnSources> {
+	const pos = usePosStore();
+	const args = web ? { invoice } : { pos_profile: pos.profileName };
+	return (await call<ReturnSources>("xpos.api.order_returns.get_return_sources", args).catch(() => null)) || { safe: { name: "", balance: 0 } };
+}
+
 export interface ReturnRequest {
 	kind: ReturnKind;
 	/** The manager / owner who opened the invoices does it in their name. */
 	manager?: string;
+	/** From the web: the open shift whose drawer pays. */
+	webShift?: string;
 	order: OrderDetails;
 	qty: Record<string, number>;
 	action: Record<string, "restock" | "waste">;
@@ -259,6 +275,7 @@ export async function submitReturn(req: ReturnRequest): Promise<{ queued: boolea
 		at: localNow(),
 		offline: 0,
 		manager: req.manager || "",
+		web_shift: req.webShift || "",
 	};
 	const items: ReturnedLine[] = req.order.items
 		.filter((l) => (req.qty[key(l)] || 0) > 0)

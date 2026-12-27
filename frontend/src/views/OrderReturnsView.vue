@@ -44,10 +44,10 @@
 						<span>🧑‍💼 {{ r.user_name }}<template v-if="r.cashier_name"> · {{ __("on the till of {0}", [r.cashier_name]) }}</template></span>
 						<span dir="ltr">🕒 {{ r.at }}</span>
 						<span v-if="r.branch">🏪 {{ r.branch }}<template v-if="r.pos_profile"> · {{ r.pos_profile }}</template></span>
-						<span>💳 {{ r.refund_mode || __("No money back") }}</span>
+						<span>{{ String(r.source || "").includes("safe") ? "🔐" : "💳" }} {{ r.refund_mode || __("No money back") }}</span>
 						<span v-if="r.from_drawer" class="chip">💵 {{ __("From the drawer") }}</span>
 						<span v-if="r.old_shift" class="chip">⏮ {{ __("Order from an earlier shift") }}</span>
-						<span v-if="r.source === 'web'" class="chip">🌐 {{ __("Web") }}</span>
+						<span v-if="String(r.source || '').startsWith('web')" class="chip">🌐 {{ __("Web") }}</span>
 						<span v-if="r.offline" class="chip">📴 {{ __("Done without internet") }}</span>
 					</div>
 					<div class="mt-2 flex flex-wrap gap-1">

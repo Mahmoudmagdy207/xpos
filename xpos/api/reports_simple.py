@@ -198,6 +198,12 @@ def get_profit_and_loss(from_date: str | None = None, to_date: str | None = None
 			if r.root_type == "Expense" and r.account_type != "Cost of Goods Sold" and abs(flt(r.amt)) > 0.005
 		]
 		total_exp = sum(e["amount"] for e in expenses)
+		# Of the sales: orders made free after a complaint (already off the sales; shown to see
+		# what complaints cost).
+		comp = frappe.db.sql(
+			"""SELECT COUNT(*), SUM(refund_amount) FROM `tabXPOS Order Return` WHERE kind = 'Free' AND branch = %s AND DATE(at) BETWEEN %s AND %s""",
+			(b, start, end),
+		) if frappe.db.exists("DocType", "XPOS Order Return") else [(0, 0)]
 		out.append(
 			{
 				"branch": b,
@@ -207,6 +213,7 @@ def get_profit_and_loss(from_date: str | None = None, to_date: str | None = None
 				"expenses": sorted(expenses, key=lambda e: -e["amount"]),
 				"total_expenses": round(total_exp, 2),
 				"net": round(income - cogs - total_exp, 2),
+				"compensation": {"count": int(comp[0][0] or 0), "amount": round(flt(comp[0][1]), 2)},
 			}
 		)
 	return {"from": str(start), "to": str(end), "branches": out}
