@@ -602,6 +602,7 @@ export const SYNC_TABLES: SyncTableConfig[] = [
 			"tax_category",
 			"mobile_no",
 			"xpos_delivery_address",
+			"xpos_delivery_location",
 			"email_id",
 			"default_currency",
 			"loyalty_program",

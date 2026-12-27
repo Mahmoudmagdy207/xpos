@@ -300,7 +300,9 @@ def calc_delivery_charges(doc):
 				"description": doc.pos_delivery_charges,
 				"rate": 0,
 				"tax_amount": doc.pos_delivery_charges_rate,
-				"cost_center": charges_doc.cost_center,
+				# The branch's till books it to the branch (a cashier kept to the branch's cost
+				# centre can then open and return the order).
+				"cost_center": (frappe.db.get_value("POS Profile", doc.pos_profile, "cost_center") if doc.get("pos_profile") else None) or charges_doc.cost_center,
 				"account_head": charges_doc.shipping_account,
 			},
 		)

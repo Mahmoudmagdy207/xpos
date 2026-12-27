@@ -189,9 +189,11 @@ watch(
 				void window.electronAPI.db
 					.getCustomer(props.customer)
 					.then((c) => {
-						const row = (c || {}) as { mobile_no?: string; xpos_delivery_address?: string };
+						const row = (c || {}) as { mobile_no?: string; xpos_delivery_address?: string; xpos_delivery_location?: string };
 						if (!phone.value) phone.value = row.mobile_no || "";
 						if (!address.value) address.value = cleanAddress(row.xpos_delivery_address);
+						// Its place on the map (the QR code on the receipt).
+						if (!location.value) location.value = row.xpos_delivery_location || "";
 					})
 					.catch(() => undefined);
 			}

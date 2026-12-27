@@ -385,6 +385,20 @@ async function runMigrations(): Promise<void> {
 		log.warn("Migration for customers.xpos_delivery_address failed", err);
 	}
 
+	// The customer's place on the map (the QR code on the receipt, with or without internet).
+	try {
+		const [found] = await db.execute<RowDataPacket[]>(
+			"SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'customers' AND COLUMN_NAME = 'xpos_delivery_location'",
+		);
+		if ((found as RowDataPacket[]).length === 0) {
+			await db.execute("ALTER TABLE `customers` ADD COLUMN `xpos_delivery_location` TEXT DEFAULT NULL");
+			await db.execute("DELETE FROM `sync_meta` WHERE `key` = 'last_sync_customers'").catch(() => null);
+			log.info("Migration: added customers.xpos_delivery_location");
+		}
+	} catch (err) {
+		log.warn("Migration for customers.xpos_delivery_location failed", err);
+	}
+
 	// The cashier's category buttons (order, hidden) on the menu groups.
 	for (const [col, typedef] of [
 		["xpos_pos_order", "INT NOT NULL DEFAULT 0"],

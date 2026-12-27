@@ -114,6 +114,10 @@ def get_pos_invoice(doctype: str, name: str, ptype: str = "read"):
 	if doc.has_permission(ptype):
 		return doc
 	profile = scope.pos_profile
+	# An order of a till this user works on: theirs to open, even when a line of it (an older
+	# delivery charge) sits on the main cost centre their user permissions don't include.
+	if ptype == "read" and profile and user_may_use_profile(profile) and frappe.db.get_value("POS Profile", profile, "company") == scope.company:
+		return doc
 	if (
 		profile
 		and user_may_use_profile(profile)

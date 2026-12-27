@@ -117,7 +117,9 @@ def _fill_delivery_contact(invoice_doc) -> None:
 	meta = getattr(invoice_doc, "meta", None)
 	if meta and meta.has_field("xpos_delivery_location") and frappe.get_meta("Customer").has_field("xpos_delivery_location"):
 		if invoice_doc.get("xpos_delivery_location"):
-			frappe.db.set_value("Customer", customer, "xpos_delivery_location", invoice_doc.xpos_delivery_location, update_modified=False)
+			# Saved as a change, so every cashier computer of the branch gets it (works offline there).
+			if frappe.db.get_value("Customer", customer, "xpos_delivery_location") != invoice_doc.xpos_delivery_location:
+				frappe.db.set_value("Customer", customer, "xpos_delivery_location", invoice_doc.xpos_delivery_location)
 		elif invoice_doc.get("xpos_order_type") == "Delivery":
 			invoice_doc.xpos_delivery_location = frappe.db.get_value("Customer", customer, "xpos_delivery_location") or None
 
