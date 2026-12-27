@@ -33,6 +33,12 @@
 				<div class="muted" id="last"></div>
 				<div id="devices"></div>
 				<button class="ghost" id="now">اسحب دلوقتي</button>
+				<div id="svcOn" class="muted" style="display:none;margin-top:10px;color:#047857">🛡 شغال مع تشغيل الجهاز: بيسحب حتى لو محدش دخل على الويندوز بعد الريستارت.</div>
+				<div id="svcOff" style="display:none;margin-top:10px;border-top:1px solid #f3f4f6;padding-top:10px">
+					<div class="muted">دلوقتي بيسحب بس لما حد يكون داخل على الويندوز. شغّله مع تشغيل الجهاز (الويندوز هيسألك مرة واحدة "تسمح بتغييرات؟" دوس Yes، ومش هتربط تاني).</div>
+					<button id="svcBtn">شغّله مع تشغيل الجهاز</button>
+					<div class="muted" id="svcMsg"></div>
+				</div>
 			</div>
 			<div class="card" id="toolsCard">
 				<b>سحب فترة بإيدك</b>
@@ -113,6 +119,8 @@
 				$("ver").textContent = "v" + (s.version || "");
 				$("dot").className = "dot " + (s.state === "ok" ? "ok" : s.state === "running" ? "running" : s.state === "warn" || s.state === "setup" ? "warn" : "");
 				$("state").textContent = names[s.state] || s.state;
+				$("svcOn").style.display = s.mode === "service" ? "block" : "none";
+				$("svcOff").style.display = s.canService && s.mode !== "service" && s.paired ? "block" : "none";
 				$("msg").textContent = s.message || "";
 				$("last").textContent = (s.lastRun ? "آخر سحب: " + s.lastRun : "") + (s.waiting ? " · مستني يترفع: " + s.waiting : "");
 				if (s.server && !$("server").value) $("server").value = s.server;
@@ -136,6 +144,13 @@
 				}
 			});
 			$("now").onclick = () => window.sync.now();
+			$("svcBtn").onclick = async () => {
+				$("svcBtn").disabled = true;
+				$("svcMsg").textContent = "استنى… لو الويندوز سألك دوس Yes";
+				const r = await window.sync.installService();
+				$("svcBtn").disabled = false;
+				$("svcMsg").textContent = r.ok ? "✓ اتشغل مع تشغيل الجهاز" : (/Pair this computer/.test(r.message || "") ? "اربط الجهاز بالسيرفر الأول." : "ما اتشغلش (الويندوز ما اتسمحش). البصمات لسه بتتسحب طول ما حد داخل على الويندوز.");
+			};
 			$("repair").onclick = () => { window.__repair = true; $("pairedCard").style.display = "none"; $("pairCard").style.display = "block"; };
 			let editing = null;
 			async function loadDevices() {

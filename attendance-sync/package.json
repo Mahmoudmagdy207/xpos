@@ -20,10 +20,25 @@
   "build": {
     "appId": "com.xpos.attendance-sync",
     "productName": "Attendance Sync",
-    "directories": { "output": "release", "buildResources": "res" },
-    "files": ["*.js", "*.html", "icon.ico", "package.json"],
+    "directories": {
+      "output": "release",
+      "buildResources": "res"
+    },
+    "files": [
+      "*.js",
+      "*.html",
+      "icon.ico",
+      "package.json"
+    ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "artifactName": "Attendance-Sync-Setup.${ext}",
       "icon": "icon.ico"
     },
@@ -37,6 +52,31 @@
     "publish": {
       "provider": "generic",
       "url": "https://github.com/Mahmoudmagdy207/xpos/releases/download/attendance-latest"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "service",
+        "to": "service",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "service.js",
+        "to": "service/service.js"
+      },
+      {
+        "from": "core.js",
+        "to": "service/core.js"
+      },
+      {
+        "from": "hikvision.js",
+        "to": "service/hikvision.js"
+      },
+      {
+        "from": "dpapi.js",
+        "to": "service/dpapi.js"
+      }
+    ]
   }
 }

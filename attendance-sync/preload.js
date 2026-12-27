@@ -13,5 +13,6 @@ contextBridge.exposeInMainWorld("sync", {
 	pullRange: (args) => ipcRenderer.invoke("pull-range", args),
 	setClock: (args) => ipcRenderer.invoke("set-clock", args),
 	autoClock: (on) => ipcRenderer.invoke("auto-clock", on),
+	installService: () => ipcRenderer.invoke("install-service"),
 	onStatus: (fn) => ipcRenderer.on("status", (_e, s) => fn(s)),
 });
