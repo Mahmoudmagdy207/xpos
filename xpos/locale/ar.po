@@ -14590,3 +14590,9 @@ msgstr "اختار خزنة تانية تاخد منها الفلوس."
 
 msgid "That shift is not open anymore."
 msgstr "الشيفت ده اتقفل."
+
+msgid "Back to the store from returned order {0}"
+msgstr "رجع للمخزن من مرتجع الأوردر {0}"
+
+msgid "Back to the store entry"
+msgstr "قيد الرجوع للمخزن"

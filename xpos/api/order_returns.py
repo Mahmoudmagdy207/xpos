@@ -426,9 +426,9 @@ def create(data, pos_opening_shift: str = "") -> dict:
 	ret.submit()
 	amount = abs(flt(ret.rounded_total or ret.grand_total))
 
-	waste_entry = ""
-	if cint(ret.update_stock):
-		waste_entry = _waste(ret, actions, src, reason)
+	# What goes back on the shelf comes in by a stock entry (the order's food was taken out when it
+	# was sold; waste simply stays out). Never stops the return.
+	waste_entry = _restock(src, want, actions, reason) if cint(src.update_stock) else ""
 
 	if kind == "Free" and not p["owner"] and p["free_mode"] != "open" and frappe.get_meta("User").has_field("xpos_free_left"):
 		used = 1 if p["free_mode"] == "count" else amount
@@ -520,8 +520,9 @@ def _build(src, want: dict, ratio: float, mode: str, shift: str, till: str, kind
 		ret.pos_opening_shift = shift or None
 	if ret.meta.has_field("xpos_local_id"):
 		ret.xpos_local_id = None
-	# Free: the food was eaten, nothing comes back to the store.
-	ret.update_stock = 0 if kind == "Free" else cint(src.update_stock)
+	# The return itself moves no stock (see _restock): a past negative balance of a material can't
+	# get in its way, and waste needs nothing.
+	ret.update_stock = 0
 	if ret.meta.has_field("xpos_return_kind"):
 		ret.xpos_return_kind = kind
 		ret.xpos_return_reason = reason
@@ -549,45 +550,49 @@ def _build(src, want: dict, ratio: float, mode: str, shift: str, till: str, kind
 	return ret
 
 
-def _waste(ret, actions: dict, src, reason: str) -> str:
-	"""Lines written off: what the return put back in the store goes out again as waste."""
-	rows = []
-	waste_lines = {it.name: it for it in ret.items if actions.get(it.get("sales_invoice_item")) == "waste"}
-	if not waste_lines:
-		return ""
-	packed = {}
-	for pi in ret.get("packed_items") or []:
-		packed.setdefault(pi.parent_detail_docname, []).append(pi)
-	for name, it in waste_lines.items():
-		parts = packed.get(name) or []
-		if parts:
-			for pi in parts:
-				if cint(frappe.get_cached_value("Item", pi.item_code, "is_stock_item")):
-					rows.append({"item_code": pi.item_code, "qty": abs(flt(pi.qty)), "warehouse": pi.warehouse or it.warehouse})
-		elif cint(frappe.get_cached_value("Item", it.item_code, "is_stock_item")):
-			rows.append({"item_code": it.item_code, "qty": abs(flt(it.stock_qty or it.qty)), "uom": it.stock_uom, "warehouse": it.warehouse})
-	rows = [r for r in rows if r["qty"] > 0 and r["warehouse"]]
+def _restock(src, want: dict, actions: dict, reason: str) -> str:
+	"""Lines back to the store: the item (or its recipe's materials) comes in again."""
+	rows = {}
+	by_row = {r.name: r for r in src.items}
+	for row, q in want.items():
+		if actions.get(row) != "restock":
+			continue
+		it = by_row[row]
+		wh = it.warehouse or frappe.db.get_value("POS Profile", src.pos_profile, "warehouse")
+		if not wh:
+			continue
+		parts = frappe.get_all("Product Bundle Item", filters={"parent": it.item_code}, fields=["item_code", "qty"]) if frappe.db.exists("Product Bundle", it.item_code) else []
+		for code, qty in [(p.item_code, flt(p.qty) * q) for p in parts] or [(it.item_code, q * flt(it.conversion_factor or 1))]:
+			if not cint(frappe.get_cached_value("Item", code, "is_stock_item")) or qty <= 0:
+				continue
+			key = (code, wh)
+			rows[key] = rows.get(key, 0) + qty
 	if not rows:
 		return ""
+	frappe.db.savepoint("xpos_return_restock")
 	try:
-		with frappe.db.savepoint("xpos_return_waste"):
-			doc = frappe.get_doc(
-				{
-					"doctype": "Stock Entry",
-					"stock_entry_type": "Material Issue",
-					"purpose": "Material Issue",
-					"company": ret.company,
-					"remarks": _("Waste from returned order {0}").format(src.name) + (f" — {reason}" if reason else ""),
-					"items": [{"item_code": r["item_code"], "qty": r["qty"], "s_warehouse": r["warehouse"]} for r in rows],
-				}
-			)
-			doc.flags.ignore_permissions = True
-			doc.flags.ignore_user_permissions = True
-			doc.insert()
-			doc.submit()
-			return doc.name
+		items = []
+		for (code, wh), qty in rows.items():
+			rate = flt(frappe.db.get_value("Bin", {"item_code": code, "warehouse": wh}, "valuation_rate")) or flt(frappe.get_cached_value("Item", code, "valuation_rate"))
+			items.append({"item_code": code, "qty": qty, "t_warehouse": wh, "basic_rate": rate, "allow_zero_valuation_rate": 0 if rate else 1})
+		doc = frappe.get_doc(
+			{
+				"doctype": "Stock Entry",
+				"stock_entry_type": "Material Receipt",
+				"purpose": "Material Receipt",
+				"company": src.company,
+				"remarks": _("Back to the store from returned order {0}").format(src.name) + (f" — {reason}" if reason else ""),
+				"items": items,
+			}
+		)
+		doc.flags.ignore_permissions = True
+		doc.flags.ignore_user_permissions = True
+		doc.insert()
+		doc.submit()
+		return doc.name
 	except Exception:
-		frappe.log_error(title="Return waste entry", message=frappe.get_traceback())
+		frappe.db.rollback(save_point="xpos_return_restock")
+		frappe.log_error(title="Return back to the store", message=frappe.get_traceback())
 		return ""
 
 

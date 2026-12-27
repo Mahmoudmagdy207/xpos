@@ -77,10 +77,11 @@ function messageFromTraceback(traceback: string): string {
 function extractErrorMessage(data: Record<string, unknown>, status: number, traceback: string): string {
 	if (data._server_messages) {
 		try {
-			const serverMessages = JSON.parse(data._server_messages as string);
-			const firstMessage = serverMessages[0];
-			const parsed = typeof firstMessage === "string" ? JSON.parse(firstMessage) : firstMessage;
-			const text = parsed.message || parsed.title;
+			const serverMessages = (JSON.parse(data._server_messages as string) as unknown[]).map((m) => (typeof m === "string" ? JSON.parse(m) : m) as Record<string, unknown>);
+			// The error itself, not a warning shown on the way (e.g. a blue "negative stock" note).
+			const isNote = (m: Record<string, unknown>) => m.indicator === "blue" || m.indicator === "orange" || /^warning/i.test(String(m.title || ""));
+			const parsed = serverMessages.find((m) => m.raise_exception) || serverMessages.filter((m) => !isNote(m)).pop() || serverMessages[serverMessages.length - 1];
+			const text = parsed && (parsed.message || parsed.title);
 			if (text) return stripHtml(String(text));
 		} catch {}
 	}

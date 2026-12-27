@@ -7,7 +7,7 @@
  "owner": "Administrator",
  "modified_by": "Administrator",
  "creation": "2026-12-26 23:10:00.000000",
- "modified": "2026-12-26 23:58:00.000000",
+ "modified": "2026-12-27 14:10:00.000000",
  "autoname": "hash",
  "naming_rule": "Random",
  "track_changes": 0,
@@ -131,7 +131,7 @@
   {
    "fieldname": "waste_entry",
    "fieldtype": "Link",
-   "label": "Waste entry",
+   "label": "Back to the store entry",
    "options": "Stock Entry"
   },
   {
