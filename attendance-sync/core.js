@@ -10,7 +10,7 @@ const crypto = require("crypto");
 const { Hikvision } = require("./hikvision");
 
 /**
- * @param {{dataDir: string, version: string, seal: (s: string) => string, open: (s: string) => string, onStatus?: (s: object) => void}} opts
+ * @param {{dataDir: string, version: string, seal: (s: string) => string | Promise<string>, open: (s: string) => string, onStatus?: (s: object) => void}} opts
  */
 function createCore(opts) {
 	const { dataDir, version: VERSION, seal: sealToken, open: openToken } = opts;
@@ -112,7 +112,7 @@ function createCore(opts) {
 		c.agentName = agentName || os.hostname();
 		saveConfig(c);
 		const res = await api("xpos.api.attendance_sync.pair", { agent_name: c.agentName }, { post: true, cookie });
-		c.token = sealToken(res.token);
+		c.token = await sealToken(res.token);
 		saveConfig(c);
 		await fetch(`${server}/api/method/logout`, { headers: { Cookie: cookie } }).catch(() => undefined);
 		log("paired as", c.agentName, "with", server);
@@ -355,7 +355,7 @@ function createCore(opts) {
 					c.devices.push(row);
 				}
 				Object.assign(row, { device_name: d.device_name, branch: d.branch, brand: d.brand || "Hikvision", ip: String(d.ip).trim(), port: Number(d.port) || 80, username: d.username || "admin" });
-				if (d.password) row.pass = sealToken(d.password);
+				if (d.password) row.pass = await sealToken(d.password);
 				if (row.server && c.blocked) delete c.blocked[row.server];
 				saveConfig(c);
 				let info = {};

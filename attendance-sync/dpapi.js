@@ -3,7 +3,7 @@
 "use strict";
 
 const path = require("path");
-const { execFileSync } = require("child_process");
+const { execFile, execFileSync } = require("child_process");
 
 const PS = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
 const HEAD = "Add-Type -AssemblyName System.Security; $t=[Console]::In.ReadToEnd().Trim();";
@@ -15,8 +15,14 @@ const run = (script, input) => execFileSync(PS, ["-NoProfile", "-NonInteractive"
 
 const cache = new Map();
 
+// Sealing never blocks (the window stays responsive while PowerShell starts).
 function seal(text) {
-	return "m1:" + run(PROTECT, Buffer.from(String(text), "utf8").toString("base64"));
+	return new Promise((resolve, reject) => {
+		const child = execFile(PS, ["-NoProfile", "-NonInteractive", "-Command", PROTECT], { encoding: "utf8", windowsHide: true, timeout: 60000 }, (err, out) =>
+			err ? reject(err) : resolve("m1:" + String(out).trim()),
+		);
+		child.stdin.end(Buffer.from(String(text), "utf8").toString("base64"));
+	});
 }
 
 function open(value) {

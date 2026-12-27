@@ -17,6 +17,18 @@ const VERSION = app.getVersion();
 const isWin = process.platform === "win32";
 const SERVICE_HOME = path.join(process.env.ProgramData || "C:\\ProgramData", "AttendanceSync");
 const SERVICE_PORT = 47391;
+// Each step of starting written down (to see where a computer gets stuck).
+function boot(msg) {
+	try {
+		const dir = path.join(app.getPath("userData"), "logs");
+		fs.mkdirSync(dir, { recursive: true });
+		fs.appendFileSync(path.join(dir, "boot.log"), `${new Date().toISOString()} [${process.pid}] ${msg}\n`);
+	} catch {}
+}
+boot(`process start ${VERSION} ${process.argv.slice(1).join(" ")}`);
+process.on("uncaughtException", (e) => boot(`ERROR ${e && e.stack ? e.stack : e}`));
+process.on("unhandledRejection", (e) => boot(`ERROR (promise) ${e && e.stack ? e.stack : e}`));
+
 let win = null;
 let tray = null;
 let mode = "local"; // "service" once the service answers
@@ -82,6 +94,7 @@ async function checkMode() {
 		if (mode !== "service") {
 			mode = "service";
 			local?.stop();
+			boot("using the service");
 			log("using the service", st.version);
 		}
 		show(st);
@@ -89,6 +102,7 @@ async function checkMode() {
 		// The service stopped answering: pull here meanwhile (punches never wait).
 		mode = "local";
 		localCore().start(1000);
+		boot("service stopped answering");
 		log("service not answering: pulling here");
 	}
 	return st;
@@ -124,8 +138,11 @@ async function installService({ asked = false } = {}) {
 	installing = true;
 	const tmp = path.join(os.tmpdir(), `attendance-move-${crypto.randomBytes(6).toString("hex")}.json`);
 	try {
-		const moved = { ...c, token: dpapi.seal(openAny(c.token)) };
-		moved.devices = (c.devices || []).map((d) => (d.pass ? { ...d, pass: dpapi.seal(openAny(d.pass)) } : d));
+		boot("service: sealing the pairing for this computer");
+		const moved = { ...c, token: await dpapi.seal(openAny(c.token)) };
+		moved.devices = [];
+		for (const d of c.devices || []) moved.devices.push(d.pass ? { ...d, pass: await dpapi.seal(openAny(d.pass)) } : d);
+		boot("service: asking Windows to install it");
 		delete moved.serviceDeclined;
 		delete moved.movedToService;
 		fs.writeFileSync(tmp, JSON.stringify(moved, null, 1));
@@ -220,10 +237,19 @@ ipcMain.handle("sync", async () => {
 ipcMain.handle("install-service", () => installService({ asked: true }));
 
 if (!app.requestSingleInstanceLock()) {
-	app.quit();
+	boot("another copy is running: leaving");
+	app.exit(0);
 } else {
 	app.on("second-instance", openWindow);
 	app.whenReady().then(async () => {
+		boot("ready");
+		// Pulling starts first, whatever happens next (the service, if there, takes over).
+		try {
+			localCore().start(3000);
+			boot("pulling here started");
+		} catch (e) {
+			boot(`pulling not started: ${e.stack || e}`);
+		}
 		app.setLoginItemSettings({ openAtLogin: true, args: ["--hidden"] });
 		const icon = nativeImage.createFromPath(path.join(__dirname, "icon.ico"));
 		tray = new Tray(icon);
@@ -244,6 +270,7 @@ if (!app.requestSingleInstanceLock()) {
 		tray.on("click", openWindow);
 		const c = readLocalConfig();
 		if (!process.argv.includes("--hidden") || !(c && c.token)) openWindow();
+		boot("tray and window done");
 		try {
 			const { autoUpdater } = require("electron-updater");
 			autoUpdater.autoDownload = true;
@@ -252,12 +279,10 @@ if (!app.requestSingleInstanceLock()) {
 			autoUpdater.checkForUpdates().catch(() => undefined);
 			setInterval(() => autoUpdater.checkForUpdates().catch(() => undefined), 6 * 3600000);
 		} catch {}
-		const st = await checkMode();
-		if (!st) {
-			localCore().start(3000);
-			// Paired before (an older version): install the service and move the pairing, once.
-			if (isWin && c && c.token) setTimeout(() => installService(), 5000);
-		}
+		const st = await Promise.race([checkMode(), new Promise((r) => setTimeout(() => r(null), 6000))]);
+		boot(`service ${st ? "answering" : "not there"}`);
+		// Paired before (an older version): install the service and move the pairing, once.
+		if (!st && isWin && c && c.token) setTimeout(() => installService(), 8000);
 		// The service shown live; and back to pulling here if it ever stops answering.
 		setInterval(checkMode, 15000);
 	});
