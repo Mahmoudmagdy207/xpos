@@ -111,3 +111,19 @@ def till_sale_before_submit(doc, method=None):
 
 def till_sale_after_submit(doc, method=None):
 	frappe.flags.xpos_sale = False
+
+
+# The Company's default warehouse / cost centre must not lock a cashier kept to their branch's
+# warehouse and cost centre out of the Company record: ERPNext reads it ("may this user read the
+# company?") in many accounting steps (cash account, company defaults...), and the default is
+# the main store / main cost centre, never the branch's.
+COMPANY_LINKS_FREE = ("Warehouse", "Cost Center", "Branch", "POS Profile")
+
+
+def free_company_defaults():
+	from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+	for f in frappe.get_meta("Company").fields:
+		if f.fieldtype == "Link" and f.options in COMPANY_LINKS_FREE and not f.ignore_user_permissions:
+			make_property_setter("Company", f.fieldname, "ignore_user_permissions", 1, "Check", validate_fields_for_doctype=False)
+	frappe.clear_cache(doctype="Company")

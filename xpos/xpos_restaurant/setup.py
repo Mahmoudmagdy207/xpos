@@ -603,6 +603,9 @@ def setup_restaurant():
 
 	setup_staff()
 	setup_branches()
+	from xpos.xpos_restaurant.branches import free_company_defaults
+
+	free_company_defaults()
 
 	from xpos.xpos_restaurant.owner import setup as setup_owner
 
