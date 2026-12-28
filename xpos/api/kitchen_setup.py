@@ -176,7 +176,8 @@ def get_branch_kitchen(branch: str | None = None) -> dict:
 	b = frappe.db.get_value(
 		"Branch",
 		branch,
-		["xpos_packing_screen", "xpos_packing_copy", "xpos_packing_printer_ip", "xpos_packing_printer_port", "xpos_packing_paper_width", "xpos_packing_users", "xpos_late_minutes"],
+		["xpos_packing_screen", "xpos_packing_copy", "xpos_packing_printer_ip", "xpos_packing_printer_port", "xpos_packing_paper_width", "xpos_packing_users", "xpos_late_minutes"]
+		+ [f for f in ("xpos_packing_at_cashier", "xpos_bill_on_kitchen") if frappe.get_meta("Branch").has_field(f)],
 		as_dict=True,
 	) or {}
 	return {
@@ -193,7 +194,9 @@ def get_branch_kitchen(branch: str | None = None) -> dict:
 			"port": cint(b.get("xpos_packing_printer_port")) or 9100,
 			"paper_width": b.get("xpos_packing_paper_width") or "80mm",
 			"users": users_of(b.get("xpos_packing_users")),
+			"at_cashier": cint(b.get("xpos_packing_at_cashier")),
 		},
+		"bill_on_kitchen": cint(b.get("xpos_bill_on_kitchen")),
 		"late_minutes": cint(b.get("xpos_late_minutes")) or 15,
 		"sections": [
 			_section_dict(n)
@@ -230,6 +233,11 @@ def save_branch_kitchen(branch: str, data) -> dict:
 			"xpos_packing_paper_width": printer["paper_width"],
 			"xpos_packing_users": "\n".join(u for u in dict.fromkeys(packing.get("users") or []) if u in valid_users),
 			"xpos_late_minutes": max(1, cint(data.get("late_minutes") or 15)),
+			**(
+				{"xpos_packing_at_cashier": 1 if cint(packing.get("at_cashier")) else 0, "xpos_bill_on_kitchen": 1 if cint(data.get("bill_on_kitchen")) else 0}
+				if frappe.get_meta("Branch").has_field("xpos_bill_on_kitchen")
+				else {}
+			),
 		},
 	)
 	for till in branch_profiles(branch):
@@ -244,6 +252,9 @@ def save_branch_kitchen(branch: str, data) -> dict:
 			doc.xpos_packing_printer_ip = printer["ip"]
 			doc.xpos_packing_printer_port = printer["port"]
 			doc.xpos_packing_paper_width = printer["paper_width"]
+		if doc.meta.has_field("xpos_bill_on_kitchen"):
+			doc.xpos_packing_at_cashier = 1 if cint(packing.get("at_cashier")) else 0
+			doc.xpos_bill_on_kitchen = 1 if cint(data.get("bill_on_kitchen")) else 0
 		doc.flags.ignore_permissions = True
 		doc.save()
 	return get_branch_kitchen(branch)

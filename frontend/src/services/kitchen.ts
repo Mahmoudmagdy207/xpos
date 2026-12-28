@@ -402,7 +402,10 @@ export async function sendToKitchen(options: SendOptions): Promise<KitchenTicket
 
 	const ref = currentOrderRef(cart);
 	await syncSentFromServer(ref);
-	const rows = buildKitchenDelta(cart.items, getSent(ref));
+	const sentBefore = getSent(ref);
+	const rows = buildKitchenDelta(cart.items, sentBefore);
+	// Nothing of this order went to the kitchen before: the whole order (else a change).
+	const first = !Object.values(sentBefore || {}).some((q) => Number(q) > 0);
 	if (!rows.length) {
 		if (!options.silent) showInfo(__("Nothing new to send to the kitchen"));
 		return null;
@@ -436,6 +439,7 @@ export async function sendToKitchen(options: SendOptions): Promise<KitchenTicket
 			const toPrint = (tickets || []).filter((t) => t.print_mode === "Cashier Device");
 			if (toPrint.length) printKitchenTickets(toPrint);
 			pushToScreens(tickets || []);
+			packingFor(profile, payload, rows, first, (tickets || []).find((t) => t.ticket_no)?.ticket_no);
 			if (!options.silent) {
 				const numbers = [...new Set((tickets || []).map((t) => t.ticket_no))].join(", ");
 				showSuccess(__("Sent to kitchen — ticket #{0}", [numbers]));
@@ -463,8 +467,22 @@ export async function sendToKitchen(options: SendOptions): Promise<KitchenTicket
 	}
 	// The screens on the shop network get the order even without internet.
 	pushToScreens(offline);
+	packingFor(profile, payload, rows, first, offline.find((t) => t.ticket_no)?.ticket_no);
 	if (!options.silent) showInfo(__("Offline: the kitchen ticket will be sent when the connection returns"));
 	return "queued";
+}
+
+/** The packing paper with the kitchen ticket (in the background: the cashier goes on). */
+function packingFor(profile: ProfileLike | null, payload: KitchenPayload, rows: KitchenRow[], first: boolean, ticketNo?: number) {
+	void import("@/services/packing")
+		.then(({ printPackingWithKitchen }) =>
+			printPackingWithKitchen(
+				profile as never,
+				{ ticketNo, invoice: payload.order_no, orderType: payload.order_type, table: payload.table_no, customer: payload.customer_name, notes: payload.notes, first },
+				rows.map((r) => ({ item_name: r.item_name, qty: Number(r.qty) || 0, notes: r.notes })),
+			),
+		)
+		.catch((e) => console.error("Packing paper failed", e));
 }
 
 /**

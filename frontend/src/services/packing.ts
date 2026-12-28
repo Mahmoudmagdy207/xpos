@@ -1,7 +1,9 @@
 /**
- * The packing copy: when the branch turns it on, every paid order prints one more paper for whoever
- * gathers the order: the full invoice again, or a packing slip (order number and items, no prices).
- * It goes to the branch's packing printer, or to the cashier's own printer when there is none.
+ * The packing paper: when the branch turns it on, it prints together with the kitchen ticket (the
+ * packer gets the bags, drinks and sauces ready while the kitchen cooks), and a change to the order
+ * prints the change only. It goes to the branch's packing printer; with none, to the cashier's own
+ * printer only when the branch says so, else nothing.
+ * (A branch that doesn't send orders to the kitchen gets it when the order is paid, as before.)
  */
 import { printHtml, printReceiptHtml } from "@/composables/usePrintInvoice";
 import { getCachedReceiptContext } from "@/services/dbBridge";
@@ -17,6 +19,7 @@ export interface PackingProfile {
 	xpos_packing_printer_ip?: string | null;
 	xpos_packing_printer_port?: number | null;
 	xpos_packing_paper_width?: string | null;
+	xpos_packing_at_cashier?: number | boolean | null;
 }
 
 export interface PackingSlip {
@@ -29,6 +32,48 @@ export interface PackingSlip {
 	customer?: string;
 	notes?: string;
 	items: { item_name: string; qty: number; notes?: string | null }[];
+}
+
+/** Where the packing paper prints: the packing printer, the cashier's printer, or nowhere. */
+function packingTarget(profile: PackingProfile | null | undefined): "network" | "cashier" | "" {
+	if (String(profile?.xpos_packing_printer_ip || "").trim()) return "network";
+	return profile?.xpos_packing_at_cashier ? "cashier" : "";
+}
+
+/** The packing paper of what just went to the kitchen (the whole order, or a change to it). */
+export async function printPackingWithKitchen(
+	profile: PackingProfile | null | undefined,
+	order: { ticketNo?: number | null; invoice?: string; orderType?: string; table?: string; customer?: string; notes?: string; first: boolean },
+	rows: { item_name: string; qty: number; notes?: string | null }[],
+): Promise<void> {
+	if (!packingCopy(profile) || !packingTarget(profile) || !rows.length) return;
+	const items = rows.map((r) =>
+		Number(r.qty) < 0 ? { item_name: `✖ ${__("Cancelled")}: ${r.item_name}`, qty: -Number(r.qty), notes: r.notes } : { item_name: r.item_name, qty: Number(r.qty), notes: r.notes },
+	);
+	const slip: PackingSlip = {
+		title: order.first ? `📦 ${__("Packing")}` : `📦 ${__("Packing")} — ${__("Change")}`,
+		ticketNo: order.ticketNo,
+		invoice: order.invoice,
+		orderType: order.orderType,
+		table: order.table,
+		customer: order.customer,
+		// The order's notes once (with the whole order); a change carries only its items' notes.
+		notes: order.first ? order.notes : "",
+		items,
+	};
+	await sendPacking(profile, buildPackingSlipHtml(slip));
+}
+
+async function sendPacking(profile: PackingProfile | null | undefined, html: string): Promise<void> {
+	const target = packingTarget(profile);
+	if (target === "cashier") {
+		await printReceiptHtml(html);
+		return;
+	}
+	if (target !== "network") return;
+	const printer = { ip: String(profile?.xpos_packing_printer_ip || "").trim(), port: Number(profile?.xpos_packing_printer_port) || 9100, paper_width: profile?.xpos_packing_paper_width || "80mm" };
+	if (canPrintToNetwork() && (await printToNetwork(html, printer))) return;
+	printHtml(html);
 }
 
 export function packingCopy(profile: PackingProfile | null | undefined): "" | "Invoice" | "Slip" {
@@ -90,14 +135,14 @@ export function buildPackingSlipHtml(slip: PackingSlip): string {
 	</body></html>`;
 }
 
-/** Print the packing copy of a paid order (nothing when the branch doesn't use it). */
+/** The packing copy of a paid order, for a branch that doesn't send orders to the kitchen. */
 export async function printPackingCopy(
 	profile: PackingProfile | null | undefined,
 	slip: PackingSlip,
 	receipt?: ReceiptSnapshot | null,
 ): Promise<void> {
 	const kind = packingCopy(profile);
-	if (!kind) return;
+	if (!kind || !packingTarget(profile)) return;
 	let html = "";
 	if (kind === "Invoice" && receipt) {
 		try {
@@ -108,15 +153,7 @@ export async function printPackingCopy(
 		}
 	}
 	if (!html) html = buildPackingSlipHtml(slip);
-	const ip = String(profile?.xpos_packing_printer_ip || "").trim();
-	if (!ip) {
-		// No packing printer: one more paper from the cashier's own printer.
-		await printReceiptHtml(html);
-		return;
-	}
-	const printer = { ip, port: Number(profile?.xpos_packing_printer_port) || 9100, paper_width: profile?.xpos_packing_paper_width || "80mm" };
-	if (canPrintToNetwork() && (await printToNetwork(html, printer))) return;
-	printHtml(html);
+	await sendPacking(profile, html);
 }
 
 /** The number printed on the receipt: a sale kept on this computer (LOCAL-15) shows as BR01-POS02-15. */

@@ -168,6 +168,8 @@
 							<p class="text-xs text-muted-foreground">{{ __("With the screen on, the tickets show on the screen and print too.") }}</p>
 							<p v-if="kitchen.screen" class="text-xs text-muted-foreground">📺 {{ __("Which computer is each section's screen, and its IP: the Printers tab.") }}</p>
 							<label class="row">{{ __("An order is late after (minutes)") }}<input v-model.number="kitchen.late_minutes" type="number" min="1" class="field w-24" /></label>
+							<Toggle v-model="kitchen.bill_on_kitchen" :label="__('Print the customer\'s bill when the order goes to the kitchen')" />
+							<p class="text-xs text-muted-foreground">{{ kitchen.bill_on_kitchen ? __("A bill marked \"not paid yet\" prints with the kitchen ticket, and the receipt prints again when paid.") : __("The customer's receipt prints once: at payment (hall, takeaway, pickup) or when the driver takes the order (delivery).") }}</p>
 						</div>
 
 						<div class="card space-y-2">
@@ -182,6 +184,7 @@
 							<label class="row">{{ __("Packing printer IP") }}<input v-model.trim="kitchen.packing.ip" class="field w-40" dir="ltr" placeholder="192.168.1.70" /></label>
 							<label v-if="kitchen.packing.ip" class="row">{{ __("Port") }}<input v-model.number="kitchen.packing.port" type="number" class="field w-24" dir="ltr" /></label>
 							<label v-if="kitchen.packing.ip" class="row">{{ __("Paper width") }}<select v-model="kitchen.packing.paper_width" class="field w-auto"><option>80mm</option><option>58mm</option></select></label>
+							<Toggle v-if="!kitchen.packing.ip" v-model="kitchen.packing.at_cashier" :label="__('No packing printer: print it on the cashier\'s printer')" />
 							<label class="row">{{ __("Packing copy") }}
 								<select v-model="kitchen.packing.copy" class="field w-auto">
 									<option value="">{{ __("None") }}</option>
@@ -189,7 +192,7 @@
 									<option value="Slip">{{ __("Packing slip (no prices)") }}</option>
 								</select>
 							</label>
-							<p class="text-xs text-muted-foreground">{{ kitchen.packing.copy ? (kitchen.packing.ip ? __("Each paid order prints this copy on the packing printer.") : __("No packing printer: the cashier prints this copy too.")) : __("Nothing extra is printed.") }}</p>
+							<p class="text-xs text-muted-foreground">{{ packingHint }}</p>
 						</div>
 						<button v-if="kitchen.can_edit" type="button" class="btn-primary" :disabled="busy" @click="saveKitchen">{{ __("Save") }}</button>
 
@@ -477,6 +480,16 @@ const branchHint = params.get("branch") || (() => {
 })();
 const kBranch = ref(branchHint);
 const kitchen = ref<Row>({ branches: [], branch: null, sections: [], groups: [], users: [], packing: { users: [] }, can_edit: false });
+/** Where the packing paper goes, and when, in plain words. */
+const packingHint = computed(() => {
+	const p = kitchen.value.packing || {};
+	if (!p.copy) return __("Nothing extra is printed.");
+	if (!p.ip && !p.at_cashier) return __("No packing printer and the cashier's printer is off: nothing is printed.");
+	const where = p.ip ? __("the packing printer") : __("the cashier's printer");
+	return kitchen.value.send
+		? __("Prints on {0} with the kitchen ticket; a change to the order prints the change only.", [where])
+		: __("Prints on {0} when the order is paid.", [where]);
+});
 const section = ref<Row | null>(null);
 const pBranch = ref(branchHint);
 const printers = ref<Row>({ branches: [], branch: null, tills: [], devices: [], can_edit: false });

@@ -14599,3 +14599,42 @@ msgstr "قيد الرجوع للمخزن"
 
 msgid "Its recipe: choose what goes back to the store"
 msgstr "مكوناتها: اختار اللي يرجع للمخزن"
+
+msgid "Print with the notes"
+msgstr "اطبع بالملحوظة"
+
+msgid "Print the customer's bill when the order goes to the kitchen"
+msgstr "اطبع فاتورة العميل لما الأوردر يروح المطبخ"
+
+msgid "A bill marked \"not paid yet\" prints with the kitchen ticket, and the receipt prints again when paid."
+msgstr "فاتورة مكتوب عليها \"لسه متدفعتش\" بتتطبع مع بون المطبخ، والفاتورة بتتطبع تاني وقت الدفع."
+
+msgid "The customer's receipt prints once: at payment (hall, takeaway, pickup) or when the driver takes the order (delivery)."
+msgstr "فاتورة العميل بتتطبع مرة واحدة: وقت الدفع (صالة، تيك أواي، استلام) أو لما الطيار ياخد الأوردر (دليفري)."
+
+msgid "No packing printer: print it on the cashier's printer"
+msgstr "مفيش برنتر تجميع: اطبعها على برنتر الكاشير"
+
+msgid "No packing printer and the cashier's printer is off: nothing is printed."
+msgstr "مفيش برنتر تجميع وبرنتر الكاشير مقفول: مش هيتطبع حاجة."
+
+msgid "the packing printer"
+msgstr "برنتر التجميع"
+
+msgid "the cashier's printer"
+msgstr "برنتر الكاشير"
+
+msgid "Prints on {0} with the kitchen ticket; a change to the order prints the change only."
+msgstr "بتتطبع على {0} مع بون المطبخ، ولو الأوردر اتعدل بيتطبع التعديل بس."
+
+msgid "Prints on {0} when the order is paid."
+msgstr "بتتطبع على {0} وقت دفع الأوردر."
+
+msgid "No packing printer: the cashier prints the packing paper"
+msgstr "مفيش برنتر تجميع: الكاشير يطبع ورقة التجميع"
+
+msgid "Packing paper on the cashier's printer"
+msgstr "ورقة التجميع على برنتر الكاشير"
+
+msgid "Customer's bill when sent to the kitchen"
+msgstr "فاتورة العميل مع المطبخ"

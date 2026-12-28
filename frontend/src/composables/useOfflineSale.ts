@@ -24,7 +24,7 @@ export function useOfflineSale() {
 
 	async function completeOfflineSale(
 		invoiceData: InvoiceData,
-		options: { withPrint: boolean; cashier?: string },
+		options: { withPrint: boolean; cashier?: string; notes?: boolean },
 	): Promise<boolean> {
 		// Taken before the cart is cleared: it is what the customer paid for.
 		const receipt = cartStore.getReceiptSnapshot("", options.cashier || "");
@@ -45,7 +45,7 @@ export function useOfflineSale() {
 		cartStore.clearAll();
 		if (options.withPrint) {
 			// In the background: the cashier never waits on the printer.
-			void printReceiptOffline({ ...receipt, name }).catch(() => undefined);
+			void printReceiptOffline({ ...receipt, name, ...(options.notes ? { print_notes: true } : {}) } as typeof receipt).catch(() => undefined);
 		}
 
 		return true;

@@ -183,6 +183,10 @@ def get_custom_fields() -> dict:
 			{"fieldname": "xpos_packing_printer_ip", "fieldtype": "Data", "label": "Packing printer IP", "hidden": 1, "insert_after": "xpos_packing_copy"},
 			{"fieldname": "xpos_packing_printer_port", "fieldtype": "Int", "label": "Packing printer port", "hidden": 1, "insert_after": "xpos_packing_printer_ip"},
 			{"fieldname": "xpos_packing_paper_width", "fieldtype": "Data", "label": "Packing paper width", "hidden": 1, "insert_after": "xpos_packing_printer_port"},
+			# Copied from the branch: no packing printer -> the cashier prints the packing paper; and
+			# the customer's bill printed when the order goes to the kitchen (off: once, when paid / out).
+			{"fieldname": "xpos_packing_at_cashier", "fieldtype": "Check", "label": "Packing paper on the cashier's printer", "hidden": 1, "insert_after": "xpos_packing_paper_width"},
+			{"fieldname": "xpos_bill_on_kitchen", "fieldtype": "Check", "label": "Customer's bill when sent to the kitchen", "hidden": 1, "insert_after": "xpos_packing_at_cashier"},
 			# Copied from the branch (Branches > Cashier invoices): print the full report at closing.
 			{"fieldname": "xpos_full_close_report", "fieldtype": "Check", "label": "Print the full shift report at closing", "hidden": 1, "insert_after": "xpos_packing_paper_width"},
 		]
@@ -412,7 +416,9 @@ def get_restaurant_fields() -> dict:
 			{"fieldname": "xpos_packing_printer_ip", "fieldtype": "Data", "label": "Packing printer IP", "insert_after": "xpos_packing_copy"},
 			{"fieldname": "xpos_packing_printer_port", "fieldtype": "Int", "label": "Packing printer port", "default": "9100", "insert_after": "xpos_packing_printer_ip"},
 			{"fieldname": "xpos_packing_paper_width", "fieldtype": "Select", "options": "80mm\n58mm", "default": "80mm", "label": "Packing paper width", "insert_after": "xpos_packing_printer_port"},
-			{"fieldname": "xpos_packing_users", "fieldtype": "Small Text", "label": "Packing screen users", "insert_after": "xpos_packing_paper_width"},
+			{"fieldname": "xpos_packing_at_cashier", "fieldtype": "Check", "label": "No packing printer: the cashier prints the packing paper", "default": "0", "insert_after": "xpos_packing_paper_width"},
+			{"fieldname": "xpos_bill_on_kitchen", "fieldtype": "Check", "label": "Print the customer's bill when the order goes to the kitchen", "default": "0", "insert_after": "xpos_packing_at_cashier"},
+			{"fieldname": "xpos_packing_users", "fieldtype": "Small Text", "label": "Packing screen users", "insert_after": "xpos_bill_on_kitchen"},
 			{"fieldname": "xpos_late_minutes", "fieldtype": "Int", "label": "Late after (minutes)", "default": "15", "insert_after": "xpos_packing_users"},
 			# The key the branch's cashiers and screens use with each other on the shop network.
 			{"fieldname": "xpos_lan_key", "fieldtype": "Data", "label": "Shop network key", "hidden": 1, "insert_after": "xpos_late_minutes"},
@@ -606,6 +612,7 @@ def setup_restaurant():
 	from xpos.xpos_restaurant.branches import free_company_defaults
 
 	free_company_defaults()
+	_keep_packing_at_cashier()
 
 	from xpos.xpos_restaurant.owner import setup as setup_owner
 
@@ -814,3 +821,19 @@ def setup_dashboard():
 			}
 		).insert(ignore_permissions=True)
 	_dashboard_currency()
+
+
+def _keep_packing_at_cashier():
+	"""Once: a branch that printed its packing copy on the cashier's printer (no packing printer)
+	keeps doing so now that it is a switch of its own."""
+	if frappe.db.get_default("xpos_packing_at_cashier_kept") or not frappe.get_meta("Branch").has_field("xpos_packing_at_cashier"):
+		return
+	for b in frappe.get_all("Branch", filters={"xpos_packing_copy": ["in", ["Invoice", "Slip"]]}, fields=["name", "xpos_packing_printer_ip"]):
+		if (b.xpos_packing_printer_ip or "").strip():
+			continue
+		frappe.db.set_value("Branch", b.name, "xpos_packing_at_cashier", 1, update_modified=False)
+		from xpos.xpos_restaurant.branches import branch_profiles
+
+		for till in branch_profiles(b.name):
+			frappe.db.set_value("POS Profile", till, "xpos_packing_at_cashier", 1)
+	frappe.db.set_default("xpos_packing_at_cashier_kept", "1")

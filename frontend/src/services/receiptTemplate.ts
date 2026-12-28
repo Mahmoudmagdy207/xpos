@@ -403,7 +403,8 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
     ${collect}
 
     ${
-		snapshot.notes
+		// The order's notes: on the driver's copy, or when the cashier prints "with the notes".
+		snapshot.notes && (snapshot as { print_notes?: boolean }).print_notes
 			? `<hr class="div-dashed">
     <div style="font-size:9px;color:#000;padding:2px 0;"><strong>${esc(__("Notes"))}:</strong> ${esc(snapshot.notes)}</div>`
 			: ""

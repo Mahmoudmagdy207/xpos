@@ -47,6 +47,8 @@ async function printUrlInApp(url: string): Promise<boolean> {
 export interface PrintInvoiceOptions {
 	format?: string;
 	doctype?: "Sales Invoice" | "POS Invoice";
+	/** Print the order's notes on the customer's receipt too (off by default). */
+	notes?: boolean;
 }
 
 /**
@@ -155,7 +157,7 @@ export function usePrintInvoice() {
 			const baseUrl = window.location.origin;
 			const printUrl = `${baseUrl}/printview?doctype=${encodeURIComponent(doctype)}&name=${encodeURIComponent(
 				invoiceName,
-			)}&format=${encodeURIComponent(printFormat)}&no_letterhead=${letterHead ? "0" : "1"}`;
+			)}&format=${encodeURIComponent(printFormat)}&no_letterhead=${letterHead ? "0" : "1"}${options.notes ? "&xpos_notes=1" : ""}`;
 			if (await printUrlInApp(printUrl)) {
 				call("xpos.api.print_formats.mark_invoice_printed", { doctype, name: invoiceName }).catch(() => {
 					/* non-fatal */
@@ -188,7 +190,7 @@ export function usePrintInvoice() {
 		}
 	}
 
-	async function printInvoiceLocal(localId: number) {
+	async function printInvoiceLocal(localId: number, options: { notes?: boolean } = {}) {
 		try {
 			if (!window.electronAPI?.db || !window.electronAPI?.print) {
 				showError(__("Print not available"));
@@ -207,6 +209,7 @@ export function usePrintInvoice() {
 
 			if (snapshot && context) {
 				if (!snapshot.name) snapshot.name = `LOCAL-${localId}`;
+				if (options.notes) (snapshot as ReceiptSnapshot & { print_notes?: boolean }).print_notes = true;
 				const html = buildReceiptHtml(snapshot, context);
 				const printer = cachedReceiptPrinter();
 				if (printer && canPrintToNetwork() && (await printToNetwork(html, printer))) return;

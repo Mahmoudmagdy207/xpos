@@ -793,6 +793,15 @@
 					<span>{{ __("Cancel") }}</span>
 				</div>
 				<div class="flex items-center gap-2">
+					<label
+						v-if="(cartStore.orderNotes || '').trim() && !cartStore.isReturnMode"
+						class="flex items-center gap-1.5 text-xs cursor-pointer select-none rounded-md border px-2 py-1.5"
+						:class="printNotes ? 'border-primary bg-primary/10 text-primary' : 'text-muted-foreground'"
+						data-testid="print-with-notes"
+					>
+						<input v-model="printNotes" type="checkbox" class="accent-current" />
+						🖨 {{ __("Print with the notes") }}
+					</label>
 					<Button variant="outline" @click="close" tabindex="-1">{{ __("Cancel") }}</Button>
 					<Button
 						v-if="!alwaysPrint"
@@ -834,7 +843,7 @@
 
 <script setup lang="ts">
 import { plainClone } from "@/services/dbBridge";
-import { kotOnPayment, sendToKitchen, resetKitchenSession } from "@/services/kitchen";
+import { kitchenEnabled, kotOnPayment, sendToKitchen, resetKitchenSession } from "@/services/kitchen";
 import { packingCopy, printPackingCopy, receiptNumber, type PackingProfile, type PackingSlip } from "@/services/packing";
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { usePosStore } from "@/stores/posStore";
@@ -933,6 +942,8 @@ import {
 const posStore = usePosStore();
 const { moneyPrecision, percent } = useMoney();
 const { printInvoice, printInvoiceLocal } = usePrintInvoice();
+/** The order's notes on the customer's receipt (off by default: they are for the kitchen and the packer). */
+const printNotes = ref(false);
 const { completeOfflineSale } = useOfflineSale();
 const cartStore = useCartStore();
 const customerStore = useCustomerStore();
@@ -1293,6 +1304,14 @@ watch(
 				amountInput.value?.setValue(newTotal);
 			});
 		}
+	},
+);
+
+// A new order (its notes cleared) starts without the notes on the receipt again.
+watch(
+	() => cartStore.orderNotes,
+	(notes) => {
+		if (!(notes || "").trim()) printNotes.value = false;
 	},
 );
 
@@ -1764,7 +1783,7 @@ async function submitPayment(withPrint: boolean = true) {
 			saleStored = true;
 			if (withPrint && localId && window.electronAPI?.print) {
 				// The sale is stored: the receipt prints in the background, the cashier goes on at once.
-				void printInvoiceLocal(localId).catch(() => showError(__("The printer is not answering. Use Print last invoice.")));
+				void printInvoiceLocal(localId, { notes: printNotes.value }).catch(() => showError(__("The printer is not answering. Use Print last invoice.")));
 			}
 
 			cartStore.clearAll();
@@ -1775,6 +1794,7 @@ async function submitPayment(withPrint: boolean = true) {
 			const saved = await completeOfflineSale(invoiceData, {
 				withPrint,
 				cashier: authStore.userFullName,
+				notes: printNotes.value,
 			});
 			saleStored = !!saved;
 			if (!saved) showError(__("Failed to save invoice offline"));
@@ -1804,7 +1824,7 @@ async function submitPayment(withPrint: boolean = true) {
 		cartStore.clearAll();
 		if (withPrint && result.name) {
 			void Promise.resolve()
-				.then(() => printInvoice(result.name))
+				.then(() => printInvoice(result.name, { notes: printNotes.value }))
 				.catch(() => showError(__("Sale saved. Receipt printing failed; use Reprint.")));
 		}
 	} catch (error: unknown) {
@@ -1818,6 +1838,7 @@ async function submitPayment(withPrint: boolean = true) {
 			const saved = await completeOfflineSale(invoiceData, {
 				withPrint,
 				cashier: authStore.userFullName,
+				notes: printNotes.value,
 			});
 			saleStored = !!saved;
 			if (saved) return;
@@ -1883,7 +1904,8 @@ async function afterSale(kitchen: ReturnType<typeof takeKitchenSnapshot>, packin
 	// The receipt's number goes on the kitchen tickets, the screens and the packing paper.
 	const orderNo = await receiptNumber(invoice, posStore.profileName || "");
 	const tickets = await sendKitchenAfterSale(kitchen, orderNo);
-	if (!packing) return;
+	// With the kitchen on, the packing paper went out with the kitchen ticket already.
+	if (!packing || kitchenEnabled(posStore.posProfile)) return;
 	try {
 		packing.receipt.name = invoice;
 		const ticketNo = Array.isArray(tickets) ? tickets.find((t) => t.ticket_no)?.ticket_no : null;
