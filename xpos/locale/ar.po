@@ -15193,3 +15193,6 @@ msgstr "خانة لكتابة ملحوظة للأوردر كله"
 
 msgid "Note for the order (kitchen and packing; not on the customer's receipt)…"
 msgstr "ملحوظة للأوردر (للمطبخ والتجميع، مش بتظهر في فاتورة العميل)…"
+
+msgid "Customer copy with the notes"
+msgstr "نسخة العميل بالملحوظة"

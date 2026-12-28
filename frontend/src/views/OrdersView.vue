@@ -10,6 +10,10 @@
 			<span v-if="cashierRules.hide_minutes" class="text-xs text-muted-foreground">· {{ __("{0} minutes", [String(cashierRules.hide_minutes)]) }}</span>
 			<span v-if="unlockedView && allLocal" class="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">📴 {{ __("No internet: this computer's invoices only") }}</span>
 			<span v-if="copiesLeft() >= 0" class="rounded-full bg-muted px-2 py-0.5 text-xs">🧾 {{ __("Customer copies left: {0}", [String(copiesLeft())]) }}</span>
+			<!-- The customer copy with the order's / items' notes (off: like the receipt). -->
+			<label class="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-xs" data-testid="copy-with-notes">
+				<input v-model="copyWithNotes" type="checkbox" /> 🖨 {{ __("Customer copy with the notes") }}
+			</label>
 			<button v-if="!unlockedView" class="ms-auto rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted" data-testid="orders-unlock" @click="unlockOpen = true">🔓 {{ __("Show all invoices") }}</button>
 		</div>
 		<div class="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 sm:p-4">
@@ -573,6 +577,9 @@ async function printOrder(r: RecentRow) {
 	}
 }
 
+/** The customer copy with the notes (the cashier ticks it when the customer wants them). */
+const copyWithNotes = ref(false);
+
 async function printCopy(r: RecentRow) {
 	if (copiesLeft() === 0) return;
 	busy.value = r.key;
@@ -587,7 +594,7 @@ async function printCopy(r: RecentRow) {
 				return;
 			}
 			countOfflineCopy(posStore.profileName, r.name);
-			await printReceiptHtml(buildReceiptHtml({ ...(snapshot as object), name: r.name, xpos_copy: true } as never, context));
+			await printReceiptHtml(buildReceiptHtml({ ...(snapshot as object), name: r.name, xpos_copy: true, print_notes: copyWithNotes.value } as never, context));
 		} else {
 			const res = await call<{ left: number }>("xpos.api.cashier_invoices.customer_copy", { pos_profile: posStore.profileName, invoice: r.name });
 			if (cashierRules.value.copies !== undefined && cashierRules.value.copies >= 0) cashierRules.value.copies_used = (cashierRules.value.copies_used || 0) + 1;
@@ -595,9 +602,9 @@ async function printCopy(r: RecentRow) {
 			const context = await getCachedReceiptContext(posStore.profileName);
 			if (context) {
 				const receipt = await call<Record<string, unknown>>("xpos.api.cashier_invoices.receipt_data", { pos_profile: posStore.profileName, invoice: r.name });
-				await printReceiptHtml(buildReceiptHtml(receipt as never, context));
+				await printReceiptHtml(buildReceiptHtml({ ...receipt, print_notes: copyWithNotes.value } as never, context));
 			} else {
-				await openInvoicePrintView(r.name);
+				await openInvoicePrintView(r.name, undefined, { notes: copyWithNotes.value });
 			}
 			if (res && res.left >= 0) showSuccess(__("Customer copies left: {0}", [String(res.left)]));
 		}

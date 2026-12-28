@@ -125,11 +125,13 @@ export function usePrintInvoice() {
 	async function openInvoicePrintView(
 		name: string,
 		doctype: string = posStore.invoiceType || resolveDoctype(),
+		options: { notes?: boolean } = {},
 	) {
+		const notes = options.notes ? "&xpos_notes=1" : "";
 		if (networkOnlySync()) {
 			const format = await resolveInvoicePrintFormat(doctype, name);
 			const url = get_full_url(
-				`/printview?doctype=${encodeURIComponent(doctype)}&name=${encodeURIComponent(name)}&format=${encodeURIComponent(format)}&no_letterhead=0`,
+				`/printview?doctype=${encodeURIComponent(doctype)}&name=${encodeURIComponent(name)}&format=${encodeURIComponent(format)}&no_letterhead=0${notes}`,
 			);
 			const res = await fetch(url, { credentials: "include" }).catch(() => null);
 			if (res?.ok) await printReceiptHtml(await res.text());
@@ -141,7 +143,7 @@ export function usePrintInvoice() {
 		const url = get_full_url(
 			`/printview?doctype=${encodeURIComponent(doctype)}&name=${encodeURIComponent(name)}&format=${encodeURIComponent(
 				format,
-			)}&no_letterhead=0&trigger_print=1`,
+			)}&no_letterhead=0&trigger_print=1${notes}`,
 		);
 		if (await printUrlInApp(url).catch(() => false)) return;
 		if (printWindow) printWindow.location.href = url;

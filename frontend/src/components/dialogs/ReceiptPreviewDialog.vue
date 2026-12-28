@@ -259,6 +259,9 @@
 			</div>
 
 			<DialogFooter class="p-6 pt-4 border-t border-border gap-2 sm:gap-2">
+				<label v-if="hasPermission('allow_reprint_invoice') && invoiceHasNotes" class="flex items-center gap-1.5 text-xs" data-testid="reprint-with-notes">
+					<input v-model="reprintNotes" type="checkbox" /> 🖨 {{ __("Print with the notes") }}
+				</label>
 				<Button
 					v-if="hasPermission('allow_reprint_invoice')"
 					variant="outline"
@@ -314,7 +317,7 @@ import { usePosStore } from "@/stores/posStore";
 import { useMoney } from "@/composables/useMoney";
 import { useCartStore } from "@/stores/cartStore";
 import __ from "@/lib/translate";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { Invoice } from "@/types/pos.types";
 import { useRouter } from "vue-router";
 import { call, showError } from "@/services/api";
@@ -356,8 +359,13 @@ function orderDateTime(order: Invoice): string {
 	return `${date} ${time}`;
 }
 
+const reprintNotes = ref(false);
+const invoiceHasNotes = computed(() => {
+	const inv = props.invoice as unknown as { pos_notes?: string; items?: { pos_notes?: string }[] } | null;
+	return !!(inv?.pos_notes || "").trim() || !!inv?.items?.some((i) => !!(i.pos_notes || "").trim());
+});
 function printInvoice(name: string) {
-	void openInvoicePrintView(name);
+	void openInvoicePrintView(name, undefined, { notes: reprintNotes.value });
 }
 
 async function repeatFromOrder(order: Invoice) {
