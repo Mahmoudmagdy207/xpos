@@ -31,8 +31,21 @@ MENU_EVERY_HOURS = 6
 DEFAULTS = {
 	"enabled": 1,  # the branch's WhatsApp (replies, receipts, alerts)
 	"auto_reply": 1,
-	"menu_auto": 1,  # the menu to any message (off: only 1 / 2 are answered)
-	"menu_hours": 6,  # at most once every N hours per customer
+	"menu_auto": 1,  # the menu to any message (off: only the menu's numbers are answered)
+	"menu_minutes": 360,  # at most once every N minutes per customer
+	"menu_again": 0,  # the menu again on the next message after a choice was answered
+	"menu_keyword": 0,  # "0" / "قائمة" bring the menu at any time
+	"menu_keywords": "0، قائمة، القائمة، منيو، menu",
+	"block_on": 0,  # numbers never answered automatically, and pausing a number by hand
+	"list_on": 0,  # the list of customers with automatic answers paused (settings page)
+	"auto_pause_staff": 0,  # a member of staff wrote from the phone: pause that customer
+	"pause_minutes": 120,
+	# Following the order: "ready" (pickup) and "out with the driver" (delivery).
+	"notify_ready": 1,
+	"ready_text": "🍔 طلبك رقم #{ticket} جاهز، تقدر تيجي تستلمه.",
+	"notify_out": 1,
+	"out_text": "🛵 طلبك رقم #{ticket} خرج مع الطيار {driver} وفي الطريق ليك.",
+	"out_driver_phone": 0,
 	"menu_text": "أهلاً بيك 👋\nاكتب 1 للطلب 🍔\nاكتب 2 للشكاوى والاقتراحات",
 	"order_text": "اطلب من هنا 👇\n{link}",
 	"complaints_text": "آسفين لو حصل أي حاجة 🙏\nكلّمنا على الرقم ده وهنحلها فوراً:\n{phone}",
@@ -109,7 +122,10 @@ def settings_of(branch: str | None) -> dict:
 	out = dict(DEFAULTS)
 	if branch and frappe.get_meta("Branch").has_field("xpos_wa"):
 		try:
-			out.update(json.loads(frappe.db.get_value("Branch", branch, "xpos_wa") or "{}"))
+			saved = json.loads(frappe.db.get_value("Branch", branch, "xpos_wa") or "{}")
+			if "menu_minutes" not in saved and saved.get("menu_hours"):
+				saved["menu_minutes"] = cint(saved["menu_hours"]) * 60  # saved in hours before
+			out.update(saved)
 		except Exception:
 			pass
 	return out
@@ -122,8 +138,8 @@ def _clean_settings(data: dict) -> dict:
 		if isinstance(default, int):
 			if k == "late_minutes":
 				out[k] = max(0, min(cint(v), 600))
-			elif k == "menu_hours":
-				out[k] = max(1, min(cint(v) or 6, 168))
+			elif k in ("menu_minutes", "pause_minutes"):
+				out[k] = max(1, min(cint(v) or default, 60 * 24 * 30))
 			else:
 				out[k] = 1 if cint(v) else 0
 		else:
@@ -304,6 +320,26 @@ def status_changed():
 	if name and data.get("status") in ("open", "connecting", "logged_out"):
 		_set_status(name, data["status"], data.get("phone"))
 		frappe.db.commit()
+	return {"ok": True}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def staff_replied():
+	"""A member of staff wrote to a customer from the phone (not the system): if the branch wants,
+	no automatic answers to that customer for a while."""
+	_check_key()
+	data = _payload()
+	number = frappe.db.get_value(DOCTYPE, {"session": data.get("session")}, ["name", "branch"], as_dict=True)
+	if not number:
+		return {}
+	s = settings_of(number.branch)
+	if not cint(s.get("auto_pause_staff")):
+		return {}
+	phone = "".join(c for c in str(data.get("phone") or "") if c.isdigit())
+	from xpos.api.wa_menu import pause
+
+	pause(phone or str(data.get("jid") or ""), cint(s.get("pause_minutes")) or 120, "staff")
+	frappe.db.commit()
 	return {"ok": True}
 
 

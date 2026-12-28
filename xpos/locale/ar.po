@@ -1797,7 +1797,7 @@ msgstr "التاريخ والوقت"
 
 #: xpos/x_pos/report/dead_stock_report/dead_stock_report.js:33
 msgid "Days"
-msgstr ""
+msgstr "أيام"
 
 #. Name of a report
 #. Label of a Link in the X POS Workspace
@@ -15073,3 +15073,117 @@ msgstr "مش لاقيين طلب على الرقم ده النهارده."
 
 msgid "Someone from our team will talk to you shortly 🙏"
 msgstr "حد من فريقنا هيكلّمك حالاً 🙏"
+
+msgid "Once per customer, then not again for the time below (staff may be talking to them). The menu's numbers are always answered."
+msgstr "مرة واحدة لكل عميل، وبعدها مش تاني غير بعد المدة اللي تحت (عشان ممكن حد من الشغل بيكلمه). أرقام القائمة بيترد عليها دايماً."
+
+msgid "Off: the menu is never sent by itself; only the menu's numbers are answered."
+msgstr "مقفول: القائمة مش بتتبعت لوحدها خالص، وبيترد بس على أرقام القائمة."
+
+msgid "Send the menu again after"
+msgstr "ابعت القائمة تاني بعد"
+
+msgid "Send the menu again after a choice was answered (on their next message)"
+msgstr "ابعت القائمة تاني بعد ما العميل ياخد رد (مع رسالته الجاية)"
+
+msgid "The customer can ask for the menu at any time"
+msgstr "العميل يقدر يطلب القائمة في أي وقت"
+
+msgid "Words that bring the menu (separated by commas)"
+msgstr "الكلمات اللي بتجيب القائمة (بينهم فاصلة)"
+
+msgid "Stopping the automatic answers"
+msgstr "وقف الرد الأوتوماتيك"
+
+msgid "When someone from the staff writes to a customer from the phone, stop the automatic answers to that customer"
+msgstr "لما حد من الشغل يكتب لعميل من الموبايل، وقّف الرد الأوتوماتيك على العميل ده"
+
+msgid "For"
+msgstr "لمدة"
+
+msgid "Numbers never answered automatically, and stopping a number by hand"
+msgstr "أرقام ما يترد عليهاش، ووقف الرد لرقم بإيدك"
+
+msgid "Show the list of customers whose automatic answers are stopped"
+msgstr "اعرض قائمة العملاء اللي الرد الأوتوماتيك واقف عندهم"
+
+msgid "\"Talk to staff\": no automatic answers to that customer for"
+msgstr "\"كلّم موظف\": يوقف الرد الأوتوماتيك على العميل ده لمدة"
+
+msgid "Automatic answers stopped for"
+msgstr "الرد الأوتوماتيك واقف عند"
+
+msgid "Number"
+msgstr "الرقم"
+
+msgid "Who (e.g. supplier)"
+msgstr "مين (مثلاً: مورد)"
+
+msgid "An hour"
+msgstr "ساعة"
+
+msgid "A day"
+msgstr "يوم"
+
+msgid "Always"
+msgstr "على طول"
+
+msgid "Stop answering this number"
+msgstr "وقّف الرد للرقم ده"
+
+msgid "Nobody: the automatic answers work for everyone."
+msgstr "محدش: الرد الأوتوماتيك شغال للكل."
+
+msgid "Until {0}"
+msgstr "لحد {0}"
+
+msgid "Answer again"
+msgstr "رجّع الرد"
+
+msgid "Asked for staff"
+msgstr "طلب موظف"
+
+msgid "Staff replied"
+msgstr "موظف رد عليه"
+
+msgid "Stopped by hand"
+msgstr "اتوقف بالإيد"
+
+msgid "Minutes"
+msgstr "دقايق"
+
+msgid "Write a correct number."
+msgstr "اكتب رقم صحيح."
+
+msgid "Following the order"
+msgstr "متابعة الطلب"
+
+msgid "Tell the customer when a pickup order is ready"
+msgstr "بلّغ العميل لما أوردر الاستلام يجهز"
+
+msgid "Sent when the kitchen screen marks it ready, or when the cashier presses \"Ready\" on it in the active orders."
+msgstr "بتتبعت لما شاشة المطبخ تعلّم إنه جاهز، أو لما الكاشير يدوس \"جاهز\" عليه في الأوردرات النشطة."
+
+msgid "Tell the customer when the delivery leaves with the driver"
+msgstr "بلّغ العميل لما الدليفري يخرج مع الطيار"
+
+msgid "Add the driver's phone number"
+msgstr "ضيف رقم الطيار"
+
+msgid "Out with the driver"
+msgstr "خرج مع الطيار"
+
+msgid "The customer was told the order is ready"
+msgstr "العميل اتبلّغ إن الأوردر جاهز"
+
+msgid "WhatsApp messages for this are off"
+msgstr "رسايل الواتساب للحاجة دي مقفولة"
+
+msgid "This order has no customer number"
+msgstr "الأوردر ده مفيهوش رقم عميل"
+
+msgid "The message didn't go out"
+msgstr "الرسالة ما اتبعتتش"
+
+msgid "Nothing to send for this order"
+msgstr "مفيش رسالة تتبعت للأوردر ده"

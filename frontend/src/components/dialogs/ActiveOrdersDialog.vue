@@ -62,6 +62,15 @@
 							✓ {{ __("Handed over") }}
 						</span>
 						<span
+							v-if="isPickup(o) && !o.local"
+							role="button"
+							class="rounded border border-emerald-300 bg-emerald-50 px-2 font-semibold text-emerald-700 hover:bg-emerald-100"
+							data-testid="pickup-ready"
+							@click.stop="markReady(o)"
+						>
+							✅ {{ __("Ready") }}
+						</span>
+						<span
 							role="button"
 							class="rounded border border-red-200 px-2 text-red-600 hover:bg-red-50"
 							data-testid="delete-active-order"
@@ -88,7 +97,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { ListOrdered } from "lucide-vue-next";
 import { Dialog, DialogDescription, DialogHeader, DialogScrollContent, DialogTitle } from "@/components/ui/dialog";
-import { showError, showSuccess } from "@/services/api";
+import { call, showError, showSuccess } from "@/services/api";
 import ApprovalDialog from "@/components/dialogs/ApprovalDialog.vue";
 import { deleteActiveOrder, type Approval } from "@/services/activeApproval";
 import { useAuthStore } from "@/stores/authStore";
@@ -120,6 +129,21 @@ let timer: ReturnType<typeof setInterval> | null = null;
 const money = (v: number) => formatWithGivenSymbol(posStore.invoiceCurrency, Number(v || 0));
 // A table named "Table 1" is not shown as "Table Table 1".
 const tableLabel = (t: string) => (/^\d+$/.test(String(t).trim()) ? `${__("Table")} ${t}` : t);
+/** Pickup ready (no kitchen screen): the customer is told on WhatsApp. */
+async function markReady(o: ActiveOrder) {
+	try {
+		const r = await call<{ result: string }>("xpos.api.wa_receipts.mark_ready", { invoice: o.name, pos_profile: posStore.profileName });
+		const said: Record<string, string> = {
+			sent: __("The customer was told the order is ready"),
+			off: __("WhatsApp messages for this are off"),
+			no_phone: __("This order has no customer number"),
+			failed: __("The message didn't go out"),
+		};
+		(r?.result === "sent" ? showSuccess : showError)(said[r?.result || ""] || __("Nothing to send for this order"));
+	} catch (e) {
+		showError(e instanceof Error ? e.message : __("The message didn't go out"));
+	}
+}
 const isPickup = (o: ActiveOrder) => !!Number(o.xpos_pickup || 0) && o.xpos_order_type === "Takeaway";
 const icon = (o: ActiveOrder) => (o.staff_meal ? "🍽️" : o.xpos_order_type === "Delivery" ? "🛵" : isPickup(o) ? "🕒" : o.xpos_table || o.xpos_order_type === "Dine In" ? "🪑" : "🛍");
 /** "9:30 PM" of the pickup time, and the minutes until it (negative: late). */

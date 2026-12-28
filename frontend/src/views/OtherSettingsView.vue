@@ -506,7 +506,7 @@
 						<p v-else class="text-xs text-muted-foreground">{{ __(actionOf(o.action).hint) }}</p>
 					</div>
 					<button v-if="waEdit.options.length < 9" type="button" class="btn-ghost !py-1 text-xs" @click="addMenuOption">＋ {{ __("Add a choice") }}</button>
-					<label class="row">{{ __("\"Talk to staff\": no automatic answers to that customer for (hours)") }}<input v-model.number="waEdit.staff_hours" type="number" min="1" max="48" class="field w-20" /></label>
+					<div class="row">{{ __("\"Talk to staff\": no automatic answers to that customer for") }}<Duration v-model="waEdit.staff_minutes" /></div>
 					<div class="rounded-lg bg-muted/60 p-2 text-xs">
 						<div class="mb-1 font-semibold">👀 {{ __("What the customer sees") }}</div>
 						<pre class="whitespace-pre-wrap font-sans" dir="rtl">{{ menuPreview }}</pre>
@@ -521,10 +521,30 @@
 					<Toggle v-model="waAuto" :label="__('Reply automatically to customers who write')" />
 					<template v-if="waSetup.settings.auto_reply">
 						<Toggle v-model="waMenu" :label="__('Send the menu to any message')" />
-						<p class="text-xs text-muted-foreground">{{ waSetup.settings.menu_auto ? __("Once per customer, then not again for the hours below (staff may be talking to them). 1 and 2 are always answered.") : __("Off: the menu is never sent by itself; only 1 and 2 are answered.") }}</p>
-						<label v-if="waSetup.settings.menu_auto" class="row">{{ __("Send the menu again after (hours)") }}<input v-model.number="waSetup.settings.menu_hours" type="number" min="1" max="168" class="field w-24" /></label>
+						<p class="text-xs text-muted-foreground">{{ waSetup.settings.menu_auto ? __("Once per customer, then not again for the time below (staff may be talking to them). The menu's numbers are always answered.") : __("Off: the menu is never sent by itself; only the menu's numbers are answered.") }}</p>
+						<div v-if="waSetup.settings.menu_auto" class="row">{{ __("Send the menu again after") }}<Duration v-model="waSetup.settings.menu_minutes" /></div>
+						<Toggle v-model="waSetup.settings.menu_again" :label="__('Send the menu again after a choice was answered (on their next message)')" />
+						<Toggle v-model="waSetup.settings.menu_keyword" :label="__('The customer can ask for the menu at any time')" />
+						<label v-if="waSetup.settings.menu_keyword" class="col">{{ __("Words that bring the menu (separated by commas)") }}<input v-model="waSetup.settings.menu_keywords" class="field" /></label>
+
+						<b class="block pt-2">📵 {{ __("Stopping the automatic answers") }}</b>
+						<Toggle v-model="waSetup.settings.auto_pause_staff" :label="__('When someone from the staff writes to a customer from the phone, stop the automatic answers to that customer')" />
+						<div v-if="waSetup.settings.auto_pause_staff" class="row">{{ __("For") }}<Duration v-model="waSetup.settings.pause_minutes" /></div>
+						<Toggle v-model="waSetup.settings.block_on" :label="__('Numbers never answered automatically, and stopping a number by hand')" />
+						<Toggle v-model="waSetup.settings.list_on" :label="__('Show the list of customers whose automatic answers are stopped')" />
 						<label class="row">{{ __("Complaints number") }}<input v-model.trim="waSetup.settings.complaints_phone" class="field w-40" dir="ltr" /></label>
 						<p class="text-xs text-muted-foreground">{{ __("When the branch is closed, the reply is the closed message of the online hours (Kitchen tab).") }}</p>
+					</template>
+					<b class="block pt-2">🛵 {{ __("Following the order") }}</b>
+					<Toggle v-model="waSetup.settings.notify_ready" :label="__('Tell the customer when a pickup order is ready')" />
+					<template v-if="waSetup.settings.notify_ready">
+						<label class="col"><small>{ticket}</small><textarea v-model="waSetup.settings.ready_text" rows="2" class="field" /></label>
+						<p class="text-xs text-muted-foreground">{{ __("Sent when the kitchen screen marks it ready, or when the cashier presses \"Ready\" on it in the active orders.") }}</p>
+					</template>
+					<Toggle v-model="waSetup.settings.notify_out" :label="__('Tell the customer when the delivery leaves with the driver')" />
+					<template v-if="waSetup.settings.notify_out">
+						<label class="col"><small>{ticket} {driver}</small><textarea v-model="waSetup.settings.out_text" rows="2" class="field" /></label>
+						<Toggle v-model="waSetup.settings.out_driver_phone" sub :label="__('Add the driver\'s phone number')" />
 					</template>
 					<b class="block pt-2">🧾 {{ __("Receipt to the customer on WhatsApp") }}</b>
 					<p class="text-xs text-muted-foreground">{{ __("Delivery and pickup: always, once the order goes to the kitchen (online or by phone). A changed total sends an updated receipt; a cancelled order sends a note.") }}</p>
@@ -543,6 +563,33 @@
 						<button v-for="g in waGroups" :key="g.id" type="button" class="chip !text-sm" :class="waSetup.settings.alert_group === g.id ? 'ok' : ''" @click="waPickGroup(g)">{{ g.subject }}</button>
 					</div>
 					<button type="button" class="btn-primary" :disabled="busy" @click="waSave">{{ __("Save") }}</button>
+				</div>
+
+				<div v-if="waSetup && (waSetup.settings.list_on || waSetup.settings.block_on)" class="card space-y-2" data-testid="wa-paused">
+					<div class="flex items-center gap-2">
+						<b>📵 {{ __("Automatic answers stopped for") }}</b>
+						<button type="button" class="btn-ghost ms-auto !py-1 text-xs" @click="loadPaused">↻</button>
+					</div>
+					<div v-if="waSetup.settings.block_on" class="flex flex-wrap items-center gap-2 rounded-lg bg-muted/50 p-2 text-sm">
+						<input v-model.trim="pauseForm.phone" class="field w-40" dir="ltr" :placeholder="__('Number')" />
+						<input v-model.trim="pauseForm.label" class="field w-36" :placeholder="__('Who (e.g. supplier)')" />
+						<select v-model="pauseForm.how" class="field w-auto">
+							<option value="60">{{ __("An hour") }}</option>
+							<option value="1440">{{ __("A day") }}</option>
+							<option value="forever">{{ __("Always") }}</option>
+						</select>
+						<button type="button" class="btn-primary !py-1 text-xs" :disabled="busy || !pauseForm.phone" @click="pauseNumber">⏸ {{ __("Stop answering this number") }}</button>
+					</div>
+					<template v-if="waSetup.settings.list_on || waSetup.settings.block_on">
+						<p v-if="!pausedList.length" class="text-xs text-muted-foreground">{{ __("Nobody: the automatic answers work for everyone.") }}</p>
+						<div v-for="p in pausedList" :key="p.phone" class="flex flex-wrap items-center gap-2 rounded border border-border p-2 text-sm">
+							<b v-if="p.name">{{ p.name }}</b>
+							<span dir="ltr">{{ p.phone }}</span>
+							<span class="rounded bg-muted px-1.5 text-xs">{{ pauseReason(p.reason) }}</span>
+							<span class="text-xs text-muted-foreground">{{ p.forever ? __("Always") : __("Until {0}", [clockOf(p.until)]) }}</span>
+							<button type="button" class="btn-ghost ms-auto !py-1 text-xs" :disabled="busy" @click="resumeNumber(p.phone)">▶ {{ __("Answer again") }}</button>
+						</div>
+					</template>
 				</div>
 
 				<template v-if="wa">
@@ -614,6 +661,44 @@ import { call } from "@/services/api";
 import { __ } from "@/lib/translate";
 
 type Row = Record<string, any>;
+
+// Minutes typed as a number and a unit (minutes / hours / days).
+const Duration = defineComponent({
+	props: { modelValue: { type: Number, default: 60 } },
+	emits: ["update:modelValue"],
+	setup(props, { emit }) {
+		const UNITS = [
+			{ v: 1, label: "minutes" },
+			{ v: 60, label: "hours" },
+			{ v: 1440, label: "days" },
+		];
+		const unitOf = (m: number) => (m && m % 1440 === 0 ? 1440 : m && m % 60 === 0 ? 60 : 1);
+		const unit = ref(unitOf(props.modelValue || 60));
+		return () =>
+			h("span", { class: "inline-flex items-center gap-1" }, [
+				h("input", {
+					type: "number",
+					min: 1,
+					class: "field w-20",
+					value: Math.max(1, Math.round((props.modelValue || 60) / unit.value)),
+					onChange: (e: Event) => emit("update:modelValue", Math.max(1, Number((e.target as HTMLInputElement).value) || 1) * unit.value),
+				}),
+				h(
+					"select",
+					{
+						class: "field w-auto",
+						value: unit.value,
+						onChange: (e: Event) => {
+							const n = Math.max(1, Math.round((props.modelValue || 60) / unit.value));
+							unit.value = Number((e.target as HTMLSelectElement).value);
+							emit("update:modelValue", n * unit.value);
+						},
+					},
+					UNITS.map((u) => h("option", { value: u.v, selected: u.v === unit.value }, __(u.label === "minutes" ? "Minutes" : u.label === "hours" ? "Hours" : "Days"))),
+				),
+			]);
+	},
+});
 
 const Toggle = defineComponent({
 	props: { modelValue: { type: [Number, Boolean], default: 0 }, label: { type: String, default: "" }, sub: Boolean },
@@ -931,6 +1016,7 @@ const TEMPLATE_GUIDE = [
 	{ key: "cancelled", label: "Order cancelled", example: "order_cancelled", text: "❌ أوردرك رقم #{{1}} اتلغى. لو فيه أي استفسار كلّمنا." },
 	{ key: "accepted", label: "Order received (online)", example: "order_received", text: "✅ تم استلام طلبك رقم #{{1}}، الإجمالي {{2}}." },
 	{ key: "ready", label: "Order ready", example: "order_ready", text: "🍔 طلبك رقم #{{1}} جاهز." },
+	{ key: "out", label: "Out with the driver", example: "order_out", text: "🛵 طلبك رقم #{{1}} خرج مع الطيار {{2}} وفي الطريق ليك." },
 	{ key: "alert", label: "Staff alert (online order nobody opened)", example: "staff_late_order", text: "⚠️ أوردر أونلاين رقم #{{1}} عدّى {{2}} دقيقة ومحدش فتحه. العميل: {{3}}. الإجمالي: {{4}}." },
 ];
 
@@ -975,7 +1061,7 @@ function waStatusText(s: string): string {
 }
 // ---- the numbered WhatsApp menu
 type MenuOption = { key: string; label: string; action: string; text: string; enabled: number };
-type WaMenu = { greeting: string; staff_hours: number; options: MenuOption[] };
+type WaMenu = { greeting: string; staff_minutes: number; options: MenuOption[] };
 const MENU_ACTIONS = [
 	{ id: "order", icon: "🍔", label: "The order link", text: true, hint: "The reply; {link} is the customer's order link." },
 	{ id: "text", icon: "💬", label: "A message you write", text: true, hint: "The reply, e.g. today's offers or the delivery prices." },
@@ -1021,9 +1107,37 @@ async function saveMenu() {
 	});
 }
 
+// ---- customers whose automatic answers are stopped
+const pausedList = ref<{ phone: string; name: string; until: string; forever: number; reason: string }[]>([]);
+const pauseForm = ref({ phone: "", label: "", how: "60" });
+const pauseReason = (r: string) => ({ handoff: __("Asked for staff"), staff: __("Staff replied"), manual: __("Stopped by hand") })[r] || r;
+const clockOf = (v: string) => {
+	const t = Date.parse(String(v || "").replace(" ", "T"));
+	if (!Number.isFinite(t)) return "";
+	const d = new Date(t);
+	const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+	return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString()} ${time}`;
+};
+async function loadPaused() {
+	pausedList.value = (await call<typeof pausedList.value>("xpos.api.wa_menu.list_paused").catch(() => [])) || [];
+}
+async function pauseNumber() {
+	await run(async () => {
+		const f = pauseForm.value;
+		pausedList.value = (await call<typeof pausedList.value>("xpos.api.wa_menu.pause_number", { phone: f.phone, label: f.label, minutes: f.how === "forever" ? 0 : Number(f.how), forever: f.how === "forever" ? 1 : 0 })) || [];
+		pauseForm.value = { phone: "", label: "", how: "60" };
+	});
+}
+async function resumeNumber(phone: string) {
+	await run(async () => {
+		pausedList.value = (await call<typeof pausedList.value>("xpos.api.wa_menu.resume_number", { phone })) || [];
+	}, "");
+}
+
 async function loadWa() {
 	if (!waBranch.value) return;
 	void loadMenu();
+	void loadPaused();
 	waGroups.value = [];
 	waSetup.value = await call<Row>("xpos.api.wa_web.get_setup", { branch: waBranch.value }).catch((e) => {
 		fail(e);

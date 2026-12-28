@@ -44,6 +44,19 @@ function sites() {
 }
 
 const sessions = new Map(); // `${site}|${id}` -> session
+// Ids of the messages the system sent: a message "from us" that isn't one of them was written by a
+// member of staff on the phone.
+const ours = new Set();
+// A message the system is sending right now may come back as "from us" before its id is known.
+const sendingTo = new Map(); // jid -> time
+const markSending = (jid) => sendingTo.set(jid, Date.now());
+const justSent = (jid) => Date.now() - (sendingTo.get(jid) || 0) < 8000;
+function remember(sent) {
+	const id = sent?.key?.id;
+	if (!id) return;
+	ours.add(id);
+	if (ours.size > 5000) ours.delete(ours.values().next().value);
+}
 let waVersion = null;
 
 const safeId = (id) => /^[A-Za-z0-9_-]{4,64}$/.test(String(id || ""));
@@ -171,17 +184,27 @@ async function start(site, id) {
 		}
 	});
 	sock.ev.on("messages.upsert", async ({ messages, type }) => {
-		if (type !== "notify") return;
 		for (const m of messages || []) {
 			const jid = m.key?.remoteJid || "";
-			if (!jid || m.key.fromMe || isJidGroup(jid) || jid === "status@broadcast" || jid.endsWith("@newsletter") || jid.endsWith("@broadcast")) continue;
+			if (!jid || isJidGroup(jid) || jid === "status@broadcast" || jid.endsWith("@newsletter") || jid.endsWith("@broadcast")) continue;
+			if (m.key.fromMe) {
+				// Written by a member of staff on the phone (not by the system): the site may pause
+				// the automatic answers to this customer.
+				if (!ours.has(m.key.id) && !justSent(jid) && textOf(m) && Date.now() / 1000 - Number(m.messageTimestamp || 0) < 600) {
+					const phone = await phoneOf(s, m.key);
+					void tell(site, "xpos.api.wa_web.staff_replied", { session: id, phone, jid });
+				}
+				continue;
+			}
+			if (type !== "notify") continue;
 			const text = textOf(m).trim();
 			const phone = await phoneOf(s, m.key);
 			const answer = await tell(site, "xpos.api.wa_web.incoming", { session: id, phone, text, name: m.pushName || "", jid });
 			if (answer?.reply && s.sock) {
 				void paced(s, async () => {
 					try {
-						await s.sock?.sendMessage(jid, { text: String(answer.reply) });
+						markSending(jid);
+						remember(await s.sock?.sendMessage(jid, { text: String(answer.reply) }));
 					} catch (e) {
 						log("reply failed", id, String(e?.message || e));
 					}
@@ -248,7 +271,8 @@ async function send(site, id, to, text) {
 	return paced(s, async () => {
 		if (!s.sock || s.status !== "open") return { ok: false, error: "not_connected" };
 		try {
-			await s.sock.sendMessage(jid, { text: String(text || "").slice(0, 4000) });
+			markSending(jid);
+			remember(await s.sock.sendMessage(jid, { text: String(text || "").slice(0, 4000) }));
 			return { ok: true };
 		} catch (e) {
 			return { ok: false, error: String(e?.message || e) };

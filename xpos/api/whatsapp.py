@@ -123,7 +123,7 @@ def send_text(phone: str, body: str, reference: str = "", branch: str | None = N
 # Meta lets a business write freely only to a customer who wrote in the last 24 hours. Anyone
 # else gets an approved template (the owner makes them once in Meta, names them here).
 
-TEMPLATE_KINDS = ("receipt", "cancelled", "accepted", "ready", "alert")
+TEMPLATE_KINDS = ("receipt", "cancelled", "accepted", "ready", "out", "alert")
 
 
 def templates() -> dict:
@@ -673,14 +673,10 @@ def place_order(
 
 
 def notify_ready(kitchen_order: str):
-	"""Tell the customer the order is ready, once, when every station has finished it."""
-	settings = get_settings()
-	if not (settings.enabled and settings.notify_on_ready):
-		return
-	ticket = frappe.db.get_value(
-		"Kitchen Order", kitchen_order, ["order_ref", "ticket_no", "contact_phone"], as_dict=True
-	)
-	if not ticket or not ticket.contact_phone:
+	"""Every station finished the order: the customer is told it's ready (pickup / online
+	takeaway), once, if the branch wants it (xpos/api/wa_receipts.py)."""
+	ticket = frappe.db.get_value("Kitchen Order", kitchen_order, ["order_ref"], as_dict=True)
+	if not ticket or not ticket.order_ref or not frappe.db.exists("Sales Invoice", ticket.order_ref):
 		return
 	pending = frappe.db.count(
 		"Kitchen Order",
@@ -688,15 +684,9 @@ def notify_ready(kitchen_order: str):
 	)
 	if pending:
 		return
-	reference = f"ready:{ticket.order_ref}"
-	if frappe.db.exists("XPOS WhatsApp Log", {"reference": reference, "status": "Sent"}):
-		return
-	send_text(
-		ticket.contact_phone,
-		_fill(settings.ready_message, ticket=ticket.ticket_no),
-		reference=reference,
-		tpl=("ready", [ticket.ticket_no]),
-	)
+	from xpos.api.wa_receipts import send_ready
+
+	send_ready(ticket.order_ref)
 
 
 # ------------------------------------------------------------------ POS side

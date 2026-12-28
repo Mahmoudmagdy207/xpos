@@ -25,7 +25,7 @@ KEYCAP = "\ufe0f\u20e3"
 
 DEFAULT_MENU = {
 	"greeting": "أهلاً بيك 👋 اختار رقم:",
-	"staff_hours": 2,
+	"staff_minutes": 120,
 	"options": [
 		{"key": "1", "label": "المنيو والطلب 🍔", "action": "order", "text": "اطلب من هنا 👇\n{link}", "enabled": 1},
 		{"key": "2", "label": "الشكاوى والاقتراحات", "action": "complaints", "text": "آسفين لو حصل أي حاجة 🙏\nكلّمنا على الرقم ده وهنحلها فوراً:\n{phone}", "enabled": 1},
@@ -53,7 +53,8 @@ def clean(menu) -> dict:
 		seen.add(key)
 		options.append({"key": key, "label": str(o.get("label") or "")[:80], "action": action, "text": str(o.get("text") or "")[:1000], "enabled": 1 if cint(o.get("enabled", 1)) else 0})
 	options.sort(key=lambda o: int(o["key"]))
-	return {"greeting": str(menu.get("greeting") or DEFAULT_MENU["greeting"])[:500], "staff_hours": max(1, min(cint(menu.get("staff_hours")) or 2, 48)), "options": options[:9]}
+	minutes = cint(menu.get("staff_minutes")) or cint(menu.get("staff_hours")) * 60 or 120
+	return {"greeting": str(menu.get("greeting") or DEFAULT_MENU["greeting"])[:500], "staff_minutes": max(1, min(minutes, 60 * 24 * 30)), "options": options[:9]}
 
 
 def shared_menu() -> dict:
@@ -70,12 +71,63 @@ def menu_of(branch: str | None, settings: dict | None = None) -> dict:
 	return shared_menu()
 
 
-def menu_text(menu: dict) -> str:
+def menu_text(menu: dict, settings: dict | None = None) -> str:
 	lines = [menu["greeting"]]
 	for o in menu["options"]:
 		if o["enabled"]:
 			lines.append(f"{o['key']}{KEYCAP} {o['label']}")
+	if settings and cint(settings.get("menu_keyword")):
+		first = (_keywords(settings) or ["0"])[0]
+		lines.append(f"\nاكتب {first} عشان القائمة تظهر تاني")
 	return "\n".join(lines)
+
+
+def _keywords(settings: dict) -> list[str]:
+	raw = str(settings.get("menu_keywords") or "").translate(DIGITS)
+	return [w.strip().lower() for w in raw.replace("،", ",").split(",") if w.strip()]
+
+
+# ------------------------------------------------------------------ pausing the automatic answers
+
+CHAT = "XPOS WhatsApp Chat"
+
+
+def _chat_name(phone: str):
+	return frappe.db.get_value(CHAT, {"phone": phone}, "name")
+
+
+def pause(phone: str, minutes: int | None, reason: str, label: str = "", forever: bool = False) -> None:
+	"""No automatic answers to this customer for some minutes (or never: a number left out)."""
+	if not phone:
+		return
+	values = {
+		"paused_until": None if forever else add_to_date(now_datetime(), minutes=max(1, cint(minutes))),
+		"pause_forever": 1 if forever else 0,
+		"pause_reason": reason,
+	}
+	if label:
+		values["label"] = label[:80]
+	name = _chat_name(phone)
+	if name:
+		frappe.db.set_value(CHAT, name, values, update_modified=False)
+	else:
+		frappe.get_doc({"doctype": CHAT, "phone": phone, **values}).insert(ignore_permissions=True)
+
+
+def resume(phone: str) -> None:
+	name = _chat_name(phone)
+	if name:
+		frappe.db.set_value(CHAT, name, {"paused_until": None, "pause_forever": 0, "pause_reason": ""}, update_modified=False)
+
+
+def paused(phone: str, settings: dict) -> bool:
+	"""Is this customer paused now? (numbers paused by hand count only while that option is on)"""
+	row = frappe.db.get_value(CHAT, {"phone": phone}, ["paused_until", "pause_forever", "pause_reason"], as_dict=True) if phone else None
+	if not row:
+		return False
+	if row.pause_reason == "manual" and not cint(settings.get("block_on")):
+		return False
+	return bool(row.pause_forever) or bool(row.paused_until and get_datetime(row.paused_until) > now_datetime())
 
 
 # ------------------------------------------------------------------ the answers
@@ -165,7 +217,7 @@ def _status_text(phone: str, branch: str | None) -> str:
 
 def _staff(branch: str | None, phone: str, chat: str, menu: dict, number: str | None, name: str = "") -> None:
 	"""Stop the automatic answers for this customer and tell the work group."""
-	frappe.cache.set_value(human_key(branch, chat or phone), 1, expires_in_sec=menu["staff_hours"] * 3600)
+	pause(phone or chat, menu["staff_minutes"], "handoff")
 	from xpos.api import wa_web
 
 	s = wa_web.settings_of(branch)
@@ -197,12 +249,20 @@ def answer(branch: str | None, phone: str, text: str, chat: str = "", number: st
 	if wa_web.whatsapp_off(branch) or not cint(s.get("auto_reply")):
 		return ""
 	who = chat or phone
-	if frappe.cache.get_value(human_key(branch, who)):
-		return ""  # a member of staff is talking to this customer
+	if paused(phone or chat, s):
+		return ""  # staff is talking to this customer, or the owner left this number out
 	menu = menu_of(branch, s)
 	choice = text.translate(DIGITS).strip()
+	after_key = f"xpos_wa_after:{branch}:{who}"
+	menu_key = f"xpos_wa_menu:{branch}:{who}"
+	# "0" / "قائمة": the menu at any time (if the owner turned it on).
+	if cint(s.get("menu_keyword")) and choice.lower() in _keywords(s):
+		frappe.cache.set_value(menu_key, 1, expires_in_sec=(cint(s.get("menu_minutes")) or 360) * 60)
+		return _menu_reply(branch, menu, s)
 	option = next((o for o in menu["options"] if o["enabled"] and o["key"] == choice), None)
 	if option:
+		if cint(s.get("menu_again")) and option["action"] != "staff":
+			frappe.cache.set_value(after_key, 1, expires_in_sec=24 * 3600)
 		action = option["action"]
 		state = online_hours.status(branch)
 		if action == "order":
@@ -228,14 +288,65 @@ def answer(branch: str | None, phone: str, text: str, chat: str = "", number: st
 			_staff(branch, phone, who, menu, number, name)
 			return option["text"] or _("Someone from our team will talk to you shortly 🙏")
 		return option["text"]
-	# Anything else: the menu (if the owner wants it), at most once every few hours per chat.
-	key = f"xpos_wa_menu:{branch}:{who}"
-	if not cint(s.get("menu_auto")) or frappe.cache.get_value(key):
+	# After a choice was answered, their next message brings the menu again (once), if wanted.
+	if cint(s.get("menu_again")) and frappe.cache.get_value(after_key):
+		frappe.cache.delete_value(after_key)
+		frappe.cache.set_value(menu_key, 1, expires_in_sec=(cint(s.get("menu_minutes")) or 360) * 60)
+		return _menu_reply(branch, menu, s)
+	# Anything else: the menu (if the owner wants it), at most once every N minutes per chat.
+	if not cint(s.get("menu_auto")) or frappe.cache.get_value(menu_key):
 		return ""
-	frappe.cache.set_value(key, 1, expires_in_sec=(cint(s.get("menu_hours")) or 6) * 3600)
+	frappe.cache.set_value(menu_key, 1, expires_in_sec=(cint(s.get("menu_minutes")) or 360) * 60)
+	return _menu_reply(branch, menu, s)
+
+
+def _menu_reply(branch, menu, s) -> str:
+	from xpos.api import online_hours
+
 	state = online_hours.status(branch)
-	body = menu_text(menu)
+	body = menu_text(menu, s)
 	return body if state["open"] else f"{state['message']}\n\n{body}"
+
+
+# ------------------------------------------------------------------ paused customers (settings page)
+
+
+@frappe.whitelist()
+def list_paused() -> list[dict]:
+	from xpos.api.wa_web import _owner
+
+	_owner()
+	now = now_datetime()
+	rows = frappe.get_all(CHAT, filters={"pause_reason": ["is", "set"]}, fields=["phone", "label", "paused_until", "pause_forever", "pause_reason"], order_by="modified desc", limit=300)
+	out = []
+	for r in rows:
+		if not r.pause_forever and not (r.paused_until and get_datetime(r.paused_until) > now):
+			continue
+		name = r.label or frappe.db.get_value("Customer", {"mobile_no": ["in", _phones(r.phone)]}, "customer_name") or ""
+		out.append({"phone": r.phone, "name": name, "until": str(r.paused_until or ""), "forever": r.pause_forever, "reason": r.pause_reason})
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def pause_number(phone: str, minutes=0, forever=0, label: str = "") -> list[dict]:
+	from xpos.api.wa_web import _owner
+	from xpos.api.whatsapp import normalize_phone
+
+	_owner()
+	digits = normalize_phone(phone)
+	if len(digits) < 10:
+		frappe.throw(_("Write a correct number."))
+	pause(digits, cint(minutes) or 60, "manual", label=label, forever=bool(cint(forever)))
+	return list_paused()
+
+
+@frappe.whitelist(methods=["POST"])
+def resume_number(phone: str) -> list[dict]:
+	from xpos.api.wa_web import _owner
+
+	_owner()
+	resume(phone)
+	return list_paused()
 
 
 # ------------------------------------------------------------------ settings page

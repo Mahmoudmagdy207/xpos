@@ -108,6 +108,9 @@ def on_change(doc, method=None):
 		return
 	event = "submit" if method == "on_submit" else "save"
 	kind = _kind(doc)
+	# Out with the driver: "on the way" (once).
+	if kind == "delivery" and doc.get("xpos_delivery_status") == "Out" and doc.docstatus == 0:
+		frappe.enqueue("xpos.api.wa_receipts.send_out", name=doc.name, queue="short", enqueue_after_commit=True)
 	if kind not in ("delivery", "pickup") and event != "submit":
 		return
 	if kind in ("delivery", "pickup") and not (cint(doc.get("xpos_placed")) or doc.docstatus == 1):
@@ -161,6 +164,77 @@ def send_receipt(name: str, event: str = "save"):
 	_log("Out", phone, "Sent" if ok else "Failed", text, name, "" if ok else "receipt not sent")
 	if ok:
 		frappe.db.set_value(DOCTYPE, name, {"xpos_wa_sent": 1, "xpos_wa_sent_total": total}, update_modified=False)
+
+
+def _sent_before(reference: str) -> bool:
+	return bool(frappe.db.exists("XPOS WhatsApp Log", {"reference": reference, "status": "Sent"}))
+
+
+def send_out(name: str):
+	"""The delivery left with the driver: tell the customer (once), with the driver's name."""
+	from xpos.api import wa_web
+	from xpos.api.whatsapp import _log
+
+	if not frappe.db.exists(DOCTYPE, name):
+		return
+	doc = frappe.get_doc(DOCTYPE, name)
+	branch = _branch_of(doc)
+	s = wa_web.settings_of(branch)
+	reference = f"out:{name}"
+	if doc.get("xpos_delivery_status") != "Out" or not cint(s.get("notify_out")) or _sent_before(reference) or not wa_web.connected(branch):
+		return
+	phone = _phone_of(doc)
+	if not phone:
+		return
+	driver = frappe.db.get_value("Delivery Driver", doc.get("xpos_driver"), ["driver_name", "phone"], as_dict=True) if doc.get("xpos_driver") else None
+	text = (s.get("out_text") or "").replace("{ticket}", _ticket(doc)).replace("{driver}", (driver or {}).get("driver_name") or "")
+	if cint(s.get("out_driver_phone")) and driver and driver.phone:
+		text += f"\n📞 رقم الطيار: {driver.phone}"
+	text = " ".join(text.split(" ")).replace("  ", " ")
+	ok = wa_web.send(branch, phone, text, tpl=("out", [_ticket(doc), (driver or {}).get("driver_name") or "-"]))
+	_log("Out", phone, "Sent" if ok else "Failed", text, reference)
+
+
+def send_ready(name: str, by_cashier: bool = False) -> str:
+	"""The order is ready (the kitchen screen, or the cashier's "Ready"): tell the customer once.
+	Pickup orders (and online takeaways); a delivery goes out instead."""
+	from xpos.api import wa_web
+	from xpos.api.whatsapp import _log
+
+	if not frappe.db.exists(DOCTYPE, name):
+		return "none"
+	doc = frappe.get_doc(DOCTYPE, name)
+	kind = _kind(doc)
+	if kind not in ("pickup", "takeaway") or (kind == "takeaway" and doc.get("xpos_source") != "WhatsApp"):
+		return "none"
+	branch = _branch_of(doc)
+	s = wa_web.settings_of(branch)
+	reference = f"ready:{name}"
+	if not cint(s.get("notify_ready")):
+		return "off"
+	if _sent_before(reference):
+		return "sent"
+	if not wa_web.connected(branch):
+		return "off"
+	phone = _phone_of(doc)
+	if not phone:
+		return "no_phone"
+	text = (s.get("ready_text") or "").replace("{ticket}", _ticket(doc))
+	ok = wa_web.send(branch, phone, text, tpl=("ready", [_ticket(doc)]))
+	_log("Out", phone, "Sent" if ok else "Failed", text, reference)
+	return "sent" if ok else "failed"
+
+
+@frappe.whitelist(methods=["POST"])
+def mark_ready(invoice: str, pos_profile: str) -> dict:
+	"""The cashier's "Ready" on a pickup order (no kitchen screen): the customer is told."""
+	from xpos.api.profiles import user_may_use_profile
+
+	if not user_may_use_profile(pos_profile):
+		frappe.throw(_("You are not allowed to use this POS Profile"), frappe.PermissionError)
+	if frappe.db.get_value(DOCTYPE, invoice, "pos_profile") != pos_profile:
+		frappe.throw(_("This order is not open on this till."))
+	return {"result": send_ready(invoice, by_cashier=True)}
 
 
 def send_cancelled(phone: str, ticket: str, branch: str | None = None, reference: str = ""):

@@ -24,12 +24,8 @@ class KitchenOrder(Document):
 		field = STATUS_TIMESTAMPS.get(self.status)
 		if field and not self.get(field):
 			self.db_set(field, now_datetime(), update_modified=False)
-		if (
-			self.status == "Ready"
-			and self.source == "WhatsApp"
-			and self.contact_phone
-			and self.has_value_changed("status")
-		):
+		# Ready: the customer may be told on WhatsApp (pickup orders; the branch decides).
+		if self.status == "Ready" and self.has_value_changed("status"):
 			frappe.enqueue(
 				"xpos.api.whatsapp.notify_ready",
 				kitchen_order=self.name,
