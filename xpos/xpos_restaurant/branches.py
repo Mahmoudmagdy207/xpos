@@ -113,17 +113,33 @@ def till_sale_after_submit(doc, method=None):
 	frappe.flags.xpos_sale = False
 
 
-# The Company's default warehouse / cost centre must not lock a cashier kept to their branch's
-# warehouse and cost centre out of the Company record: ERPNext reads it ("may this user read the
-# company?") in many accounting steps (cash account, company defaults...), and the default is
-# the main store / main cost centre, never the branch's.
+# Fields that only hold a default (usually the main store / main cost centre), never which branch
+# a record belongs to, must not lock a cashier kept to their branch's warehouse and cost centre out
+# of the record: ERPNext asks "may this user read it?" in many steps (the Company in accounting,
+# an order whose delivery charge sits on the main cost centre...). The fields that say whose record
+# it is (an order's own cost centre, warehouse, till, branch) stay as they are.
 COMPANY_LINKS_FREE = ("Warehouse", "Cost Center", "Branch", "POS Profile")
+DEFAULT_LINKS_FREE = {
+	"Sales Taxes and Charges": ("cost_center",),
+	"Sales Invoice": ("write_off_cost_center", "loyalty_redemption_cost_center"),
+	"POS Profile": ("write_off_cost_center",),
+	"Item Default": ("selling_cost_center",),
+	"Delivery Charges": ("cost_center",),
+	"Employee": ("payroll_cost_center",),
+}
 
 
 def free_company_defaults():
 	from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
-	for f in frappe.get_meta("Company").fields:
-		if f.fieldtype == "Link" and f.options in COMPANY_LINKS_FREE and not f.ignore_user_permissions:
-			make_property_setter("Company", f.fieldname, "ignore_user_permissions", 1, "Check", validate_fields_for_doctype=False)
-	frappe.clear_cache(doctype="Company")
+	wanted = {"Company": [f.fieldname for f in frappe.get_meta("Company").fields if f.fieldtype == "Link" and f.options in COMPANY_LINKS_FREE]}
+	wanted.update({dt: list(fields) for dt, fields in DEFAULT_LINKS_FREE.items()})
+	for dt, fields in wanted.items():
+		if not frappe.db.exists("DocType", dt):
+			continue
+		meta = frappe.get_meta(dt)
+		for name in fields:
+			f = meta.get_field(name)
+			if f and f.fieldtype == "Link" and not f.ignore_user_permissions:
+				make_property_setter(dt, name, "ignore_user_permissions", 1, "Check", validate_fields_for_doctype=False)
+		frappe.clear_cache(doctype=dt)
