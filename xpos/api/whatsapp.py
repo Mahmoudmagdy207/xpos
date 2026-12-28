@@ -634,10 +634,30 @@ def place_order(
 
 	ticket_no = tickets[0]["ticket_no"] if tickets else draft["name"].rsplit("-", 1)[-1].lstrip("0")
 	total = fmt_money(draft.get("grand_total"), currency=profile.currency)
+	# What they ordered, line by line (with the delivery fee), in the "order received" message.
+	lines = []
+	try:
+		from xpos.api.utilities import get_invoice_type
+
+		doc = frappe.get_doc(get_invoice_type(), draft["name"])
+		for row in doc.items:
+			lines.append(f"{flt(row.qty):g}× {row.item_name} — {fmt_money(row.amount, currency=profile.currency)}")
+		for tax in doc.get("taxes") or []:
+			if flt(tax.tax_amount):
+				lines.append(f"{tax.description or tax.account_head}: {fmt_money(tax.tax_amount, currency=profile.currency)}")
+		if pickup_time:
+			lines.append(f"🕒 ميعاد الاستلام: {pickup_time.strftime('%I:%M').lstrip('0')} {'ص' if pickup_time.hour < 12 else 'م'}")
+	except Exception:
+		lines = []
+	items_text = "\n".join(lines)
+	body = _fill(settings.accepted_message, ticket=ticket_no, total=total, items=items_text)
+	if items_text and "{items}" not in (settings.accepted_message or ""):
+		head, _sep, rest = body.partition("\n")
+		body = f"{head}\n\n{items_text}\n\n{rest}".rstrip()
 	frappe.enqueue(
 		"xpos.api.whatsapp.send_text",
 		phone=customer_phone,
-		body=_fill(settings.accepted_message, ticket=ticket_no, total=total),
+		body=body,
 		reference=draft["name"],
 		tpl=("accepted", [ticket_no, total]),
 		enqueue_after_commit=True,
