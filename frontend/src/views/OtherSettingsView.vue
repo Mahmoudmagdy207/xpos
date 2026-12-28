@@ -211,6 +211,8 @@
 								</span>
 							</div>
 							<p class="text-xs text-muted-foreground">{{ __("Outside these hours nobody can order online (no orders for later). The cashier is never limited. No hours at all = always open.") }}</p>
+							<Toggle v-model="hoursOnline" :label="__('This branch works online')" />
+							<p v-if="hours.disabled" class="text-xs text-red-600">{{ __("Off: the branch doesn't show on the order page at all.") }}</p>
 							<Toggle v-model="hoursPaused" :label="__('Close online ordering now (busy / a problem)')" />
 
 							<div class="space-y-1">
@@ -435,6 +437,13 @@
 			</section>
 
 			<section v-if="tab === 'whatsapp'" class="mx-auto max-w-2xl space-y-3">
+				<div v-if="waSetup" class="card space-y-2" data-testid="all-branches-switches">
+					<b>🌍 {{ __("Every branch at once") }}</b>
+					<Toggle :model-value="!waSetup.switches.online_off" :label="__('Online ordering works (all branches)')" @update:model-value="(v: boolean) => saveSwitch('online_off', !v)" />
+					<Toggle :model-value="!waSetup.switches.whatsapp_off" :label="__('WhatsApp works (all branches): replies, receipts, alerts')" @update:model-value="(v: boolean) => saveSwitch('whatsapp_off', !v)" />
+					<p class="text-xs text-muted-foreground">{{ __("Turned off here = off for every branch, whatever each branch says. The cashier keeps working.") }}</p>
+				</div>
+
 				<!-- Numbers linked by QR (WhatsApp Web), per branch. -->
 				<div v-if="waSetup" class="card space-y-3" data-testid="wa-numbers">
 					<div class="flex flex-wrap items-center gap-2">
@@ -473,9 +482,14 @@
 				</div>
 
 				<div v-if="waSetup" class="card space-y-2" data-testid="wa-branch-settings">
-					<b>🤖 {{ __("Automatic replies of {0}", [waBranch]) }}</b>
+					<Toggle v-model="waOn" :label="__('WhatsApp of {0} works (replies, receipts, alerts)', [waBranch])" />
+					<p v-if="waSetup.official" class="text-xs text-muted-foreground">🛟 {{ __("If no number linked by QR is connected, the official account (Meta) below does the same work (except writing to groups).") }}</p>
+					<b class="block pt-2">🤖 {{ __("Automatic replies of {0}", [waBranch]) }}</b>
 					<Toggle v-model="waAuto" :label="__('Reply automatically to customers who write')" />
 					<template v-if="waSetup.settings.auto_reply">
+						<Toggle v-model="waMenu" :label="__('Send the menu to any message')" />
+						<p class="text-xs text-muted-foreground">{{ waSetup.settings.menu_auto ? __("Once per customer, then not again for the hours below (staff may be talking to them). 1 and 2 are always answered.") : __("Off: the menu is never sent by itself; only 1 and 2 are answered.") }}</p>
+						<label v-if="waSetup.settings.menu_auto" class="row">{{ __("Send the menu again after (hours)") }}<input v-model.number="waSetup.settings.menu_hours" type="number" min="1" max="168" class="field w-24" /></label>
 						<label class="col">{{ __("The menu (any message)") }}<textarea v-model="waSetup.settings.menu_text" rows="3" class="field" /></label>
 						<label class="col">{{ __("When they send 1 (order)") }} <small>{link}</small><textarea v-model="waSetup.settings.order_text" rows="2" class="field" /></label>
 						<label class="col">{{ __("When they send 2 (complaints)") }} <small>{phone}</small><textarea v-model="waSetup.settings.complaints_text" rows="3" class="field" /></label>
@@ -494,6 +508,7 @@
 						<span v-else class="text-muted-foreground">{{ __("None chosen") }}</span>
 						<button v-for="n in waSetup.numbers.filter((x: Row) => x.live === 'open')" :key="n.name" type="button" class="btn-ghost !py-1 text-xs" @click="waLoadGroups(n)">📋 {{ __("Choose from {0}'s groups", [n.label]) }}</button>
 					</div>
+					<label class="col">{{ __("Or / also staff numbers (when there is no group, or the official account is used)") }}<input v-model.trim="waSetup.settings.alert_phones" class="field" dir="ltr" placeholder="01012345678, 01123456789" /></label>
 					<div v-if="waGroups.length" class="flex flex-wrap gap-1">
 						<button v-for="g in waGroups" :key="g.id" type="button" class="chip !text-sm" :class="waSetup.settings.alert_group === g.id ? 'ok' : ''" @click="waPickGroup(g)">{{ g.subject }}</button>
 					</div>
@@ -744,11 +759,18 @@ interface Hours {
 	last_order: number;
 	paused: number;
 	closed_message: string;
+	disabled?: number;
 }
 const DAY_LABELS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const WEEK_ORDER = ["5", "6", "0", "1", "2", "3", "4"].map(Number); // Saturday first
 const hours = ref<Hours | null>(null);
 const hoursStatus = ref<{ open: boolean; message?: string }>({ open: true });
+const hoursOnline = computed({
+	get: () => !hours.value?.disabled,
+	set: (v: boolean) => {
+		if (hours.value) hours.value.disabled = v ? 0 : 1;
+	},
+});
 const hoursPaused = computed({
 	get: () => !!hours.value?.paused,
 	set: (v: boolean) => {
@@ -879,6 +901,14 @@ const flagOf = (key: string) =>
 		},
 	});
 const waAuto = flagOf("auto_reply");
+const waOn = flagOf("enabled");
+const waMenu = flagOf("menu_auto");
+async function saveSwitch(key: "online_off" | "whatsapp_off", off: boolean) {
+	await run(async () => {
+		const s = await call<Row>("xpos.api.wa_web.save_switches", { [key]: off ? 1 : 0 });
+		if (waSetup.value && s) waSetup.value.switches = s;
+	});
+}
 const waTakeaway = flagOf("receipt_takeaway");
 const waDineIn = flagOf("receipt_dine_in");
 function waStatusText(s: string): string {

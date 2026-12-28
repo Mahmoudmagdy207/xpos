@@ -68,7 +68,18 @@ def clean(data) -> dict:
 		"last_order": max(0, min(cint(data.get("last_order")), 240)),
 		"paused": 1 if cint(data.get("paused")) else 0,
 		"closed_message": str(data.get("closed_message") or "")[:500],
+		# The branch doesn't work online at all (hidden from the order page).
+		"disabled": 1 if cint(data.get("disabled")) else 0,
 	}
+
+
+def all_off() -> bool:
+	"""The owner closed online ordering for every branch."""
+	return bool(cint(frappe.db.get_default("xpos_online_off")))
+
+
+def branch_online(branch: str | None) -> bool:
+	return not all_off() and not get_hours(branch)["disabled"]
 
 
 def get_hours(branch: str | None) -> dict:
@@ -126,6 +137,8 @@ def status(branch: str | None, at=None) -> dict:
 	"""Is the branch taking online orders now, and if not, what the customer is told."""
 	h = get_hours(branch)
 	at = get_datetime(at) if at else now_datetime()
+	if all_off() or h["disabled"]:
+		return {"open": False, "closes_at": "", "message": h["closed_message"] or _("Online ordering is not available right now"), "off": 1}
 	period = open_period(branch, at, h)
 	accepting = bool(period) and not h["paused"] and at < period[1] - timedelta(minutes=h["last_order"])
 	out = {"open": accepting, "closes_at": str(period[1]) if period and _has_week(h) else "", "message": ""}

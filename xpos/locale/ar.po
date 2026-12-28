@@ -14878,3 +14878,42 @@ msgstr "الرقم ده اتمسح."
 
 msgid "Not allowed"
 msgstr "غير مسموح"
+
+msgid "Every branch at once"
+msgstr "كل الفروع مرة واحدة"
+
+msgid "Online ordering works (all branches)"
+msgstr "الطلب الأونلاين شغال (كل الفروع)"
+
+msgid "WhatsApp works (all branches): replies, receipts, alerts"
+msgstr "الواتساب شغال (كل الفروع): الردود والفواتير والتنبيهات"
+
+msgid "Turned off here = off for every branch, whatever each branch says. The cashier keeps working."
+msgstr "لو قفلته هنا يتقفل في كل الفروع مهما كان إعداد كل فرع. الكاشير شغال عادي."
+
+msgid "WhatsApp of {0} works (replies, receipts, alerts)"
+msgstr "واتساب فرع {0} شغال (الردود والفواتير والتنبيهات)"
+
+msgid "If no number linked by QR is connected, the official account (Meta) below does the same work (except writing to groups)."
+msgstr "لو مفيش رقم متربط بالـ QR متصل، الحساب الرسمي (Meta) اللي تحت بيعمل نفس الشغل (ماعدا البعت للجروبات)."
+
+msgid "Send the menu to any message"
+msgstr "ابعت القائمة لأي رسالة"
+
+msgid "Once per customer, then not again for the hours below (staff may be talking to them). 1 and 2 are always answered."
+msgstr "مرة واحدة لكل عميل، وبعدها مش تاني غير بعد الساعات اللي تحت (عشان ممكن حد من الشغل بيكلمه). 1 و2 بيترد عليهم دايماً."
+
+msgid "Off: the menu is never sent by itself; only 1 and 2 are answered."
+msgstr "مقفول: القائمة مش بتتبعت لوحدها خالص، وبيترد على 1 و2 بس."
+
+msgid "Send the menu again after (hours)"
+msgstr "ابعت القائمة تاني بعد (ساعات)"
+
+msgid "Or / also staff numbers (when there is no group, or the official account is used)"
+msgstr "أو كمان أرقام موظفين (لو مفيش جروب، أو شغالين بالحساب الرسمي)"
+
+msgid "This branch works online"
+msgstr "الفرع ده شغال أونلاين"
+
+msgid "Off: the branch doesn't show on the order page at all."
+msgstr "مقفول: الفرع مش هيظهر في صفحة الطلب خالص."

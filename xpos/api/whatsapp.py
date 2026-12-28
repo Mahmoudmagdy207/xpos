@@ -108,12 +108,24 @@ def send_text(phone: str, body: str, reference: str = "", branch: str | None = N
 			from xpos.xpos_restaurant.branches import profile_branch
 
 			branch = profile_branch(frappe.db.get_value("Sales Invoice", reference, "pos_profile"))
-		if wa_web.connected(branch):
+		if wa_web.whatsapp_off(branch):
+			return False
+		if wa_web.qr_connected(branch):
 			ok = wa_web.send(branch, normalize_phone(phone), body)
-			_log("Out", phone, "Sent" if ok else "Failed", body, reference, "" if ok else "WhatsApp (QR) send failed")
+			_log("Out", phone, "Sent" if ok else "Failed", body, reference, "" if ok else "WhatsApp send failed")
 			return ok
 	except Exception:
 		frappe.log_error("XPOS WhatsApp (QR) send failed")
+	return meta_send(phone, body, reference)
+
+
+def meta_configured() -> bool:
+	settings = get_settings()
+	return bool(settings.enabled and settings.phone_number_id and settings.access_token)
+
+
+def meta_send(phone: str, body: str, reference: str = "") -> bool:
+	"""Through the official WhatsApp Cloud API (Meta)."""
 	settings = get_settings()
 	token = settings.get_password("access_token", raise_exception=False) if settings.access_token else None
 	if not (settings.enabled and settings.phone_number_id and token):
@@ -200,12 +212,25 @@ def webhook():
 				text = (message.get("text") or {}).get("body") or message.get("type") or ""
 				_log("In", phone, "Received", text, message.get("id") or "")
 				frappe.enqueue(
-					"xpos.api.whatsapp.reply_with_menu",
+					"xpos.api.whatsapp.reply_to",
 					phone=phone,
+					text=text,
 					enqueue_after_commit=True,
 					queue="short",
 				)
 	return Response("ok", status=200, mimetype="text/plain")
+
+
+def reply_to(phone: str, text: str = ""):
+	"""A message on the official number: the same automatic answers as the numbers linked by QR
+	(menu / 1 / 2 / closed), for the branch of the online till."""
+	from xpos.api import wa_web
+	from xpos.xpos_restaurant.branches import profile_branch
+
+	branch = profile_branch(get_settings().pos_profile)
+	reply = wa_web.answer(branch, phone, text, chat=phone)
+	if reply:
+		meta_send(phone, reply, reference="auto reply")
 
 
 def reply_with_menu(phone: str):
@@ -282,7 +307,9 @@ def _menu_items(profile) -> list[dict]:
 @rate_limit(limit=60, seconds=60)
 def get_menu(token: str | None = None) -> dict:
 	settings = get_settings()
-	if not settings.enabled or not settings.pos_profile:
+	from xpos.api import online_hours
+
+	if not settings.enabled or not settings.pos_profile or online_hours.all_off():
 		frappe.throw(_("Online ordering is not available right now"))
 	phone = read_order_token(token)
 	if not phone and not settings.allow_web_orders:
@@ -327,6 +354,8 @@ def _open_branches() -> list[dict]:
 
 	out = []
 	for b in frappe.get_all("Branch", pluck="name", order_by="name asc"):
+		if not online_hours.branch_online(b):
+			continue  # this branch doesn't work online
 		if frappe.db.exists("POS Profile", {"xpos_branch": b, "disabled": 0}):
 			state = online_hours.status(b)
 			out.append({"name": b, "open": state["open"], "message": state["message"]})

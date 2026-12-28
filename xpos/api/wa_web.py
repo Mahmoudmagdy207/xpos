@@ -29,7 +29,10 @@ DOCTYPE = "XPOS WhatsApp Number"
 MENU_EVERY_HOURS = 6
 
 DEFAULTS = {
+	"enabled": 1,  # the branch's WhatsApp (replies, receipts, alerts)
 	"auto_reply": 1,
+	"menu_auto": 1,  # the menu to any message (off: only 1 / 2 are answered)
+	"menu_hours": 6,  # at most once every N hours per customer
 	"menu_text": "أهلاً بيك 👋\nاكتب 1 للطلب 🍔\nاكتب 2 للشكاوى والاقتراحات",
 	"order_text": "اطلب من هنا 👇\n{link}",
 	"complaints_text": "آسفين لو حصل أي حاجة 🙏\nكلّمنا على الرقم ده وهنحلها فوراً:\n{phone}",
@@ -40,6 +43,7 @@ DEFAULTS = {
 	"alert_number": "",
 	"alert_group": "",
 	"alert_group_name": "",
+	"alert_phones": "",  # staff numbers: the alert when there is no group (official API)
 }
 
 
@@ -116,7 +120,12 @@ def _clean_settings(data: dict) -> dict:
 	for k, default in DEFAULTS.items():
 		v = data.get(k, default)
 		if isinstance(default, int):
-			out[k] = max(0, min(cint(v), 600)) if k == "late_minutes" else (1 if cint(v) else 0)
+			if k == "late_minutes":
+				out[k] = max(0, min(cint(v), 600))
+			elif k == "menu_hours":
+				out[k] = max(1, min(cint(v) or 6, 168))
+			else:
+				out[k] = 1 if cint(v) else 0
 		else:
 			out[k] = str(v or "")[:1000]
 	return out
@@ -156,7 +165,39 @@ def get_setup(branch: str) -> dict:
 			_set_status(n.name, live["status"], live.get("phone"))
 		n["live"] = (live or {}).get("status") or ("stopped" if running else "no_service")
 		n.pop("session", None)
-	return {"branch": branch, "numbers": numbers, "settings": settings_of(branch), "service": running}
+	from xpos.api.whatsapp import meta_configured
+
+	return {
+		"branch": branch,
+		"numbers": numbers,
+		"settings": settings_of(branch),
+		"service": running,
+		"official": meta_configured(),
+		"switches": get_switches(),
+	}
+
+
+def whatsapp_off(branch: str | None = None) -> bool:
+	"""WhatsApp turned off for every branch, or for this one."""
+	if cint(frappe.db.get_default("xpos_wa_off")):
+		return True
+	return bool(branch) and not cint(settings_of(branch).get("enabled"))
+
+
+@frappe.whitelist()
+def get_switches() -> dict:
+	"""The owner's switches for every branch at once."""
+	return {"online_off": cint(frappe.db.get_default("xpos_online_off")), "whatsapp_off": cint(frappe.db.get_default("xpos_wa_off"))}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_switches(online_off=None, whatsapp_off=None) -> dict:
+	_owner()
+	if online_off is not None:
+		frappe.db.set_default("xpos_online_off", "1" if cint(online_off) else "0")
+	if whatsapp_off is not None:
+		frappe.db.set_default("xpos_wa_off", "1" if cint(whatsapp_off) else "0")
+	return get_switches()
 
 
 @frappe.whitelist(methods=["POST"])
@@ -283,7 +324,7 @@ ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234
 def answer(branch: str | None, phone: str, text: str, chat: str = "") -> str:
 	"""The automatic answer (empty = say nothing: staff may be talking to this customer)."""
 	s = settings_of(branch)
-	if not cint(s.get("auto_reply")):
+	if whatsapp_off(branch) or not cint(s.get("auto_reply")):
 		return ""
 	choice = text.translate(ARABIC_DIGITS).strip()
 	key = f"xpos_wa_menu:{branch}:{chat or phone}"
@@ -303,10 +344,10 @@ def answer(branch: str | None, phone: str, text: str, chat: str = "") -> str:
 			link = order_link(phone) + (f"&b={quote(branch)}" if branch else "")
 			return (s.get("order_text") or DEFAULTS["order_text"]).replace("{link}", link)
 		return (s.get("complaints_text") or DEFAULTS["complaints_text"]).replace("{phone}", s.get("complaints_phone") or "")
-	# Anything else: the menu, at most once every few hours per chat (not on every message).
-	if frappe.cache.get_value(key):
+	# Anything else: the menu (if the owner wants it), at most once every few hours per chat.
+	if not cint(s.get("menu_auto")) or frappe.cache.get_value(key):
 		return ""
-	frappe.cache.set_value(key, 1, expires_in_sec=MENU_EVERY_HOURS * 3600)
+	frappe.cache.set_value(key, 1, expires_in_sec=(cint(s.get("menu_hours")) or MENU_EVERY_HOURS) * 3600)
 	from xpos.api import online_hours
 
 	state = online_hours.status(branch)
@@ -319,7 +360,15 @@ def answer(branch: str | None, phone: str, text: str, chat: str = "") -> str:
 
 def send(branch: str | None, to: str, text: str, number: str | None = None) -> bool:
 	"""Send through the given number, else a connected number of the branch, else any connected
-	number. Never raises."""
+	number, else the official API (not to groups). Nothing when WhatsApp is off. Never raises."""
+	if whatsapp_off(branch):
+		return False
+	if not qr_connected(branch):
+		if "@" in str(to):
+			return False  # a group: only a number linked by QR can write there
+		from xpos.api.whatsapp import meta_configured, meta_send
+
+		return meta_configured() and meta_send(to, text)
 	try:
 		rows = []
 		if number:
@@ -336,5 +385,15 @@ def send(branch: str | None, to: str, text: str, number: str | None = None) -> b
 	return False
 
 
-def connected(branch: str | None = None) -> bool:
+def qr_connected(branch: str | None = None) -> bool:
+	"""A number linked by QR is connected (the branch's, or any)."""
 	return bool(_numbers(branch, connected_only=True) or (branch and _numbers(connected_only=True)))
+
+
+def connected(branch: str | None = None) -> bool:
+	"""Something can send for this branch: a number linked by QR, or the official API."""
+	if whatsapp_off(branch):
+		return False
+	from xpos.api.whatsapp import meta_configured
+
+	return qr_connected(branch) or meta_configured()

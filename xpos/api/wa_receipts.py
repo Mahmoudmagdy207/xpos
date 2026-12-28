@@ -185,7 +185,8 @@ def alert_late_orders():
 		s = wa_web.settings_of(branch)
 		minutes = cint(s.get("late_minutes"))
 		group = s.get("alert_group")
-		if not minutes or not group:
+		phones = [p for p in "".join(c if c.isdigit() or c in ",\n " else " " for c in s.get("alert_phones") or "").replace(",", " ").split() if len(p) >= 10]
+		if not minutes or not (group or phones) or wa_web.whatsapp_off(branch):
 			continue
 		waited = (now_datetime() - get_datetime(r.creation)).total_seconds() / 60
 		if waited < minutes:
@@ -197,6 +198,12 @@ def alert_late_orders():
 			f"الإجمالي: {fmt_money(r.grand_total, currency=r.currency)}\n"
 			"حد يكلّم العميل 🙏"
 		)
-		if wa_web.send(branch, group, text, number=s.get("alert_number") or None):
+		# The work group (a number linked by QR); else, or if that fails, the staff numbers.
+		from xpos.api.whatsapp import normalize_phone
+
+		ok = bool(group) and wa_web.send(branch, group, text, number=s.get("alert_number") or None)
+		if not ok:
+			ok = any([wa_web.send(branch, normalize_phone(p), text) for p in phones])
+		if ok:
 			frappe.db.set_value(DOCTYPE, r.name, "xpos_wa_late_alerted", 1, update_modified=False)
 	frappe.db.commit()
