@@ -794,7 +794,7 @@
 				</div>
 				<div class="flex items-center gap-2">
 					<label
-						v-if="(cartStore.orderNotes || '').trim() && !cartStore.isReturnMode"
+						v-if="hasNotes && !cartStore.isReturnMode"
 						class="flex items-center gap-1.5 text-xs cursor-pointer select-none rounded-md border px-2 py-1.5"
 						:class="printNotes ? 'border-primary bg-primary/10 text-primary' : 'text-muted-foreground'"
 						data-testid="print-with-notes"
@@ -944,6 +944,8 @@ const { moneyPrecision, percent } = useMoney();
 const { printInvoice, printInvoiceLocal } = usePrintInvoice();
 /** The order's notes on the customer's receipt (off by default: they are for the kitchen and the packer). */
 const printNotes = ref(false);
+/** The order or one of its items has a note (only then "print with the notes" shows). */
+const hasNotes = computed(() => !!(cartStore.orderNotes || "").trim() || cartStore.items.some((i) => !!String(i.pos_notes || "").trim()));
 const { completeOfflineSale } = useOfflineSale();
 const cartStore = useCartStore();
 const customerStore = useCustomerStore();
@@ -1309,9 +1311,9 @@ watch(
 
 // A new order (its notes cleared) starts without the notes on the receipt again.
 watch(
-	() => cartStore.orderNotes,
-	(notes) => {
-		if (!(notes || "").trim()) printNotes.value = false;
+	() => hasNotes.value,
+	(has) => {
+		if (!has) printNotes.value = false;
 	},
 );
 

@@ -113,6 +113,7 @@
 							<Toggle v-model="F.selling.allow_credit_sale" :label="__('Allow selling on credit')" />
 							<Toggle v-model="F.selling.block_sale_beyond_available_qty" :label="__('Stop selling what is not in stock')" />
 							<Toggle v-model="F.selling.use_offline_mode" :label="__('Keep selling without internet')" />
+							<Toggle v-model="F.selling.display_additional_notes" :label="__('A box to write a note for the whole order')" />
 							<label class="row">{{ __("Highest discount the cashier can give (%)") }}<input v-model.number="F.selling.max_discount_percentage_allowed" type="number" min="0" max="100" class="field w-24" /></label>
 						</div>
 

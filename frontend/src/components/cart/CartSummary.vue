@@ -827,7 +827,8 @@ async function printDeliverySlip(out: DispatchSummary) {
 		total_qty: out.items.reduce((s, i) => s + i.qty, 0),
 		change: 0,
 		notes: out.notes || "",
-		print_notes: true,
+		// The driver's copy: the order's note (directions to the door), not the items' kitchen notes.
+		print_order_notes: true,
 		delivery: {
 			phone: out.phone,
 			address: out.address,

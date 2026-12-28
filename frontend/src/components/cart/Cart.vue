@@ -217,7 +217,7 @@
 			<textarea
 				v-model="cartStore.orderNotes"
 				rows="2"
-				placeholder="Add order notes..."
+:placeholder="__('Note for the order (kitchen and packing; not on the customer\'s receipt)…')"
 				class="w-full text-xs rounded-md border border-input bg-background px-3 py-1.5 ring-offset-background focus:outline-none focus:ring-1 focus:ring-ring resize-none"
 			/>
 		</div>

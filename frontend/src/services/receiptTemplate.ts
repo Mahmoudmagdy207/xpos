@@ -166,7 +166,7 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 			} else if (item.discount_amount && item.discount_amount > 0) {
 				discountLine = `<div class="item-discount">${esc(__("Discount"))}: ${money(item.discount_amount)}</div>`;
 			}
-			const notesLine = d.show_notes && item.pos_notes
+			const notesLine = d.show_notes && item.pos_notes && (snapshot as { print_notes?: boolean }).print_notes
 				? `<div class="item-extras" style="font-style:italic;">&#9998; ${esc(item.pos_notes)}</div>`
 				: "";
 			return `
@@ -404,7 +404,7 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 
     ${
 		// The order's notes: on the driver's copy, or when the cashier prints "with the notes".
-		snapshot.notes && (snapshot as { print_notes?: boolean }).print_notes
+		snapshot.notes && ((snapshot as { print_notes?: boolean }).print_notes || (snapshot as { print_order_notes?: boolean }).print_order_notes)
 			? `<hr class="div-dashed">
     <div style="font-size:9px;color:#000;padding:2px 0;"><strong>${esc(__("Notes"))}:</strong> ${esc(snapshot.notes)}</div>`
 			: ""

@@ -15187,3 +15187,9 @@ msgstr "الرسالة ما اتبعتتش"
 
 msgid "Nothing to send for this order"
 msgstr "مفيش رسالة تتبعت للأوردر ده"
+
+msgid "A box to write a note for the whole order"
+msgstr "خانة لكتابة ملحوظة للأوردر كله"
+
+msgid "Note for the order (kitchen and packing; not on the customer's receipt)…"
+msgstr "ملحوظة للأوردر (للمطبخ والتجميع، مش بتظهر في فاتورة العميل)…"

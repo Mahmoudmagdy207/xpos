@@ -330,6 +330,7 @@ async function runMigrations(): Promise<void> {
 		["xpos_bill_on_kitchen", "TINYINT(1) NOT NULL DEFAULT 0"],
 		["xpos_pickup_remind", "INT DEFAULT 10"],
 		["xpos_pickup_show", "INT DEFAULT 30"],
+		["display_additional_notes", "TINYINT(1) NOT NULL DEFAULT 0"],
 		["xpos_full_close_report", "TINYINT(1) DEFAULT 0"],
 		["enable_cash_movement", "TINYINT(1) NOT NULL DEFAULT 0"],
 		["allow_pos_expense", "TINYINT(1) NOT NULL DEFAULT 0"],

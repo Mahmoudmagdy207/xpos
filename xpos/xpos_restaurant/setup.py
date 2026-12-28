@@ -631,6 +631,7 @@ def setup_restaurant():
 
 	free_company_defaults()
 	_keep_packing_at_cashier()
+	_order_notes_on()
 
 	from xpos.xpos_restaurant.owner import setup as setup_owner
 
@@ -855,3 +856,12 @@ def _keep_packing_at_cashier():
 		for till in branch_profiles(b.name):
 			frappe.db.set_value("POS Profile", till, "xpos_packing_at_cashier", 1)
 	frappe.db.set_default("xpos_packing_at_cashier_kept", "1")
+
+
+def _order_notes_on():
+	"""Once: the cashier gets the "note for the order" box (the owner can turn it off per till)."""
+	if frappe.db.get_default("xpos_order_notes_on"):
+		return
+	for till in frappe.get_all("POS Profile", filters={"disabled": 0}, pluck="name"):
+		frappe.db.set_value("POS Profile", till, "display_additional_notes", 1)
+	frappe.db.set_default("xpos_order_notes_on", "1")

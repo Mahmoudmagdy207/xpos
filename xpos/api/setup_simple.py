@@ -34,6 +34,7 @@ PROFILE_FIELDS = {
 		"allow_credit_sale",
 		"block_sale_beyond_available_qty",
 		"use_offline_mode",
+		"display_additional_notes",
 	],
 	"closing": ["hide_expected_amount", "xpos_show_close_result"],
 	"devices": ["xpos_require_approved_device", "xpos_open_from", "xpos_open_to"],
