@@ -414,7 +414,7 @@ def _order_for(branch: str | None, to: str, number: str | None) -> list:
 	return out
 
 
-def send(branch: str | None, to: str, text: str, number: str | None = None) -> bool:
+def send(branch: str | None, to: str, text: str, number: str | None = None, tpl=None) -> bool:
 	"""Send to one customer (or a group) from ONE of our numbers: always the same number for the
 	same customer, the work shared between the branch's numbers, the next one when one is down,
 	else the official API (not to groups). Nothing when WhatsApp is off. Never raises."""
@@ -425,7 +425,7 @@ def send(branch: str | None, to: str, text: str, number: str | None = None) -> b
 			return False  # a group: only a number linked by QR can write there
 		from xpos.api.whatsapp import meta_configured, meta_send
 
-		return meta_configured() and meta_send(to, text)
+		return meta_configured() and meta_send(to, text, tpl=tpl)
 	try:
 		for row in _order_for(branch, to, number):
 			got = _service("/send", {"id": row.session, "to": to, "text": text}, timeout=90)

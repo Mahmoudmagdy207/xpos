@@ -559,6 +559,17 @@
 							<label class="col">{{ __("Webhook Verify Token") }}<input v-model.trim="wa.verify_token" class="field" dir="ltr" /></label>
 							<label class="col">{{ __("Graph API Version") }}<input v-model.trim="wa.graph_api_version" class="field w-32" dir="ltr" /></label>
 							<label class="col">{{ __("Webhook URL") }}<input :value="wa.webhook_url" readonly class="field" dir="ltr" @focus="($event.target as HTMLInputElement).select()" /></label>
+
+							<div v-if="wa.templates" class="space-y-2 rounded-lg border border-border p-2">
+								<b class="text-sm">📄 {{ __("Templates (backup through the official account)") }}</b>
+								<p class="text-xs text-muted-foreground">{{ __("Meta lets the official account write freely only to a customer who wrote in the last 24 hours. For anyone else the system uses these templates. Make each one in Meta (category Utility, language Arabic) with exactly this text, then write its name here.") }}</p>
+								<label class="row">{{ __("Language code") }}<input v-model.trim="wa.templates.lang" class="field w-24" dir="ltr" /></label>
+								<div v-for="t in TEMPLATE_GUIDE" :key="t.key" class="space-y-1 rounded bg-muted/50 p-2 text-xs">
+									<div class="font-semibold">{{ __(t.label) }}</div>
+									<pre class="whitespace-pre-wrap font-sans" dir="rtl">{{ t.text }}</pre>
+									<input v-model.trim="wa.templates[t.key]" class="field w-full" dir="ltr" :placeholder="__('Template name in Meta, e.g. {0}', [t.example])" />
+								</div>
+							</div>
 						</div>
 					</details>
 					<button class="btn-primary" :disabled="busy" @click="saveWhatsapp">{{ __("Save") }}</button>
@@ -887,6 +898,15 @@ async function addTables() {
 		await load();
 	}, "Added");
 }
+
+// The official templates: the exact text to make in Meta for each (the system fills the blanks).
+const TEMPLATE_GUIDE = [
+	{ key: "receipt", label: "Receipt (and updated receipt)", example: "order_receipt", text: "🧾 {{1}} من {{2}} — أوردر رقم #{{3}}\nالطلب: {{4}}\nالإجمالي: {{5}}\nشكراً لطلبك 🙏" },
+	{ key: "cancelled", label: "Order cancelled", example: "order_cancelled", text: "❌ أوردرك رقم #{{1}} اتلغى. لو فيه أي استفسار كلّمنا." },
+	{ key: "accepted", label: "Order received (online)", example: "order_received", text: "✅ تم استلام طلبك رقم #{{1}}، الإجمالي {{2}}." },
+	{ key: "ready", label: "Order ready", example: "order_ready", text: "🍔 طلبك رقم #{{1}} جاهز." },
+	{ key: "alert", label: "Staff alert (online order nobody opened)", example: "staff_late_order", text: "⚠️ أوردر أونلاين رقم #{{1}} عدّى {{2}} دقيقة ومحدش فتحه. العميل: {{3}}. الإجمالي: {{4}}." },
+];
 
 // ---- whatsapp numbers linked by QR
 const waBranches = ref<string[]>([]);

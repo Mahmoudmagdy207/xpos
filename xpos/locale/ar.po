@@ -14974,3 +14974,24 @@ msgstr "أوردر الاستلام يظهر للكاشير (دقايق قبل �
 
 msgid "Pickup shows to the cashier (minutes before)"
 msgstr "ظهور الاستلام للكاشير (دقايق قبلها)"
+
+msgid "Templates (backup through the official account)"
+msgstr "القوالب (الاحتياطي من الحساب الرسمي)"
+
+msgid "Meta lets the official account write freely only to a customer who wrote in the last 24 hours. For anyone else the system uses these templates. Make each one in Meta (category Utility, language Arabic) with exactly this text, then write its name here."
+msgstr "الحساب الرسمي يقدر يكتب أي رسالة بس لعميل بعتلك في آخر 24 ساعة. لأي حد تاني السيستم بيستخدم القوالب دي. اعمل كل واحد في Meta (النوع Utility واللغة عربي) بنفس النص بالظبط، واكتب اسمه هنا."
+
+msgid "Language code"
+msgstr "كود اللغة"
+
+msgid "Template name in Meta, e.g. {0}"
+msgstr "اسم القالب في Meta، مثلاً {0}"
+
+msgid "Receipt (and updated receipt)"
+msgstr "الفاتورة (والفاتورة المعدّلة)"
+
+msgid "Order received (online)"
+msgstr "تم استلام الطلب (أونلاين)"
+
+msgid "Staff alert (online order nobody opened)"
+msgstr "تنبيه الموظفين (أوردر أونلاين محدش فتحه)"

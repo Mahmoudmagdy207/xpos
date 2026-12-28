@@ -98,7 +98,7 @@ def _log(direction: str, phone: str, status: str, message: str = "", reference: 
 		frappe.log_error("XPOS WhatsApp log failed")
 
 
-def send_text(phone: str, body: str, reference: str = "", branch: str | None = None) -> bool:
+def send_text(phone: str, body: str, reference: str = "", branch: str | None = None, tpl=None) -> bool:
 	"""Send a text message: through a number of the branch linked by QR when there is one, else
 	the WhatsApp Cloud API. Never raises: failures are logged."""
 	try:
@@ -116,7 +116,67 @@ def send_text(phone: str, body: str, reference: str = "", branch: str | None = N
 			return ok
 	except Exception:
 		frappe.log_error("XPOS WhatsApp (QR) send failed")
-	return meta_send(phone, body, reference)
+	return meta_send(phone, body, reference, tpl=tpl)
+
+
+# ------------------------------------------------------------------ official API templates
+# Meta lets a business write freely only to a customer who wrote in the last 24 hours. Anyone
+# else gets an approved template (the owner makes them once in Meta, names them here).
+
+TEMPLATE_KINDS = ("receipt", "cancelled", "accepted", "ready", "alert")
+
+
+def templates() -> dict:
+	try:
+		data = json.loads(frappe.db.get_default("xpos_wa_templates") or "{}")
+	except Exception:
+		data = {}
+	out = {"lang": str(data.get("lang") or "ar")[:10]}
+	for k in TEMPLATE_KINDS:
+		out[k] = str(data.get(k) or "").strip()[:100]
+	return out
+
+
+def save_templates(data: dict) -> dict:
+	clean = {"lang": str((data or {}).get("lang") or "ar").strip()[:10] or "ar"}
+	for k in TEMPLATE_KINDS:
+		clean[k] = re.sub(r"[^a-z0-9_]", "", str((data or {}).get(k) or "").strip().lower())[:100]
+	frappe.db.set_default("xpos_wa_templates", json.dumps(clean))
+	return templates()
+
+
+def _window_open(phone: str) -> bool:
+	"""Did this customer write to us in the last 24 hours (free-form messages allowed)?"""
+	from frappe.utils import add_to_date, now_datetime
+
+	return bool(
+		frappe.db.exists(
+			"XPOS WhatsApp Log",
+			{"direction": "In", "phone": ["in", [phone, "+" + phone]], "creation": [">", add_to_date(now_datetime(), hours=-23, minutes=-30)]},
+		)
+	)
+
+
+def _param(value) -> str:
+	"""A template blank: Meta refuses new lines, tabs and long runs of spaces in it."""
+	text = re.sub(r"[\r\n\t]+", " · ", str(value if value is not None else ""))
+	text = re.sub(r" {4,}", "   ", text).strip()
+	return (text or "-")[:900]
+
+
+def _meta_post(payload: dict, phone: str, body: str, reference: str) -> tuple[bool, str]:
+	settings = get_settings()
+	token = settings.get_password("access_token", raise_exception=False) if settings.access_token else None
+	if not (settings.enabled and settings.phone_number_id and token):
+		return False, "WhatsApp is not configured"
+	url = f"https://graph.facebook.com/{settings.graph_api_version or 'v21.0'}/{settings.phone_number_id}/messages"
+	try:
+		response = requests.post(url, headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"}, json={"messaging_product": "whatsapp", "to": normalize_phone(phone), **payload}, timeout=15)
+	except requests.RequestException as e:
+		return False, str(e)
+	if response.status_code >= 400:
+		return False, response.text
+	return True, ""
 
 
 def meta_configured() -> bool:
@@ -124,34 +184,24 @@ def meta_configured() -> bool:
 	return bool(settings.enabled and settings.phone_number_id and settings.access_token)
 
 
-def meta_send(phone: str, body: str, reference: str = "") -> bool:
-	"""Through the official WhatsApp Cloud API (Meta)."""
-	settings = get_settings()
-	token = settings.get_password("access_token", raise_exception=False) if settings.access_token else None
-	if not (settings.enabled and settings.phone_number_id and token):
-		_log("Out", phone, "Failed", body, reference, "WhatsApp is not configured")
-		return False
-	url = f"https://graph.facebook.com/{settings.graph_api_version or 'v21.0'}/{settings.phone_number_id}/messages"
-	try:
-		response = requests.post(
-			url,
-			headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-			json={
-				"messaging_product": "whatsapp",
-				"to": normalize_phone(phone),
-				"type": "text",
-				"text": {"body": body, "preview_url": True},
-			},
-			timeout=15,
-		)
-		if response.status_code >= 400:
-			_log("Out", phone, "Failed", body, reference, response.text)
-			return False
-	except requests.RequestException as e:
-		_log("Out", phone, "Failed", body, reference, str(e))
-		return False
-	_log("Out", phone, "Sent", body, reference)
-	return True
+def meta_send(phone: str, body: str, reference: str = "", tpl=None) -> bool:
+	"""Through the official WhatsApp Cloud API (Meta): the full text to a customer who wrote in the
+	last 24 hours; else the approved template of this kind (``tpl`` = (kind, [blanks])), if the
+	owner named one. Never raises."""
+	phone = normalize_phone(phone)
+	tpls = templates()
+	name = tpls.get(tpl[0]) if tpl else ""
+	use_template = bool(name) and not _window_open(phone)
+	if not use_template:
+		ok, err = _meta_post({"type": "text", "text": {"body": body, "preview_url": True}}, phone, body, reference)
+		# Outside the 24 hours Meta refuses free text (re-engagement): the template then.
+		if ok or not name or "131047" not in err:
+			_log("Out", phone, "Sent" if ok else "Failed", body, reference, err)
+			return ok
+	components = [{"type": "body", "parameters": [{"type": "text", "text": _param(v)} for v in (tpl[1] or [])]}] if tpl and tpl[1] else []
+	ok, err = _meta_post({"type": "template", "template": {"name": name, "language": {"code": tpls["lang"]}, "components": components}}, phone, body, reference)
+	_log("Out", phone, "Sent" if ok else "Failed", f"[{name}] {body}", reference, err)
+	return ok
 
 
 def _fill(template: str | None, **values) -> str:
@@ -589,6 +639,7 @@ def place_order(
 		phone=customer_phone,
 		body=_fill(settings.accepted_message, ticket=ticket_no, total=total),
 		reference=draft["name"],
+		tpl=("accepted", [ticket_no, total]),
 		enqueue_after_commit=True,
 		queue="short",
 	)
@@ -621,7 +672,10 @@ def notify_ready(kitchen_order: str):
 	if frappe.db.exists("XPOS WhatsApp Log", {"reference": reference, "status": "Sent"}):
 		return
 	send_text(
-		ticket.contact_phone, _fill(settings.ready_message, ticket=ticket.ticket_no), reference=reference
+		ticket.contact_phone,
+		_fill(settings.ready_message, ticket=ticket.ticket_no),
+		reference=reference,
+		tpl=("ready", [ticket.ticket_no]),
 	)
 
 

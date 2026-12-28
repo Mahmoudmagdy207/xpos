@@ -450,6 +450,9 @@ def get_whatsapp() -> dict:
 	for field in WHATSAPP_SECRETS:
 		out[f"{field}_set"] = bool(doc.get(field))
 	out["webhook_url"] = doc.webhook_url
+	from xpos.api.whatsapp import templates
+
+	out["templates"] = templates()
 	out["tills"] = [r.name for r in _visible_profiles()]
 	out["users"] = frappe.get_all("User", filters={"enabled": 1, "user_type": "System User", "name": ["!=", "Guest"]}, pluck="name", order_by="name asc")
 	return out
@@ -466,4 +469,8 @@ def save_whatsapp(data) -> dict:
 		if value:  # empty keeps the saved secret
 			doc.set(field, value)
 	doc.save()
+	if isinstance(data.get("templates"), dict):
+		from xpos.api.whatsapp import save_templates
+
+		save_templates(data["templates"])
 	return get_whatsapp()

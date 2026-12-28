@@ -77,6 +77,15 @@ def receipt_text(doc, updated: bool = False) -> str:
 	return "\n".join(lines)
 
 
+def receipt_blanks(doc, updated: bool = False) -> list:
+	"""The receipt template's blanks (official API): what / who / order no. / items / total."""
+	company = frappe.get_cached_value("Company", doc.company, "company_name") if doc.get("company") else ""
+	branch = _branch_of(doc)
+	items = "، ".join(f"{flt(r.qty):g}× {r.item_name}" for r in doc.get("items") or [])
+	total = fmt_money(flt(doc.get("rounded_total") or doc.get("grand_total")), currency=doc.get("currency"))
+	return ["فاتورة معدّلة" if updated else "فاتورتك", f"{company}{f' (فرع {branch})' if branch else ''}", _ticket(doc), items, total]
+
+
 def _wanted(doc, event: str) -> bool:
 	"""Does this order get a receipt now?"""
 	kind = _kind(doc)
@@ -148,7 +157,7 @@ def send_receipt(name: str, event: str = "save"):
 	if sent and abs(total - flt(doc.get("xpos_wa_sent_total"))) < 0.01:
 		return
 	text = receipt_text(doc, updated=bool(sent))
-	ok = wa_web.send(branch, phone, text)
+	ok = wa_web.send(branch, phone, text, tpl=("receipt", receipt_blanks(doc, updated=bool(sent))))
 	_log("Out", phone, "Sent" if ok else "Failed", text, name, "" if ok else "receipt not sent")
 	if ok:
 		frappe.db.set_value(DOCTYPE, name, {"xpos_wa_sent": 1, "xpos_wa_sent_total": total}, update_modified=False)
@@ -159,7 +168,7 @@ def send_cancelled(phone: str, ticket: str, branch: str | None = None, reference
 	from xpos.api.whatsapp import _log
 
 	text = f"❌ أوردرك رقم #{ticket} اتلغى.\nلو فيه أي استفسار كلّمنا."
-	ok = wa_web.send(branch, phone, text)
+	ok = wa_web.send(branch, phone, text, tpl=("cancelled", [ticket]))
 	_log("Out", phone, "Sent" if ok else "Failed", text, reference)
 
 
@@ -208,7 +217,8 @@ def alert_late_orders():
 
 		ok = bool(group) and wa_web.send(branch, group, text, number=s.get("alert_number") or None)
 		if not ok:
-			ok = any([wa_web.send(branch, normalize_phone(p), text) for p in phones])
+			blanks = [str(r.name).rsplit("-", 1)[-1].lstrip("0"), int(waited), f"{r.customer_name or ''} {r.xpos_contact_phone or ''}".strip(), fmt_money(r.grand_total, currency=r.currency)]
+			ok = any([wa_web.send(branch, normalize_phone(p), text, tpl=("alert", blanks)) for p in phones])
 		if ok:
 			frappe.db.set_value(DOCTYPE, r.name, "xpos_wa_late_alerted", 1, update_modified=False)
 	frappe.db.commit()
