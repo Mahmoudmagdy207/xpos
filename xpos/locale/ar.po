@@ -14695,3 +14695,57 @@ msgstr "ميعاد الاستلام"
 
 msgid "Online ordering hours"
 msgstr "مواعيد الطلب الأونلاين"
+
+msgid "Online ordering hours of {0}"
+msgstr "مواعيد الطلب الأونلاين لفرع {0}"
+
+msgid "Taking orders now"
+msgstr "بياخد طلبات دلوقتي"
+
+msgid "Closed now"
+msgstr "مقفول دلوقتي"
+
+msgid "Outside these hours nobody can order online (no orders for later). The cashier is never limited. No hours at all = always open."
+msgstr "بره المواعيد دي محدش يقدر يطلب أونلاين (ومفيش طلب لبعدين). الكاشير مش بيتقفل عليه أبدًا. لو مفيش مواعيد خالص يبقى مفتوح طول الوقت."
+
+msgid "Close online ordering now (busy / a problem)"
+msgstr "اقفل الطلب الأونلاين دلوقتي (زحمة / مشكلة)"
+
+msgid "Second period"
+msgstr "فترة تانية"
+
+msgid "Closed (day off)"
+msgstr "مقفول (إجازة)"
+
+msgid "Open this day"
+msgstr "افتح اليوم ده"
+
+msgid "Same hours as Saturday for every day"
+msgstr "نفس مواعيد السبت لكل الأيام"
+
+msgid "A period may run past midnight, e.g. 12:00 → 02:00."
+msgstr "الفترة ممكن تعدّي نص الليل، زي 12:00 → 02:00."
+
+msgid "Online stops before closing by (minutes)"
+msgstr "الأونلاين يقفل قبل ميعاد القفل بـ (دقايق)"
+
+msgid "What the customer is told when closed (the opening time is added by itself)"
+msgstr "الرسالة اللي تظهر للعميل وإحنا مقفولين (ميعاد الفتح بيتكتب لوحده)"
+
+msgid "Days off and special days (Ramadan, Eid…)"
+msgstr "الإجازات والأيام الخاصة (رمضان، العيد…)"
+
+msgid "Closed all day"
+msgstr "مقفول اليوم كله"
+
+msgid "Special hours"
+msgstr "مواعيد خاصة"
+
+msgid "Add a day"
+msgstr "ضيف يوم"
+
+msgid "Save the hours"
+msgstr "احفظ المواعيد"
+
+msgid "This address is delivered by the {0} branch. Choose it, or choose \"I don't know\"."
+msgstr "العنوان ده بيوصله فرع {0}. اختاره، أو اختار \"مش عارف\"."

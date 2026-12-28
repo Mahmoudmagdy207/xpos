@@ -440,6 +440,8 @@ def place_order(
 		order_type if order_type in ("Delivery", "Takeaway") else (settings.default_order_type or "Delivery")
 	)
 	address = (address or "").strip()[:500]
+	if branch and not frappe.db.exists("Branch", branch):
+		branch = None
 	if order_type == "Delivery" and not address:
 		frappe.throw(_("Please enter the delivery address"))
 
@@ -450,8 +452,10 @@ def place_order(
 	if order_type == "Delivery" and lat not in (None, "") and lng not in (None, ""):
 		from xpos.api.zones import locate as _locate
 
-		where_first = _locate(lat, lng)
-	pick = (where_first or {}).get("branch") if order_type == "Delivery" else (branch or None)
+		where_first = _locate(lat, lng, branch or None)
+		if where_first.get("other_branch"):
+			frappe.throw(_("This address is delivered by the {0} branch. Choose it, or choose \"I don't know\".").format(where_first["other_branch"]))
+	pick = ((where_first or {}).get("branch") or branch or None) if order_type == "Delivery" else (branch or None)
 	if pick and not frappe.db.exists("Branch", pick):
 		pick = None
 	profile = frappe.get_cached_doc("POS Profile", online_profile(pick, settings.pos_profile))
@@ -473,7 +477,7 @@ def place_order(
 	if order_type == "Delivery":
 		from xpos.api.zones import locate
 
-		where = locate(lat, lng) if lat not in (None, "") and lng not in (None, "") else None
+		where = where_first if lat not in (None, "") and lng not in (None, "") else None
 		if where is None:
 			from xpos.api.zones import _zones
 

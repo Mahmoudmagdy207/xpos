@@ -80,14 +80,28 @@ def get_zones() -> list[dict]:
 
 
 @frappe.whitelist(allow_guest=True)
-def locate(lat, lng) -> dict:
-	"""Which zone a delivery pin falls in (the order page and the till ask this)."""
+def branch_zones(branch: str | None = None) -> list[dict]:
+	"""The delivery zones the order page draws: one branch's, or all (the customer doesn't know)."""
+	return [
+		{"label": z["label"], "color": z["color"], "polygon": z["polygon"], "branch": z["branch"]}
+		for z in _zones()
+		# A zone not tied to a branch is delivered by any branch.
+		if len(z["polygon"]) >= 3 and (not branch or not z["branch"] or z["branch"] == branch)
+	]
+
+
+@frappe.whitelist(allow_guest=True)
+def locate(lat, lng, branch: str | None = None) -> dict:
+	"""Which zone a delivery pin falls in (the order page and the till ask this). With a branch:
+	only that branch's zones count (a pin in another branch's zone says which one)."""
 	try:
 		lat, lng = float(lat), float(lng)
 	except (TypeError, ValueError):
 		return {"in_zone": False}
 	for z in _zones():
 		if len(z["polygon"]) >= 3 and _inside(lat, lng, z["polygon"]):
+			if branch and z["branch"] and z["branch"] != branch:
+				return {"in_zone": False, "zone": None, "label": None, "fee": 0, "min_order": 0, "other_branch": z["branch"]}
 			return {
 				"in_zone": True,
 				"zone": z["name"],

@@ -178,3 +178,25 @@ def check_pickup_time(branch: str | None, value) -> datetime:
 	if chosen.strftime("%Y-%m-%d %H:%M:00") not in slots:
 		frappe.throw(_("This pickup time isn't available any more. Choose another one."))
 	return chosen
+
+
+# ------------------------------------------------------------------ settings page (owner)
+
+
+@frappe.whitelist()
+def get_online_hours(branch: str) -> dict:
+	from xpos.api.kitchen_setup import _branch
+
+	branch = _branch(branch)
+	return {"branch": branch, "hours": get_hours(branch), "status": status(branch)}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_online_hours(branch: str, hours) -> dict:
+	"""Owner: the branch's online hours, special dates, last order, pause and closed message."""
+	from xpos.api.kitchen_setup import _branch, _owner
+
+	_owner()
+	branch = _branch(branch)
+	frappe.db.set_value("Branch", branch, "xpos_online_hours", json.dumps(clean(hours), ensure_ascii=False))
+	return get_online_hours(branch)

@@ -203,6 +203,63 @@
 						</div>
 						<button v-if="kitchen.can_edit" type="button" class="btn-primary" :disabled="busy" @click="saveKitchen">{{ __("Save") }}</button>
 
+						<div v-if="hours" class="card space-y-3" data-testid="online-hours">
+							<div class="flex flex-wrap items-center gap-2">
+								<b>🌐 {{ __("Online ordering hours of {0}", [kitchen.branch]) }}</b>
+								<span class="ms-auto rounded px-2 py-0.5 text-xs font-semibold" :class="hoursStatus.open ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'">
+									{{ hoursStatus.open ? __("Taking orders now") : __("Closed now") }}
+								</span>
+							</div>
+							<p class="text-xs text-muted-foreground">{{ __("Outside these hours nobody can order online (no orders for later). The cashier is never limited. No hours at all = always open.") }}</p>
+							<Toggle v-model="hoursPaused" :label="__('Close online ordering now (busy / a problem)')" />
+
+							<div class="space-y-1">
+								<div v-for="d in WEEK_ORDER" :key="d" class="flex flex-wrap items-center gap-2 text-sm">
+									<span class="w-16 font-semibold">{{ __(DAY_LABELS[d]) }}</span>
+									<template v-if="hours.week[d].length">
+										<template v-for="(p, i) in hours.week[d]" :key="i">
+											<input v-model="p[0]" type="time" class="field w-28" />
+											<span>→</span>
+											<input v-model="p[1]" type="time" class="field w-28" />
+											<button type="button" class="btn-ghost !px-2 !py-0.5 text-xs" :title="__('Remove')" @click="hours.week[d].splice(i, 1)">✕</button>
+										</template>
+										<button v-if="hours.week[d].length < 2" type="button" class="btn-ghost !px-2 !py-0.5 text-xs" @click="hours.week[d].push(['17:00', '23:00'])">＋ {{ __("Second period") }}</button>
+									</template>
+									<template v-else>
+										<span class="text-xs text-red-600">{{ __("Closed (day off)") }}</span>
+										<button type="button" class="btn-ghost !px-2 !py-0.5 text-xs" @click="hours.week[d].push(['12:00', '02:00'])">＋ {{ __("Open this day") }}</button>
+									</template>
+								</div>
+								<button type="button" class="btn-ghost !py-1 text-xs" @click="copySaturday">⇊ {{ __("Same hours as Saturday for every day") }}</button>
+								<p class="text-xs text-muted-foreground">{{ __("A period may run past midnight, e.g. 12:00 → 02:00.") }}</p>
+							</div>
+
+							<label class="row">{{ __("Online stops before closing by (minutes)") }}<input v-model.number="hours.last_order" type="number" min="0" max="240" class="field w-24" /></label>
+							<label class="block text-sm">{{ __("What the customer is told when closed (the opening time is added by itself)") }}
+								<textarea v-model="hours.closed_message" rows="2" class="field mt-1 w-full" :placeholder="__('We\'re closed now.')"></textarea>
+							</label>
+
+							<div class="space-y-1">
+								<div class="text-sm font-semibold">📅 {{ __("Days off and special days (Ramadan, Eid…)") }}</div>
+								<div v-for="(s, i) in hours.special" :key="i" class="flex flex-wrap items-center gap-2 text-sm">
+									<input v-model="s.date" type="date" class="field w-40" />
+									<select v-model.number="s.closed" class="field w-auto">
+										<option :value="1">{{ __("Closed all day") }}</option>
+										<option :value="0">{{ __("Special hours") }}</option>
+									</select>
+									<template v-if="!s.closed">
+										<input v-model="s.periods[0][0]" type="time" class="field w-28" />
+										<span>→</span>
+										<input v-model="s.periods[0][1]" type="time" class="field w-28" />
+									</template>
+									<input v-model="s.note" class="field w-32" :placeholder="__('Note')" />
+									<button type="button" class="btn-ghost !px-2 !py-0.5 text-xs" @click="hours.special.splice(i, 1)">✕</button>
+								</div>
+								<button type="button" class="btn-ghost !py-1 text-xs" @click="addSpecial">＋ {{ __("Add a day") }}</button>
+							</div>
+							<button v-if="kitchen.can_edit" type="button" class="btn-primary" :disabled="busy" data-testid="save-online-hours" @click="saveHours">{{ __("Save the hours") }}</button>
+						</div>
+
 						<div class="flex items-center gap-2 pt-2">
 							<b>🔪 {{ __("Sections of {0}", [kitchen.branch]) }}</b>
 							<button v-if="kitchen.can_edit" type="button" class="btn-ghost ms-auto !py-1 text-xs" @click="newSection">＋ {{ __("New section") }}</button>
@@ -611,6 +668,57 @@ async function loadKitchen() {
 	kitchen.value = (await call<Row>("xpos.api.kitchen_setup.get_branch_kitchen", { branch: kBranch.value || null })) || kitchen.value;
 	kBranch.value = kitchen.value.branch || "";
 	section.value = null;
+	void loadHours();
+}
+
+// ---- When the branch takes online orders.
+type Period = [string, string];
+interface Hours {
+	week: Record<string, Period[]>;
+	special: { date: string; closed: number; periods: Period[]; note: string }[];
+	last_order: number;
+	paused: number;
+	closed_message: string;
+}
+const DAY_LABELS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const WEEK_ORDER = ["5", "6", "0", "1", "2", "3", "4"].map(Number); // Saturday first
+const hours = ref<Hours | null>(null);
+const hoursStatus = ref<{ open: boolean; message?: string }>({ open: true });
+const hoursPaused = computed({
+	get: () => !!hours.value?.paused,
+	set: (v: boolean) => {
+		if (hours.value) hours.value.paused = v ? 1 : 0;
+	},
+});
+async function loadHours() {
+	if (!kBranch.value) return;
+	const r = await call<{ hours: Hours; status: { open: boolean; message?: string } }>("xpos.api.online_hours.get_online_hours", { branch: kBranch.value }).catch(() => null);
+	if (!r) return;
+	const h = r.hours;
+	for (let d = 0; d < 7; d++) h.week[d] = h.week[d] || [];
+	h.special = (h.special || []).map((s) => ({ ...s, periods: s.periods?.length ? s.periods : [["12:00", "02:00"]] }));
+	hours.value = h;
+	hoursStatus.value = r.status;
+}
+function copySaturday() {
+	if (!hours.value) return;
+	const sat = hours.value.week[5] || [];
+	for (let d = 0; d < 7; d++) hours.value.week[d] = sat.map((p) => [p[0], p[1]] as Period);
+}
+function addSpecial() {
+	hours.value?.special.push({ date: new Date().toISOString().slice(0, 10), closed: 1, periods: [["12:00", "02:00"]], note: "" });
+}
+async function saveHours() {
+	if (!hours.value) return;
+	const h = hours.value;
+	const out = { ...h, special: h.special.map((s) => ({ ...s, periods: s.closed ? [] : s.periods })) };
+	await run(async () => {
+		const r = await call<{ hours: Hours; status: { open: boolean } }>("xpos.api.online_hours.save_online_hours", { branch: kBranch.value, hours: JSON.stringify(out) });
+		if (r) {
+			hours.value = null;
+			await loadHours();
+		}
+	});
 }
 async function saveKitchen() {
 	await run(async () => {
