@@ -14917,3 +14917,9 @@ msgstr "الفرع ده شغال أونلاين"
 
 msgid "Off: the branch doesn't show on the order page at all."
 msgstr "مقفول: الفرع مش هيظهر في صفحة الطلب خالص."
+
+msgid "{0} sent today"
+msgstr "{0} رسالة النهارده"
+
+msgid "The numbers share the work: each customer always hears from the same number (the one they wrote to); a new customer gets the number that sent the least today; if a number is down its customers move to another. Messages go out a few seconds apart."
+msgstr "الأرقام بتقسم الشغل: كل عميل بتوصله الرسايل دايماً من نفس الرقم (اللي كلّمه)، والعميل الجديد بياخد الرقم اللي بعت أقل النهارده، ولو رقم وقع عملاؤه بيتنقلوا لرقم تاني. والرسايل بتطلع ورا بعض بفرق ثواني."

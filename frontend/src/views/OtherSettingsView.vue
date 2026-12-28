@@ -461,6 +461,7 @@
 							<b>{{ n.label }}</b>
 							<span v-if="n.phone" dir="ltr" class="text-muted-foreground">{{ n.phone }}</span>
 							<span class="rounded px-1.5 text-xs font-semibold" :class="n.live === 'open' ? 'bg-emerald-100 text-emerald-800' : 'bg-muted text-muted-foreground'">{{ waStatusText(n.live) }}</span>
+							<span v-if="n.live === 'open'" class="text-xs text-muted-foreground">✉️ {{ __("{0} sent today", [n.today || 0]) }}</span>
 							<div class="ms-auto flex flex-wrap gap-1">
 								<button v-if="n.live !== 'open'" type="button" class="btn-primary !py-1 text-xs" :disabled="busy" @click="waLink(n)">🔗 {{ __("Link (QR)") }}</button>
 								<button v-if="n.live === 'open'" type="button" class="btn-ghost !py-1 text-xs" @click="waTest(n)">✉️ {{ __("Test") }}</button>
@@ -475,6 +476,7 @@
 							<button type="button" class="btn-ghost !py-1 text-xs" @click="stopQr">{{ __("Close") }}</button>
 						</div>
 					</div>
+					<p v-if="waSetup.numbers.length > 1" class="text-xs text-muted-foreground">🔀 {{ __("The numbers share the work: each customer always hears from the same number (the one they wrote to); a new customer gets the number that sent the least today; if a number is down its customers move to another. Messages go out a few seconds apart.") }}</p>
 					<div class="flex flex-wrap items-center gap-2">
 						<input v-model.trim="newNumberLabel" class="field w-48" :placeholder="__('Name (e.g. Orders, Complaints)')" />
 						<button type="button" class="btn-ghost !py-1 text-xs" :disabled="busy" @click="waAdd">＋ {{ __("Add a number") }}</button>

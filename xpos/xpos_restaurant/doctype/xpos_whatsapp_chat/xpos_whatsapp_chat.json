@@ -1,0 +1,60 @@
+{
+ "doctype": "DocType",
+ "name": "XPOS WhatsApp Chat",
+ "module": "XPOS Restaurant",
+ "custom": 0,
+ "engine": "InnoDB",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "creation": "2026-12-28 22:05:00.000000",
+ "modified": "2026-12-28 22:05:00.000000",
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "track_changes": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "in_create": 1,
+ "field_order": [
+  "phone",
+  "number",
+  "last_at"
+ ],
+ "fields": [
+  {
+   "fieldname": "phone",
+   "fieldtype": "Data",
+   "label": "Customer phone",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "number",
+   "fieldtype": "Link",
+   "label": "Our number",
+   "options": "XPOS WhatsApp Number",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "last_at",
+   "fieldtype": "Datetime",
+   "label": "Last message",
+   "in_list_view": 1
+  }
+ ],
+ "description": "Which of our WhatsApp numbers each customer talks to (they always hear from the same one).",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "report": 1
+  },
+  {
+   "role": "Restaurant Owner",
+   "read": 1,
+   "report": 1
+  }
+ ]
+}

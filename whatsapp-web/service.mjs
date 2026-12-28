@@ -179,11 +179,13 @@ async function start(site, id) {
 			const phone = await phoneOf(s, m.key);
 			const answer = await tell(site, "xpos.api.wa_web.incoming", { session: id, phone, text, name: m.pushName || "", jid });
 			if (answer?.reply && s.sock) {
-				try {
-					await s.sock.sendMessage(jid, { text: String(answer.reply) });
-				} catch (e) {
-					log("reply failed", id, String(e?.message || e));
-				}
+				void paced(s, async () => {
+					try {
+						await s.sock?.sendMessage(jid, { text: String(answer.reply) });
+					} catch (e) {
+						log("reply failed", id, String(e?.message || e));
+					}
+				});
 			}
 		}
 	});
@@ -213,6 +215,25 @@ async function stop(site, id, logout) {
 	if (logout && cfg) fs.rmSync(path.join(cfg.dir, "sessions", id), { recursive: true, force: true });
 }
 
+// Messages from one number go out a few seconds apart (never a burst: that is what makes WhatsApp
+// suspect a number). Each number has its own line.
+const GAP_MIN = 2500;
+const GAP_MAX = 5000;
+function paced(s, job) {
+	const run = async () => {
+		const wait = (s.lastSent || 0) + GAP_MIN + Math.random() * (GAP_MAX - GAP_MIN) - Date.now();
+		if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+		try {
+			return await job();
+		} finally {
+			s.lastSent = Date.now();
+		}
+	};
+	const next = (s.line || Promise.resolve()).then(run, run);
+	s.line = next.catch(() => undefined);
+	return next;
+}
+
 async function send(site, id, to, text) {
 	const s = sessions.get(`${site}|${id}`);
 	if (!s || s.status !== "open" || !s.sock) return { ok: false, error: "not_connected" };
@@ -224,12 +245,15 @@ async function send(site, id, to, text) {
 		if (found && found.exists === false) return { ok: false, error: "not_on_whatsapp" };
 		jid = found?.jid || `${n}@s.whatsapp.net`;
 	}
-	try {
-		await s.sock.sendMessage(jid, { text: String(text || "").slice(0, 4000) });
-		return { ok: true };
-	} catch (e) {
-		return { ok: false, error: String(e?.message || e) };
-	}
+	return paced(s, async () => {
+		if (!s.sock || s.status !== "open") return { ok: false, error: "not_connected" };
+		try {
+			await s.sock.sendMessage(jid, { text: String(text || "").slice(0, 4000) });
+			return { ok: true };
+		} catch (e) {
+			return { ok: false, error: String(e?.message || e) };
+		}
+	});
 }
 
 async function groups(site, id) {

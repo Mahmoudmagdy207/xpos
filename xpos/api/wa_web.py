@@ -164,6 +164,7 @@ def get_setup(branch: str) -> dict:
 		if live and live.get("status") != (n.status or "") and live.get("status") in ("open", "logged_out"):
 			_set_status(n.name, live["status"], live.get("phone"))
 		n["live"] = (live or {}).get("status") or ("stopped" if running else "no_service")
+		n["today"] = sent_today(n.name)
 		n.pop("session", None)
 	from xpos.api.whatsapp import meta_configured
 
@@ -257,6 +258,8 @@ def remove_number(number: str) -> dict:
 	doc = _doc(number)
 	_service("/logout", {"id": doc.session}, timeout=15)
 	branch = doc.branch
+	# Its customers move to the other numbers on their next message.
+	frappe.db.delete(CHAT, {"number": doc.name})
 	frappe.delete_doc(DOCTYPE, doc.name, ignore_permissions=True)
 	return get_setup(branch)
 
@@ -311,6 +314,8 @@ def incoming():
 	from xpos.api.whatsapp import _log
 
 	_log("In", phone or str(data.get("jid") or ""), "Received", text, number.name)
+	if phone:
+		_stick(phone, number.name)  # this customer hears from this number from now on
 	reply = answer(number.branch, phone, text, chat=str(data.get("jid") or phone))
 	if reply:
 		_log("Out", phone or str(data.get("jid") or ""), "Sent", reply, number.name)
@@ -358,9 +363,61 @@ def answer(branch: str | None, phone: str, text: str, chat: str = "") -> str:
 # ------------------------------------------------------------------ sending
 
 
+CHAT = "XPOS WhatsApp Chat"
+
+
+def _today_key(number: str) -> str:
+	return f"xpos_wa_sent:{number}:{now_datetime().date()}"
+
+
+def sent_today(number: str) -> int:
+	return cint(frappe.cache.get_value(_today_key(number)))
+
+
+def _count(number: str) -> None:
+	frappe.cache.set_value(_today_key(number), sent_today(number) + 1, expires_in_sec=2 * 86400)
+
+
+def _stick(phone: str, number: str) -> None:
+	"""Remember which of our numbers this customer talks to."""
+	try:
+		name = frappe.db.get_value(CHAT, {"phone": phone}, "name")
+		if name:
+			frappe.db.set_value(CHAT, name, {"number": number, "last_at": now_datetime()}, update_modified=False)
+		else:
+			frappe.get_doc({"doctype": CHAT, "phone": phone, "number": number, "last_at": now_datetime()}).insert(ignore_permissions=True)
+	except Exception:
+		frappe.log_error("XPOS WhatsApp chat record failed")
+
+
+def _order_for(branch: str | None, to: str, number: str | None) -> list:
+	"""The numbers to try, best first: the one asked for; the customer's own number (the one they
+	talk to); else the branch's connected number that sent the least today (the work is shared,
+	no number carries it all); then the others; then any connected number."""
+	connected = _numbers(connected_only=True)
+	if not connected:
+		return []
+	by_name = {r.name: r for r in connected}
+	first = []
+	if number and number in by_name:
+		first.append(by_name[number])
+	if "@" not in str(to):
+		mine = frappe.db.get_value(CHAT, {"phone": to}, "number")
+		if mine and mine in by_name and by_name[mine] not in first:
+			first.append(by_name[mine])
+	branch_rows = sorted([r for r in connected if r.branch == branch], key=lambda r: sent_today(r.name))
+	others = sorted([r for r in connected if r.branch != branch], key=lambda r: sent_today(r.name))
+	out = []
+	for r in first + branch_rows + others:
+		if r not in out:
+			out.append(r)
+	return out
+
+
 def send(branch: str | None, to: str, text: str, number: str | None = None) -> bool:
-	"""Send through the given number, else a connected number of the branch, else any connected
-	number, else the official API (not to groups). Nothing when WhatsApp is off. Never raises."""
+	"""Send to one customer (or a group) from ONE of our numbers: always the same number for the
+	same customer, the work shared between the branch's numbers, the next one when one is down,
+	else the official API (not to groups). Nothing when WhatsApp is off. Never raises."""
 	if whatsapp_off(branch):
 		return False
 	if not qr_connected(branch):
@@ -370,13 +427,12 @@ def send(branch: str | None, to: str, text: str, number: str | None = None) -> b
 
 		return meta_configured() and meta_send(to, text)
 	try:
-		rows = []
-		if number:
-			rows = [r for r in _numbers(connected_only=True) if r.name == number]
-		rows = rows or _numbers(branch, connected_only=True) or _numbers(connected_only=True)
-		for row in rows:
-			got = _service("/send", {"id": row.session, "to": to, "text": text}, timeout=20)
+		for row in _order_for(branch, to, number):
+			got = _service("/send", {"id": row.session, "to": to, "text": text}, timeout=90)
 			if got and got.get("ok"):
+				_count(row.name)
+				if "@" not in str(to):
+					_stick(to, row.name)
 				return True
 			if got and got.get("error") in ("not_on_whatsapp", "bad_number"):
 				return False
