@@ -177,7 +177,7 @@ def get_branch_kitchen(branch: str | None = None) -> dict:
 		"Branch",
 		branch,
 		["xpos_packing_screen", "xpos_packing_copy", "xpos_packing_printer_ip", "xpos_packing_printer_port", "xpos_packing_paper_width", "xpos_packing_users", "xpos_late_minutes"]
-		+ [f for f in ("xpos_packing_at_cashier", "xpos_bill_on_kitchen", "xpos_pickup_remind", "xpos_pickup_prep") if frappe.get_meta("Branch").has_field(f)],
+		+ [f for f in ("xpos_packing_at_cashier", "xpos_bill_on_kitchen", "xpos_pickup_remind", "xpos_pickup_prep", "xpos_pickup_show") if frappe.get_meta("Branch").has_field(f)],
 		as_dict=True,
 	) or {}
 	return {
@@ -200,6 +200,7 @@ def get_branch_kitchen(branch: str | None = None) -> dict:
 		"pickup": {
 			"remind": cint(b.get("xpos_pickup_remind")) if b.get("xpos_pickup_remind") is not None else 10,
 			"prep": cint(b.get("xpos_pickup_prep")) if b.get("xpos_pickup_prep") is not None else 20,
+			"show": cint(b.get("xpos_pickup_show")) if b.get("xpos_pickup_show") is not None else 30,
 		},
 		"late_minutes": cint(b.get("xpos_late_minutes")) or 15,
 		"sections": [
@@ -251,7 +252,7 @@ def save_branch_kitchen(branch: str, data) -> dict:
 				else {}
 			),
 			**(
-				{"xpos_pickup_remind": _minutes(pickup.get("remind"), 10), "xpos_pickup_prep": _minutes(pickup.get("prep"), 20)}
+				{"xpos_pickup_remind": _minutes(pickup.get("remind"), 10), "xpos_pickup_prep": _minutes(pickup.get("prep"), 20), "xpos_pickup_show": _minutes(pickup.get("show"), 30)}
 				if frappe.get_meta("Branch").has_field("xpos_pickup_prep")
 				else {}
 			),
@@ -274,6 +275,8 @@ def save_branch_kitchen(branch: str, data) -> dict:
 			doc.xpos_bill_on_kitchen = 1 if cint(data.get("bill_on_kitchen")) else 0
 		if doc.meta.has_field("xpos_pickup_remind"):
 			doc.xpos_pickup_remind = _minutes(pickup.get("remind"), 10)
+		if doc.meta.has_field("xpos_pickup_show"):
+			doc.xpos_pickup_show = _minutes(pickup.get("show"), 30)
 		doc.flags.ignore_permissions = True
 		doc.save()
 	return get_branch_kitchen(branch)

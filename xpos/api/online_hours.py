@@ -177,6 +177,58 @@ def pickup_slots(branch: str | None, at=None) -> list[str]:
 	return out
 
 
+def show_before(branch: str | None) -> int:
+	"""Minutes before its time a pickup shows to the cashier (to send it to the kitchen)."""
+	if branch and frappe.get_meta("Branch").has_field("xpos_pickup_show"):
+		v = frappe.db.get_value("Branch", branch, "xpos_pickup_show")
+		return 30 if v is None else max(0, cint(v))
+	return 30
+
+
+def due_at(branch: str | None, pickup_at) -> datetime | None:
+	"""When a pickup shows to the cashier (its time minus the branch's minutes)."""
+	if not pickup_at:
+		return None
+	return get_datetime(pickup_at) - timedelta(minutes=show_before(branch))
+
+
+def cashier_slots(branch: str | None, at=None) -> list[str]:
+	"""Pickup times the cashier may give (an order by phone): from now on, every 15 minutes, until
+	the branch closes; the cashier is not limited by the online switches or the last order."""
+	h = get_hours(branch)
+	at = get_datetime(at) if at else now_datetime()
+	period = open_period(branch, at, h) if _has_week(h) else (at, at + timedelta(hours=12))
+	if not period:
+		nxt = next_open(branch, at, h)
+		period = None if not nxt else next(((s, e) for s, e in _periods_of(h, nxt.date()) if s == nxt), None)
+		if not period:
+			return []
+	start = max(at, period[0])
+	if start == period[0] and start > at:
+		t = start  # closed now: from the opening time
+	else:
+		minute = (start.minute // SLOT_MINUTES + 1) * SLOT_MINUTES
+		t = start.replace(minute=0, second=0, microsecond=0) + timedelta(minutes=minute)
+	end = min(period[1], at + timedelta(hours=14))
+	out = []
+	while t <= end and len(out) < 64:
+		out.append(t.strftime("%Y-%m-%d %H:%M:00"))
+		t += timedelta(minutes=SLOT_MINUTES)
+	return out
+
+
+@frappe.whitelist()
+def get_cashier_pickup(pos_profile: str) -> dict:
+	"""For the cashier's pickup picker (kept on the computer for offline)."""
+	from xpos.api.profiles import user_may_use_profile
+	from xpos.xpos_restaurant.branches import profile_branch
+
+	if not user_may_use_profile(pos_profile):
+		frappe.throw(_("You are not allowed to use this POS Profile"), frappe.PermissionError)
+	branch = profile_branch(pos_profile)
+	return {"slots": cashier_slots(branch), "show_before": show_before(branch), "at": str(now_datetime())}
+
+
 def check_pickup_time(branch: str | None, value) -> datetime:
 	"""The pickup time the customer chose, refused when it is not one of the allowed times."""
 	if not value:

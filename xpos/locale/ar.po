@@ -14923,3 +14923,54 @@ msgstr "{0} رسالة النهارده"
 
 msgid "The numbers share the work: each customer always hears from the same number (the one they wrote to); a new customer gets the number that sent the least today; if a number is down its customers move to another. Messages go out a few seconds apart."
 msgstr "الأرقام بتقسم الشغل: كل عميل بتوصله الرسايل دايماً من نفس الرقم (اللي كلّمه)، والعميل الجديد بياخد الرقم اللي بعت أقل النهارده، ولو رقم وقع عملاؤه بيتنقلوا لرقم تاني. والرسايل بتطلع ورا بعض بفرق ثواني."
+
+msgid "As soon as possible"
+msgstr "أقرب وقت"
+
+msgid "Tomorrow"
+msgstr "بكرة"
+
+msgid "Scheduled for {0}: it shows here at {1} to go to the kitchen."
+msgstr "اتحفظ مجدول للساعة {0}: هيظهر هنا الساعة {1} عشان يدخل المطبخ."
+
+msgid "Keep it scheduled 🕒 ({0})"
+msgstr "احفظه مجدول 🕒 ({0})"
+
+msgid "The order shows to the cashier, to go to the kitchen, before its time by (minutes)"
+msgstr "الأوردر يظهر للكاشير عشان يدخل المطبخ قبل ميعاده بـ (دقايق)"
+
+msgid "Until then it waits in \"Scheduled\" at the cashier (it can be opened earlier or cancelled from there)."
+msgstr "ولحد كده بيستنى في \"المجدولة\" عند الكاشير (يقدر يفتحه بدري أو يلغيه من هناك)."
+
+msgid "By phone"
+msgstr "بالتليفون"
+
+msgid "Scheduled"
+msgstr "مجدولة"
+
+msgid "Orders by phone: delivery waiting for a driver, pickups due now"
+msgstr "أوردرات التليفون: دليفري مستني طيار، واستلام جه وقته"
+
+msgid "Pickups for later: each shows in the orders shortly before its time"
+msgstr "استلام لبعدين: كل أوردر بيظهر في الأوردرات قبل ميعاده بشوية"
+
+msgid "shows at {0}"
+msgstr "يظهر الساعة {0}"
+
+msgid "late"
+msgstr "متأخر"
+
+msgid "Open it now"
+msgstr "افتحه دلوقتي"
+
+msgid "🕒 Pickup at {0} for {1}: open it and send it to the kitchen"
+msgstr "🕒 استلام الساعة {0} لـ {1}: افتحه وابعته المطبخ"
+
+msgid "🕒 Pickup at {0} for {1}: open it from the saved drafts and send it to the kitchen"
+msgstr "🕒 استلام الساعة {0} لـ {1}: افتحه من المحفوظات وابعته المطبخ"
+
+msgid "A pickup shows to the cashier (minutes before its time)"
+msgstr "أوردر الاستلام يظهر للكاشير (دقايق قبل ميعاده)"
+
+msgid "Pickup shows to the cashier (minutes before)"
+msgstr "ظهور الاستلام للكاشير (دقايق قبلها)"

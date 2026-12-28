@@ -199,6 +199,8 @@
 							<b>🕒 {{ __("Pickup from the branch") }}</b>
 							<p class="text-xs text-muted-foreground">{{ __("The order goes to the kitchen at once and waits in the active orders; it is paid when the customer comes.") }}</p>
 							<label class="row">{{ __("Earliest pickup after ordering online (minutes)") }}<input v-model.number="kitchen.pickup.prep" type="number" min="0" max="240" class="field w-24" /></label>
+							<label class="row">{{ __("The order shows to the cashier, to go to the kitchen, before its time by (minutes)") }}<input v-model.number="kitchen.pickup.show" type="number" min="0" max="240" class="field w-24" /></label>
+							<p class="text-xs text-muted-foreground">{{ __("Until then it waits in \"Scheduled\" at the cashier (it can be opened earlier or cancelled from there).") }}</p>
 							<label class="row">{{ __("Remind the cashier before the customer comes (minutes)") }}<input v-model.number="kitchen.pickup.remind" type="number" min="0" max="240" class="field w-24" /></label>
 						</div>
 						<button v-if="kitchen.can_edit" type="button" class="btn-primary" :disabled="busy" @click="saveKitchen">{{ __("Save") }}</button>
@@ -625,7 +627,7 @@ const branchHint = params.get("branch") || (() => {
 	}
 })();
 const kBranch = ref(branchHint);
-const kitchen = ref<Row>({ branches: [], branch: null, sections: [], groups: [], users: [], packing: { users: [] }, pickup: { remind: 10, prep: 20 }, can_edit: false });
+const kitchen = ref<Row>({ branches: [], branch: null, sections: [], groups: [], users: [], packing: { users: [] }, pickup: { remind: 10, prep: 20, show: 30 }, can_edit: false });
 /** Where the packing paper goes, and when, in plain words. */
 const packingHint = computed(() => {
 	const p = kitchen.value.packing || {};

@@ -26,19 +26,23 @@
 				class="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold"
 				:class="cartStore.pickup ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-300' : 'border-border text-muted-foreground hover:bg-muted'"
 				data-testid="pickup-toggle"
-				@click="cartStore.setPickup(!cartStore.pickup, cartStore.pickupAt)"
+				@click="togglePickup"
 			>
 				🕒 {{ __("Pickup from the branch") }}
 			</button>
-			<input
+			<!-- From a list only: no time that has passed, none after the branch closes. -->
+			<select
 				v-if="cartStore.pickup"
-				type="time"
 				class="rounded-lg border border-border bg-background px-2 py-1 text-xs"
-				:value="timeOf(cartStore.pickupAt)"
+				:value="cartStore.pickupAt || ''"
 				:title="__('When the customer comes')"
 				data-testid="pickup-time"
-				@change="onTime(($event.target as HTMLInputElement).value)"
-			/>
+				@change="cartStore.setPickup(true, ($event.target as HTMLSelectElement).value)"
+			>
+				<option value="">⚡ {{ __("As soon as possible") }}</option>
+				<option v-if="cartStore.pickupAt && !slots.includes(cartStore.pickupAt)" :value="cartStore.pickupAt">{{ slotText(cartStore.pickupAt) }}</option>
+				<option v-for="s in slots" :key="s" :value="s">{{ slotText(s) }}</option>
+			</select>
 		</div>
 
 		<button
@@ -66,7 +70,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
+import { pickupSlots, slotText } from "@/services/pickupSchedule";
 import { useRouter } from "vue-router";
 import { Bike, LayoutGrid, ShoppingBag, UtensilsCrossed } from "lucide-vue-next";
 import { useCartStore } from "@/stores/cartStore";
@@ -100,25 +105,23 @@ const visible = computed(
 	() => !cartStore.isReturnMode && (showOrderType.value || tablesEnabled.value || !!cartStore.xposTable),
 );
 
-/** "HH:MM" of a stored pickup time. */
-function timeOf(at: string): string {
-	const m = /(\d{2}):(\d{2})/.exec(String(at || "").split(" ")[1] || "");
-	return m ? `${m[1]}:${m[2]}` : "";
+// The times the cashier may give: from the branch (its hours), kept for offline.
+const slots = ref<string[]>([]);
+async function loadSlots() {
+	slots.value = await pickupSlots(posStore.profileName || "");
 }
-
-/** The time the customer said: today, or tomorrow when it is already past (after midnight). */
-function onTime(hm: string) {
-	if (!hm) {
-		cartStore.setPickup(true, "");
-		return;
-	}
-	const [h, m] = hm.split(":").map(Number);
-	const d = new Date();
-	d.setHours(h, m, 0, 0);
-	if (d.getTime() < Date.now() - 60 * 60 * 1000) d.setDate(d.getDate() + 1);
-	const p = (n: number) => String(n).padStart(2, "0");
-	cartStore.setPickup(true, `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(h)}:${p(m)}:00`);
+function togglePickup() {
+	const on = !cartStore.pickup;
+	cartStore.setPickup(on, on ? cartStore.pickupAt : "");
+	if (on) void loadSlots();
 }
+watch(
+	() => cartStore.pickup,
+	(on) => {
+		if (on && !slots.value.length) void loadSlots();
+	},
+	{ immediate: true },
+);
 
 function pickType(type: OrderType) {
 	if (type === "Dine In" && tablesEnabled.value && !cartStore.xposTable) {

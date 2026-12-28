@@ -203,6 +203,7 @@
 		</div>
 		<WebOrdersButton v-if="posStore.profileName" class="me-1 scale-90" />
 		<WebOrdersButton kind="phone" v-if="posStore.profileName" class="me-1 scale-90" />
+		<WebOrdersButton kind="scheduled" v-if="posStore.profileName" class="me-1 scale-90" />
 	</div>
 
 	<!-- "Sync now": how many jobs are done and which one is running. -->

@@ -81,9 +81,24 @@ def get_zones() -> list[dict]:
 
 @frappe.whitelist(allow_guest=True)
 def branch_zones(branch: str | None = None) -> list[dict]:
-	"""The delivery zones the order page draws: one branch's, or all (the customer doesn't know)."""
+	"""The delivery zones the order page draws: one branch's, or all (the customer doesn't know),
+	with the street names and building numbers the owner put on them (searched on the page)."""
+	labels = {}
+	if frappe.get_meta(ZONE_DOCTYPE).has_field("xpos_map_labels"):
+		for r in frappe.get_all(ZONE_DOCTYPE, fields=["name", "xpos_map_labels"], ignore_permissions=True):
+			try:
+				labels[r.name] = json.loads(r.xpos_map_labels or "{}")
+			except Exception:
+				labels[r.name] = {}
 	return [
-		{"label": z["label"], "color": z["color"], "polygon": z["polygon"], "branch": z["branch"]}
+		{
+			"label": z["label"],
+			"color": z["color"],
+			"polygon": z["polygon"],
+			"branch": z["branch"],
+			"names": (labels.get(z["name"]) or {}).get("names") or [],
+			"numbers": (labels.get(z["name"]) or {}).get("numbers") or [],
+		}
 		for z in _zones()
 		# A zone not tied to a branch is delivered by any branch.
 		if len(z["polygon"]) >= 3 and (not branch or not z["branch"] or z["branch"] == branch)

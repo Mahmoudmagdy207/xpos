@@ -100,7 +100,7 @@ function pickupLine(cart: CartLike): string {
 	if (!cart.pickup || (cart.effectiveOrderType && cart.effectiveOrderType !== "Takeaway")) return "";
 	const t = Date.parse(String(cart.pickupAt || "").replace(" ", "T"));
 	const at = Number.isFinite(t) ? " " + new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
-	return `🕒 ${__("Pickup")}${at}`;
+	return `🕒 ${__("Pickup from the branch")}${at}`;
 }
 
 const QUEUE_KEY = "xpos_kot_queue";
@@ -677,8 +677,17 @@ function ticketBody(ticket: KitchenTicket): string {
 			</tr>`;
 		})
 		.join("");
+	// A pickup: "🕒 Pickup from the branch 10:30 PM" in place of "Takeaway" (it led the notes).
+	const pickupHead = `🕒 ${__("Pickup from the branch")}`;
+	let notes = ticket.notes || "";
+	let typeLabel = ticket.order_type ? __(ORDER_TYPE_LABELS[ticket.order_type] || ticket.order_type) : "";
+	if (notes.startsWith(pickupHead)) {
+		const cut = notes.indexOf(" · ");
+		typeLabel = cut >= 0 ? notes.slice(0, cut) : notes;
+		notes = cut >= 0 ? notes.slice(cut + 3) : "";
+	}
 	const meta = [
-		ticket.order_type ? escapeHtml(__(ORDER_TYPE_LABELS[ticket.order_type] || ticket.order_type)) : "",
+		typeLabel ? escapeHtml(typeLabel) : "",
 		ticket.table_no ? `${escapeHtml(__("Table"))}: ${escapeHtml(ticket.table_no)}` : "",
 	]
 		.filter(Boolean)
@@ -692,7 +701,7 @@ function ticketBody(ticket: KitchenTicket): string {
 		${ticket.customer_name ? `<div class="meta">${escapeHtml(ticket.customer_name)}</div>` : ""}
 		<div class="time">${escapeHtml(formatTime(ticket.creation))}${ticket.cashier ? " · " + escapeHtml(ticket.cashier) : ""}</div>
 		<table>${rows}</table>
-		${ticket.notes ? `<div class="order-note">${escapeHtml(ticket.notes)}</div>` : ""}
+		${notes ? `<div class="order-note">${escapeHtml(notes)}</div>` : ""}
 	</section>`;
 }
 

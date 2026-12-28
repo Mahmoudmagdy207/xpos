@@ -188,6 +188,7 @@ def get_custom_fields() -> dict:
 			{"fieldname": "xpos_packing_at_cashier", "fieldtype": "Check", "label": "Packing paper on the cashier's printer", "hidden": 1, "insert_after": "xpos_packing_paper_width"},
 			{"fieldname": "xpos_bill_on_kitchen", "fieldtype": "Check", "label": "Customer's bill when sent to the kitchen", "hidden": 1, "insert_after": "xpos_packing_at_cashier"},
 			{"fieldname": "xpos_pickup_remind", "fieldtype": "Int", "label": "Pickup reminder (minutes before)", "hidden": 1, "insert_after": "xpos_bill_on_kitchen"},
+			{"fieldname": "xpos_pickup_show", "fieldtype": "Int", "label": "Pickup shows to the cashier (minutes before)", "hidden": 1, "insert_after": "xpos_pickup_remind"},
 			# Copied from the branch (Branches > Cashier invoices): print the full report at closing.
 			{"fieldname": "xpos_full_close_report", "fieldtype": "Check", "label": "Print the full shift report at closing", "hidden": 1, "insert_after": "xpos_packing_paper_width"},
 		]
@@ -430,6 +431,7 @@ def get_restaurant_fields() -> dict:
 			{"fieldname": "xpos_bill_on_kitchen", "fieldtype": "Check", "label": "Print the customer's bill when the order goes to the kitchen", "default": "0", "insert_after": "xpos_packing_at_cashier"},
 			{"fieldname": "xpos_pickup_remind", "fieldtype": "Int", "label": "Remind the cashier of a pickup (minutes before)", "default": "10", "insert_after": "xpos_bill_on_kitchen"},
 			{"fieldname": "xpos_pickup_prep", "fieldtype": "Int", "label": "Earliest pickup after ordering (minutes)", "default": "20", "insert_after": "xpos_pickup_remind"},
+			{"fieldname": "xpos_pickup_show", "fieldtype": "Int", "label": "A pickup shows to the cashier (minutes before its time)", "default": "30", "insert_after": "xpos_pickup_prep"},
 			{"fieldname": "xpos_packing_users", "fieldtype": "Small Text", "label": "Packing screen users", "insert_after": "xpos_pickup_prep"},
 			# When the branch takes online orders (week, special dates, last order, pause): JSON.
 			{"fieldname": "xpos_online_hours", "fieldtype": "Long Text", "label": "Online ordering hours", "hidden": 1, "insert_after": "xpos_packing_users"},

@@ -46,6 +46,8 @@
 	.line .n { font-weight: 600; } .line .note { color: var(--mut); font-size: 13px; }
 	.seg { display: flex; gap: 6px; } .seg button { flex: 1; padding: 10px; border-radius: 10px; border: 2px solid var(--bd); background: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 	.seg button.on { border-color: var(--p); color: var(--p2); background: #fff7ed; }
+	.zm-name { display: inline-block; white-space: nowrap; transform: translate(-50%, -50%); font: 600 11px sans-serif; color: #374151; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+	.zm-num { display: inline-block; transform: translate(-50%, -50%); font: 700 10px sans-serif; color: #7c2d12; background: rgba(255, 255, 255, 0.8); border-radius: 3px; padding: 0 2px; }
 	select.f2 { width: 100%; padding: 11px; border-radius: 10px; border: 2px solid var(--bd); background: #fff; font: inherit; font-weight: 700; }
 	.closed { background: #fef2f2; color: #991b1b; border-radius: 10px; padding: 10px; margin: 8px 0; white-space: pre-line; font-weight: 600; }
 	.center { text-align: center; padding: 60px 20px; }
@@ -304,23 +306,40 @@
 			box.querySelector("#gps").onclick = () => locateMe(true);
 			// Search an address (OpenStreetMap), then fine-tune by moving the map.
 			const q = box.querySelector("#addrq"), res = box.querySelector("#addrres");
+			// The area's own street names and building numbers first (like the cashier), then the
+			// public map around the area, keeping only places inside it.
 			const search = async () => {
 				const text = q.value.trim();
-				if (text.length < 3) return;
-				res.innerHTML = '<div class="small">بيدوّر…</div>';
-				try {
-					const box2 = zoneBounds ? `&viewbox=${zoneBounds.getWest()},${zoneBounds.getNorth()},${zoneBounds.getEast()},${zoneBounds.getSouth()}&bounded=1` : "";
-					const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=eg&accept-language=ar" + box2 + "&q=" + encodeURIComponent(text));
-					const rows = await r.json();
-					res.innerHTML = rows.length ? "" : '<div class="small">مفيش نتايج، جرّب اسم المنطقة أو شارع قريب</div>';
-					rows.forEach(row => {
+				if (text.length < 1) return;
+				const low = text.toLowerCase();
+				const hits = [];
+				zoneData.forEach(z => {
+					(z.numbers || []).forEach(([lat, lng, n]) => { if (String(n).toLowerCase().includes(low)) hits.push({ label: "🏢 " + n, lat, lng }); });
+					(z.names || []).forEach(([lat, lng, n]) => { if (String(n).toLowerCase().includes(low)) hits.push({ label: n, lat, lng }); });
+				});
+				const show = rows => {
+					res.innerHTML = rows.length ? "" : '<div class="small">مش لاقيينه جوه منطقة التوصيل: اكتب اسم الشارع أو رقم العمارة، أو حرّك الدبوس على بيتك</div>';
+					rows.slice(0, 20).forEach(row => {
 						const b = document.createElement("button");
 						b.className = "addr";
-						b.textContent = row.display_name.split(",").slice(0, 4).join("،");
-						b.onclick = () => { map.setView([+row.lat, +row.lon], 17); res.innerHTML = ""; q.blur(); };
+						b.textContent = row.label;
+						b.onclick = () => { map.setView([row.lat, row.lng], 18); res.innerHTML = ""; q.blur(); };
 						res.appendChild(b);
 					});
-				} catch (e) { res.innerHTML = '<div class="small">البحث مش شغال دلوقتي، حرّك الخريطة بإيدك</div>'; }
+				};
+				show(hits);
+				if (text.length < 3) return;
+				if (!hits.length) res.innerHTML = '<div class="small">بيدوّر…</div>';
+				try {
+					const vb = zoneBounds ? `&viewbox=${zoneBounds.getWest()},${zoneBounds.getNorth()},${zoneBounds.getEast()},${zoneBounds.getSouth()}` : "";
+					const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=10&countrycodes=eg&accept-language=ar" + vb + "&q=" + encodeURIComponent(text));
+					const rows = await r.json();
+					rows.forEach(row => {
+						const lat = +row.lat, lng = +row.lon;
+						if (!zoneData.length || inZones(lat, lng)) hits.push({ label: row.display_name.split(",").slice(0, 4).join("،"), lat, lng });
+					});
+				} catch (e) { /* the area's own names only */ }
+				show(hits);
 			};
 			box.querySelector("#addrgo").onclick = search;
 			q.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); search(); } });
@@ -342,8 +361,24 @@
 		drawZones();
 	}
 
-	// The chosen branch's delivery zones on the map (all of them for "I don't know").
-	let zoneLayer = null, zoneBounds = null, zonesFor = null;
+	// The chosen branch's delivery zones on the map (all of them for "I don't know"): only the area
+	// shows (around it is covered), the map stays on it, street names / numbers show when close.
+	let zoneLayer = null, zoneBounds = null, zonesFor = null, zoneData = [], nameLayer = null, numLayer = null;
+	function insidePoly(lat, lng, poly) {
+		let ins = false;
+		for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+			const [yi, xi] = poly[i], [yj, xj] = poly[j];
+			if ((yi > lat) !== (yj > lat) && lng < ((xj - xi) * (lat - yi)) / ((yj - yi) || 1e-12) + xi) ins = !ins;
+		}
+		return ins;
+	}
+	const inZones = (lat, lng) => zoneData.some(z => insidePoly(lat, lng, z.polygon));
+	function labelsByZoom() {
+		if (!map || !nameLayer) return;
+		const z = map.getZoom();
+		if (z >= 16) nameLayer.addTo(map); else nameLayer.remove();
+		if (z >= 18) numLayer.addTo(map); else numLayer.remove();
+	}
 	const chosenBranch = () => (state.form.dbranch && state.form.dbranch !== "__auto__" ? state.form.dbranch : "");
 	async function drawZones() {
 		const key = chosenBranch();
@@ -351,11 +386,29 @@
 		zonesFor = key;
 		let zones = [];
 		try { zones = await api("xpos.api.zones.branch_zones", { branch: key }); } catch (e) { zones = []; }
+		zoneData = zones;
 		if (zoneLayer) zoneLayer.remove();
-		zoneLayer = L.layerGroup(zones.map(z => L.polygon(z.polygon, { color: z.color, weight: 2, fillOpacity: 0.12, interactive: false }))).addTo(map);
+		if (nameLayer) { nameLayer.remove(); numLayer.remove(); }
+		const world = [[-89, -179], [-89, 179], [89, 179], [89, -179]];
+		const layers = zones.length ? [L.polygon([world, ...zones.map(z => z.polygon)], { stroke: false, fillColor: "#6b7280", fillOpacity: 0.6, interactive: false })] : [];
+		zones.forEach(z => layers.push(L.polygon(z.polygon, { color: z.color, weight: 2, fill: false, interactive: false })));
+		zoneLayer = L.layerGroup(layers).addTo(map);
+		const tag = (t, cls) => L.divIcon({ className: "", html: `<span class="${cls}">${esc(t)}</span>`, iconSize: undefined });
+		nameLayer = L.layerGroup(); numLayer = L.layerGroup();
+		zones.forEach(z => {
+			(z.names || []).forEach(([lat, lng, n]) => L.marker([lat, lng], { icon: tag(n, "zm-name"), interactive: false }).addTo(nameLayer));
+			(z.numbers || []).forEach(([lat, lng, n]) => L.marker([lat, lng], { icon: tag(n, "zm-num"), interactive: false }).addTo(numLayer));
+		});
+		map.off("zoomend", labelsByZoom); map.on("zoomend", labelsByZoom);
 		zoneBounds = null;
 		zones.forEach(z => { const b = L.latLngBounds(z.polygon); zoneBounds = zoneBounds ? zoneBounds.extend(b) : b; });
-		if (zoneBounds && !state.form.lat) map.fitBounds(zoneBounds.pad(0.05));
+		if (zoneBounds) {
+			map.setMinZoom(1); map.setMaxBounds(null);
+			if (!state.form.lat) map.fitBounds(zoneBounds.pad(0.05));
+			map.setMaxBounds(zoneBounds.pad(0.2));
+			map.setMinZoom(Math.max(map.getBoundsZoom(zoneBounds.pad(0.2)) - 1, 3));
+		}
+		labelsByZoom();
 	}
 
 	// Which zone the pin is in (inside the chosen branch's), and whether that branch is open now.

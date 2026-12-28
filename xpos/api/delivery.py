@@ -10,6 +10,8 @@ when the driver comes back and the cashier settles it.
 * A shift cannot close while orders are still out with a driver.
 """
 
+from datetime import timedelta
+
 import frappe
 from frappe import _
 from frappe.utils import cint, flt, now_datetime
@@ -510,31 +512,41 @@ def get_waiting_orders(pos_profile: str, kind: str = "web") -> list[dict]:
 	filters = {"docstatus": 0, "pos_profile": pos_profile}
 	if meta.has_field("xpos_placed"):
 		filters["xpos_placed"] = 0  # taken already: it is in the active orders
+	pickups = meta.has_field("xpos_pickup")
 	if kind == "phone":
-		filters["xpos_order_type"] = "Delivery"
 		filters["xpos_source"] = ("!=", "WhatsApp")
+		if pickups:
+			filters["xpos_order_type"] = ["in", ["Delivery", "Takeaway"]]
+		else:
+			filters["xpos_order_type"] = "Delivery"
+	elif kind == "scheduled":
+		if not pickups:
+			return []
+		filters["xpos_pickup"] = 1
+		filters["xpos_order_type"] = "Takeaway"
 	else:
 		filters["xpos_source"] = "WhatsApp"
-	rows = frappe.get_all(
-		DOCTYPE,
-		filters=filters,
-		fields=[
-			"name",
-			"customer_name",
-			"grand_total",
-			"creation",
-			"xpos_order_type",
-			"xpos_contact_phone",
-			"xpos_delivery_address",
-			"xpos_delivery_status",
-		],
-		order_by="creation desc",
-		limit=50,
-	)
+	fields = ["name", "customer_name", "grand_total", "creation", "xpos_order_type", "xpos_contact_phone", "xpos_delivery_address", "xpos_delivery_status", "xpos_source", "pos_notes"]
+	if pickups:
+		fields += ["xpos_pickup", "xpos_pickup_at"]
+	rows = frappe.get_all(DOCTYPE, filters=filters, fields=fields, order_by="creation desc", limit=100)
+	from xpos.api import online_hours
+	from xpos.xpos_restaurant.branches import profile_branch
+
+	before = online_hours.show_before(profile_branch(pos_profile))
+	now = frappe.utils.now_datetime()
 	out = []
 	for r in rows:
 		if r.xpos_delivery_status in ("Out", "Settled", "Returned"):
 			continue  # with a driver (drivers' settlement) or brought back (owner's returned orders)
+		pickup = bool(pickups and r.get("xpos_pickup") and r.xpos_order_type == "Takeaway")
+		if kind == "phone" and r.xpos_order_type == "Takeaway" and not pickup:
+			continue  # a takeaway held at the cashier is a draft, not a waiting order
+		# A pickup shows to the cashier only shortly before its time (until then: "scheduled").
+		r["due_at"] = str(frappe.utils.get_datetime(r.xpos_pickup_at) - timedelta(minutes=before)) if pickup and r.get("xpos_pickup_at") else ""
+		scheduled = pickup and r["due_at"] and frappe.utils.get_datetime(r["due_at"]) > now
+		if (kind == "scheduled") != bool(scheduled):
+			continue
 		doc = frappe.get_doc(DOCTYPE, r.name)
 		r.update(_kitchen_state(r.name, _kitchen_rows(doc)))
 		out.append(r)

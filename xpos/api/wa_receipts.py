@@ -177,7 +177,8 @@ def alert_late_orders():
 	rows = frappe.get_all(
 		DOCTYPE,
 		filters={"docstatus": 0, "xpos_source": "WhatsApp", "xpos_placed": 0, "xpos_wa_late_alerted": 0, "creation": [">", add_to_date(now_datetime(), hours=-12)]},
-		fields=["name", "pos_profile", "creation", "customer_name", "xpos_contact_phone", "xpos_order_type", "grand_total", "currency"],
+		fields=["name", "pos_profile", "creation", "customer_name", "xpos_contact_phone", "xpos_order_type", "grand_total", "currency"]
+		+ (["xpos_pickup", "xpos_pickup_at"] if meta.has_field("xpos_pickup") else []),
 		limit=200,
 	)
 	for r in rows:
@@ -188,7 +189,11 @@ def alert_late_orders():
 		phones = [p for p in "".join(c if c.isdigit() or c in ",\n " else " " for c in s.get("alert_phones") or "").replace(",", " ").split() if len(p) >= 10]
 		if not minutes or not (group or phones) or wa_web.whatsapp_off(branch):
 			continue
-		waited = (now_datetime() - get_datetime(r.creation)).total_seconds() / 60
+		# A pickup waits from the time it shows to the cashier, not from when it was ordered.
+		from xpos.api import online_hours
+
+		since = online_hours.due_at(branch, r.get("xpos_pickup_at")) if cint(r.get("xpos_pickup")) else None
+		waited = (now_datetime() - max(get_datetime(r.creation), since or get_datetime(r.creation))).total_seconds() / 60
 		if waited < minutes:
 			continue
 		kind = "توصيل" if r.xpos_order_type == "Delivery" else "استلام من الفرع"

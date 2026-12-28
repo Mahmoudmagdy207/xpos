@@ -577,6 +577,7 @@ import type { DeliveryCharge } from "@/types/pos.types";
 import { useMoney } from "@/composables/useMoney";
 import { formatTaxAmount } from "@/utils/numberFormat";
 import { kitchenEnabled, sendToKitchen, adoptSessionForDraft } from "@/services/kitchen";
+import { isScheduledLater, showBefore, slotText } from "@/services/pickupSchedule";
 import { receiptNumber } from "@/services/packing";
 import { announceTable } from "@/services/lanTables";
 
@@ -961,6 +962,8 @@ const discountValue = computed(() => {
 const payButtonLabel = computed(() => {
 	if (cartStore.isEmpty) return __("Add items to pay");
 	if (isDeliveryOrder.value && !cartStore.isReturnMode && !cartStore.hasAdditions()) return __("Delivery goes out with a driver 🛵");
+	if (cartStore.isPickupOrder && !cartStore.isReturnMode && !cartStore.xposPlaced && isScheduledLater(cartStore.pickupAt, showBefore(posStore.posProfile as Record<string, unknown> | null)))
+		return __("Keep it scheduled 🕒 ({0})", [slotText(cartStore.pickupAt)]);
 	if (cartStore.isPickupOrder && !cartStore.isReturnMode && cartStore.hasAdditions()) return __("Send to the kitchen 🕒 (paid on pickup)");
 	if (!cartStore.customer) return __("Select customer first");
 	if (posStore.enableCashierSettlement && !cartStore.isReturnMode) return __("Send to Cashier");
@@ -1210,6 +1213,26 @@ async function placeOrder() {
 			return;
 		}
 	}
+	// A pickup for later (nothing of it in the kitchen yet): kept as scheduled; it shows to the
+	// cashier shortly before its time and goes to the kitchen then.
+	if (cartStore.isPickupOrder && !cartStore.xposPlaced) {
+		const before = showBefore(posStore.posProfile as Record<string, unknown> | null);
+		if (isScheduledLater(cartStore.pickupAt, before)) {
+			const due = new Date(Date.parse(cartStore.pickupAt.replace(" ", "T")) - before * 60_000);
+			holdNote.value = __("Scheduled for {0}: it shows here at {1} to go to the kitchen.", [
+				slotText(cartStore.pickupAt),
+				due.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+			]);
+			placing.value = true;
+			try {
+				await saveOpenOrder(false);
+			} finally {
+				placing.value = false;
+				holdNote.value = "";
+			}
+			return;
+		}
+	}
 	placing.value = true;
 	try {
 		await saveOpenOrder(true);
@@ -1217,6 +1240,8 @@ async function placeOrder() {
 		placing.value = false;
 	}
 }
+/** Said instead of "saved as draft" when a pickup is kept for later. */
+const holdNote = ref("");
 const placing = ref(false);
 const showEditApproval = ref(false);
 function onEditApproved(a: import("@/services/activeApproval").Approval) {
@@ -1299,7 +1324,7 @@ async function saveOpenOrder(place: boolean) {
 			}
 			cartStore.forgetOpenLocalHeld();
 			cartStore.clearAll();
-			showSuccess(place ? __("Order placed (kept on this computer)") : __("Order saved as draft locally"));
+			showSuccess(place ? __("Order placed (kept on this computer)") : holdNote.value || __("Order saved as draft locally"));
 		} else {
 			const serverData = { ...data };
 			if (serverData.pos_opening_shift && /^\d+$/.test(String(serverData.pos_opening_shift))) {
@@ -1320,7 +1345,7 @@ async function saveOpenOrder(place: boolean) {
 					announceTable(String(serverData.xpos_table), "Occupied", saved?.name, cartStore.grandTotal, cartStore.customerName);
 				}
 				cartStore.clearAll();
-				showSuccess(place ? __("Order placed: it is in the active orders") : __("Order saved as draft"));
+				showSuccess(place ? __("Order placed: it is in the active orders") : holdNote.value || __("Order saved as draft"));
 			} else {
 				await offlineStore.saveOffline(
 					{ ...serverData, is_draft: true } as Parameters<typeof offlineStore.saveOffline>[0],
@@ -1328,7 +1353,7 @@ async function saveOpenOrder(place: boolean) {
 					cartStore.grandTotal || 0,
 				);
 				cartStore.clearAll();
-				showSuccess(__("No connection – draft saved offline"));
+				showSuccess(holdNote.value || __("No connection – draft saved offline"));
 			}
 		}
 		// The customer's bill when the order goes to the kitchen: only when the branch asks for it
