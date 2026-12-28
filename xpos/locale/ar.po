@@ -14749,3 +14749,132 @@ msgstr "احفظ المواعيد"
 
 msgid "This address is delivered by the {0} branch. Choose it, or choose \"I don't know\"."
 msgstr "العنوان ده بيوصله فرع {0}. اختاره، أو اختار \"مش عارف\"."
+
+msgid "WhatsApp numbers of the branch"
+msgstr "أرقام واتساب الفرع"
+
+msgid "Linking works like WhatsApp Web. WhatsApp may block a number that sends a lot automatically: use a second number for the restaurant, not your personal one, and keep the phone charged and online sometimes."
+msgstr "الربط شغال زي واتساب ويب. واتساب ممكن يقفل رقم بيبعت رسايل أوتوماتيك كتير: استخدم رقم تاني للمطعم مش رقمك الشخصي، وخلّي الموبايل مشحون ويفتح نت كل شوية."
+
+msgid "The WhatsApp service isn't running on the server yet. It starts with the next update (within 10 minutes)."
+msgstr "خدمة الواتساب لسه مش شغالة على السيرفر. هتشتغل مع التحديث الجاي (خلال 10 دقايق)."
+
+msgid "Link (QR)"
+msgstr "ربط (QR)"
+
+msgid "Test"
+msgstr "تجربة"
+
+msgid "Unlink"
+msgstr "فك الربط"
+
+msgid "On the phone of this number: WhatsApp → ⋮ → Linked devices → Link a device, then scan the code."
+msgstr "من موبايل الرقم ده: واتساب ← ⋮ ← الأجهزة المرتبطة ← ربط جهاز، وصوّر الكود."
+
+msgid "Name (e.g. Orders, Complaints)"
+msgstr "اسم (مثلاً: الطلبات، الشكاوى)"
+
+msgid "Add a number"
+msgstr "ضيف رقم"
+
+msgid "Automatic replies of {0}"
+msgstr "الرد التلقائي لفرع {0}"
+
+msgid "Reply automatically to customers who write"
+msgstr "رد أوتوماتيك على العملاء اللي بيبعتوا"
+
+msgid "The menu (any message)"
+msgstr "رسالة القائمة (لأي رسالة)"
+
+msgid "When they send 1 (order)"
+msgstr "لما يبعت 1 (طلب)"
+
+msgid "When they send 2 (complaints)"
+msgstr "لما يبعت 2 (شكاوى)"
+
+msgid "Complaints number"
+msgstr "رقم الشكاوى"
+
+msgid "When the branch is closed, the reply is the closed message of the online hours (Kitchen tab)."
+msgstr "ولما الفرع يكون مقفول، الرد بيبقى رسالة القفل اللي في مواعيد الأونلاين (تبويب المطبخ)."
+
+msgid "Receipt to the customer on WhatsApp"
+msgstr "فاتورة العميل على الواتساب"
+
+msgid "Delivery and pickup: always, once the order goes to the kitchen (online or by phone). A changed total sends an updated receipt; a cancelled order sends a note."
+msgstr "الدليفري والاستلام من الفرع: دايماً، أول ما الأوردر يدخل المطبخ (أونلاين أو بالتليفون). لو الإجمالي اتغير تتبعت فاتورة معدّلة، ولو الأوردر اتلغى تتبعت رسالة."
+
+msgid "Takeaway at the cashier: send when paid (customer with a number)"
+msgstr "التيك أواي عند الكاشير: تتبعت وقت الدفع (لعميل برقمه)"
+
+msgid "Dine-in: send when paid (customer with a number)"
+msgstr "الصالة: تتبعت وقت الدفع (لعميل برقمه)"
+
+msgid "Online order nobody opened"
+msgstr "أوردر أونلاين محدش فتحه"
+
+msgid "Alert the work group after (minutes, 0 = off)"
+msgstr "نبّه جروب الشغل بعد (دقايق، 0 = مقفول)"
+
+msgid "Work group"
+msgstr "جروب الشغل"
+
+msgid "None chosen"
+msgstr "مش متحدد"
+
+msgid "Choose from {0}'s groups"
+msgstr "اختار من جروبات {0}"
+
+msgid "Connected"
+msgstr "متصل"
+
+msgid "Scan the code"
+msgstr "صوّر الكود"
+
+msgid "Connecting…"
+msgstr "بيتصل…"
+
+msgid "Not linked"
+msgstr "مش مربوط"
+
+msgid "The code expired: press Link again"
+msgstr "الكود خلص: دوس ربط تاني"
+
+msgid "Service not running"
+msgstr "الخدمة مش شغالة"
+
+msgid "Linked"
+msgstr "اتربط"
+
+msgid "Unlink {0}? It stops answering until linked again."
+msgstr "فك ربط {0}؟ هيبطل يرد لحد ما تربطه تاني."
+
+msgid "Remove {0}?"
+msgstr "تمسح {0}؟"
+
+msgid "Send a test message to which number?"
+msgstr "تبعت رسالة تجربة لأنهي رقم؟"
+
+msgid "This number isn't on WhatsApp."
+msgstr "الرقم ده مش على واتساب."
+
+msgid "Not sent: {0}"
+msgstr "متبعتتش: {0}"
+
+msgid "This number isn't in any group yet. Add it to the work group from the phone."
+msgstr "الرقم ده مش في أي جروب. ضيفه لجروب الشغل من الموبايل."
+
+msgid "Sent"
+msgstr "اتبعتت"
+
+msgid "✅ Test message from the restaurant system."
+msgstr "✅ رسالة تجربة من سيستم المطعم."
+
+msgid "Open the menu from our page to order."
+msgstr "افتح المنيو من صفحتنا عشان تطلب."
+
+msgid "This number was removed."
+msgstr "الرقم ده اتمسح."
+
+msgid "Not allowed"
+msgstr "غير مسموح"

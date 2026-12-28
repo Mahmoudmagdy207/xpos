@@ -98,8 +98,22 @@ def _log(direction: str, phone: str, status: str, message: str = "", reference: 
 		frappe.log_error("XPOS WhatsApp log failed")
 
 
-def send_text(phone: str, body: str, reference: str = "") -> bool:
-	"""Send a text message through the WhatsApp Cloud API. Never raises: failures are logged."""
+def send_text(phone: str, body: str, reference: str = "", branch: str | None = None) -> bool:
+	"""Send a text message: through a number of the branch linked by QR when there is one, else
+	the WhatsApp Cloud API. Never raises: failures are logged."""
+	try:
+		from xpos.api import wa_web
+
+		if not branch and reference and frappe.db.exists("Sales Invoice", reference):
+			from xpos.xpos_restaurant.branches import profile_branch
+
+			branch = profile_branch(frappe.db.get_value("Sales Invoice", reference, "pos_profile"))
+		if wa_web.connected(branch):
+			ok = wa_web.send(branch, normalize_phone(phone), body)
+			_log("Out", phone, "Sent" if ok else "Failed", body, reference, "" if ok else "WhatsApp (QR) send failed")
+			return ok
+	except Exception:
+		frappe.log_error("XPOS WhatsApp (QR) send failed")
 	settings = get_settings()
 	token = settings.get_password("access_token", raise_exception=False) if settings.access_token else None
 	if not (settings.enabled and settings.phone_number_id and token):

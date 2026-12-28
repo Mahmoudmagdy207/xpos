@@ -392,7 +392,13 @@
 	api("xpos.api.zones.locate", { lat: 0, lng: 0 }).then(z => { state.hasZones = !(z && z.no_zones); }).catch(() => {});
 
 	api("xpos.api.whatsapp.get_menu", { token: TOKEN })
-		.then(menu => { state.menu = menu; state.form.type = menu.order_type || "Delivery"; render(); })
+		.then(menu => {
+			state.menu = menu; state.form.type = menu.order_type || "Delivery";
+			// The link from a branch's WhatsApp number: that branch is chosen already.
+			const b = new URLSearchParams(location.search).get("b");
+			if (b && (menu.branches || []).some(x => x.name === b)) { state.form.branch = b; state.form.dbranch = b; }
+			render();
+		})
 		.catch(e => { app.innerHTML = `<div class="center"><div class="big">⏳</div><p>${esc(e.message)}</p></div>`; });
 })();
 </script>

@@ -230,9 +230,17 @@ doc_events = {
 			"xpos.xpos_restaurant.branches.till_sale_before_submit",
 			"xpos.xpos_restaurant.valuation.allow_zero_valuation",
 		],
-		"on_submit": ["xpos.xpos_restaurant.branches.till_sale_after_submit", "xpos.xpos_restaurant.discounts.log_discount", "xpos.api.charges.log_removed"],
+		"on_submit": [
+			"xpos.xpos_restaurant.branches.till_sale_after_submit",
+			"xpos.xpos_restaurant.discounts.log_discount",
+			"xpos.api.charges.log_removed",
+			"xpos.api.wa_receipts.on_change",
+		],
+		# The customer's receipt on WhatsApp (delivery / pickup when placed; changes; cancelled).
+		"on_update": "xpos.api.wa_receipts.on_change",
+		"on_trash": "xpos.api.wa_receipts.on_gone",
 		"before_cancel": "xpos.x_pos.api.invoice.before_cancel",
-		"on_cancel": "xpos.x_pos.api.invoice.on_cancel",
+		"on_cancel": ["xpos.x_pos.api.invoice.on_cancel", "xpos.api.wa_receipts.on_gone"],
 	},
 	"POS Invoice": {
 		"before_validate": ["xpos.xpos_restaurant.branches.branch_cost_center", "xpos.api.charges.apply"],
@@ -258,6 +266,13 @@ doc_events = {
 
 # Scheduled Tasks
 # ---------------
+
+scheduler_events = {
+	"cron": {
+		# Online orders nobody took: an alert to the branch's WhatsApp work group.
+		"*/5 * * * *": ["xpos.api.wa_receipts.alert_late_orders"],
+	},
+}
 
 # scheduler_events = {
 # 	"all": [

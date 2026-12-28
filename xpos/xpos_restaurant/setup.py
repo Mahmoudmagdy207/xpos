@@ -303,6 +303,11 @@ def _invoice_fields() -> list[dict]:
 		# customer comes (online, or taken by phone at the cashier), at the time they chose.
 		{"fieldname": "xpos_pickup", "fieldtype": "Check", "label": "Pickup from the branch", "insert_after": "xpos_placed_by", "no_copy": 1},
 		{"fieldname": "xpos_pickup_at", "fieldtype": "Datetime", "label": "Pickup time", "insert_after": "xpos_pickup", "no_copy": 1, "depends_on": "xpos_pickup"},
+		# The receipt sent to the customer on WhatsApp (its total: a change sends it again), and
+		# the alert sent when an online order waited too long.
+		{"fieldname": "xpos_wa_sent_total", "fieldtype": "Currency", "label": "WhatsApp receipt total", "insert_after": "xpos_pickup_at", "read_only": 1, "no_copy": 1, "hidden": 1, "allow_on_submit": 1},
+		{"fieldname": "xpos_wa_sent", "fieldtype": "Check", "label": "WhatsApp receipt sent", "insert_after": "xpos_wa_sent_total", "read_only": 1, "no_copy": 1, "hidden": 1, "allow_on_submit": 1},
+		{"fieldname": "xpos_wa_late_alerted", "fieldtype": "Check", "label": "Late alert sent", "insert_after": "xpos_wa_sent", "read_only": 1, "no_copy": 1, "hidden": 1},
 		# A discount given on the cashier: who allowed it (someone with the Jobs power "discount",
 		# who typed their password, or gave it themselves), why, when, and whether without internet.
 		{"fieldname": "xpos_discount_by", "fieldtype": "Link", "options": "User", "label": "Discount approved by", "insert_after": "xpos_placed_by", "read_only": 1, "no_copy": 1},
@@ -428,6 +433,8 @@ def get_restaurant_fields() -> dict:
 			{"fieldname": "xpos_packing_users", "fieldtype": "Small Text", "label": "Packing screen users", "insert_after": "xpos_pickup_prep"},
 			# When the branch takes online orders (week, special dates, last order, pause): JSON.
 			{"fieldname": "xpos_online_hours", "fieldtype": "Long Text", "label": "Online ordering hours", "hidden": 1, "insert_after": "xpos_packing_users"},
+			# WhatsApp of the branch (numbers linked by QR): replies, receipts, alerts. JSON.
+			{"fieldname": "xpos_wa", "fieldtype": "Long Text", "label": "WhatsApp settings", "hidden": 1, "insert_after": "xpos_online_hours"},
 			{"fieldname": "xpos_late_minutes", "fieldtype": "Int", "label": "Late after (minutes)", "default": "15", "insert_after": "xpos_packing_users"},
 			# The key the branch's cashiers and screens use with each other on the shop network.
 			{"fieldname": "xpos_lan_key", "fieldtype": "Data", "label": "Shop network key", "hidden": 1, "insert_after": "xpos_late_minutes"},

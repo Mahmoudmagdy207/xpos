@@ -58,5 +58,31 @@ bench build
 for site in $(ls sites); do
 	[ -f "sites/$site/site_config.json" ] && bench --site "$site" clear-cache
 done
+# WhatsApp numbers linked by QR: a small service next to the bench (supervisor keeps it up).
+WA="$BENCH/apps/xpos/whatsapp-web"
+if [ -f "$WA/package-lock.json" ] && command -v node >/dev/null 2>&1; then
+	lock="$(sha1sum "$WA/package-lock.json" | cut -d' ' -f1)"
+	if [ "$(cat "$WA/node_modules/.xpos-lock" 2>/dev/null)" != "$lock" ]; then
+		if (cd "$WA" && npm ci --omit=dev --no-audit --no-fund); then echo "$lock" > "$WA/node_modules/.xpos-lock"; else echo "whatsapp-web: npm ci failed"; fi
+	fi
+	conf="$BENCH/config/supervisor.conf"
+	if [ -f "$conf" ] && ! grep -q "program:xpos-whatsapp" "$conf"; then
+		cat >> "$conf" <<SUP
+
+[program:xpos-whatsapp]
+command=$(command -v node) $WA/service.mjs
+directory=$WA
+environment=XPOS_BENCH="$BENCH"
+user=$(whoami)
+autostart=true
+autorestart=true
+stopwaitsecs=10
+stdout_logfile=$BENCH/logs/xpos-whatsapp.log
+redirect_stderr=true
+SUP
+		sudo /usr/bin/supervisorctl reread || true
+		sudo /usr/bin/supervisorctl update || true
+	fi
+fi
 sudo /usr/bin/supervisorctl restart all
 echo "==> $(date '+%F %T') done"

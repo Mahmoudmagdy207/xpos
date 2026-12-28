@@ -435,6 +435,71 @@
 			</section>
 
 			<section v-if="tab === 'whatsapp'" class="mx-auto max-w-2xl space-y-3">
+				<!-- Numbers linked by QR (WhatsApp Web), per branch. -->
+				<div v-if="waSetup" class="card space-y-3" data-testid="wa-numbers">
+					<div class="flex flex-wrap items-center gap-2">
+						<b>📱 {{ __("WhatsApp numbers of the branch") }}</b>
+						<select v-if="waBranches.length > 1" v-model="waBranch" class="field ms-auto w-auto" @change="loadWa">
+							<option v-for="b in waBranches" :key="b" :value="b">🏪 {{ b }}</option>
+						</select>
+					</div>
+					<p class="rounded-lg bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+						⚠️ {{ __("Linking works like WhatsApp Web. WhatsApp may block a number that sends a lot automatically: use a second number for the restaurant, not your personal one, and keep the phone charged and online sometimes.") }}
+					</p>
+					<p v-if="!waSetup.service" class="rounded-lg bg-red-50 p-2 text-xs text-red-700">{{ __("The WhatsApp service isn't running on the server yet. It starts with the next update (within 10 minutes).") }}</p>
+					<div v-for="n in waSetup.numbers" :key="n.name" class="rounded-lg border border-border p-2 text-sm">
+						<div class="flex flex-wrap items-center gap-2">
+							<b>{{ n.label }}</b>
+							<span v-if="n.phone" dir="ltr" class="text-muted-foreground">{{ n.phone }}</span>
+							<span class="rounded px-1.5 text-xs font-semibold" :class="n.live === 'open' ? 'bg-emerald-100 text-emerald-800' : 'bg-muted text-muted-foreground'">{{ waStatusText(n.live) }}</span>
+							<div class="ms-auto flex flex-wrap gap-1">
+								<button v-if="n.live !== 'open'" type="button" class="btn-primary !py-1 text-xs" :disabled="busy" @click="waLink(n)">🔗 {{ __("Link (QR)") }}</button>
+								<button v-if="n.live === 'open'" type="button" class="btn-ghost !py-1 text-xs" @click="waTest(n)">✉️ {{ __("Test") }}</button>
+								<button v-if="n.live === 'open'" type="button" class="btn-ghost !py-1 text-xs" @click="waUnlink(n)">⛓️‍💥 {{ __("Unlink") }}</button>
+								<button type="button" class="btn-ghost !py-1 text-xs text-red-600" @click="waRemove(n)">🗑</button>
+							</div>
+						</div>
+						<div v-if="qrFor === n.name" class="mt-2 space-y-2 text-center">
+							<img v-if="qr.qr" :src="qr.qr" alt="QR" class="mx-auto h-64 w-64 rounded bg-white p-2" />
+							<p v-else class="text-xs text-muted-foreground">⏳ {{ waStatusText(qr.status) }}</p>
+							<p class="text-xs text-muted-foreground">{{ __("On the phone of this number: WhatsApp → ⋮ → Linked devices → Link a device, then scan the code.") }}</p>
+							<button type="button" class="btn-ghost !py-1 text-xs" @click="stopQr">{{ __("Close") }}</button>
+						</div>
+					</div>
+					<div class="flex flex-wrap items-center gap-2">
+						<input v-model.trim="newNumberLabel" class="field w-48" :placeholder="__('Name (e.g. Orders, Complaints)')" />
+						<button type="button" class="btn-ghost !py-1 text-xs" :disabled="busy" @click="waAdd">＋ {{ __("Add a number") }}</button>
+					</div>
+				</div>
+
+				<div v-if="waSetup" class="card space-y-2" data-testid="wa-branch-settings">
+					<b>🤖 {{ __("Automatic replies of {0}", [waBranch]) }}</b>
+					<Toggle v-model="waAuto" :label="__('Reply automatically to customers who write')" />
+					<template v-if="waSetup.settings.auto_reply">
+						<label class="col">{{ __("The menu (any message)") }}<textarea v-model="waSetup.settings.menu_text" rows="3" class="field" /></label>
+						<label class="col">{{ __("When they send 1 (order)") }} <small>{link}</small><textarea v-model="waSetup.settings.order_text" rows="2" class="field" /></label>
+						<label class="col">{{ __("When they send 2 (complaints)") }} <small>{phone}</small><textarea v-model="waSetup.settings.complaints_text" rows="3" class="field" /></label>
+						<label class="row">{{ __("Complaints number") }}<input v-model.trim="waSetup.settings.complaints_phone" class="field w-40" dir="ltr" /></label>
+						<p class="text-xs text-muted-foreground">{{ __("When the branch is closed, the reply is the closed message of the online hours (Kitchen tab).") }}</p>
+					</template>
+					<b class="block pt-2">🧾 {{ __("Receipt to the customer on WhatsApp") }}</b>
+					<p class="text-xs text-muted-foreground">{{ __("Delivery and pickup: always, once the order goes to the kitchen (online or by phone). A changed total sends an updated receipt; a cancelled order sends a note.") }}</p>
+					<Toggle v-model="waTakeaway" :label="__('Takeaway at the cashier: send when paid (customer with a number)')" />
+					<Toggle v-model="waDineIn" :label="__('Dine-in: send when paid (customer with a number)')" />
+					<b class="block pt-2">⚠️ {{ __("Online order nobody opened") }}</b>
+					<label class="row">{{ __("Alert the work group after (minutes, 0 = off)") }}<input v-model.number="waSetup.settings.late_minutes" type="number" min="0" class="field w-24" /></label>
+					<div class="flex flex-wrap items-center gap-2 text-sm">
+						<span>{{ __("Work group") }}:</span>
+						<b v-if="waSetup.settings.alert_group_name">{{ waSetup.settings.alert_group_name }}</b>
+						<span v-else class="text-muted-foreground">{{ __("None chosen") }}</span>
+						<button v-for="n in waSetup.numbers.filter((x: Row) => x.live === 'open')" :key="n.name" type="button" class="btn-ghost !py-1 text-xs" @click="waLoadGroups(n)">📋 {{ __("Choose from {0}'s groups", [n.label]) }}</button>
+					</div>
+					<div v-if="waGroups.length" class="flex flex-wrap gap-1">
+						<button v-for="g in waGroups" :key="g.id" type="button" class="chip !text-sm" :class="waSetup.settings.alert_group === g.id ? 'ok' : ''" @click="waPickGroup(g)">{{ g.subject }}</button>
+					</div>
+					<button type="button" class="btn-primary" :disabled="busy" @click="waSave">{{ __("Save") }}</button>
+				</div>
+
 				<template v-if="wa">
 					<div class="card space-y-2">
 						<Toggle v-model="wa.enabled" :label="__('Take orders on WhatsApp')" />
@@ -488,7 +553,7 @@
 import ChargesPanel from "@/components/settings/ChargesPanel.vue";
 // Cashier settings per till, kitchen stations, tables and WhatsApp ordering: the set-once settings,
 // with only the fields people actually change. The full ERPNext forms stay for the rest.
-import { computed, defineComponent, h, onMounted, ref } from "vue";
+import { computed, defineComponent, h, onBeforeUnmount, onMounted, ref } from "vue";
 import { call } from "@/services/api";
 import { __ } from "@/lib/translate";
 
@@ -797,6 +862,117 @@ async function addTables() {
 	}, "Added");
 }
 
+// ---- whatsapp numbers linked by QR
+const waBranches = ref<string[]>([]);
+const waBranch = ref("");
+const waSetup = ref<Row | null>(null);
+const waGroups = ref<{ id: string; subject: string }[]>([]);
+const newNumberLabel = ref("");
+const qrFor = ref("");
+const qr = ref<{ status: string; qr: string }>({ status: "", qr: "" });
+let qrTimer: ReturnType<typeof setInterval> | null = null;
+const flagOf = (key: string) =>
+	computed({
+		get: () => !!Number(waSetup.value?.settings?.[key] || 0),
+		set: (v: boolean) => {
+			if (waSetup.value) waSetup.value.settings[key] = v ? 1 : 0;
+		},
+	});
+const waAuto = flagOf("auto_reply");
+const waTakeaway = flagOf("receipt_takeaway");
+const waDineIn = flagOf("receipt_dine_in");
+function waStatusText(s: string): string {
+	const map: Record<string, string> = {
+		open: __("Connected"),
+		qr: __("Scan the code"),
+		connecting: __("Connecting…"),
+		logged_out: __("Not linked"),
+		qr_expired: __("The code expired: press Link again"),
+		stopped: __("Not linked"),
+		no_service: __("Service not running"),
+	};
+	return map[s] || __("Not linked");
+}
+async function loadWa() {
+	if (!waBranch.value) return;
+	waGroups.value = [];
+	waSetup.value = await call<Row>("xpos.api.wa_web.get_setup", { branch: waBranch.value }).catch((e) => {
+		fail(e);
+		return null;
+	});
+}
+async function waAdd() {
+	await run(async () => {
+		waSetup.value = await call<Row>("xpos.api.wa_web.add_number", { branch: waBranch.value, label: newNumberLabel.value });
+		newNumberLabel.value = "";
+	});
+}
+function stopQr() {
+	if (qrTimer) clearInterval(qrTimer);
+	qrTimer = null;
+	qrFor.value = "";
+	void loadWa();
+}
+async function waLink(n: Row) {
+	await run(async () => {
+		qr.value = (await call<{ status: string; qr: string }>("xpos.api.wa_web.link", { number: n.name })) || { status: "", qr: "" };
+		qrFor.value = n.name;
+		if (qrTimer) clearInterval(qrTimer);
+		qrTimer = setInterval(async () => {
+			const s = await call<{ status: string; qr: string }>("xpos.api.wa_web.link_status", { number: n.name }).catch(() => null);
+			if (!s) return;
+			qr.value = s;
+			if (s.status === "open") {
+				okMsg.value = `✓ ${__("Linked")}`;
+				stopQr();
+			} else if (["qr_expired", "logged_out", "no_service"].includes(s.status)) {
+				if (qrTimer) clearInterval(qrTimer);
+				qrTimer = null;
+			}
+		}, 3000);
+	}, "");
+}
+async function waUnlink(n: Row) {
+	if (!confirm(__("Unlink {0}? It stops answering until linked again.", [n.label]))) return;
+	await run(async () => {
+		waSetup.value = await call<Row>("xpos.api.wa_web.unlink", { number: n.name });
+	});
+}
+async function waRemove(n: Row) {
+	if (!confirm(__("Remove {0}?", [n.label]))) return;
+	await run(async () => {
+		waSetup.value = await call<Row>("xpos.api.wa_web.remove_number", { number: n.name });
+	});
+}
+async function waTest(n: Row) {
+	const phone = window.prompt(__("Send a test message to which number?")) || "";
+	if (!phone.trim()) return;
+	await run(async () => {
+		const r = await call<{ ok: boolean; error?: string }>("xpos.api.wa_web.send_test", { number: n.name, phone });
+		if (!r?.ok) throw new Error(r?.error === "not_on_whatsapp" ? __("This number isn't on WhatsApp.") : __("Not sent: {0}", [r?.error || ""]));
+	}, "Sent");
+}
+async function waLoadGroups(n: Row) {
+	await run(async () => {
+		waGroups.value = (await call<{ id: string; subject: string }[]>("xpos.api.wa_web.groups", { number: n.name })) || [];
+		if (waSetup.value) waSetup.value.settings.alert_number = n.name;
+		if (!waGroups.value.length) throw new Error(__("This number isn't in any group yet. Add it to the work group from the phone."));
+	}, "");
+}
+function waPickGroup(g: { id: string; subject: string }) {
+	if (!waSetup.value) return;
+	waSetup.value.settings.alert_group = g.id;
+	waSetup.value.settings.alert_group_name = g.subject;
+}
+async function waSave() {
+	await run(async () => {
+		waSetup.value = await call<Row>("xpos.api.wa_web.save_settings", { branch: waBranch.value, data: JSON.stringify(waSetup.value?.settings || {}) });
+	});
+}
+onBeforeUnmount(() => {
+	if (qrTimer) clearInterval(qrTimer);
+});
+
 // ---- whatsapp
 async function saveWhatsapp() {
 	await run(async () => {
@@ -819,7 +995,15 @@ async function load() {
 			tables.value = (await call<typeof tables.value>("xpos.api.setup_simple.get_tables")) || tables.value;
 			if (!tables.value.branches.includes(tableBranch.value)) tableBranch.value = tables.value.branches[0] || "";
 		}
-		if (tab.value === "whatsapp") wa.value = await call<Row>("xpos.api.setup_simple.get_whatsapp");
+		if (tab.value === "whatsapp") {
+			wa.value = await call<Row>("xpos.api.setup_simple.get_whatsapp");
+			if (!waBranches.value.length) {
+				const k = await call<Row>("xpos.api.kitchen_setup.get_branch_kitchen", { branch: branchHint || null });
+				waBranches.value = (k?.branches as string[]) || [];
+				waBranch.value = waBranch.value || String(k?.branch || waBranches.value[0] || "");
+			}
+			await loadWa();
+		}
 	} catch (e) {
 		fail(e);
 	}
