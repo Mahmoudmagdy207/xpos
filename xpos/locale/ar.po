@@ -14995,3 +14995,81 @@ msgstr "تم استلام الطلب (أونلاين)"
 
 msgid "Staff alert (online order nobody opened)"
 msgstr "تنبيه الموظفين (أوردر أونلاين محدش فتحه)"
+
+msgid "The menu of {0} (its own)"
+msgstr "قائمة فرع {0} (خاصة بيه)"
+
+msgid "The menu (every branch)"
+msgstr "القائمة (لكل الفروع)"
+
+msgid "{0} has its own menu"
+msgstr "فرع {0} ليه قائمة خاصة"
+
+msgid "First line"
+msgstr "أول سطر"
+
+msgid "Its name in the menu"
+msgstr "اسمه في القائمة"
+
+msgid "On"
+msgstr "شغال"
+
+msgid "\"Talk to staff\": no automatic answers to that customer for (hours)"
+msgstr "\"كلّم موظف\": يوقف الرد الأوتوماتيك على العميل ده لمدة (ساعات)"
+
+msgid "What the customer sees"
+msgstr "اللي هيظهر للعميل"
+
+msgid "Save the menu"
+msgstr "احفظ القائمة"
+
+msgid "The order link"
+msgstr "لينك الطلب"
+
+msgid "A message you write"
+msgstr "رسالة بتكتبها"
+
+msgid "The branch's hours"
+msgstr "مواعيد الفرع"
+
+msgid "The branch's location"
+msgstr "لوكيشن الفرع"
+
+msgid "Complaints"
+msgstr "الشكاوى"
+
+msgid "Talk to staff"
+msgstr "كلّم موظف"
+
+msgid "My order's status"
+msgstr "حالة طلبي"
+
+msgid "The reply; {link} is the customer's order link."
+msgstr "الرد، و{link} مكانه لينك الطلب بتاع العميل."
+
+msgid "The reply, e.g. today's offers or the delivery prices."
+msgstr "الرد، مثلاً عروض النهارده أو أسعار التوصيل."
+
+msgid "Written by itself from the online hours, with open / closed now."
+msgstr "بيتكتب لوحده من مواعيد الأونلاين، ومعاه مفتوحين ولا مقفولين دلوقتي."
+
+msgid "Paste the branch's Google Maps link (or lat,lng)."
+msgstr "حط لينك جوجل ماب بتاع الفرع (أو الإحداثيات)."
+
+msgid "The reply; {phone} is the complaints number below."
+msgstr "الرد، و{phone} مكانه رقم الشكاوى اللي تحت."
+
+msgid "The reply; the automatic answers stop for that customer and the work group is told."
+msgstr "الرد، والرد الأوتوماتيك بيقف للعميل ده ويتبعت تنبيه لجروب الشغل."
+
+msgid "Says where their latest order of today is: received, in the kitchen, ready, out with the driver."
+msgstr "بيقوله آخر أوردر ليه النهارده فين: اتسجل، في المطبخ، جاهز، خرج مع الطيار."
+
+msgid "The branch's location isn't set yet."
+msgstr "لوكيشن الفرع لسه متحطش."
+
+msgid "We couldn't find an order on this number today."
+msgstr "مش لاقيين طلب على الرقم ده النهارده."
+
+msgid "Someone from our team will talk to you shortly 🙏"
+msgstr "حد من فريقنا هيكلّمك حالاً 🙏"

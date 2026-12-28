@@ -206,7 +206,13 @@ def save_settings(branch: str, data) -> dict:
 	_owner()
 	branch = _branch(branch)
 	data = frappe.parse_json(data) if isinstance(data, str) else (data or {})
-	frappe.db.set_value("Branch", branch, "xpos_wa", json.dumps(_clean_settings(data), ensure_ascii=False))
+	kept = settings_of(branch)
+	clean = _clean_settings(data)
+	# The branch's own menu is saved from its own card: kept as it is here.
+	for k in ("menu_own", "menu"):
+		if k in kept:
+			clean[k] = kept[k]
+	frappe.db.set_value("Branch", branch, "xpos_wa", json.dumps(clean, ensure_ascii=False))
 	return get_setup(branch)
 
 
@@ -316,7 +322,7 @@ def incoming():
 	_log("In", phone or str(data.get("jid") or ""), "Received", text, number.name)
 	if phone:
 		_stick(phone, number.name)  # this customer hears from this number from now on
-	reply = answer(number.branch, phone, text, chat=str(data.get("jid") or phone))
+	reply = answer(number.branch, phone, text, chat=str(data.get("jid") or phone), number=number.name, name=str(data.get("name") or ""))
 	if reply:
 		_log("Out", phone or str(data.get("jid") or ""), "Sent", reply, number.name)
 	frappe.db.commit()
@@ -326,38 +332,11 @@ def incoming():
 ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 
 
-def answer(branch: str | None, phone: str, text: str, chat: str = "") -> str:
-	"""The automatic answer (empty = say nothing: staff may be talking to this customer)."""
-	s = settings_of(branch)
-	if whatsapp_off(branch) or not cint(s.get("auto_reply")):
-		return ""
-	choice = text.translate(ARABIC_DIGITS).strip()
-	key = f"xpos_wa_menu:{branch}:{chat or phone}"
-	if choice in ("1", "2"):
-		from xpos.api import online_hours
+def answer(branch: str | None, phone: str, text: str, chat: str = "", number: str | None = None, name: str = "") -> str:
+	"""The automatic answer (the numbered menu, xpos/api/wa_menu.py)."""
+	from xpos.api.wa_menu import answer as menu_answer
 
-		state = online_hours.status(branch)
-		if choice == "1":
-			if not state["open"]:
-				return state["message"]
-			if not phone:
-				return _("Open the menu from our page to order.")
-			from xpos.api.whatsapp import order_link
-
-			from urllib.parse import quote
-
-			link = order_link(phone) + (f"&b={quote(branch)}" if branch else "")
-			return (s.get("order_text") or DEFAULTS["order_text"]).replace("{link}", link)
-		return (s.get("complaints_text") or DEFAULTS["complaints_text"]).replace("{phone}", s.get("complaints_phone") or "")
-	# Anything else: the menu (if the owner wants it), at most once every few hours per chat.
-	if not cint(s.get("menu_auto")) or frappe.cache.get_value(key):
-		return ""
-	frappe.cache.set_value(key, 1, expires_in_sec=(cint(s.get("menu_hours")) or MENU_EVERY_HOURS) * 3600)
-	from xpos.api import online_hours
-
-	state = online_hours.status(branch)
-	menu = s.get("menu_text") or DEFAULTS["menu_text"]
-	return menu if state["open"] else f"{state['message']}\n\n{menu}"
+	return menu_answer(branch, phone, text, chat=chat, number=number, name=name)
 
 
 # ------------------------------------------------------------------ sending

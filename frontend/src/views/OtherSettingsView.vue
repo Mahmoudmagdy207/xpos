@@ -485,6 +485,35 @@
 					</div>
 				</div>
 
+				<!-- The numbered menu: one for every branch, or the branch's own. -->
+				<div v-if="menuDef && waEdit" class="card space-y-2" data-testid="wa-menu">
+					<div class="flex flex-wrap items-center gap-2">
+						<b>🔢 {{ menuDef.own ? __("The menu of {0} (its own)", [waBranch]) : __("The menu (every branch)") }}</b>
+						<Toggle class="ms-auto" :model-value="menuDef.own" :label="__('{0} has its own menu', [waBranch])" @update:model-value="(v: number) => setOwnMenu(!!v)" />
+					</div>
+					<label class="col">{{ __("First line") }}<input v-model="waEdit.greeting" class="field" /></label>
+					<div v-for="(o, i) in waEdit.options" :key="i" class="space-y-1 rounded-lg border border-border p-2 text-sm" :class="o.enabled ? '' : 'opacity-60'">
+						<div class="flex flex-wrap items-center gap-2">
+							<input v-model="o.key" class="field w-14 text-center" inputmode="numeric" maxlength="1" />
+							<input v-model="o.label" class="field min-w-[10rem] flex-1" :placeholder="__('Its name in the menu')" />
+							<select v-model="o.action" class="field w-auto">
+								<option v-for="a in MENU_ACTIONS" :key="a.id" :value="a.id">{{ a.icon }} {{ __(a.label) }}</option>
+							</select>
+							<label class="flex items-center gap-1 text-xs"><input v-model="o.enabled" type="checkbox" :true-value="1" :false-value="0" /> {{ __("On") }}</label>
+							<button type="button" class="btn-ghost !px-2 !py-0.5 text-xs text-red-600" @click="waEdit.options.splice(i, 1)">✕</button>
+						</div>
+						<textarea v-if="actionOf(o.action).text" v-model="o.text" rows="2" class="field w-full" :placeholder="__(actionOf(o.action).hint)" />
+						<p v-else class="text-xs text-muted-foreground">{{ __(actionOf(o.action).hint) }}</p>
+					</div>
+					<button v-if="waEdit.options.length < 9" type="button" class="btn-ghost !py-1 text-xs" @click="addMenuOption">＋ {{ __("Add a choice") }}</button>
+					<label class="row">{{ __("\"Talk to staff\": no automatic answers to that customer for (hours)") }}<input v-model.number="waEdit.staff_hours" type="number" min="1" max="48" class="field w-20" /></label>
+					<div class="rounded-lg bg-muted/60 p-2 text-xs">
+						<div class="mb-1 font-semibold">👀 {{ __("What the customer sees") }}</div>
+						<pre class="whitespace-pre-wrap font-sans" dir="rtl">{{ menuPreview }}</pre>
+					</div>
+					<button type="button" class="btn-primary" :disabled="busy" @click="saveMenu">{{ __("Save the menu") }}</button>
+				</div>
+
 				<div v-if="waSetup" class="card space-y-2" data-testid="wa-branch-settings">
 					<Toggle v-model="waOn" :label="__('WhatsApp of {0} works (replies, receipts, alerts)', [waBranch])" />
 					<p v-if="waSetup.official" class="text-xs text-muted-foreground">🛟 {{ __("If no number linked by QR is connected, the official account (Meta) below does the same work (except writing to groups).") }}</p>
@@ -494,9 +523,6 @@
 						<Toggle v-model="waMenu" :label="__('Send the menu to any message')" />
 						<p class="text-xs text-muted-foreground">{{ waSetup.settings.menu_auto ? __("Once per customer, then not again for the hours below (staff may be talking to them). 1 and 2 are always answered.") : __("Off: the menu is never sent by itself; only 1 and 2 are answered.") }}</p>
 						<label v-if="waSetup.settings.menu_auto" class="row">{{ __("Send the menu again after (hours)") }}<input v-model.number="waSetup.settings.menu_hours" type="number" min="1" max="168" class="field w-24" /></label>
-						<label class="col">{{ __("The menu (any message)") }}<textarea v-model="waSetup.settings.menu_text" rows="3" class="field" /></label>
-						<label class="col">{{ __("When they send 1 (order)") }} <small>{link}</small><textarea v-model="waSetup.settings.order_text" rows="2" class="field" /></label>
-						<label class="col">{{ __("When they send 2 (complaints)") }} <small>{phone}</small><textarea v-model="waSetup.settings.complaints_text" rows="3" class="field" /></label>
 						<label class="row">{{ __("Complaints number") }}<input v-model.trim="waSetup.settings.complaints_phone" class="field w-40" dir="ltr" /></label>
 						<p class="text-xs text-muted-foreground">{{ __("When the branch is closed, the reply is the closed message of the online hours (Kitchen tab).") }}</p>
 					</template>
@@ -947,8 +973,57 @@ function waStatusText(s: string): string {
 	};
 	return map[s] || __("Not linked");
 }
+// ---- the numbered WhatsApp menu
+type MenuOption = { key: string; label: string; action: string; text: string; enabled: number };
+type WaMenu = { greeting: string; staff_hours: number; options: MenuOption[] };
+const MENU_ACTIONS = [
+	{ id: "order", icon: "🍔", label: "The order link", text: true, hint: "The reply; {link} is the customer's order link." },
+	{ id: "text", icon: "💬", label: "A message you write", text: true, hint: "The reply, e.g. today's offers or the delivery prices." },
+	{ id: "hours", icon: "🕒", label: "The branch's hours", text: false, hint: "Written by itself from the online hours, with open / closed now." },
+	{ id: "location", icon: "📍", label: "The branch's location", text: true, hint: "Paste the branch's Google Maps link (or lat,lng)." },
+	{ id: "complaints", icon: "📞", label: "Complaints", text: true, hint: "The reply; {phone} is the complaints number below." },
+	{ id: "staff", icon: "👤", label: "Talk to staff", text: true, hint: "The reply; the automatic answers stop for that customer and the work group is told." },
+	{ id: "status", icon: "🛵", label: "My order's status", text: false, hint: "Says where their latest order of today is: received, in the kitchen, ready, out with the driver." },
+];
+const actionOf = (id: string) => MENU_ACTIONS.find((a) => a.id === id) || MENU_ACTIONS[1];
+const menuDef = ref<{ shared: WaMenu; own: number; branch_menu: WaMenu } | null>(null);
+const waEdit = ref<WaMenu | null>(null);
+const menuPreview = computed(() => {
+	const m = waEdit.value;
+	if (!m) return "";
+	return [m.greeting, ...m.options.filter((o) => o.enabled).sort((a, b) => Number(a.key) - Number(b.key)).map((o) => `${o.key}\ufe0f\u20e3 ${o.label}`)].join("\n");
+});
+function addMenuOption() {
+	if (!waEdit.value) return;
+	const used = new Set(waEdit.value.options.map((o) => o.key));
+	const key = ["1", "2", "3", "4", "5", "6", "7", "8", "9"].find((k) => !used.has(k)) || "9";
+	waEdit.value.options.push({ key, label: "", action: "text", text: "", enabled: 1 });
+}
+async function loadMenu() {
+	menuDef.value = await call<typeof menuDef.value>("xpos.api.wa_menu.get_menu", { branch: waBranch.value || null }).catch(() => null);
+	if (menuDef.value) waEdit.value = JSON.parse(JSON.stringify(menuDef.value.own ? menuDef.value.branch_menu : menuDef.value.shared));
+}
+async function setOwnMenu(own: boolean) {
+	if (!menuDef.value) return;
+	await run(async () => {
+		const menu = own ? menuDef.value!.shared : menuDef.value!.branch_menu;
+		menuDef.value = await call<typeof menuDef.value>("xpos.api.wa_menu.save_menu", { menu: JSON.stringify(menu), branch: waBranch.value, own: own ? 1 : 0 });
+		if (menuDef.value) waEdit.value = JSON.parse(JSON.stringify(own ? menuDef.value.branch_menu : menuDef.value.shared));
+	});
+}
+async function saveMenu() {
+	if (!waEdit.value || !menuDef.value) return;
+	await run(async () => {
+		const own = !!menuDef.value!.own;
+		menuDef.value = await call<typeof menuDef.value>("xpos.api.wa_menu.save_menu", { menu: JSON.stringify(waEdit.value), branch: own ? waBranch.value : null, own: own ? 1 : 0 });
+		if (own) menuDef.value = await call<typeof menuDef.value>("xpos.api.wa_menu.get_menu", { branch: waBranch.value });
+		if (menuDef.value) waEdit.value = JSON.parse(JSON.stringify(own ? menuDef.value.branch_menu : menuDef.value.shared));
+	});
+}
+
 async function loadWa() {
 	if (!waBranch.value) return;
+	void loadMenu();
 	waGroups.value = [];
 	waSetup.value = await call<Row>("xpos.api.wa_web.get_setup", { branch: waBranch.value }).catch((e) => {
 		fail(e);
