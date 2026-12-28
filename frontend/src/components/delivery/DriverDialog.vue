@@ -47,6 +47,11 @@
 					<p v-if="!contactOk" class="text-xs font-medium text-destructive">
 						{{ __("Write the phone and the address to send the order.") }}
 					</p>
+					<!-- The receipt that goes with the driver: the notes on it only if the cashier says so. -->
+					<label v-if="hasNotes" class="flex items-center gap-2 text-sm" data-testid="driver-print-notes">
+						<input v-model="printNotes" type="checkbox" />
+						🖨 {{ __("Print with the notes") }}
+					</label>
 				</div>
 				<input
 					v-model="search"
@@ -128,16 +133,19 @@ const props = defineProps<{
 	posProfile?: string;
 	/** From the order itself (web orders): wins over the customer's saved details. */
 	initial?: { phone?: string; address?: string; location?: string } | null;
+	/** The order or an item has a note ("print with the notes" shows). */
+	hasNotes?: boolean;
 }>();
 const emit = defineEmits<{
 	(e: "close"): void;
-	(e: "choose", driver: Driver, contact: { phone: string; address: string; prepaid?: string; location?: string }): void;
+	(e: "choose", driver: Driver, contact: { phone: string; address: string; prepaid?: string; location?: string; printNotes?: boolean }): void;
 }>();
 
 const phone = ref("");
 const address = ref("");
 const prepaid = ref("");
 const location = ref("");
+const printNotes = ref(false);
 const onlineMethods = ref<{ mode: string; type: string }[]>([]);
 const contactOk = computed(() => !!phone.value && !!address.value);
 function choose(d: Driver) {
@@ -147,6 +155,7 @@ function choose(d: Driver) {
 		address: address.value,
 		prepaid: prepaid.value || undefined,
 		location: location.value || undefined,
+		printNotes: printNotes.value,
 	});
 }
 
@@ -170,6 +179,7 @@ watch(
 		if (!open) return;
 		loading.value = true;
 		phone.value = address.value = prepaid.value = location.value = "";
+		printNotes.value = false;
 		if (props.posProfile) {
 			call<{ mode: string; type: string }[]>("xpos.api.delivery.get_payment_methods", { pos_profile: props.posProfile })
 				.then((ms) => {

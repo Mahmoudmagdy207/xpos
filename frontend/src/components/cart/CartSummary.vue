@@ -499,6 +499,7 @@
 		:customer-name="cartStore.customerName"
 		:pos-profile="posStore.profileName"
 		:initial="cartStore.deliveryContact"
+		:has-notes="!!(cartStore.orderNotes || '').trim() || cartStore.items.some((i) => !!String(i.pos_notes || '').trim())"
 		@close="showDriverDialog = false"
 		@choose="dispatchWithDriver"
 	/>
@@ -643,9 +644,10 @@ function openDriverDialog() {
 
 async function dispatchWithDriver(
 	driver: Driver,
-	contact: { phone: string; address: string; prepaid?: string; location?: string },
+	contact: { phone: string; address: string; prepaid?: string; location?: string; printNotes?: boolean },
 ) {
 	if (cartStore.isEmpty) return;
+	driverNotes.value = !!contact.printNotes;
 	if (!offlineStore.isOnline) {
 		await dispatchOffline(driver, contact);
 		return;
@@ -699,6 +701,7 @@ async function dispatchWithDriver(
 		}
 		showDriverDialog.value = false;
 		(out as DispatchSummary).notes = cartStore.orderNotes || "";
+		(out as DispatchSummary).print_notes = driverNotes.value;
 		cartStore.clearAll();
 		showSuccess(__("Out with {0}: {1}", [out.driver_name || driver.driver_name, out.name]));
 		// The orders out kept on this computer stay current (closing / settling without internet).
@@ -780,6 +783,7 @@ async function dispatchOffline(driver: Driver, contact: { phone: string; address
 			net_total: Number(receipt.net_total) || out.grand_total,
 			total_discount: Number(receipt.total_discount) || 0,
 			notes: orderNotes,
+			print_notes: driverNotes.value,
 		}).catch(() => undefined);
 	} catch (error: unknown) {
 		showError(extractErrorMessage(error));
@@ -805,8 +809,9 @@ interface DispatchSummary {
 	taxes: { description: string; amount: number }[];
 	net_total: number;
 	total_discount: number;
-	/** The order's notes (the driver needs them: "ring the bell", "3rd floor left"). */
+	/** The order's notes, printed only if the cashier ticked "print with the notes". */
 	notes?: string;
+	print_notes?: boolean;
 }
 
 async function printDeliverySlip(out: DispatchSummary) {
@@ -827,8 +832,8 @@ async function printDeliverySlip(out: DispatchSummary) {
 		total_qty: out.items.reduce((s, i) => s + i.qty, 0),
 		change: 0,
 		notes: out.notes || "",
-		// The driver's copy: the order's note (directions to the door), not the items' kitchen notes.
-		print_order_notes: true,
+		// The notes on the driver's copy (it goes to the customer) only if the cashier ticked it.
+		print_notes: !!out.print_notes,
 		delivery: {
 			phone: out.phone,
 			address: out.address,
@@ -1241,6 +1246,8 @@ async function placeOrder() {
 		placing.value = false;
 	}
 }
+/** "Print with the notes" ticked in the driver dialog (for the copy that goes with the driver). */
+const driverNotes = ref(false);
 /** Said instead of "saved as draft" when a pickup is kept for later. */
 const holdNote = ref("");
 const placing = ref(false);
