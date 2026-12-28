@@ -172,6 +172,10 @@ export const useCartStore = defineStore("cart", () => {
 	/** Restaurant: Takeaway / Delivery / Dine In, and the table of a dine-in tab. */
 	const xposOrderType = ref("");
 	const xposTable = ref("");
+	/** Pickup from the branch: a takeaway sent to the kitchen now and paid when the customer comes. */
+	const pickup = ref(false);
+	/** When the customer comes ("YYYY-MM-DD HH:MM:SS", local time), if they said. */
+	const pickupAt = ref("");
 	/** What the order type is when the cashier has not picked one: the POS Profile default. */
 	const effectiveOrderType = computed(() => {
 		if (xposOrderType.value) return xposOrderType.value;
@@ -180,6 +184,8 @@ export const useCartStore = defineStore("cart", () => {
 		return String(profile.xpos_default_order_type || "Takeaway");
 	});
 	const settingsStore = useSettingsStore();
+	/** A pickup takeaway: placed like a dine-in (kitchen now, paid later). */
+	const isPickupOrder = computed(() => pickup.value && effectiveOrderType.value === "Takeaway");
 
 	const ruleDiscountPercentage = ref(0);
 	const ruleDiscountAmount = ref(0);
@@ -957,6 +963,14 @@ export const useCartStore = defineStore("cart", () => {
 	function setOrderType(value: string): void {
 		xposOrderType.value = value || "";
 		if (value !== "Dine In") xposTable.value = "";
+		if (value !== "Takeaway") setPickup(false);
+	}
+
+	/** Mark the takeaway as a pickup (waits in the active orders, paid when the customer comes). */
+	function setPickup(on: boolean, at: string = ""): void {
+		pickup.value = !!on;
+		pickupAt.value = on ? at || "" : "";
+		if (on && !xposOrderType.value) xposOrderType.value = "Takeaway";
 	}
 
 	function setTable(table: string): void {
@@ -1710,6 +1724,8 @@ export const useCartStore = defineStore("cart", () => {
 		conversionRate.value = 1;
 		selectedDeliveryCharge.value = null;
 		deliveryContact.value = null;
+		pickup.value = false;
+		pickupAt.value = "";
 		giftCardTender.value = false;
 		returnGiftCards.value = [];
 		xposOrderType.value = "";
@@ -1738,7 +1754,7 @@ export const useCartStore = defineStore("cart", () => {
 		// has something new; an order already placed is then paid (dine-in) or goes out with a
 		// driver (delivery, paid at the drivers' settlement).
 		const type = effectiveOrderType.value;
-		if (!isReturnMode.value && (type === "Dine In" || type === "Delivery") && hasAdditions()) {
+		if (!isReturnMode.value && (type === "Dine In" || type === "Delivery" || isPickupOrder.value) && hasAdditions()) {
 			window.dispatchEvent(new CustomEvent("xpos:place-order"));
 			return;
 		}
@@ -1927,6 +1943,8 @@ export const useCartStore = defineStore("cart", () => {
 			}
 			xposOrderType.value = result.xpos_order_type || "";
 			xposTable.value = result.xpos_table || "";
+			pickup.value = !!Number(result.xpos_pickup || 0) && (result.xpos_order_type || "") === "Takeaway";
+			pickupAt.value = pickup.value ? String(result.xpos_pickup_at || "") : "";
 			deliveryContact.value =
 				result.xpos_contact_phone || result.xpos_delivery_address || result.xpos_delivery_location
 					? {
@@ -2144,6 +2162,12 @@ export const useCartStore = defineStore("cart", () => {
 			if (deliveryContact.value.address) data.xpos_delivery_address = deliveryContact.value.address;
 			if (deliveryContact.value.phone) data.xpos_contact_phone = deliveryContact.value.phone;
 		}
+		if (!isReturnMode.value && effectiveOrderType.value === "Takeaway") {
+			const d = data as unknown as Record<string, unknown>;
+			d.xpos_pickup = pickup.value ? 1 : 0;
+			d.xpos_pickup_at = pickup.value ? pickupAt.value || "" : "";
+			if (pickup.value && deliveryContact.value?.phone) data.xpos_contact_phone = deliveryContact.value.phone;
+		}
 		if (xposTable.value) data.xpos_table = xposTable.value;
 		if (deliveryDate.value) data.pos_delivery_date = deliveryDate.value;
 		if (salesPerson.value) data.sales_person = salesPerson.value;
@@ -2356,6 +2380,10 @@ export const useCartStore = defineStore("cart", () => {
 		conversionRate,
 		selectedDeliveryCharge,
 		deliveryContact,
+		pickup,
+		pickupAt,
+		setPickup,
+		isPickupOrder,
 		applyDiscountOn,
 		isPricingCart,
 		pricingSource,

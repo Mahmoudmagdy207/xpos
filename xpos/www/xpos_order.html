@@ -46,6 +46,8 @@
 	.line .n { font-weight: 600; } .line .note { color: var(--mut); font-size: 13px; }
 	.seg { display: flex; gap: 6px; } .seg button { flex: 1; padding: 10px; border-radius: 10px; border: 2px solid var(--bd); background: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 	.seg button.on { border-color: var(--p); color: var(--p2); background: #fff7ed; }
+	select.f2 { width: 100%; padding: 11px; border-radius: 10px; border: 2px solid var(--bd); background: #fff; font: inherit; font-weight: 700; }
+	.closed { background: #fef2f2; color: #991b1b; border-radius: 10px; padding: 10px; margin: 8px 0; white-space: pre-line; font-weight: 600; }
 	.center { text-align: center; padding: 60px 20px; }
 	.big { font-size: 56px; } .err { color: var(--err); }
 	.total { display: flex; justify-content: space-between; font-size: 18px; font-weight: 800; margin-top: 12px; }
@@ -77,7 +79,7 @@
 (function () {
 	const TOKEN = {{ token | tojson }};
 	const app = document.getElementById("app");
-	const state = { menu: null, group: "", cart: [], sheet: null, checkout: false, done: null, busy: false, form: { name: "", phone: "", address: "", notes: "", type: "Delivery" } };
+	const state = { menu: null, group: "", cart: [], sheet: null, checkout: false, done: null, busy: false, form: { name: "", phone: "", address: "", notes: "", type: "Delivery", pickup: "" }, pickup: null };
 
 	function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 	function money(v) { const n = Number(v || 0); return n.toLocaleString("ar-EG", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " " + (state.menu && state.menu.currency === "EGP" ? "ج.م" : (state.menu ? state.menu.currency : "")); }
@@ -128,7 +130,7 @@
 	function render() {
 		const m = state.menu;
 		if (state.done) {
-			app.innerHTML = `<div class="center"><div class="big">✅</div><h2>تم استلام طلبك</h2><p>رقم الطلب <b>#${esc(state.done.ticket_no)}</b></p><p>الإجمالي ${esc(state.done.total_text)}</p><p style="color:var(--mut)">هيوصلك تأكيد على واتساب، وهنبعتلك لما الطلب يجهز.</p></div>`;
+			app.innerHTML = `<div class="center"><div class="big">✅</div><h2>تم استلام طلبك</h2><p>رقم الطلب <b>#${esc(state.done.ticket_no)}</b></p><p>الإجمالي ${esc(state.done.total_text)}</p>${state.done.pickup_text ? `<p>🕒 ميعاد الاستلام <b>${esc(state.done.pickup_text)}</b></p>` : ""}<p style="color:var(--mut)">هيوصلك تأكيد على واتساب، وهنبعتلك لما الطلب يجهز.</p></div>`;
 			return;
 		}
 		const groups = [...new Set(m.items.map(i => i.item_group))];
@@ -179,13 +181,23 @@
 				html += `<label class="f">العنوان بالتفصيل (الشارع، العمارة، الدور، علامة مميزة)</label><textarea id="faddr">${esc(f.address)}</textarea>`;
 			}
 			if (f.type === "Takeaway" && (m.branches || []).length > 1) {
-				html += `<label class="f">هتستلم من أنهي فرع؟</label><div class="seg">${m.branches.map(b => `<button data-branch="${esc(b.name)}" class="${f.branch === b.name ? "on" : ""}">🏪 ${esc(b.name)}</button>`).join("")}</div>`;
+				html += `<label class="f">هتستلم من أنهي فرع؟</label><div class="seg">${m.branches.map(b => `<button data-branch="${esc(b.name)}" class="${f.branch === b.name ? "on" : ""}">🏪 ${esc(b.name)}${b.open === false ? " (مقفول)" : ""}</button>`).join("")}</div>`;
+			}
+			if (f.type === "Takeaway" && (f.branch || (m.branches || []).length <= 1)) {
+				const p = state.pickup;
+				if (!p || p.branch_key !== (f.branch || "")) html += `<div class="small" style="margin-top:8px">⏳ بنجيب مواعيد الاستلام…</div>`;
+				else if (!p.open || !p.pickup_slots.length) html += `<div class="closed">${esc(p.message || "الفرع مقفول دلوقتي")}</div>`;
+				else html += `<label class="f">هتستلم إمتى؟</label><select class="f2" id="fpick"><option value="">اختار الميعاد</option>${p.pickup_slots.map(s => `<option value="${esc(s)}" ${f.pickup === s ? "selected" : ""}>${esc(slotText(s))}</option>`).join("")}</select>`;
 			}
 			html += `<label class="f">ملاحظات (اختياري)</label><textarea id="fnotes">${esc(f.notes)}</textarea>`;
 			html += `<div id="ferr" class="err"></div><button class="btn" id="submit" ${state.busy ? "disabled" : ""}>${state.busy ? "جاري الإرسال…" : "تأكيد الطلب"}</button><button class="btn ghost" id="back">رجوع للمنيو</button></div></div>`;
 		}
 		app.innerHTML = html;
 		bind();
+		if (state.checkout && state.form.type === "Takeaway" && (state.form.branch || (m.branches || []).length <= 1)) {
+			const p = state.pickup;
+			if (!p || p.branch_key !== (state.form.branch || "") || Date.now() - p.at >= 120000) loadPickup();
+		}
 	}
 
 	function readForm() {
@@ -194,6 +206,27 @@
 		if (g("fphone")) state.form.phone = g("fphone").value;
 		if (g("faddr")) state.form.address = g("faddr").value;
 		if (g("fnotes")) state.form.notes = g("fnotes").value;
+		if (g("fpick")) state.form.pickup = g("fpick").value;
+	}
+
+	// "9:30 م" today, "بكرة 1:00 ص" after midnight.
+	function slotText(s) {
+		const d = new Date(s.replace(" ", "T")), now = new Date();
+		const h = d.getHours(), m = String(d.getMinutes()).padStart(2, "0");
+		const t = `${h % 12 || 12}:${m} ${h < 12 ? "ص" : "م"}`;
+		return d.toDateString() === now.toDateString() ? t : `بكرة ${t}`;
+	}
+
+	// The branch's pickup times (and whether it is open), read again when the branch changes.
+	async function loadPickup() {
+		const key = state.form.branch || "";
+		if (state.pickup && state.pickup.branch_key === key && Date.now() - state.pickup.at < 120000) return;
+		try {
+			const p = await api("xpos.api.whatsapp.get_branch_status", { branch: key });
+			state.pickup = { ...p, branch_key: key, at: Date.now() };
+			if (!p.pickup_slots.includes(state.form.pickup)) state.form.pickup = "";
+		} catch (e) { state.pickup = { branch_key: key, open: false, pickup_slots: [], message: e.message, at: Date.now() }; }
+		render();
 	}
 
 	function bind() {
@@ -223,12 +256,14 @@
 			if (state.form.type === "Delivery" && state.hasZones && !state.form.lat) { err.textContent = "حدد موقعك على الخريطة من فضلك"; return; }
 			if (state.form.type === "Delivery" && state.zone && !state.zone.in_zone) { err.textContent = "عنوانك خارج منطقة التوصيل"; return; }
 			if (state.form.type === "Takeaway" && (state.menu.branches || []).length > 1 && !state.form.branch) { err.textContent = "اختار الفرع اللي هتستلم منه"; return; }
+			if (state.form.type === "Takeaway" && !state.form.pickup) { err.textContent = state.pickup && !state.pickup.open ? (state.pickup.message || "الفرع مقفول دلوقتي") : "اختار هتستلم إمتى"; return; }
 			if (state.form.type === "Delivery" && state.zone && state.zone.min_order && cartTotal() < state.zone.min_order) { err.textContent = `الحد الأدنى للتوصيل لمنطقتك ${money(state.zone.min_order)}`; return; }
 			if (state.menu.needs_phone && state.form.phone.replace(/\D/g, "").length < 10) { err.textContent = "اكتب رقم موبايل صحيح"; return; }
 			state.busy = true; render();
 			try {
 				const cart = state.cart.map(l => ({ item_code: l.item_code, qty: l.qty, options: l.extras.map(o => o.id) }));
-				state.done = await api("xpos.api.whatsapp.place_order", { cart, customer_name: state.form.name, address: state.form.address, notes: state.form.notes, token: TOKEN, phone: state.form.phone, order_type: state.form.type, lat: state.form.lat || "", lng: state.form.lng || "", branch: state.form.branch || "" }, true);
+				state.done = await api("xpos.api.whatsapp.place_order", { cart, customer_name: state.form.name, address: state.form.address, notes: state.form.notes, token: TOKEN, phone: state.form.phone, order_type: state.form.type, lat: state.form.lat || "", lng: state.form.lng || "", branch: state.form.branch || "", pickup_at: state.form.type === "Takeaway" ? state.form.pickup : "" }, true);
+				if (state.form.type === "Takeaway") state.done.pickup_text = slotText(state.form.pickup);
 				state.cart = []; state.checkout = false;
 			} catch (e) { state.busy = false; render(); document.getElementById("ferr").textContent = e.message; return; }
 			state.busy = false; render();

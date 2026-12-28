@@ -49,6 +49,8 @@ def apply_restaurant_fields(invoice_doc, data: dict) -> None:
 	for fieldname in ("xpos_contact_phone", "xpos_delivery_address"):
 		if data.get(fieldname) is not None:
 			invoice_doc.set(fieldname, data.get(fieldname))
+	if invoice_doc.meta.has_field("xpos_pickup"):
+		_apply_pickup(invoice_doc, data)
 	if data.get("xpos_delivery_location") and invoice_doc.meta.has_field("xpos_delivery_location"):
 		from xpos.api.zones import parse_location
 
@@ -135,6 +137,24 @@ def apply_restaurant_item_fields(item, item_data: dict, copy_notes: bool = False
 	item.xpos_modifier_of = (item_data.get("xpos_modifier_of") or "")[:140] or None
 
 
+def _apply_pickup(invoice_doc, data: dict) -> None:
+	"""A takeaway the customer picks up later: it waits in the active orders until paid."""
+	if "xpos_pickup" not in data and not invoice_doc.get("xpos_pickup"):
+		return
+	pickup = invoice_doc.xpos_order_type == "Takeaway" and bool(cint(data.get("xpos_pickup", invoice_doc.get("xpos_pickup"))))
+	invoice_doc.xpos_pickup = 1 if pickup else 0
+	if not pickup:
+		invoice_doc.xpos_pickup_at = None
+		return
+	if "xpos_pickup_at" in data:
+		from frappe.utils import get_datetime
+
+		try:
+			invoice_doc.xpos_pickup_at = get_datetime(data.get("xpos_pickup_at")) if data.get("xpos_pickup_at") else None
+		except Exception:
+			invoice_doc.xpos_pickup_at = None
+
+
 def restaurant_invoice_details(doc) -> dict:
 	"""Extra header fields for get_invoice_details."""
 	return {
@@ -144,6 +164,8 @@ def restaurant_invoice_details(doc) -> dict:
 		"xpos_placed": doc.get("xpos_placed") or 0,
 		"xpos_contact_phone": doc.get("xpos_contact_phone"),
 		"xpos_delivery_address": doc.get("xpos_delivery_address"),
+		"xpos_pickup": doc.get("xpos_pickup") or 0,
+		"xpos_pickup_at": str(doc.get("xpos_pickup_at") or ""),
 		"xpos_discount_by": doc.get("xpos_discount_by"),
 		"xpos_discount_by_name": frappe.db.get_value("User", doc.get("xpos_discount_by"), "full_name") if doc.get("xpos_discount_by") else None,
 		"xpos_discount_reason": doc.get("xpos_discount_reason"),

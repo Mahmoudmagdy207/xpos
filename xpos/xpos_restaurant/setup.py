@@ -187,6 +187,7 @@ def get_custom_fields() -> dict:
 			# the customer's bill printed when the order goes to the kitchen (off: once, when paid / out).
 			{"fieldname": "xpos_packing_at_cashier", "fieldtype": "Check", "label": "Packing paper on the cashier's printer", "hidden": 1, "insert_after": "xpos_packing_paper_width"},
 			{"fieldname": "xpos_bill_on_kitchen", "fieldtype": "Check", "label": "Customer's bill when sent to the kitchen", "hidden": 1, "insert_after": "xpos_packing_at_cashier"},
+			{"fieldname": "xpos_pickup_remind", "fieldtype": "Int", "label": "Pickup reminder (minutes before)", "hidden": 1, "insert_after": "xpos_bill_on_kitchen"},
 			# Copied from the branch (Branches > Cashier invoices): print the full report at closing.
 			{"fieldname": "xpos_full_close_report", "fieldtype": "Check", "label": "Print the full shift report at closing", "hidden": 1, "insert_after": "xpos_packing_paper_width"},
 		]
@@ -298,6 +299,10 @@ def _invoice_fields() -> list[dict]:
 		{"fieldname": "xpos_placed", "fieldtype": "Check", "label": "Placed", "insert_after": "xpos_delivery_status", "read_only": 1, "no_copy": 1},
 		# Who placed / took it: their shift does not close while it is still open.
 		{"fieldname": "xpos_placed_by", "fieldtype": "Link", "options": "User", "label": "Placed by", "insert_after": "xpos_placed", "read_only": 1, "no_copy": 1},
+		# Pickup from the branch: a takeaway that goes to the kitchen now and is paid when the
+		# customer comes (online, or taken by phone at the cashier), at the time they chose.
+		{"fieldname": "xpos_pickup", "fieldtype": "Check", "label": "Pickup from the branch", "insert_after": "xpos_placed_by", "no_copy": 1},
+		{"fieldname": "xpos_pickup_at", "fieldtype": "Datetime", "label": "Pickup time", "insert_after": "xpos_pickup", "no_copy": 1, "depends_on": "xpos_pickup"},
 		# A discount given on the cashier: who allowed it (someone with the Jobs power "discount",
 		# who typed their password, or gave it themselves), why, when, and whether without internet.
 		{"fieldname": "xpos_discount_by", "fieldtype": "Link", "options": "User", "label": "Discount approved by", "insert_after": "xpos_placed_by", "read_only": 1, "no_copy": 1},
@@ -418,7 +423,11 @@ def get_restaurant_fields() -> dict:
 			{"fieldname": "xpos_packing_paper_width", "fieldtype": "Select", "options": "80mm\n58mm", "default": "80mm", "label": "Packing paper width", "insert_after": "xpos_packing_printer_port"},
 			{"fieldname": "xpos_packing_at_cashier", "fieldtype": "Check", "label": "No packing printer: the cashier prints the packing paper", "default": "0", "insert_after": "xpos_packing_paper_width"},
 			{"fieldname": "xpos_bill_on_kitchen", "fieldtype": "Check", "label": "Print the customer's bill when the order goes to the kitchen", "default": "0", "insert_after": "xpos_packing_at_cashier"},
-			{"fieldname": "xpos_packing_users", "fieldtype": "Small Text", "label": "Packing screen users", "insert_after": "xpos_bill_on_kitchen"},
+			{"fieldname": "xpos_pickup_remind", "fieldtype": "Int", "label": "Remind the cashier of a pickup (minutes before)", "default": "10", "insert_after": "xpos_bill_on_kitchen"},
+			{"fieldname": "xpos_pickup_prep", "fieldtype": "Int", "label": "Earliest pickup after ordering (minutes)", "default": "20", "insert_after": "xpos_pickup_remind"},
+			{"fieldname": "xpos_packing_users", "fieldtype": "Small Text", "label": "Packing screen users", "insert_after": "xpos_pickup_prep"},
+			# When the branch takes online orders (week, special dates, last order, pause): JSON.
+			{"fieldname": "xpos_online_hours", "fieldtype": "Long Text", "label": "Online ordering hours", "hidden": 1, "insert_after": "xpos_packing_users"},
 			{"fieldname": "xpos_late_minutes", "fieldtype": "Int", "label": "Late after (minutes)", "default": "15", "insert_after": "xpos_packing_users"},
 			# The key the branch's cashiers and screens use with each other on the shop network.
 			{"fieldname": "xpos_lan_key", "fieldtype": "Data", "label": "Shop network key", "hidden": 1, "insert_after": "xpos_late_minutes"},

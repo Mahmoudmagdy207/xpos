@@ -40,6 +40,9 @@
 						<div v-if="order.xpos_delivery_address" class="truncate text-xs text-muted-foreground" dir="auto">
 							📍 {{ order.xpos_delivery_address }}
 						</div>
+						<div v-if="Number(order.xpos_pickup || 0)" class="text-xs font-semibold text-amber-700">
+							🕒 {{ __("Pickup from the branch") }}<template v-if="order.xpos_pickup_at"> · {{ clock(order.xpos_pickup_at) }}</template>
+						</div>
 					</button>
 					<div class="mt-1.5 flex items-center gap-2">
 						<!-- Taking it = opening it on the cashier and pressing Pay (kitchen + bill + active orders). -->
@@ -87,6 +90,8 @@ interface WaitingOrder {
 	creation: string;
 	xpos_order_type?: string;
 	xpos_contact_phone?: string;
+	xpos_pickup?: number;
+	xpos_pickup_at?: string;
 	xpos_delivery_address?: string;
 	kitchen_sent_at?: string | null;
 	kitchen_pending?: boolean;
@@ -103,6 +108,11 @@ let known: Set<string> | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 
 const timeOf = (v?: string | null) => (v ? String(v).slice(11, 16) : "");
+/** "9:30 PM" of a pickup time. */
+const clock = (v?: string | null) => {
+	const t = Date.parse(String(v || "").replace(" ", "T"));
+	return Number.isFinite(t) ? new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+};
 
 async function load() {
 	if (!posStore.profileName || !navigator.onLine) return;

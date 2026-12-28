@@ -47,8 +47,9 @@
 						<span v-if="o.staff_meal" class="ms-auto rounded bg-emerald-100 px-1.5 text-xs text-emerald-800">{{ __("No money") }}</span>
 						<span v-else class="ms-auto font-bold">{{ money(o.grand_total) }}</span>
 					</div>
+					<div v-if="isPickup(o)" class="mt-1 text-xs font-semibold text-amber-700">🕒 {{ pickupText(o) || __("Pickup from the branch") }}</div>
 					<div class="mt-1 flex flex-wrap gap-2 text-xs text-muted-foreground">
-						<span v-if="o.xpos_contact_phone" dir="ltr">{{ o.xpos_contact_phone }}</span>
+						<span v-if="o.xpos_contact_phone" dir="ltr">📞 {{ o.xpos_contact_phone }}</span>
 						<span v-if="o.xpos_delivery_address">{{ o.xpos_delivery_address }}</span>
 						<span class="ms-auto" :class="minutes(o) >= 45 ? 'text-red-600 font-semibold' : ''">⏱ {{ __("{0} min", [minutes(o)]) }}</span>
 						<span
@@ -105,6 +106,7 @@ const FILTERS = [
 	{ id: "all", label: "All", icon: "📋" },
 	{ id: "Dine In", label: "Dine in", icon: "🪑" },
 	{ id: "Delivery", label: "Delivery", icon: "🛵" },
+	{ id: "pickup", label: "Pickup from the branch", icon: "🕒" },
 	{ id: "online", label: "Online orders", icon: "🌐" },
 ];
 const filter = ref("all");
@@ -118,7 +120,16 @@ let timer: ReturnType<typeof setInterval> | null = null;
 const money = (v: number) => formatWithGivenSymbol(posStore.invoiceCurrency, Number(v || 0));
 // A table named "Table 1" is not shown as "Table Table 1".
 const tableLabel = (t: string) => (/^\d+$/.test(String(t).trim()) ? `${__("Table")} ${t}` : t);
-const icon = (o: ActiveOrder) => (o.staff_meal ? "🍽️" : o.xpos_order_type === "Delivery" ? "🛵" : o.xpos_table || o.xpos_order_type === "Dine In" ? "🪑" : "🛍");
+const isPickup = (o: ActiveOrder) => !!Number(o.xpos_pickup || 0) && o.xpos_order_type === "Takeaway";
+const icon = (o: ActiveOrder) => (o.staff_meal ? "🍽️" : o.xpos_order_type === "Delivery" ? "🛵" : isPickup(o) ? "🕒" : o.xpos_table || o.xpos_order_type === "Dine In" ? "🪑" : "🛍");
+/** "9:30 PM" of the pickup time, and the minutes until it (negative: late). */
+function pickupText(o: ActiveOrder): string {
+	const t = Date.parse(String(o.xpos_pickup_at || "").replace(" ", "T"));
+	if (!Number.isFinite(t)) return "";
+	const left = Math.round((t - nowMs.value) / 60000);
+	const at = new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+	return left >= 0 ? __("Comes at {0} (in {1} min)", [at, left]) : __("Was due at {0} ({1} min late)", [at, -left]);
+}
 function minutes(o: ActiveOrder): number {
 	const t = Date.parse(String(o.creation || "").replace(" ", "T"));
 	return Number.isFinite(t) ? Math.max(0, Math.round((nowMs.value - t) / 60000)) : 0;
@@ -130,6 +141,8 @@ const shown = computed(() =>
 			? true
 			: filter.value === "online"
 				? o.xpos_source === "WhatsApp"
+				: filter.value === "pickup"
+				? isPickup(o)
 				: filter.value === "Dine In"
 					? o.xpos_order_type === "Dine In" || !!o.xpos_table
 					: o.xpos_order_type === filter.value,

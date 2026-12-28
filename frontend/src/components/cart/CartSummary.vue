@@ -961,6 +961,7 @@ const discountValue = computed(() => {
 const payButtonLabel = computed(() => {
 	if (cartStore.isEmpty) return __("Add items to pay");
 	if (isDeliveryOrder.value && !cartStore.isReturnMode && !cartStore.hasAdditions()) return __("Delivery goes out with a driver 🛵");
+	if (cartStore.isPickupOrder && !cartStore.isReturnMode && cartStore.hasAdditions()) return __("Send to the kitchen 🕒 (paid on pickup)");
 	if (!cartStore.customer) return __("Select customer first");
 	if (posStore.enableCashierSettlement && !cartStore.isReturnMode) return __("Send to Cashier");
 	const amt = `${money(Math.abs(cartStore.grandTotal))}`;
@@ -969,7 +970,7 @@ const payButtonLabel = computed(() => {
 
 function handleCheckout() {
 	const type = cartStore.effectiveOrderType;
-	if (!cartStore.isReturnMode && (type === "Dine In" || type === "Delivery")) {
+	if (!cartStore.isReturnMode && (type === "Dine In" || type === "Delivery" || cartStore.isPickupOrder)) {
 		cartStore.openPaymentDialog(); // places the order, then pays it / sends it out
 		return;
 	}
@@ -1189,6 +1190,10 @@ async function holdOrder() {
  */
 async function placeOrder() {
 	if (cartStore.isEmpty || placing.value) return;
+	if (cartStore.isPickupOrder && isWalkInCustomer()) {
+		showError(__("Choose the customer (name and phone) for a pickup order."));
+		return;
+	}
 	if (isDeliveryOrder.value) {
 		if (isWalkInCustomer()) {
 			showError(__("Choose the customer (with phone and address) for a delivery order."));

@@ -793,7 +793,7 @@ def get_active_orders(pos_profile: str) -> list[dict]:
 	if not meta.has_field("xpos_order_type"):
 		return []
 	fields = ["name", "customer", "customer_name", "grand_total", "total_qty", "creation", "modified", "xpos_order_type", "xpos_table"]
-	for f in ("xpos_source", "xpos_contact_phone", "xpos_delivery_address", "xpos_delivery_status", "xpos_placed_by", "owner"):
+	for f in ("xpos_source", "xpos_contact_phone", "xpos_delivery_address", "xpos_delivery_status", "xpos_placed_by", "owner", "xpos_pickup", "xpos_pickup_at", "pos_notes"):
 		if meta.has_field(f):
 			fields.append(f)
 	filters = {"docstatus": 0, "pos_profile": pos_profile, "is_return": 0}

@@ -23,6 +23,9 @@ export interface ActiveOrder {
 	xpos_delivery_address?: string | null;
 	xpos_placed_by?: string | null;
 	owner?: string | null;
+	xpos_pickup?: number | null;
+	xpos_pickup_at?: string | null;
+	pos_notes?: string | null;
 	/** Kept on this computer (placed or changed without internet). */
 	local?: boolean;
 	/** A staff meal sent to the kitchen (no money): handed over or taken off from the list. */
@@ -81,6 +84,8 @@ async function localState(profile: string): Promise<{ drafts: ActiveOrder[]; rep
 			xpos_source: data.xpos_source || null,
 			xpos_contact_phone: data.xpos_contact_phone || null,
 			xpos_delivery_address: data.xpos_delivery_address || null,
+			xpos_pickup: data.xpos_pickup || 0,
+			xpos_pickup_at: data.xpos_pickup_at || null,
 			local: true,
 		});
 	}

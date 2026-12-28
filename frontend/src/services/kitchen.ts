@@ -91,6 +91,16 @@ interface CartLike {
 	orderNotes: string;
 	effectiveOrderType?: string;
 	xposTable?: string;
+	pickup?: boolean;
+	pickupAt?: string;
+}
+
+/** "🕒 Pickup 9:30 PM" for the kitchen and the packer (a pickup order), else "". */
+function pickupLine(cart: CartLike): string {
+	if (!cart.pickup || (cart.effectiveOrderType && cart.effectiveOrderType !== "Takeaway")) return "";
+	const t = Date.parse(String(cart.pickupAt || "").replace(" ", "T"));
+	const at = Number.isFinite(t) ? " " + new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+	return `🕒 ${__("Pickup")}${at}`;
 }
 
 const QUEUE_KEY = "xpos_kot_queue";
@@ -422,7 +432,7 @@ export async function sendToKitchen(options: SendOptions): Promise<KitchenTicket
 			cart.customerName && cart.customerName !== String(profile.customer || "")
 				? cart.customerName
 				: "",
-		notes: cart.orderNotes || "",
+		notes: [pickupLine(cart), cart.orderNotes || ""].filter(Boolean).join(" · "),
 		cashier: options.cashier || "",
 		source: "POS",
 		items: rows,

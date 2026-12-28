@@ -291,12 +291,31 @@ def get_menu(token: str | None = None) -> dict:
 	}
 
 
+@frappe.whitelist(allow_guest=True)
+@rate_limit(limit=120, seconds=60)
+def get_branch_status(branch: str | None = None) -> dict:
+	"""For the order page: is this branch taking orders now, and its pickup times."""
+	from xpos.api import online_hours
+
+	if branch and not frappe.db.exists("Branch", branch):
+		branch = None
+	if not branch:
+		from xpos.xpos_restaurant.branches import profile_branch
+
+		branch = profile_branch(get_settings().pos_profile)
+	state = online_hours.status(branch)
+	return {"branch": branch, **state, "pickup_slots": online_hours.pickup_slots(branch) if state["open"] else []}
+
+
 def _open_branches() -> list[dict]:
 	"""Branches that take online orders (each has a till), for the customer to see or pick."""
+	from xpos.api import online_hours
+
 	out = []
 	for b in frappe.get_all("Branch", pluck="name", order_by="name asc"):
 		if frappe.db.exists("POS Profile", {"xpos_branch": b, "disabled": 0}):
-			out.append({"name": b})
+			state = online_hours.status(b)
+			out.append({"name": b, "open": state["open"], "message": state["message"]})
 	return out
 
 
@@ -411,6 +430,7 @@ def place_order(
 	lat=None,
 	lng=None,
 	branch: str | None = None,
+	pickup_at: str | None = None,
 ) -> dict:
 	settings = get_settings()
 	customer_phone = _resolve_customer_phone(token, phone)
@@ -436,6 +456,17 @@ def place_order(
 		pick = None
 	profile = frappe.get_cached_doc("POS Profile", online_profile(pick, settings.pos_profile))
 	invoice_lines, kitchen_lines = _build_lines(cart, profile)
+
+	# The branch's online hours: closed = no order (and none for later); a pickup at a time the
+	# branch is open, after its preparation time.
+	from xpos.api import online_hours
+	from xpos.xpos_restaurant.branches import profile_branch
+
+	order_branch = pick or profile_branch(profile.name)
+	state = online_hours.status(order_branch)
+	if not state["open"]:
+		frappe.throw(state["message"])
+	pickup_time = online_hours.check_pickup_time(order_branch, pickup_at) if order_type == "Takeaway" else None
 
 	# Delivery zone: the pin must be inside a zone; the zone sets the fee and the minimum order.
 	zone_fields = {}
@@ -490,6 +521,7 @@ def place_order(
 				"xpos_source": "WhatsApp",
 				"xpos_contact_phone": "+" + customer_phone,
 				"xpos_delivery_address": address,
+				**({"xpos_pickup": 1, "xpos_pickup_at": str(pickup_time)} if pickup_time else {}),
 				**zone_fields,
 			}
 		)
@@ -560,6 +592,7 @@ def get_open_web_orders(pos_profile: str) -> list[dict]:
 	doctype = get_invoice_type()
 	if not frappe.get_meta(doctype).has_field("xpos_source"):
 		return []
+	meta = frappe.get_meta(doctype)
 	return frappe.get_all(
 		doctype,
 		filters={"docstatus": 0, "pos_profile": pos_profile, "xpos_source": "WhatsApp"},
@@ -571,7 +604,9 @@ def get_open_web_orders(pos_profile: str) -> list[dict]:
 			"xpos_order_type",
 			"xpos_contact_phone",
 			"xpos_delivery_address",
-		],
+			"pos_notes",
+		]
+		+ [f for f in ("xpos_pickup", "xpos_pickup_at", "xpos_placed") if meta.has_field(f)],
 		order_by="creation desc",
 		limit=50,
 	)

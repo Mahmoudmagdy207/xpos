@@ -230,6 +230,7 @@ export const SYNC_TABLES: SyncTableConfig[] = [
 			"xpos_packing_paper_width",
 			"xpos_packing_at_cashier",
 			"xpos_bill_on_kitchen",
+			"xpos_pickup_remind",
 			"xpos_full_close_report",
 			"enable_cash_movement",
 			"allow_pos_expense",

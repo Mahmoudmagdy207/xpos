@@ -19,6 +19,28 @@
 			</button>
 		</div>
 
+		<!-- Pickup from the branch (an order taken by phone): kitchen now, paid when they come. -->
+		<div v-if="showOrderType && cartStore.effectiveOrderType === 'Takeaway'" class="flex items-center gap-1.5">
+			<button
+				type="button"
+				class="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold"
+				:class="cartStore.pickup ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-300' : 'border-border text-muted-foreground hover:bg-muted'"
+				data-testid="pickup-toggle"
+				@click="cartStore.setPickup(!cartStore.pickup, cartStore.pickupAt)"
+			>
+				🕒 {{ __("Pickup from the branch") }}
+			</button>
+			<input
+				v-if="cartStore.pickup"
+				type="time"
+				class="rounded-lg border border-border bg-background px-2 py-1 text-xs"
+				:value="timeOf(cartStore.pickupAt)"
+				:title="__('When the customer comes')"
+				data-testid="pickup-time"
+				@change="onTime(($event.target as HTMLInputElement).value)"
+			/>
+		</div>
+
 		<button
 			v-if="tablesEnabled"
 			type="button"
@@ -77,6 +99,26 @@ const showOrderType = computed(
 const visible = computed(
 	() => !cartStore.isReturnMode && (showOrderType.value || tablesEnabled.value || !!cartStore.xposTable),
 );
+
+/** "HH:MM" of a stored pickup time. */
+function timeOf(at: string): string {
+	const m = /(\d{2}):(\d{2})/.exec(String(at || "").split(" ")[1] || "");
+	return m ? `${m[1]}:${m[2]}` : "";
+}
+
+/** The time the customer said: today, or tomorrow when it is already past (after midnight). */
+function onTime(hm: string) {
+	if (!hm) {
+		cartStore.setPickup(true, "");
+		return;
+	}
+	const [h, m] = hm.split(":").map(Number);
+	const d = new Date();
+	d.setHours(h, m, 0, 0);
+	if (d.getTime() < Date.now() - 60 * 60 * 1000) d.setDate(d.getDate() + 1);
+	const p = (n: number) => String(n).padStart(2, "0");
+	cartStore.setPickup(true, `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(h)}:${p(m)}:00`);
+}
 
 function pickType(type: OrderType) {
 	if (type === "Dine In" && tablesEnabled.value && !cartStore.xposTable) {

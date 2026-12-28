@@ -14638,3 +14638,60 @@ msgstr "ورقة التجميع على برنتر الكاشير"
 
 msgid "Customer's bill when sent to the kitchen"
 msgstr "فاتورة العميل مع المطبخ"
+
+msgid "Pickup from the branch"
+msgstr "استلام من الفرع"
+
+msgid "Pickup"
+msgstr "استلام"
+
+msgid "When the customer comes"
+msgstr "العميل هييجي إمتى"
+
+msgid "Choose the customer (name and phone) for a pickup order."
+msgstr "اختار العميل (باسمه ورقمه) لأوردر الاستلام."
+
+msgid "Send to the kitchen 🕒 (paid on pickup)"
+msgstr "ابعت للمطبخ 🕒 (الدفع وقت الاستلام)"
+
+msgid "Comes at {0} (in {1} min)"
+msgstr "هييجي الساعة {0} (فاضل {1} دقيقة)"
+
+msgid "Was due at {0} ({1} min late)"
+msgstr "كان المفروض ييجي الساعة {0} (متأخر {1} دقيقة)"
+
+msgid "🕒 {0} comes for the order at {1}: get it ready."
+msgstr "🕒 {0} جاي ياخد الأوردر الساعة {1}: جهّزه."
+
+msgid "The order goes to the kitchen at once and waits in the active orders; it is paid when the customer comes."
+msgstr "الأوردر بيروح المطبخ على طول ويستنى في الأوردرات النشطة، والدفع لما العميل ييجي."
+
+msgid "Earliest pickup after ordering online (minutes)"
+msgstr "أقرب ميعاد استلام بعد الطلب الأونلاين (دقايق)"
+
+msgid "Remind the cashier before the customer comes (minutes)"
+msgstr "نبّه الكاشير قبل ما العميل ييجي بـ (دقايق)"
+
+msgid "Choose when you'll pick up the order."
+msgstr "اختار هتستلم الأوردر إمتى."
+
+msgid "This pickup time isn't available any more. Choose another one."
+msgstr "الميعاد ده مبقاش متاح، اختار ميعاد تاني."
+
+msgid "We're closed now."
+msgstr "إحنا مقفولين دلوقتي."
+
+msgid "Remind the cashier of a pickup (minutes before)"
+msgstr "تنبيه الكاشير قبل الاستلام (دقايق)"
+
+msgid "Earliest pickup after ordering (minutes)"
+msgstr "أقرب ميعاد استلام بعد الطلب (دقايق)"
+
+msgid "Pickup reminder (minutes before)"
+msgstr "تنبيه الاستلام (دقايق قبلها)"
+
+msgid "Pickup time"
+msgstr "ميعاد الاستلام"
+
+msgid "Online ordering hours"
+msgstr "مواعيد الطلب الأونلاين"

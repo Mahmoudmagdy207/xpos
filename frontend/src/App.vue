@@ -492,6 +492,16 @@ onMounted(() => {
 	startKitchenQueue();
 	// Desktop: is this computer a kitchen / packing screen? (and the cashiers' queue to the screens)
 	startScreenQueue();
+	// A note a few minutes before a pickup customer comes (never stops the cashier).
+	void import("@/services/pickupReminder").then(({ startPickupReminder }) =>
+		startPickupReminder(
+			() => posStore.profileName,
+			() => {
+				const v = Number((posStore.posProfile as Record<string, unknown> | null)?.xpos_pickup_remind);
+				return Number.isFinite(v) && v > 0 ? v : 10;
+			},
+		),
+	);
 	// Payouts / staff meals done without internet go up when it is back (desktop).
 	if (isElectron()) {
 		startOfflineActions();
