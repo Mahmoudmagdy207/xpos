@@ -5906,7 +5906,7 @@ msgstr "استلام المخزون"
 
 #: frontend/src/views/PurchaseInvoiceView.vue:1096
 msgid "Received"
-msgstr ""
+msgstr "استلام"
 
 #: xpos/x_pos/api/stock_transfer.py:260
 msgid "Received at {0}"
@@ -7222,7 +7222,7 @@ msgstr "تاريخ فاتورة المورد"
 #: xpos/x_pos/report/stock_audit_report/stock_audit_report.js:47
 #: xpos/x_pos/report/zero_qty_sales_report/zero_qty_sales_report.py:73
 msgid "Supplier"
-msgstr ""
+msgstr "المورد"
 
 #: xpos/x_pos/api/purchase_orders.py:1538
 msgid "Supplier '{0}' not found."
@@ -7878,7 +7878,7 @@ msgstr ""
 #: frontend/src/components/core/QueryFilterPanel.vue:74
 #: frontend/src/components/core/QueryFilterPanel.vue:115
 msgid "Value"
-msgstr ""
+msgstr "القيمة"
 
 #: frontend/src/components/dialogs/AboutDialog.vue:34
 msgid "Version"
@@ -15568,3 +15568,141 @@ msgstr "ص"
 
 msgid "pm"
 msgstr "م"
+
+msgid "Operations"
+msgstr "التشغيل"
+
+msgid "Materials: recipes and counts"
+msgstr "الخامات: الريسبي والجرد"
+
+msgid "Purchase prices"
+msgstr "أسعار الشراء"
+
+msgid "Delivery: zones and drivers"
+msgstr "الدليفري: المناطق والطيارين"
+
+msgid "Used by what was sold (recipes)"
+msgstr "اتسحب للمبيعات (بالريسبي)"
+
+msgid "Count difference (missing − / found +)"
+msgstr "فرق الجرد (ناقص − / زيادة +)"
+
+msgid "{0} materials have stock below zero: their cost is not right until you receive or count them."
+msgstr "{0} خامة رصيدها بالسالب: تكلفتها مش مظبوطة لحد ما تستلمها أو تجردها."
+
+msgid "The count difference is the gap between the recipes and what was really used: minus = more was used than the recipes say (waste not recorded, a recipe too small, or loss). It shows only where you counted."
+msgstr "فرق الجرد هو الفرق بين الريسبي واللي اتصرف فعلاً: السالب = اتصرف أكتر من الريسبي (هالك ماتسجلش، أو ريسبي ناقصة، أو فاقد). بيظهر بس في الخامات اللي اتجردت."
+
+msgid "At the start"
+msgstr "أول الفترة"
+
+msgid "Transferred"
+msgstr "تحويل"
+
+msgid "Sold (recipes)"
+msgstr "مبيعات (ريسبي)"
+
+msgid "Count difference"
+msgstr "فرق الجرد"
+
+msgid "At the end"
+msgstr "آخر الفترة"
+
+msgid "Value of the difference"
+msgstr "قيمة الفرق"
+
+msgid "Stock below zero"
+msgstr "الرصيد بالسالب"
+
+msgid "By reason"
+msgstr "حسب السبب"
+
+msgid "By material"
+msgstr "حسب الخامة"
+
+msgid "Times"
+msgstr "مرات"
+
+msgid "Each time"
+msgstr "كل مرة"
+
+msgid "No reason"
+msgstr "من غير سبب"
+
+msgid "Prices are for one stock unit (a box is divided by what it holds). The change is from the last price before this period (or the first in it) to the last one."
+msgstr "الأسعار للوحدة الواحدة (الكرتونة بتتقسم على اللي فيها). التغيير من آخر سعر قبل الفترة (أو أول سعر فيها) لآخر سعر."
+
+msgid "Bought"
+msgstr "اتشترى"
+
+msgid "Before"
+msgstr "قبل الفترة"
+
+msgid "Lowest"
+msgstr "أقل سعر"
+
+msgid "Highest"
+msgstr "أعلى سعر"
+
+msgid "Last"
+msgstr "آخر سعر"
+
+msgid "Per unit"
+msgstr "للوحدة"
+
+msgid "Customers who ordered"
+msgstr "عملاء طلبوا"
+
+msgid "Came back"
+msgstr "رجعوا تاني"
+
+msgid "Orders per customer"
+msgstr "طلبات لكل عميل"
+
+msgid "Only customers with a name or a phone (the walk-in customer is left out)."
+msgstr "العملاء اللي ليهم اسم أو رقم بس (العميل النقدي مش محسوب)."
+
+msgid "Best customers"
+msgstr "أحسن العملاء"
+
+msgid "Last order"
+msgstr "آخر طلب"
+
+msgid "Stopped ordering"
+msgstr "بطّلوا يطلبوا"
+
+msgid "No order for (days)"
+msgstr "مطلبوش من (يوم)"
+
+msgid "Orders (ever)"
+msgstr "طلبات (من الأول)"
+
+msgid "Spent (ever)"
+msgstr "صرفوا (من الأول)"
+
+msgid "Delivery orders"
+msgstr "طلبات الدليفري"
+
+msgid "Until it went out: from the order until it was given to the driver. Driver out: from going out until the driver settled on the cashier."
+msgstr "لحد ما خرج: من الطلب لحد ما اتسلم للطيار. الطيار برة: من الخروج لحد ما الطيار قفّل حسابه على الكاشير."
+
+msgid "Until it went out"
+msgstr "لحد ما خرج"
+
+msgid "Driver out"
+msgstr "الطيار برة"
+
+msgid "Brought back"
+msgstr "رجع"
+
+msgid "By zone"
+msgstr "حسب المنطقة"
+
+msgid "By driver"
+msgstr "حسب الطيار"
+
+msgid "No zone"
+msgstr "من غير منطقة"
+
+msgid "Number of materials"
+msgstr "عدد الخامات"

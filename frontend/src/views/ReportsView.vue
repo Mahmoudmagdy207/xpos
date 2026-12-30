@@ -2,9 +2,14 @@
 	<div class="flex h-dvh flex-col overflow-hidden bg-background text-foreground" dir="rtl">
 		<header class="flex flex-none flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-3">
 			<div class="text-lg font-extrabold">📈 {{ __("Sales & profit") }}</div>
+			<nav v-if="groups.length > 1" class="flex gap-1 rounded-xl bg-muted p-1 text-sm">
+				<button v-for="g in groups" :key="g.id" class="rounded-lg px-3 py-1.5 font-bold" :class="group === g.id ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground'" @click="setGroup(g.id)">
+					{{ g.icon }} {{ __(g.label) }}
+				</button>
+			</nav>
 			<nav class="ms-auto flex flex-wrap gap-1 rounded-xl bg-muted p-1 text-sm">
 				<button
-					v-for="t in shownTabs"
+					v-for="t in shownTabs.filter((x) => (x.group || 'sales') === group)"
 					:key="t.id"
 					class="rounded-lg px-3 py-1.5 font-semibold"
 					:class="tab === t.id ? 'bg-card text-primary shadow' : 'text-muted-foreground'"
@@ -220,6 +225,159 @@
 				<p v-if="!menu.rows.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
 			</section>
 
+			<!-- Materials: recipes against counts -->
+			<section v-if="tab === 'consumption'" class="mx-auto max-w-6xl space-y-3">
+				<div v-if="cons.costs" class="grid gap-2 sm:grid-cols-3">
+					<div class="card"><div class="text-xs text-muted-foreground">{{ __("Used by what was sold (recipes)") }}</div><div class="text-xl font-extrabold">{{ money(cons.total.sold_value) }}</div></div>
+					<div class="card"><div class="text-xs text-muted-foreground">{{ __("Waste") }}</div><div class="text-xl font-extrabold text-amber-700">{{ money(cons.total.waste_value) }}</div></div>
+					<div class="card"><div class="text-xs text-muted-foreground">{{ __("Count difference (missing − / found +)") }}</div><div class="text-xl font-extrabold" :class="(cons.total.count_value || 0) < 0 ? 'text-red-600' : 'text-green-700'">{{ money(cons.total.count_value) }}</div></div>
+				</div>
+				<p v-if="cons.negative" class="rounded-lg bg-red-50 p-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">⚠️ {{ __("{0} materials have stock below zero: their cost is not right until you receive or count them.", [cons.negative]) }}</p>
+				<p class="text-xs text-muted-foreground">{{ __("The count difference is the gap between the recipes and what was really used: minus = more was used than the recipes say (waste not recorded, a recipe too small, or loss). It shows only where you counted.") }}</p>
+				<div class="overflow-x-auto">
+					<table class="tbl">
+						<thead>
+							<tr>
+								<th>{{ __("Material") }}</th><th>{{ __("At the start") }}</th><th>{{ __("Received") }}</th><th>{{ __("Transferred") }}</th><th>{{ __("Sold (recipes)") }}</th><th>{{ __("Waste") }}</th><th>{{ __("Count difference") }}</th><th>{{ __("At the end") }}</th>
+								<th v-if="cons.costs">{{ __("Value of the difference") }}</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr v-for="r in cons.rows" :key="r.item" :class="r.negative ? 'bg-red-50 dark:bg-red-950/30' : ''">
+								<td><b>{{ r.item_name }}</b> <span class="text-xs text-muted-foreground">{{ __(r.uom) }}</span><div v-if="r.negative" class="text-xs text-red-600">{{ __("Stock below zero") }}</div></td>
+								<td>{{ num(r.opening) }}</td>
+								<td>{{ r.received ? num(r.received) : "—" }}</td>
+								<td class="text-xs">{{ r.transfer_in || r.transfer_out ? `+${num(r.transfer_in)} / −${num(r.transfer_out)}` : "—" }}</td>
+								<td>{{ r.sold ? num(r.sold) : "—" }}</td>
+								<td>{{ r.waste ? num(r.waste) : "—" }}</td>
+								<td :class="r.count < 0 ? 'text-red-600 font-bold' : r.count > 0 ? 'text-green-700 font-bold' : 'text-muted-foreground'">
+									{{ r.count ? num(r.count) : "—" }}<span v-if="r.gap_pct" class="ms-1 text-xs">({{ r.gap_pct }}%)</span>
+								</td>
+								<td :class="r.closing < 0 ? 'text-red-600 font-bold' : ''">{{ num(r.closing) }}</td>
+								<td v-if="cons.costs" :class="r.count_value < 0 ? 'text-red-600' : ''">{{ r.count_value ? money(r.count_value) : "—" }}</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+				<p v-if="!cons.rows.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+			</section>
+
+			<!-- Waste -->
+			<section v-if="tab === 'waste'" class="mx-auto max-w-6xl space-y-3">
+				<div v-if="wasteR.costs" class="text-sm">{{ __("Total") }}: <b class="text-amber-700">{{ money(wasteR.total) }}</b></div>
+				<div class="grid gap-3 lg:grid-cols-2">
+					<div>
+						<b class="text-sm">{{ __("By reason") }}</b>
+						<table class="tbl mt-1">
+							<thead><tr><th>{{ __("Reason") }}</th><th>{{ __("Times") }}</th><th v-if="wasteR.costs">{{ __("Value") }}</th></tr></thead>
+							<tbody><tr v-for="r in wasteR.reasons" :key="r.reason"><td>{{ r.reason }}</td><td>{{ r.times }}</td><td v-if="wasteR.costs" class="font-semibold">{{ money(r.value) }}</td></tr></tbody>
+						</table>
+					</div>
+					<div>
+						<b class="text-sm">{{ __("By material") }}</b>
+						<table class="tbl mt-1">
+							<thead><tr><th>{{ __("Material") }}</th><th>{{ __("Qty") }}</th><th>{{ __("Times") }}</th><th v-if="wasteR.costs">{{ __("Value") }}</th></tr></thead>
+							<tbody><tr v-for="r in wasteR.materials" :key="r.item"><td>{{ r.item_name }}</td><td>{{ num(r.qty) }} {{ __(r.uom) }}</td><td>{{ r.times }}</td><td v-if="wasteR.costs" class="font-semibold">{{ money(r.value) }}</td></tr></tbody>
+						</table>
+					</div>
+				</div>
+				<b class="text-sm">{{ __("Each time") }}</b>
+				<table class="tbl">
+					<thead><tr><th>{{ __("Date") }}</th><th>{{ __("Reason") }}</th><th>{{ __("By") }}</th><th>{{ __("Number of materials") }}</th><th v-if="wasteR.costs">{{ __("Value") }}</th></tr></thead>
+					<tbody><tr v-for="d in wasteR.docs" :key="d.name"><td dir="ltr" class="text-xs">{{ d.date }}</td><td>{{ d.reason }}</td><td class="text-xs">{{ d.by }}</td><td>{{ d.lines }}</td><td v-if="wasteR.costs">{{ money(d.value) }}</td></tr></tbody>
+				</table>
+				<p v-if="!wasteR.docs.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+			</section>
+
+			<!-- What we paid for each material -->
+			<section v-if="tab === 'prices'" class="mx-auto max-w-6xl space-y-3">
+				<p class="text-xs text-muted-foreground">{{ __("Prices are for one stock unit (a box is divided by what it holds). The change is from the last price before this period (or the first in it) to the last one.") }}</p>
+				<table class="tbl">
+					<thead><tr><th>{{ __("Material") }}</th><th>{{ __("Bought") }}</th><th>{{ __("Before") }}</th><th>{{ __("Lowest") }}</th><th>{{ __("Highest") }}</th><th>{{ __("Last") }}</th><th>{{ __("Change") }}</th><th>{{ __("Suppliers") }}</th></tr></thead>
+					<tbody>
+						<tr v-for="r in prices.rows" :key="r.item" class="cursor-pointer hover:bg-muted" @click="priceItem = priceItem === r.item ? '' : r.item">
+							<td><b>{{ r.item_name }}</b> <span class="text-xs text-muted-foreground">/ {{ __(r.uom) }}</span></td>
+							<td class="text-xs">{{ r.times }} × · {{ num(r.qty) }}</td>
+							<td>{{ r.before != null ? money(r.before) : "—" }}</td>
+							<td>{{ money(r.low) }}</td>
+							<td>{{ money(r.high) }}</td>
+							<td class="font-bold">{{ money(r.last) }}</td>
+							<td><span v-if="r.change_pct" class="chip" :class="r.change_pct > 0 ? 'bad' : 'ok'" dir="ltr">{{ r.change_pct > 0 ? "▲" : "▼" }} {{ Math.abs(r.change_pct) }}%</span><span v-else class="text-muted-foreground">—</span></td>
+							<td class="text-xs">{{ r.suppliers.join("، ") }}</td>
+						</tr>
+					</tbody>
+				</table>
+				<template v-if="priceItem">
+					<b class="text-sm">{{ prices.rows.find((r) => r.item === priceItem)?.item_name }}</b>
+					<table class="tbl">
+						<thead><tr><th>{{ __("Date") }}</th><th>{{ __("Supplier") }}</th><th>{{ __("Qty") }}</th><th>{{ __("Price") }}</th><th>{{ __("Per unit") }}</th></tr></thead>
+						<tbody><tr v-for="l in prices.lines.filter((x) => x.item === priceItem)" :key="l.invoice + l.rate"><td dir="ltr" class="text-xs">{{ l.date }}</td><td>{{ l.supplier }}</td><td>{{ num(l.qty) }} {{ __(l.uom) }}</td><td>{{ money(l.rate) }}</td><td class="font-semibold">{{ money(l.unit_rate) }}</td></tr></tbody>
+					</table>
+				</template>
+				<p v-if="!prices.rows.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+			</section>
+
+			<!-- Customers -->
+			<section v-if="tab === 'customers'" class="mx-auto max-w-6xl space-y-3">
+				<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+					<div class="card"><div class="text-xs text-muted-foreground">{{ __("Customers who ordered") }}</div><b class="text-xl">{{ cust.summary.customers || 0 }}</b></div>
+					<div class="card"><div class="text-xs text-muted-foreground">{{ __("New") }}</div><b class="text-xl text-green-700">{{ cust.summary.new || 0 }}</b></div>
+					<div class="card"><div class="text-xs text-muted-foreground">{{ __("Came back") }}</div><b class="text-xl">{{ cust.summary.returning || 0 }}</b></div>
+					<div class="card"><div class="text-xs text-muted-foreground">{{ __("Orders per customer") }}</div><b class="text-xl">{{ cust.summary.per_customer || 0 }}</b></div>
+				</div>
+				<p class="text-xs text-muted-foreground">{{ __("Only customers with a name or a phone (the walk-in customer is left out).") }}</p>
+				<b class="text-sm">{{ __("Best customers") }}</b>
+				<table class="tbl">
+					<thead><tr><th>{{ __("Customer") }}</th><th>{{ __("Phone") }}</th><th>{{ __("Orders") }}</th><th>{{ __("Sales") }}</th><th>{{ __("Average order") }}</th><th>{{ __("Last order") }}</th></tr></thead>
+					<tbody>
+						<tr v-for="r in cust.top" :key="r.customer">
+							<td class="font-semibold">{{ r.name }} <span v-if="r.new" class="chip ok">{{ __("New") }}</span></td>
+							<td dir="ltr" class="text-xs">{{ r.phone }}</td>
+							<td>{{ r.orders }}<span v-if="r.all_orders > r.orders" class="text-xs text-muted-foreground"> / {{ r.all_orders }}</span></td>
+							<td class="font-semibold">{{ money(r.amount) }}</td>
+							<td>{{ money(r.avg) }}</td>
+							<td dir="ltr" class="text-xs">{{ r.last }}</td>
+						</tr>
+					</tbody>
+				</table>
+				<div class="flex items-center gap-2 pt-2">
+					<b class="text-sm">{{ __("Stopped ordering") }}</b>
+					<label class="text-xs">{{ __("No order for (days)") }} <input v-model.number="lapsedDays" type="number" min="7" class="field w-20" @change="load" /></label>
+				</div>
+				<table class="tbl">
+					<thead><tr><th>{{ __("Customer") }}</th><th>{{ __("Phone") }}</th><th>{{ __("Orders (ever)") }}</th><th>{{ __("Spent (ever)") }}</th><th>{{ __("Last order") }}</th></tr></thead>
+					<tbody><tr v-for="r in cust.lapsed" :key="r.customer"><td class="font-semibold">{{ r.name }}</td><td dir="ltr" class="text-xs">{{ r.phone }}</td><td>{{ r.orders }}</td><td>{{ money(r.amount) }}</td><td dir="ltr" class="text-xs text-red-600">{{ r.last }}</td></tr></tbody>
+				</table>
+				<p v-if="!cust.lapsed.length" class="text-xs text-muted-foreground">{{ __("Nothing yet.") }}</p>
+			</section>
+
+			<!-- Delivery: zones and drivers -->
+			<section v-if="tab === 'delivery'" class="mx-auto max-w-6xl space-y-3">
+				<div class="flex gap-4 text-sm">
+					<span>{{ __("Delivery orders") }}: <b>{{ deliv.orders }}</b></span>
+					<span>{{ __("Sales") }}: <b>{{ money(deliv.amount) }}</b></span>
+				</div>
+				<p class="text-xs text-muted-foreground">{{ __("Until it went out: from the order until it was given to the driver. Driver out: from going out until the driver settled on the cashier.") }}</p>
+				<template v-for="part in DELIV_PARTS" :key="part.id">
+					<b class="text-sm">{{ part.icon }} {{ __(part.label) }}</b>
+					<table class="tbl">
+						<thead><tr><th>{{ __(part.col) }}</th><th>{{ __("Orders") }}</th><th>{{ __("Sales") }}</th><th>{{ __("Average order") }}</th><th>{{ __("Until it went out") }}</th><th>{{ __("Driver out") }}</th><th>{{ __("Brought back") }}</th></tr></thead>
+						<tbody>
+							<tr v-for="r in deliv[part.id]" :key="r.key">
+								<td class="font-semibold">{{ r.label }}</td>
+								<td>{{ r.orders }}</td>
+								<td>{{ money(r.amount) }}</td>
+								<td>{{ money(r.avg) }}</td>
+								<td>{{ r.avg_out != null ? `${r.avg_out} ${__("min")}` : "—" }}</td>
+								<td>{{ r.avg_trip != null ? `${r.avg_trip} ${__("min")}` : "—" }}</td>
+								<td :class="r.returned ? 'text-red-600 font-bold' : 'text-muted-foreground'">{{ r.returned || "—" }}</td>
+							</tr>
+						</tbody>
+					</table>
+				</template>
+				<p v-if="!deliv.orders" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+			</section>
+
 			<!-- Profit and loss -->
 			<section v-if="tab === 'pl'" class="mx-auto grid max-w-6xl gap-3" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr))">
 				<div v-for="b in pl.branches" :key="b.branch" class="card space-y-1 text-sm">
@@ -415,7 +573,7 @@ import { __ } from "@/lib/translate";
 import { canDo, loadJobAccess } from "@/composables/useJobAccess";
 
 type Row = Record<string, any>;
-const TABS = [
+const TABS: { id: string; label: string; icon: string; group?: string }[] = [
 	{ id: "invoices", label: "Invoices", icon: "🧾" },
 	{ id: "items", label: "Items: sales & profit", icon: "🍔" },
 	{ id: "menu", label: "Menu: what sells and earns", icon: "⭐" },
@@ -428,6 +586,19 @@ const TABS = [
 	{ id: "copies", label: "Copies and opened invoices", icon: "📄" },
 	{ id: "discounts", label: "Discounts", icon: "🏷" },
 	{ id: "returned", label: "Returned delivery orders", icon: "↩" },
+	{ id: "consumption", label: "Materials: recipes and counts", icon: "🧪", group: "ops" },
+	{ id: "waste", label: "Waste", icon: "🗑", group: "ops" },
+	{ id: "prices", label: "Purchase prices", icon: "💲", group: "ops" },
+	{ id: "customers", label: "Customers", icon: "👥", group: "ops" },
+	{ id: "delivery", label: "Delivery: zones and drivers", icon: "🛵", group: "ops" },
+];
+const GROUPS = [
+	{ id: "sales", label: "Sales", icon: "📈" },
+	{ id: "ops", label: "Operations", icon: "⚙️" },
+];
+const DELIV_PARTS = [
+	{ id: "zones" as const, label: "By zone", icon: "🗺", col: "Zone" },
+	{ id: "drivers" as const, label: "By driver", icon: "🛵", col: "Driver" },
 ];
 const KVIEWS = [
 	{ id: "orders", label: "Each order", icon: "🧾" },
@@ -446,10 +617,25 @@ const COLORS = ["#2563eb", "#16a34a", "#ea580c", "#9333ea", "#dc2626", "#0891b2"
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const params = new URLSearchParams(location.search);
 // Tabs a job (made by the owner) doesn't include are hidden; the server checks again.
-const TAB_PART: Record<string, string | string[]> = { invoices: "sales_reports", items: "sales_reports", menu: "sales_reports", peak: "sales_reports", kinds: "sales_reports", cashiers: "sales_reports", pl: "costs", trend: "sales_reports", kitchen: ["sales_reports", "kitchen_report"], copies: ["sales_reports", "shift_reports"], discounts: ["sales_reports", "shift_reports"], returned: ["sales_reports", "delivery"] };
+const TAB_PART: Record<string, string | string[]> = { invoices: "sales_reports", items: "sales_reports", menu: "sales_reports", peak: "sales_reports", kinds: "sales_reports", cashiers: "sales_reports", pl: "costs", trend: "sales_reports", kitchen: ["sales_reports", "kitchen_report"], copies: ["sales_reports", "shift_reports"], discounts: ["sales_reports", "shift_reports"], returned: ["sales_reports", "delivery"], consumption: ["stock_balance"], waste: ["stock_waste", "stock_balance"], prices: ["purchase_invoices", "supplier_statement", "costs"], customers: "sales_reports", delivery: ["sales_reports", "delivery"] };
 const shownTabs = computed(() => TABS.filter((t) => canDo(TAB_PART[t.id])));
 
 const tab = ref(TABS.some((t) => t.id === params.get("tab")) ? String(params.get("tab")) : "invoices");
+const group = ref(TABS.find((t) => t.id === tab.value)?.group || "sales");
+const groups = computed(() => GROUPS.filter((g) => shownTabs.value.some((t) => (t.group || "sales") === g.id)));
+function setGroup(g: string) {
+	group.value = g;
+	const first = shownTabs.value.find((t) => (t.group || "sales") === g);
+	if (first) setTab(first.id);
+}
+const cons = ref<{ rows: Row[]; costs: number; total: Row; negative: number }>({ rows: [], costs: 0, total: {}, negative: 0 });
+const wasteR = ref<{ reasons: Row[]; materials: Row[]; docs: Row[]; total: number; costs: number }>({ reasons: [], materials: [], docs: [], total: 0, costs: 0 });
+const prices = ref<{ rows: Row[]; lines: Row[] }>({ rows: [], lines: [] });
+const priceItem = ref("");
+const cust = ref<{ summary: Row; top: Row[]; lapsed: Row[] }>({ summary: {}, top: [], lapsed: [] });
+const lapsedDays = ref(30);
+const deliv = ref<{ zones: Row[]; drivers: Row[]; orders: number; amount: number }>({ zones: [], drivers: [], orders: 0, amount: 0 });
+const num = (v: number) => Number(v || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
 const branches = ref<string[]>([]);
 const branch = ref("");
 const period = ref("today");
@@ -558,7 +744,7 @@ function setPeriod(p: string) {
 }
 function setTab(t: string) {
 	tab.value = t;
-	if (["trend", "peak", "menu"].includes(t) && ["today", "yesterday"].includes(period.value)) setPeriod("month");
+	if (["trend", "peak", "menu", "consumption", "waste", "prices", "customers", "delivery"].includes(t) && ["today", "yesterday"].includes(period.value)) setPeriod("month");
 	else void load();
 }
 
@@ -568,6 +754,11 @@ async function load() {
 	try {
 		if (tab.value === "invoices") inv.value = (await call<typeof inv.value>("xpos.api.reports_simple.get_invoices", { ...args, search: search.value })) || inv.value;
 		if (tab.value === "items") items.value = (await call<typeof items.value>("xpos.api.reports_simple.get_items", args)) || items.value;
+		if (tab.value === "consumption") cons.value = (await call<typeof cons.value>("xpos.api.ops_reports.get_consumption", args)) || cons.value;
+		if (tab.value === "waste") wasteR.value = (await call<typeof wasteR.value>("xpos.api.ops_reports.get_waste", args)) || wasteR.value;
+		if (tab.value === "prices") prices.value = (await call<typeof prices.value>("xpos.api.ops_reports.get_purchase_prices", args)) || prices.value;
+		if (tab.value === "customers") cust.value = (await call<typeof cust.value>("xpos.api.ops_reports.get_customers", { ...args, lapsed_days: lapsedDays.value })) || cust.value;
+		if (tab.value === "delivery") deliv.value = (await call<typeof deliv.value>("xpos.api.ops_reports.get_delivery", args)) || deliv.value;
 		if (tab.value === "peak") peak.value = (await call<typeof peak.value>("xpos.api.sales_analysis.get_peak_hours", args)) || peak.value;
 		if (tab.value === "kinds") kinds.value = (await call<typeof kinds.value>("xpos.api.sales_analysis.get_order_kinds", args)) || kinds.value;
 		if (tab.value === "cashiers") cashiers.value = (await call<typeof cashiers.value>("xpos.api.sales_analysis.get_cashiers", args)) || cashiers.value;
@@ -606,7 +797,8 @@ onMounted(async () => {
 	if (!shownTabs.value.some((t) => t.id === tab.value) && shownTabs.value[0]) tab.value = shownTabs.value[0].id;
 	try {
 		branches.value = ((await call<Row>("xpos.api.reports_simple.get_report_context")) || {}).branches || [];
-		if (["trend", "peak", "menu"].includes(tab.value)) setPeriod("month");
+		group.value = shownTabs.value.find((t) => t.id === tab.value)?.group || "sales";
+		if (["trend", "peak", "menu", "consumption", "waste", "prices", "customers", "delivery"].includes(tab.value)) setPeriod("month");
 		else await load();
 	} catch (e) {
 		error.value = e instanceof Error ? e.message : String(e);
