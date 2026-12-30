@@ -29,7 +29,14 @@ def invoice_currency_of(invoice_doc) -> str:
 	if currency:
 		return currency
 	company = invoice_doc.get("company")
-	return frappe.get_cached_value("Company", company, "default_currency") if company else ""
+	if not company and invoice_doc.get("pos_profile"):
+		profile = frappe.get_cached_value("POS Profile", invoice_doc.get("pos_profile"), ["currency", "company"], as_dict=True) or {}
+		if profile.get("currency"):
+			return profile["currency"]
+		company = profile.get("company")
+	if not company:
+		company = frappe.defaults.get_user_default("Company") or frappe.db.get_single_value("Global Defaults", "default_company")
+	return (frappe.get_cached_value("Company", company, "default_currency") if company else "") or frappe.db.get_default("currency") or ""
 
 
 def build_tender_legs(payments: list[dict], invoice_doc, rate_cache: dict | None = None) -> tuple:
