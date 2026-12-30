@@ -291,6 +291,19 @@ def validate_change_gl_safety(doc):
 	matching = [row for row in doc.get("payments") or [] if row.get("account") == change_account]
 	if len(matching) == 1:
 		return
+	# The change is given from the drawer: when exactly one cash row was paid, that row's account
+	# is the change account (a branch's cash box can differ from the till's default). Then ERPNext
+	# posts it right and the sale is never refused for it.
+	cash_rows = [
+		row
+		for row in doc.get("payments") or []
+		if flt(row.get("amount")) > 0
+		and row.get("account")
+		and frappe.get_cached_value("Mode of Payment", row.get("mode_of_payment"), "type") == "Cash"
+	]
+	if len(cash_rows) == 1:
+		doc.account_for_change_amount = cash_rows[0].account
+		return
 
 	frappe.throw(
 		_(
