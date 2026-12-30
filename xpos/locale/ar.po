@@ -15196,3 +15196,9 @@ msgstr "ملحوظة للأوردر (للمطبخ والتجميع، مش بتظ
 
 msgid "Customer copy with the notes"
 msgstr "نسخة العميل بالملحوظة"
+
+msgid "Count from the first punch to the last"
+msgstr "احسب من أول بصمة لآخر بصمة"
+
+msgid "Wrong or repeated punches in between don't matter; two shifts the same day count as one."
+msgstr "البصمات الغلط أو المكررة اللي في النص مش بتفرق، والشيفتين في نفس اليوم بيتحسبوا شيفت واحد."

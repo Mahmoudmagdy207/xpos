@@ -94,6 +94,9 @@ def custom_fields() -> dict:
 				"insert_after": "xpos_allowed_absence",
 			},
 			{"fieldname": "xpos_count_early", "fieldtype": "Check", "label": "Count arriving early", "insert_after": "xpos_weekly_off"},
+			# Every punch of the day is one shift: from the first to the last (wrong / repeated
+			# punches in between don't matter; two shifts the same day count as one).
+			{"fieldname": "xpos_first_last", "fieldtype": "Check", "label": "Count from the first punch to the last", "insert_after": "xpos_count_early"},
 		],
 		"Shift Type": [
 			{
@@ -317,8 +320,14 @@ def _ensure_assignment(employee: str, shift: str, day) -> None:
 SESSION_HOURS = 16  # punches within 16 hours of a shift's first punch belong to that shift
 
 
+def first_last(employee: str) -> bool:
+	"""The owner set this employee to count from the first punch to the last."""
+	return bool(frappe.get_meta("Employee").has_field("xpos_first_last") and cint(frappe.db.get_value("Employee", employee, "xpos_first_last")))
+
+
 def session_of(employee: str, ts) -> list:
 	"""Punches of the shift that is open at ts (oldest first), or [] when none."""
+	fl = first_last(employee)
 	rows = frappe.get_all(
 		"Employee Checkin",
 		filters={"employee": employee, "time": ["between", [ts - timedelta(hours=SESSION_HOURS * 2), ts]]},
@@ -328,11 +337,11 @@ def session_of(employee: str, ts) -> list:
 	)
 	session = []
 	for r in rows:
-		if not session or new_session(session, get_datetime(r.time)):
+		if not session or new_session(session, get_datetime(r.time), fl):
 			session = [r]
 		else:
 			session.append(r)
-	if session and new_session(session, ts):
+	if session and new_session(session, ts, fl):
 		return []
 	return session
 
@@ -340,11 +349,14 @@ def session_of(employee: str, ts) -> list:
 GAP_AFTER_OUT_HOURS = 4  # a punch this long after a clock-out starts the next shift
 
 
-def new_session(session: list, ts) -> bool:
+def new_session(session: list, ts, first_last: bool = False) -> bool:
 	"""Whether a punch at ts starts a new shift after these punches: too long after the shift's
-	first punch, or a while after it was clocked out (a shift ended; not out on permission)."""
+	first punch, or a while after it was clocked out (a shift ended; not out on permission).
+	"First to last" employees: only the first rule (all of the day's punches are one shift)."""
 	if ts - get_datetime(session[0].time) > timedelta(hours=SESSION_HOURS):
 		return True
+	if first_last:
+		return False
 	last = session[-1]
 	return (
 		last.log_type == "OUT"

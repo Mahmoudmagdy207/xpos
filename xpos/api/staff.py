@@ -63,7 +63,7 @@ def get_employees(branch: str | None = None) -> list[dict]:
 		"Employee",
 		filters={"branch": scope} if scope else {},
 		fields=["name", "employee_name", "first_name", "cell_number", "branch", "status", "xpos_hourly_rate", "attendance_device_id", "xpos_meal_item", "xpos_meal_qty"]
-		+ [f for f in ("xpos_shift_hours", "xpos_allowed_absence", "xpos_weekly_off", "xpos_count_early") if frappe.get_meta("Employee").has_field(f)],
+		+ [f for f in ("xpos_shift_hours", "xpos_allowed_absence", "xpos_weekly_off", "xpos_count_early", "xpos_first_last") if frappe.get_meta("Employee").has_field(f)],
 		order_by="employee_name asc",
 		ignore_permissions=True,
 	)
@@ -130,6 +130,8 @@ def save_employee(data) -> dict:
 		doc.xpos_weekly_off = ",".join(d.strip() for d in days if d.strip() in WEEKDAYS)
 	if "xpos_count_early" in data:
 		doc.xpos_count_early = 1 if cint(data.get("xpos_count_early")) else 0
+	if "xpos_first_last" in data and doc.meta.has_field("xpos_first_last"):
+		doc.xpos_first_last = 1 if cint(data.get("xpos_first_last")) else 0
 	if "xpos_meal_item" in data:
 		item = (data.get("xpos_meal_item") or "").strip() or None
 		if item and not frappe.db.exists("Item", item):

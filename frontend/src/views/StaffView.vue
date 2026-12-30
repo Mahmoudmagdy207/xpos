@@ -95,6 +95,7 @@
 					<label class="col">{{ __("Day length (hours)") }}<input v-model.number="edit.xpos_shift_hours" type="number" min="0" step="0.5" class="field" :placeholder="__('The shift\'s length')" /></label>
 					<label class="col">{{ __("Days off allowed a month") }}<input v-model.number="edit.xpos_allowed_absence" type="number" min="0" class="field" /></label>
 					<label class="col flex-row items-center gap-2"><input v-model="edit.xpos_count_early" type="checkbox" :true-value="1" :false-value="0" /> {{ __("Count arriving early") }}</label>
+					<label class="col flex-row items-center gap-2 sm:col-span-2" :title="__('Wrong or repeated punches in between don\'t matter; two shifts the same day count as one.')"><input v-model="edit.xpos_first_last" type="checkbox" :true-value="1" :false-value="0" /> {{ __("Count from the first punch to the last") }}</label>
 					<div class="col sm:col-span-3">
 						{{ __("Weekly days off") }}
 						<div class="flex flex-wrap gap-2 pt-1">

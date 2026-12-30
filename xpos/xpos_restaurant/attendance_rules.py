@@ -39,7 +39,7 @@ def settings() -> frappe._dict:
 def employee_rules(employee: str) -> frappe._dict:
 	meta = frappe.get_meta("Employee")
 	fields = ["name", "branch", "xpos_hourly_rate", "date_of_joining", "relieving_date"]
-	for f in ("xpos_shift_hours", "xpos_allowed_absence", "xpos_weekly_off", "xpos_count_early"):
+	for f in ("xpos_shift_hours", "xpos_allowed_absence", "xpos_weekly_off", "xpos_count_early", "xpos_first_last"):
 		if meta.has_field(f):
 			fields.append(f)
 	e = frappe.db.get_value("Employee", employee, fields, as_dict=True) or frappe._dict()
@@ -51,6 +51,7 @@ def employee_rules(employee: str) -> frappe._dict:
 		allowed_absence=cint(e.get("xpos_allowed_absence")),
 		weekly_off=off,
 		count_early=cint(e.get("xpos_count_early")),
+		first_last=cint(e.get("xpos_first_last")),
 		joined=getdate(e.date_of_joining) if e.get("date_of_joining") else None,
 		left=getdate(e.relieving_date) if e.get("relieving_date") else None,
 	)
@@ -96,7 +97,11 @@ def evaluate(punches: list, rules: frappe._dict, branch: str | None = None) -> d
 		"count_early": 0,
 		"punches": punches,
 	}
-	if first.log_type == "OUT" and len(punches) == 1:
+	fl = bool(rules.get("first_last"))
+	if fl:
+		# From the first punch to the last, whatever each punch was marked (in / out).
+		out["in"] = first.time
+	if first.log_type == "OUT" and len(punches) == 1 and not fl:
 		out["out"] = first.time
 		out["status"] = "Missing in"
 		return out
@@ -104,9 +109,12 @@ def evaluate(punches: list, rules: frappe._dict, branch: str | None = None) -> d
 		out["late"] = max(int((t_in - start).total_seconds() // 60), 0)
 		out["early"] = max(int((start - t_in).total_seconds() // 60), 0)
 	out["required"] = int(rules.shift_hours * 60) if rules.shift_hours else (_minutes(start, end) if start else 0)
-	ended = last.log_type == "OUT" and last.get("xpos_kind") != "Leave" and len(punches) > 1
+	if fl:
+		ended = len(punches) > 1 and not (last.log_type == "OUT" and last.get("xpos_kind") == "Leave")
+	else:
+		ended = last.log_type == "OUT" and last.get("xpos_kind") != "Leave" and len(punches) > 1
 	if not ended:
-		out["status"] = "On leave" if last.log_type == "OUT" else "Missing out"
+		out["status"] = "On leave" if (last.log_type == "OUT" and len(punches) > 1) else "Missing out"
 		return out
 	out["out"] = last.time
 	count_early = bool(rules.count_early or first.get("xpos_count_early"))
@@ -146,7 +154,7 @@ def sessions(employee: str, start, end, rules: frappe._dict | None = None) -> li
 	)
 	groups: list[list] = []
 	for c in checkins:
-		if not groups or S.new_session(groups[-1], get_datetime(c.time)):
+		if not groups or S.new_session(groups[-1], get_datetime(c.time), bool(rules.get("first_last"))):
 			groups.append([c])
 		else:
 			groups[-1].append(c)
