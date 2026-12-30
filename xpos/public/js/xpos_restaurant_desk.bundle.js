@@ -75,7 +75,8 @@
 			document.body.appendChild(btn);
 		}
 		const path = window.location.pathname.replace(/\/+$/, "");
-		const atHome = /\/desk\/restaurant$/.test(path) || path === "/desk";
+		// The Restaurant screens have their own menu on the side: no extra button there.
+		const atHome = /\/desk\/restaurant(\/|$)/.test(path) || path === "/desk";
 		btn.style.display = atHome ? "none" : "flex";
 	}
 

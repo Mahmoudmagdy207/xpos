@@ -336,17 +336,6 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.field { border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--background)); padding: 6px 10px; font-size: 14px; color: hsl(var(--foreground)); }
 .col { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: hsl(var(--muted-foreground)); }
-.btn-primary { border-radius: 12px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); padding: 9px 18px; font-weight: 700; font-size: 15px; }
-.btn-primary:disabled { opacity: 0.45; }
-.btn-ghost { border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 6px 12px; font-size: 13px; background: hsl(var(--card)); }
-.btn-ghost:disabled { opacity: 0.45; }
-.card { border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--card)); padding: 12px 14px; }
-.chip { border-radius: 999px; padding: 1px 8px; font-size: 12px; white-space: nowrap; }
-.chip.bad { background: rgb(254 226 226); color: rgb(153 27 27); }
-.chip.ok { background: rgb(220 252 231); color: rgb(22 101 52); }
 .tbl { width: 100%; font-size: 14px; border-collapse: collapse; background: hsl(var(--card)); }
-.tbl th { text-align: start; font-size: 12px; color: hsl(var(--muted-foreground)); padding: 8px; border-bottom: 1px solid hsl(var(--border)); }
-.tbl td { padding: 6px 8px; border-bottom: 1px solid hsl(var(--border)); }
 </style>

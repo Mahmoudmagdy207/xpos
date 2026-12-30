@@ -256,6 +256,5 @@ input[type="checkbox"] { width:16px; height:16px; accent-color:hsl(var(--primary
 input[type="text"], textarea, select { border:1px solid hsl(var(--border)); border-radius:8px; background:hsl(var(--background)); padding:6px 8px; font-size:14px; }
 .btn-primary { display:flex; align-items:center; gap:6px; border-radius:8px; background:hsl(var(--primary)); color:hsl(var(--primary-foreground)); padding:6px 16px; font-size:14px; font-weight:700; }
 .btn-ghost { display:flex; align-items:center; gap:6px; border-radius:8px; padding:6px 12px; font-size:14px; }
-.btn-ghost:hover { background:hsl(var(--muted)); }
 button:disabled { opacity:.5; }
 </style>

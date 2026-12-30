@@ -670,14 +670,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.card { border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--card)); padding: 12px; }
 .col { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-.field { border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--background)); padding: 6px 10px; font-size: 14px; }
 .tbl { width: 100%; border-collapse: collapse; background: hsl(var(--card)); border-radius: 12px; overflow: hidden; font-size: 14px; }
-.tbl th { background: hsl(var(--muted)); padding: 8px; text-align: start; font-size: 12px; color: hsl(var(--muted-foreground)); }
-.tbl td { border-top: 1px solid hsl(var(--border)); padding: 8px; }
-.btn-primary { border-radius: 8px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); padding: 7px 14px; font-size: 14px; font-weight: 700; }
-.btn-ghost { border-radius: 8px; border: 1px solid hsl(var(--border)); padding: 6px 12px; font-size: 13px; }
-.btn-danger { border-radius: 8px; background: hsl(var(--destructive)); color: hsl(var(--destructive-foreground)); padding: 7px 12px; font-size: 14px; }
 button:disabled { opacity: .5; }
 </style>

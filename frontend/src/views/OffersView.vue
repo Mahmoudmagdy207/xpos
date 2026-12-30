@@ -247,15 +247,6 @@ onMounted(load);
 </script>
 
 <style scoped>
-.field { border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--background)); padding: 7px 10px; font-size: 14px; color: hsl(var(--foreground)); }
 .col { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: hsl(var(--muted-foreground)); }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
-.btn-primary { border-radius: 12px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); padding: 9px 18px; font-weight: 700; font-size: 15px; }
-.btn-primary:disabled { opacity: 0.45; }
-.btn-ghost { border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 6px 12px; font-size: 13px; background: hsl(var(--card)); }
-.card { border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--card)); padding: 12px 14px; }
-.chip { border-radius: 999px; padding: 1px 8px; font-size: 12px; white-space: nowrap; background: hsl(var(--muted)); }
-.chip.bad { background: rgb(254 226 226); color: rgb(153 27 27); }
-.chip.ok { background: rgb(220 252 231); color: rgb(22 101 52); }
-.chip.warn { background: rgb(254 243 199); color: rgb(146 64 14); }
 </style>

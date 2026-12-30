@@ -557,15 +557,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.field { border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--background)); padding: 6px 10px; font-size: 14px; }
-.field:disabled { opacity: 0.8; }
 .col { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: hsl(var(--muted-foreground)); }
 .col .field { color: hsl(var(--foreground)); }
-.btn-primary { border-radius: 12px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); padding: 9px 18px; font-weight: 700; font-size: 15px; }
-.btn-primary:disabled { opacity: 0.45; }
-.btn-ghost { border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 6px 12px; font-size: 13px; background: hsl(var(--card)); }
-.card { border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--card)); padding: 12px 14px; }
 .tbl { width: 100%; font-size: 14px; border-collapse: collapse; }
-.tbl th { text-align: start; font-size: 12px; color: hsl(var(--muted-foreground)); padding: 6px; border-bottom: 1px solid hsl(var(--border)); }
-.tbl td { padding: 5px 6px; border-bottom: 1px solid hsl(var(--border)); }
 </style>

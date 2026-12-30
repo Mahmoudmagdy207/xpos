@@ -89,8 +89,5 @@ onMounted(load);
 </script>
 
 <style scoped>
-.field { border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--background)); padding: 4px 8px; font-size: 14px; }
 .tbl { width: 100%; font-size: 14px; border-collapse: collapse; }
-.tbl th { text-align: start; font-size: 12px; color: hsl(var(--muted-foreground)); padding: 6px; border-bottom: 1px solid hsl(var(--border)); }
-.tbl td { padding: 5px 6px; border-bottom: 1px solid hsl(var(--border)); }
 </style>

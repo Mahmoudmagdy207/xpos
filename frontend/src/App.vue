@@ -101,7 +101,7 @@
 			:dir="isRtl ? 'rtl' : 'ltr'"
 		/>
 		<DeviceGate v-if="deviceGate.reason && !embedded" />
-		<LanguageToggle />
+		<LanguageToggle v-if="!embedded" />
 		<ErrorInspector v-model:open="showErrorInspector" />
 		<Transition name="fade">
 			<button

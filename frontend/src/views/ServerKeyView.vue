@@ -148,7 +148,5 @@ async function link() {
 
 <style scoped>
 .field { width: 100%; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--background)); padding: 8px 10px; font-size: 14px; }
-.btn-primary { border-radius: 8px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); padding: 8px 16px; font-size: 14px; font-weight: 700; }
-.btn-ghost { border-radius: 8px; border: 1px solid hsl(var(--border)); padding: 8px 14px; font-size: 14px; }
 button:disabled { opacity: .5; }
 </style>

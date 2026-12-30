@@ -1,0 +1,202 @@
+/*
+ * The manager screens (the web: staff, stock, cash, reports, settings...): one look for all of
+ * them. Each screen used to carry its own copy of these; they live here now.
+ * In the desk (html.xpos-embed) the screens use the whole width and a larger, calmer type.
+ */
+
+@layer components {
+	/* ---- cards */
+	.card {
+		border: 1px solid hsl(var(--border));
+		border-radius: 14px;
+		background: hsl(var(--card));
+		padding: 0.9rem 1.05rem;
+		box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+	}
+	.card > b:first-child,
+	.card > h3:first-child {
+		display: block;
+		font-size: 1.02rem;
+		margin-bottom: 0.15rem;
+	}
+
+	/* ---- inputs */
+	.field {
+		border: 1px solid hsl(var(--border));
+		border-radius: 10px;
+		background: hsl(var(--background));
+		padding: 0.45rem 0.7rem;
+		font-size: 0.95rem;
+		line-height: 1.4;
+		color: hsl(var(--foreground));
+		transition: border-color 0.15s, box-shadow 0.15s;
+	}
+	.field:focus {
+		outline: none;
+		border-color: hsl(var(--primary));
+		box-shadow: 0 0 0 3px hsl(var(--primary) / 0.15);
+	}
+	.field:disabled {
+		opacity: 0.6;
+	}
+
+	/* ---- buttons */
+	.btn-primary {
+		border-radius: 12px;
+		background: hsl(var(--primary));
+		color: hsl(var(--primary-foreground));
+		padding: 0.6rem 1.2rem;
+		font-weight: 700;
+		font-size: 0.98rem;
+		transition: filter 0.15s;
+	}
+	.btn-primary:hover:not(:disabled) {
+		filter: brightness(1.07);
+	}
+	.btn-primary:disabled {
+		opacity: 0.45;
+		cursor: not-allowed;
+	}
+	.btn-ghost {
+		border: 1px solid hsl(var(--border));
+		border-radius: 10px;
+		padding: 0.42rem 0.85rem;
+		font-size: 0.9rem;
+		background: hsl(var(--card));
+		color: hsl(var(--foreground));
+		transition: background 0.15s;
+	}
+	.btn-ghost:hover:not(:disabled) {
+		background: hsl(var(--muted));
+	}
+	.btn-ghost:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	.btn-danger {
+		border-radius: 10px;
+		border: 1px solid rgb(252 165 165);
+		background: hsl(var(--card));
+		color: rgb(185 28 28);
+		padding: 0.42rem 0.85rem;
+		font-size: 0.9rem;
+		font-weight: 600;
+	}
+	.btn-danger:hover:not(:disabled) {
+		background: rgb(254 242 242);
+	}
+	.btn-danger:disabled {
+		opacity: 0.5;
+	}
+
+	/* ---- small labels */
+	.chip {
+		border-radius: 999px;
+		padding: 0.08rem 0.6rem;
+		font-size: 0.8rem;
+		white-space: nowrap;
+		background: hsl(var(--muted));
+	}
+	.chip.ok {
+		background: rgb(220 252 231);
+		color: rgb(22 101 52);
+	}
+	.chip.bad {
+		background: rgb(254 226 226);
+		color: rgb(153 27 27);
+	}
+	.chip.warn,
+	.chip.amber,
+	.chip.wait {
+		background: rgb(254 243 199);
+		color: rgb(146 64 14);
+	}
+	.chip.violet {
+		background: rgb(237 233 254);
+		color: rgb(91 33 182);
+	}
+	.dark .chip.ok {
+		background: rgb(20 83 45 / 0.45);
+		color: rgb(187 247 208);
+	}
+	.dark .chip.bad {
+		background: rgb(127 29 29 / 0.45);
+		color: rgb(254 202 202);
+	}
+	.dark .chip.warn,
+	.dark .chip.amber,
+	.dark .chip.wait {
+		background: rgb(120 53 15 / 0.45);
+		color: rgb(253 230 138);
+	}
+
+	/* ---- tables: easy to read across, the numbers lined up */
+	.tbl {
+		width: 100%;
+		font-size: 0.95rem;
+		border-collapse: separate;
+		border-spacing: 0;
+		background: hsl(var(--card));
+	}
+	.tbl th {
+		text-align: start;
+		font-size: 0.8rem;
+		font-weight: 600;
+		color: hsl(var(--muted-foreground));
+		padding: 0.6rem 0.65rem;
+		border-bottom: 1px solid hsl(var(--border));
+		background: hsl(var(--muted) / 0.55);
+		white-space: nowrap;
+	}
+	.tbl td {
+		padding: 0.55rem 0.65rem;
+		border-bottom: 1px solid hsl(var(--border));
+		font-variant-numeric: tabular-nums;
+	}
+	.tbl tbody tr:hover td {
+		background: hsl(var(--muted) / 0.45);
+	}
+	.tbl tr.sec td {
+		background: hsl(var(--muted));
+	}
+}
+
+/* ---- in the desk: the whole width, a larger type that is easy on the eye */
+html.xpos-embed {
+	font-size: 16.5px;
+	font-family: "IBM Plex Sans Arabic", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+	-webkit-font-smoothing: antialiased;
+}
+html.xpos-embed body,
+html.xpos-embed #xpos-app {
+	font-family: inherit;
+}
+html.xpos-embed body {
+	line-height: 1.55;
+	background: hsl(var(--background));
+}
+/* The screens' column: wide on a computer (up to a comfortable reading width), whole on a phone. */
+html.xpos-embed .mx-auto.max-w-2xl,
+html.xpos-embed .mx-auto.max-w-3xl,
+html.xpos-embed .mx-auto.max-w-xl {
+	max-width: min(100%, 60rem);
+}
+html.xpos-embed .mx-auto.max-w-4xl,
+html.xpos-embed .mx-auto.max-w-5xl,
+html.xpos-embed .mx-auto.max-w-6xl {
+	max-width: min(100%, 92rem);
+}
+@media (max-width: 640px) {
+	html.xpos-embed {
+		font-size: 15px;
+	}
+	/* Wide tables scroll sideways instead of squeezing. */
+	html.xpos-embed .tbl {
+		display: block;
+		overflow-x: auto;
+		white-space: nowrap;
+	}
+	html.xpos-embed .card {
+		padding: 0.75rem 0.8rem;
+	}
+}

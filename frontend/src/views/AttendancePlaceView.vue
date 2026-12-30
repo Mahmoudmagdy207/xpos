@@ -174,5 +174,4 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.field { border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--background)); padding: 6px 10px; }
 </style>

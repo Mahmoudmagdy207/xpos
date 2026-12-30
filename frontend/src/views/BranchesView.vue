@@ -356,17 +356,10 @@ onMounted(load);
 </script>
 
 <style scoped>
-.card { border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--card)); padding: 14px; }
-.field { border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--background)); padding: 6px 10px; }
 .col { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .btn { border-radius: 10px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); padding: 7px 14px; font-weight: 600; }
 .btn:disabled { opacity: .5; }
-.btn-danger { border-radius: 10px; border: 1px solid #fca5a5; color: #b91c1c; padding: 5px 12px; font-weight: 600; }
-.btn-danger:disabled { opacity: .5; }
 .btn-ghost { border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 6px 12px; text-decoration: none; color: inherit; }
-.chip { border-radius: 999px; background: hsl(var(--muted)); padding: 2px 8px; }
-.chip.bad { background: #fee2e2; color: #b91c1c; }
-.chip.wait { background: #fef3c7; color: #92400e; }
 .btn-ghost.danger { color: #b91c1c; border-color: #fecaca; }
 .link { color: hsl(var(--primary)); text-decoration: none; margin-inline-start: 6px; }
 </style>

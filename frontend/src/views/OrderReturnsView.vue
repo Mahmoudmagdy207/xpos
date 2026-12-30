@@ -179,16 +179,9 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.field { border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--background)); padding: 6px 10px; font-size: 14px; color: hsl(var(--foreground)); }
-.btn-primary { border-radius: 12px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); padding: 9px 18px; font-weight: 700; font-size: 15px; }
-.btn-ghost { border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 6px 12px; font-size: 13px; background: hsl(var(--card)); }
 .card { border: 1px solid hsl(var(--border)); border-radius: 16px; background: hsl(var(--card)); padding: 12px 14px; border-inline-start-width: 4px; }
 .card.ret { border-inline-start-color: rgb(217 119 6); }
 .card.free { border-inline-start-color: rgb(124 58 237); }
-.chip { border-radius: 999px; padding: 1px 8px; font-size: 12px; white-space: nowrap; background: hsl(var(--muted)); }
-.chip.amber { background: rgb(254 243 199); color: rgb(146 64 14); font-weight: 700; }
-.chip.violet { background: rgb(237 233 254); color: rgb(91 33 182); font-weight: 700; }
-.chip.warn { background: rgb(254 243 199); color: rgb(146 64 14); }
 .stat { display: flex; flex-direction: column; border: 1px solid hsl(var(--border)); border-radius: 16px; background: hsl(var(--card)); padding: 12px 14px; }
 .stat span { font-size: 13px; color: hsl(var(--muted-foreground)); }
 .stat b { font-size: 24px; font-weight: 800; }

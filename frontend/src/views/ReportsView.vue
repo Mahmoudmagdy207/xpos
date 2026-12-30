@@ -432,14 +432,5 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.field { border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--background)); padding: 6px 10px; font-size: 14px; color: hsl(var(--foreground)); }
-.btn-ghost { border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 6px 12px; font-size: 13px; background: hsl(var(--card)); }
-.card { border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--card)); padding: 10px 14px; }
-.chip { border-radius: 999px; padding: 1px 8px; font-size: 12px; white-space: nowrap; background: hsl(var(--muted)); }
-.chip.bad { background: rgb(254 226 226); color: rgb(153 27 27); }
-.chip.ok { background: rgb(220 252 231); color: rgb(22 101 52); }
-.chip.warn { background: rgb(254 243 199); color: rgb(146 64 14); }
 .tbl { width: 100%; font-size: 14px; border-collapse: collapse; background: hsl(var(--card)); }
-.tbl th { text-align: start; font-size: 12px; color: hsl(var(--muted-foreground)); padding: 8px; border-bottom: 1px solid hsl(var(--border)); }
-.tbl td { padding: 6px 8px; border-bottom: 1px solid hsl(var(--border)); }
 </style>

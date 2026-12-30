@@ -227,8 +227,16 @@ const W = 520;
 const H = 190;
 const P = 36;
 const barW = 14;
-const daysMax = computed(() => Math.max(1, ...shownBranches.value.flatMap((b) => b.days)) * 1.1);
-const hoursMax = computed(() => Math.max(1, ...view.value.hours) * 1.1);
+/** A round top for the chart, so its 4 lines read 25 / 50 / 75 / 100 (never 1, 1, 1). */
+function niceTop(v: number): number {
+	const top = Math.max(4, v * 1.05);
+	const step = top / 4;
+	const mag = 10 ** Math.floor(Math.log10(step));
+	const nice = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((n) => n >= step) || 10 * mag;
+	return nice * 4;
+}
+const daysMax = computed(() => niceTop(Math.max(0, ...shownBranches.value.flatMap((b) => b.days))));
+const hoursMax = computed(() => niceTop(Math.max(0, ...view.value.hours)));
 const xOf = (i: number, n: number) => P + 8 + (i * (W - P - 24)) / Math.max(1, n - 1);
 const yOf = (v: number, max: number) => 8 + (1 - v / max) * (H - 30);
 
@@ -255,7 +263,4 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.card { border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--card)); padding: 12px; }
-.btn-ghost { border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 5px 12px; font-size: 13px; }
-.btn-ghost:disabled { opacity: .5; }
 </style>
