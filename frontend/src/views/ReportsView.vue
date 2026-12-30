@@ -82,6 +82,144 @@
 				<p class="text-xs text-muted-foreground">{{ __("Cost is what the recipe materials taken from the store were worth. An item without a recipe shows no cost.") }}</p>
 			</section>
 
+			<!-- Busy hours: orders by hour and day of the week -->
+			<section v-if="tab === 'peak'" class="mx-auto max-w-6xl space-y-3">
+				<div class="flex flex-wrap items-center gap-2 text-sm">
+					<button v-for="m in PEAK_METRICS" :key="m.id" class="btn-ghost !py-1 text-xs" :class="peakMetric === m.id ? 'ring-1 ring-primary text-primary' : ''" @click="peakMetric = m.id">{{ __(m.label) }}</button>
+					<span v-if="peakTop" class="ms-auto">🔥 {{ __("Busiest") }}: <b>{{ __(DAYS[peakTop.day]) }} {{ hourLabel(peakTop.hour) }}</b></span>
+				</div>
+				<div class="card overflow-x-auto">
+					<table class="w-full border-separate text-center text-xs" style="border-spacing: 2px">
+						<thead><tr><th></th><th v-for="h in peak.hours" :key="h" class="font-normal text-muted-foreground" dir="ltr">{{ hourLabel(h) }}</th></tr></thead>
+						<tbody>
+							<tr v-for="d in peak.days" :key="d.day">
+								<th class="whitespace-nowrap pe-2 text-start font-semibold">{{ __(DAYS[d.day]) }}</th>
+								<td v-for="c in d.hours" :key="c.hour" class="h-8 min-w-[2.2rem] rounded" :style="{ background: heat(c[peakMetric]) }" :title="`${c.orders} · ${money(c.amount)}`">
+									<span v-if="c[peakMetric]" :class="heatDark(c[peakMetric]) ? 'text-white' : ''">{{ peakMetric === "amount" ? short(c.amount) : c.orders }}</span>
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+				<table class="tbl">
+					<thead><tr><th>{{ __("Hour") }}</th><th>{{ __("Orders") }}</th><th>{{ __("Sales") }}</th><th>{{ __("Average order") }}</th><th>{{ __("Per day") }}</th><th></th></tr></thead>
+					<tbody>
+						<tr v-for="h in peak.by_hour" :key="h.hour">
+							<td dir="ltr" class="font-semibold">{{ hourLabel(h.hour) }} – {{ hourLabel((h.hour + 1) % 24) }}</td>
+							<td>{{ h.orders }}</td>
+							<td>{{ money(h.amount) }}</td>
+							<td>{{ money(h.avg) }}</td>
+							<td class="text-xs text-muted-foreground">{{ (h.orders / Math.max(1, peak.period_days)).toFixed(1) }}</td>
+							<td class="w-1/3"><div class="h-2 rounded bg-primary/70" :style="{ width: `${(h.orders / peakMaxHour) * 100}%` }" /></td>
+						</tr>
+					</tbody>
+				</table>
+				<p v-if="!peak.by_hour.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+			</section>
+
+			<!-- Order kinds -->
+			<section v-if="tab === 'kinds'" class="mx-auto max-w-6xl space-y-3">
+				<table class="tbl">
+					<thead><tr><th>{{ __("Kind") }}</th><th>{{ __("Orders") }}</th><th>{{ __("Sales") }}</th><th>{{ __("Average order") }}</th><th>{{ __("Returns") }}</th><th>{{ __("Share") }}</th></tr></thead>
+					<tbody>
+						<tr v-for="r in kinds.rows" :key="r.kind">
+							<td class="font-bold">{{ KIND_ICON[r.kind] || "" }} {{ __(r.kind) }}</td>
+							<td>{{ r.orders }}</td>
+							<td class="font-semibold">{{ money(r.amount) }}</td>
+							<td>{{ money(r.avg) }}</td>
+							<td :class="r.returns ? 'text-red-600' : 'text-muted-foreground'">{{ r.returns ? money(r.returns) : "—" }}</td>
+							<td class="w-1/4"><div class="flex items-center gap-2"><div class="h-2 rounded bg-primary/70" :style="{ width: `${r.share}%` }" /><span class="text-xs">{{ r.share }}%</span></div></td>
+						</tr>
+					</tbody>
+				</table>
+				<template v-if="new Set(kinds.branches.map((b) => b.branch)).size > 1">
+					<b class="text-sm">{{ __("By branch") }}</b>
+					<table class="tbl">
+						<thead><tr><th>{{ __("Branch") }}</th><th>{{ __("Kind") }}</th><th>{{ __("Orders") }}</th><th>{{ __("Sales") }}</th><th>{{ __("Average order") }}</th></tr></thead>
+						<tbody>
+							<tr v-for="r in kinds.branches" :key="r.branch + r.kind"><td class="font-semibold">{{ r.branch }}</td><td>{{ __(r.kind) }}</td><td>{{ r.orders }}</td><td>{{ money(r.amount) }}</td><td>{{ money(r.avg) }}</td></tr>
+						</tbody>
+					</table>
+				</template>
+				<p v-if="!kinds.rows.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+			</section>
+
+			<!-- Cashiers -->
+			<section v-if="tab === 'cashiers'" class="mx-auto max-w-6xl space-y-2">
+				<table class="tbl">
+					<thead>
+						<tr>
+							<th>{{ __("Cashier") }}</th><th>{{ __("Orders") }}</th><th>{{ __("Sales") }}</th><th>{{ __("Average order") }}</th><th>{{ __("Discounts") }}</th><th>{{ __("Returns") }}</th><th>{{ __("Cancelled") }}</th>
+							<template v-if="cashiers.drawer"><th>{{ __("Shifts") }}</th><th>{{ __("Drawer over / short") }}</th></template>
+						</tr>
+					</thead>
+					<tbody>
+						<tr v-for="r in cashiers.rows" :key="r.user">
+							<td class="font-bold">{{ r.name }}</td>
+							<td>{{ r.orders }}</td>
+							<td class="font-semibold">{{ money(r.sales) }}</td>
+							<td>{{ money(r.avg) }}</td>
+							<td :class="r.discount_pct >= 10 ? 'text-red-600 font-semibold' : ''">{{ r.discounts ? `${money(r.discounts)} (${r.discount_pct}%)` : "—" }}</td>
+							<td>{{ r.returns ? `${r.returns} · ${money(r.returned)}` : "—" }}</td>
+							<td :class="r.cancelled ? 'text-amber-700 font-semibold' : 'text-muted-foreground'">{{ r.cancelled || "—" }}</td>
+							<template v-if="cashiers.drawer">
+								<td>{{ r.shifts || "—" }}</td>
+								<td :class="r.over_short < 0 ? 'text-red-600 font-bold' : r.over_short > 0 ? 'text-green-700 font-bold' : ''">{{ r.shifts ? money(r.over_short) : "—" }}</td>
+							</template>
+						</tr>
+					</tbody>
+				</table>
+				<p class="text-xs text-muted-foreground">{{ __("Discounts include the bill discount and prices lowered on items. Drawer over / short is the total of the closings in this period (minus = short).") }}</p>
+				<p v-if="!cashiers.rows.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+			</section>
+
+			<!-- Menu: what sells and what earns -->
+			<section v-if="tab === 'menu'" class="mx-auto max-w-6xl space-y-3">
+				<div class="flex flex-wrap gap-2">
+					<button class="chip cursor-pointer" :class="!menuClass ? 'ring-1 ring-primary' : ''" @click="menuClass = ''">{{ __("All") }} ({{ menu.rows.length }})</button>
+					<button v-for="c in menuClasses" :key="c" class="chip cursor-pointer" :class="[CLASS_CHIP[c], menuClass === c ? 'ring-1 ring-primary' : '']" @click="menuClass = c">
+						{{ CLASS_ICON[c] }} {{ __(c) }} ({{ menu.counts[c] || 0 }})
+					</button>
+				</div>
+				<p class="text-xs text-muted-foreground">
+					<template v-if="menu.costs">{{ __("Star: sells a lot and earns a lot · Workhorse: sells a lot, earns little (check its cost or price) · Puzzle: earns a lot, sells little (promote it) · Weak: both low. Profit on each one sold is compared with the average ({0}).", [money(menu.margin_line)]) }}</template>
+					<template v-else>{{ __("Popular: sells more than 70% of an equal share; Slow: less.") }}</template>
+					{{ __("Sales and profit are at the prices and costs of the time they were sold.") }}
+				</p>
+				<div class="overflow-x-auto">
+					<table class="tbl">
+						<thead>
+							<tr>
+								<th>{{ __("Item") }}</th><th>{{ __("Group") }}</th><th>{{ __("Sold") }}</th><th>{{ __("Share") }}</th><th>{{ __("Average price") }}</th><th>{{ __("Price now") }}</th>
+								<template v-if="menu.costs"><th>{{ __("Cost of one") }}</th><th>{{ __("Profit on one") }}</th><th>%</th><th>{{ __("Recipe cost now") }}</th><th>{{ __("% now") }}</th></template>
+								<th>{{ __("Notes") }}</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr v-for="r in shownMenu" :key="r.item">
+								<td><b>{{ r.item_name }}</b><div class="text-xs text-muted-foreground">{{ __(r.group) }}</div></td>
+								<td><span class="chip" :class="CLASS_CHIP[r.class]">{{ CLASS_ICON[r.class] }} {{ __(r.class) }}</span></td>
+								<td>{{ r.qty }}</td>
+								<td class="text-xs">{{ r.share }}%</td>
+								<td>{{ money(r.avg_price) }}<div v-if="r.notes.includes('price_varied')" class="text-xs text-muted-foreground" dir="ltr">{{ money(r.min_price) }} – {{ money(r.max_price) }}</div></td>
+								<td :class="r.notes.includes('price_changed') ? 'font-bold text-amber-700' : ''">{{ r.price_now ? money(r.price_now) : "—" }}</td>
+								<template v-if="menu.costs">
+									<td>{{ money(r.unit_cost) }}</td>
+									<td class="font-semibold">{{ money(r.unit_margin) }}</td>
+									<td><span class="chip" :class="r.margin >= 60 ? 'ok' : r.margin >= 40 ? 'warn' : 'bad'">{{ r.margin }}%</span></td>
+									<td>{{ r.recipe_cost_now ? money(r.recipe_cost_now) : "—" }}</td>
+									<td>{{ r.margin_now != null ? `${r.margin_now}%` : "—" }}</td>
+								</template>
+								<td class="text-xs">
+									<div v-for="n in r.notes" :key="n" :class="n === 'cost_missing' || n === 'no_recipe' ? 'text-red-600' : 'text-amber-700'">{{ NOTE_TEXT[n] ? __(NOTE_TEXT[n]) : n }}</div>
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+				<p v-if="!menu.rows.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+			</section>
+
 			<!-- Profit and loss -->
 			<section v-if="tab === 'pl'" class="mx-auto grid max-w-6xl gap-3" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr))">
 				<div v-for="b in pl.branches" :key="b.branch" class="card space-y-1 text-sm">
@@ -280,6 +418,10 @@ type Row = Record<string, any>;
 const TABS = [
 	{ id: "invoices", label: "Invoices", icon: "🧾" },
 	{ id: "items", label: "Items: sales & profit", icon: "🍔" },
+	{ id: "menu", label: "Menu: what sells and earns", icon: "⭐" },
+	{ id: "peak", label: "Busy hours", icon: "🔥" },
+	{ id: "kinds", label: "Order kinds", icon: "🛵" },
+	{ id: "cashiers", label: "Cashiers", icon: "👤" },
 	{ id: "pl", label: "Profit and loss", icon: "📊" },
 	{ id: "trend", label: "Sales trend", icon: "📈" },
 	{ id: "kitchen", label: "Kitchen times", icon: "⏱" },
@@ -304,7 +446,7 @@ const COLORS = ["#2563eb", "#16a34a", "#ea580c", "#9333ea", "#dc2626", "#0891b2"
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const params = new URLSearchParams(location.search);
 // Tabs a job (made by the owner) doesn't include are hidden; the server checks again.
-const TAB_PART: Record<string, string | string[]> = { invoices: "sales_reports", items: "sales_reports", pl: "costs", trend: "sales_reports", kitchen: ["sales_reports", "kitchen_report"], copies: ["sales_reports", "shift_reports"], discounts: ["sales_reports", "shift_reports"], returned: ["sales_reports", "delivery"] };
+const TAB_PART: Record<string, string | string[]> = { invoices: "sales_reports", items: "sales_reports", menu: "sales_reports", peak: "sales_reports", kinds: "sales_reports", cashiers: "sales_reports", pl: "costs", trend: "sales_reports", kitchen: ["sales_reports", "kitchen_report"], copies: ["sales_reports", "shift_reports"], discounts: ["sales_reports", "shift_reports"], returned: ["sales_reports", "delivery"] };
 const shownTabs = computed(() => TABS.filter((t) => canDo(TAB_PART[t.id])));
 
 const tab = ref(TABS.some((t) => t.id === params.get("tab")) ? String(params.get("tab")) : "invoices");
@@ -347,6 +489,43 @@ async function resolveReturned(r: Row, action: "Resold" | "Wasted") {
 		returnedBusy.value = false;
 	}
 }
+// ---- analysis tabs
+const DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+const PEAK_METRICS = [
+	{ id: "orders" as const, label: "Orders" },
+	{ id: "amount" as const, label: "Sales" },
+];
+const KIND_ICON: Record<string, string> = { "Dine In": "🍽", Takeaway: "🥡", Delivery: "🛵", "Online delivery": "🌐", "Online pickup": "🌐🥡", "Phone pickup": "📞🥡" };
+const CLASS_ICON: Record<string, string> = { Star: "⭐", Workhorse: "🐎", Puzzle: "🧩", Weak: "🔻", Popular: "🔥", Slow: "🐢" };
+const CLASS_CHIP: Record<string, string> = { Star: "ok", Workhorse: "warn", Puzzle: "violet", Weak: "bad", Popular: "ok", Slow: "wait" };
+const NOTE_TEXT: Record<string, string> = {
+	price_changed: "The price was changed after these sales",
+	price_varied: "Sold at more than one price in this period",
+	no_recipe: "No recipe: no cost",
+	cost_missing: "Cost incomplete (a material's stock is below zero or nothing was taken)",
+};
+const peakMetric = ref<"orders" | "amount">("orders");
+const peak = ref<{ hours: number[]; days: { day: number; hours: Row[] }[]; by_hour: Row[]; period_days: number }>({ hours: [], days: [], by_hour: [], period_days: 1 });
+const kinds = ref<{ rows: Row[]; branches: Row[] }>({ rows: [], branches: [] });
+const cashiers = ref<{ rows: Row[]; drawer: number }>({ rows: [], drawer: 0 });
+const menu = ref<{ rows: Row[]; costs: number; margin_line: number; counts: Record<string, number> }>({ rows: [], costs: 0, margin_line: 0, counts: {} });
+const menuClass = ref("");
+const menuClasses = computed(() => (menu.value.costs ? ["Star", "Workhorse", "Puzzle", "Weak"] : ["Popular", "Slow"]));
+const shownMenu = computed(() => menu.value.rows.filter((r) => !menuClass.value || r.class === menuClass.value));
+const peakMax = computed(() => Math.max(1, ...peak.value.days.flatMap((d) => d.hours.map((c) => Number(c[peakMetric.value]) || 0))));
+const peakMaxHour = computed(() => Math.max(1, ...peak.value.by_hour.map((h) => h.orders)));
+const peakTop = computed(() => {
+	let best: { day: number; hour: number; v: number } | null = null;
+	for (const d of peak.value.days) for (const c of d.hours) if (c[peakMetric.value] && (!best || c[peakMetric.value] > best.v)) best = { day: d.day, hour: c.hour, v: c[peakMetric.value] };
+	return best;
+});
+const heat = (v: number) => (v ? `hsl(var(--primary) / ${(0.12 + (0.83 * v) / peakMax.value).toFixed(2)})` : "hsl(var(--muted) / .5)");
+const heatDark = (v: number) => v / peakMax.value > 0.5;
+const hourLabel = (h: number) => {
+	const t = h % 12 || 12;
+	return `${t}${h < 12 ? __("am") : __("pm")}`;
+};
+
 const lateMin = ref<number | null>(null);
 const sheet = ref<Row | null>(null);
 const error = ref("");
@@ -379,7 +558,7 @@ function setPeriod(p: string) {
 }
 function setTab(t: string) {
 	tab.value = t;
-	if (t === "trend" && period.value !== "month") setPeriod("month");
+	if (["trend", "peak", "menu"].includes(t) && ["today", "yesterday"].includes(period.value)) setPeriod("month");
 	else void load();
 }
 
@@ -389,6 +568,10 @@ async function load() {
 	try {
 		if (tab.value === "invoices") inv.value = (await call<typeof inv.value>("xpos.api.reports_simple.get_invoices", { ...args, search: search.value })) || inv.value;
 		if (tab.value === "items") items.value = (await call<typeof items.value>("xpos.api.reports_simple.get_items", args)) || items.value;
+		if (tab.value === "peak") peak.value = (await call<typeof peak.value>("xpos.api.sales_analysis.get_peak_hours", args)) || peak.value;
+		if (tab.value === "kinds") kinds.value = (await call<typeof kinds.value>("xpos.api.sales_analysis.get_order_kinds", args)) || kinds.value;
+		if (tab.value === "cashiers") cashiers.value = (await call<typeof cashiers.value>("xpos.api.sales_analysis.get_cashiers", args)) || cashiers.value;
+		if (tab.value === "menu") menu.value = (await call<typeof menu.value>("xpos.api.sales_analysis.get_menu_engineering", args)) || menu.value;
 		if (tab.value === "pl") pl.value = (await call<typeof pl.value>("xpos.api.reports_simple.get_profit_and_loss", { from_date: fromDate.value, to_date: toDate.value })) || pl.value;
 		if (tab.value === "trend") trend.value = (await call<typeof trend.value>("xpos.api.reports_simple.get_trend", { from_date: fromDate.value, to_date: toDate.value })) || trend.value;
 		if (tab.value === "copies") copies.value = (await call<Row[]>("xpos.api.cashier_invoices.print_log", args)) || [];
@@ -423,7 +606,7 @@ onMounted(async () => {
 	if (!shownTabs.value.some((t) => t.id === tab.value) && shownTabs.value[0]) tab.value = shownTabs.value[0].id;
 	try {
 		branches.value = ((await call<Row>("xpos.api.reports_simple.get_report_context")) || {}).branches || [];
-		if (tab.value === "trend") setPeriod("month");
+		if (["trend", "peak", "menu"].includes(tab.value)) setPeriod("month");
 		else await load();
 	} catch (e) {
 		error.value = e instanceof Error ? e.message : String(e);

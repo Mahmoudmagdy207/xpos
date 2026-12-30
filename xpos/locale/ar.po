@@ -15466,3 +15466,105 @@ msgstr "ده تبع فرع تاني."
 
 msgid "This drawer expense belongs to a closed shift: only the owner can cancel it."
 msgstr "المصروف ده من درج وردية اتقفلت: المالك بس اللي يقدر يلغيه."
+
+msgid "Menu: what sells and earns"
+msgstr "المنيو: إيه بيبيع وإيه بيكسب"
+
+msgid "Busy hours"
+msgstr "ساعات الزحمة"
+
+msgid "Order kinds"
+msgstr "أنواع الطلبات"
+
+msgid "Busiest"
+msgstr "أزحم وقت"
+
+msgid "Hour"
+msgstr "الساعة"
+
+msgid "Per day"
+msgstr "في اليوم"
+
+msgid "Share"
+msgstr "النسبة"
+
+msgid "By branch"
+msgstr "حسب الفرع"
+
+msgid "Drawer over / short"
+msgstr "زيادة / عجز الدرج"
+
+msgid "Discounts include the bill discount and prices lowered on items. Drawer over / short is the total of the closings in this period (minus = short)."
+msgstr "الخصومات فيها خصم الفاتورة والأسعار اللي اتقللت على الأصناف. زيادة/عجز الدرج = مجموع التقفيلات في الفترة دي (السالب = عجز)."
+
+msgid "Star: sells a lot and earns a lot · Workhorse: sells a lot, earns little (check its cost or price) · Puzzle: earns a lot, sells little (promote it) · Weak: both low. Profit on each one sold is compared with the average ({0})."
+msgstr "نجم: بيبيع كتير وبيكسب كتير · حصان شغل: بيبيع كتير وبيكسب قليل (راجع تكلفته أو سعره) · لغز: بيكسب كتير وبيبيع قليل (اعمله دعاية) · ضعيف: الاتنين قليلين. مكسب الواحدة بيتقارن بالمتوسط ({0})."
+
+msgid "Popular: sells more than 70% of an equal share; Slow: less."
+msgstr "مطلوب: بيبيع أكتر من 70% من نصيبه لو الكل متساوي؛ بطيء: أقل."
+
+msgid "Sales and profit are at the prices and costs of the time they were sold."
+msgstr "المبيعات والمكسب بأسعار وتكاليف وقت البيع نفسه."
+
+msgid "Average price"
+msgstr "متوسط السعر"
+
+msgid "Price now"
+msgstr "السعر دلوقتي"
+
+msgid "Cost of one"
+msgstr "تكلفة الواحدة"
+
+msgid "Profit on one"
+msgstr "مكسب الواحدة"
+
+msgid "Recipe cost now"
+msgstr "تكلفة الريسبي دلوقتي"
+
+msgid "% now"
+msgstr "% دلوقتي"
+
+msgid "Star"
+msgstr "نجم"
+
+msgid "Workhorse"
+msgstr "حصان شغل"
+
+msgid "Puzzle"
+msgstr "لغز"
+
+msgid "Weak"
+msgstr "ضعيف"
+
+msgid "Popular"
+msgstr "مطلوب"
+
+msgid "Slow"
+msgstr "بطيء"
+
+msgid "The price was changed after these sales"
+msgstr "السعر اتغير بعد المبيعات دي"
+
+msgid "Sold at more than one price in this period"
+msgstr "اتباع بأكتر من سعر في الفترة دي"
+
+msgid "No recipe: no cost"
+msgstr "مالوش ريسبي: مفيش تكلفة"
+
+msgid "Cost incomplete (a material's stock is below zero or nothing was taken)"
+msgstr "التكلفة ناقصة (خامة رصيدها بالسالب أو مفيش حاجة اتسحبت)"
+
+msgid "Online delivery"
+msgstr "أونلاين توصيل"
+
+msgid "Online pickup"
+msgstr "أونلاين استلام من الفرع"
+
+msgid "Phone pickup"
+msgstr "تليفون استلام من الفرع"
+
+msgid "am"
+msgstr "ص"
+
+msgid "pm"
+msgstr "م"
