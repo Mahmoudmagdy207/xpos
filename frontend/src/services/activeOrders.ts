@@ -22,6 +22,8 @@ export interface ActiveOrder {
 	xpos_contact_phone?: string | null;
 	xpos_delivery_address?: string | null;
 	xpos_placed_by?: string | null;
+	/** A pickup kept for later (not in the kitchen yet). */
+	scheduled?: number;
 	owner?: string | null;
 	xpos_pickup?: number | null;
 	xpos_pickup_at?: string | null;
@@ -190,5 +192,7 @@ export async function followUploadedOrders(): Promise<void> {
 /** This cashier's active orders still open (the shift does not close while there are any). */
 export async function myOpenActiveOrders(profile: string, user: string): Promise<ActiveOrder[]> {
 	const list = await fetchActiveOrders(profile);
-	return list.filter((o) => o.local || (o.xpos_placed_by || o.owner) === user);
+	// A pickup kept for later stays for the next shift (it comes up at its time): it never holds
+	// a shift open.
+	return list.filter((o) => !o.scheduled && (o.local || (o.xpos_placed_by || o.owner) === user));
 }

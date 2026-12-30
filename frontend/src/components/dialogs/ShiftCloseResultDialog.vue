@@ -55,7 +55,7 @@
 					</thead>
 					<tbody>
 						<tr v-for="row in rows" :key="row.mode_of_payment" class="border-t border-border">
-							<td class="py-2 font-medium">{{ row.mode_of_payment }}</td>
+							<td class="py-2 font-medium">{{ __(row.mode_of_payment) }}</td>
 							<td class="py-2 text-end">
 								{{ fmt(row.currency, row.closing_amount) }}
 							</td>

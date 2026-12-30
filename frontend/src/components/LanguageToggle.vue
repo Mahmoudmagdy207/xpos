@@ -18,17 +18,29 @@ import { Languages } from "lucide-vue-next";
 import { call } from "@/services/api";
 
 const busy = ref(false);
-const isArabic = computed(() => (document.documentElement.lang || "").startsWith("ar"));
+const onLogin = () => location.pathname.includes("/login");
+const isArabic = computed(() =>
+	onLogin() ? localStorage.getItem("xpos_login_lang") !== "en" : (document.documentElement.lang || "").startsWith("ar"),
+);
 
 async function toggle() {
 	if (busy.value) return;
 	busy.value = true;
+	const next = isArabic.value ? "en" : "ar";
+	// Remembered on this computer: the sign-in screen follows it.
 	try {
-		await call("xpos.api.restaurant.set_language", { lang: isArabic.value ? "en" : "ar" });
+		localStorage.setItem("xpos_login_lang", next);
 	} catch {
-		// Offline or not allowed: nothing to switch.
-		busy.value = false;
-		return;
+		/* storage blocked */
+	}
+	if (!onLogin()) {
+		try {
+			await call("xpos.api.restaurant.set_language", { lang: next });
+		} catch {
+			// Offline or not allowed: nothing to switch.
+			busy.value = false;
+			return;
+		}
 	}
 	window.location.reload();
 }

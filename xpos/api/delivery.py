@@ -224,15 +224,24 @@ def get_customer_contact(customer: str) -> dict:
 
 @frappe.whitelist()
 def get_out_orders(pos_profile: str | None = None) -> list[dict]:
-	"""Orders still out with drivers (what each driver must hand in). A cashier sees the orders
-	they sent out; a manager sees all of the till's."""
+	"""Orders still out with drivers (what each driver must hand in). On a till, every cashier sees
+	all the orders sent out from it (the driver may come back after the one who sent him signed
+	out); without a till, a cashier sees the orders they sent and a manager all of them."""
 	filters = {"docstatus": 0, "xpos_delivery_status": "Out"}
 	if pos_profile:
 		filters["pos_profile"] = pos_profile
 	rows = frappe.get_all(DOCTYPE, filters=filters, fields=["name", "xpos_dispatched_by"], order_by="xpos_dispatched_at asc")
-	mine = _is_manager()
+	mine = _is_manager() or bool(pos_profile)
 	names = [r.name for r in rows if mine or (r.xpos_dispatched_by or frappe.session.user) == frappe.session.user]
-	return [_summary(frappe.get_doc(DOCTYPE, n)) for n in names]
+	out = []
+	for n in names:
+		doc = frappe.get_doc(DOCTYPE, n)
+		row = _summary(doc)
+		by = doc.get("xpos_dispatched_by")
+		if by and by != frappe.session.user:
+			row["sent_by"] = frappe.db.get_value("User", by, "full_name") or by
+		out.append(row)
+	return out
 
 
 @frappe.whitelist()
@@ -278,9 +287,10 @@ def settle(invoices, pos_opening_shift: str) -> dict:
 	for name in invoices:
 		doc = frappe.get_doc(DOCTYPE, name)
 		by = doc.get("xpos_dispatched_by")
-		if by and by != shift.user and not _is_manager():
+		# Any cashier with a shift open on the same till takes the driver's money (into their shift).
+		if by and by != shift.user and not _is_manager() and doc.pos_profile != shift.pos_profile:
 			frappe.throw(
-				_("Order {0} was sent out by {1}; only they can settle it.").format(
+				_("Order {0} was sent out by {1} from another till.").format(
 					name, frappe.db.get_value("User", by, "full_name") or by
 				)
 			)
@@ -820,7 +830,30 @@ def get_active_orders(pos_profile: str) -> list[dict]:
 		order_by="creation asc",
 		limit_page_length=300,
 	)
+	# Pickups kept for later (not in the kitchen yet) are listed too, marked as scheduled, so the
+	# cashier always finds them.
+	if meta.has_field("xpos_pickup") and meta.has_field("xpos_placed"):
+		later = frappe.get_all(
+			DOCTYPE,
+			filters={"docstatus": 0, "pos_profile": pos_profile, "is_return": 0, "xpos_placed": 0, "xpos_pickup": 1},
+			fields=fields,
+			order_by="xpos_pickup_at asc",
+			limit_page_length=100,
+		)
+		for r in later:
+			r["scheduled"] = 1
+		rows += later
 	return [r for r in rows if (r.get("xpos_delivery_status") or "") not in ("Out", "Settled", "Returned")]
+
+
+@frappe.whitelist()
+def scheduled_count(pos_profile: str) -> int:
+	"""Pickups kept for later on this till (shown when a shift closes: they stay and come up in
+	the next shift at their time)."""
+	meta = frappe.get_meta(DOCTYPE)
+	if not (meta.has_field("xpos_pickup") and meta.has_field("xpos_placed")):
+		return 0
+	return frappe.db.count(DOCTYPE, {"docstatus": 0, "pos_profile": pos_profile, "is_return": 0, "xpos_placed": 0, "xpos_pickup": 1})
 
 
 def assert_no_active_orders(pos_profile: str | None, user: str | None) -> None:

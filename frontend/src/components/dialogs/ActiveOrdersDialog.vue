@@ -47,7 +47,10 @@
 						<span v-if="o.staff_meal" class="ms-auto rounded bg-emerald-100 px-1.5 text-xs text-emerald-800">{{ __("No money") }}</span>
 						<span v-else class="ms-auto font-bold">{{ money(o.grand_total) }}</span>
 					</div>
-					<div v-if="isPickup(o)" class="mt-1 text-xs font-semibold text-amber-700">🕒 {{ pickupText(o) || __("Pickup from the branch") }}</div>
+					<div v-if="isPickup(o)" class="mt-1 text-xs font-semibold text-amber-700">
+						🕒 {{ pickupText(o) || __("Pickup from the branch") }}
+						<span v-if="o.scheduled" class="ms-1 rounded bg-violet-100 px-1.5 text-violet-800">{{ __("Scheduled: not in the kitchen yet") }}</span>
+					</div>
 					<div class="mt-1 flex flex-wrap gap-2 text-xs text-muted-foreground">
 						<span v-if="o.xpos_contact_phone" dir="ltr">📞 {{ o.xpos_contact_phone }}</span>
 						<span v-if="o.xpos_delivery_address">{{ o.xpos_delivery_address }}</span>
@@ -62,7 +65,7 @@
 							✓ {{ __("Handed over") }}
 						</span>
 						<span
-							v-if="isPickup(o) && !o.local"
+							v-if="isPickup(o) && !o.local && !o.scheduled"
 							role="button"
 							class="rounded border border-emerald-300 bg-emerald-50 px-2 font-semibold text-emerald-700 hover:bg-emerald-100"
 							data-testid="pickup-ready"

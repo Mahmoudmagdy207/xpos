@@ -112,8 +112,8 @@ const isDark = inject("isDark")! as boolean;
 /** Before signing in there are no server translations yet: Arabic unless English was chosen. */
 function L(en: string, ar: string): string {
 	const messages = (window as unknown as { xpos?: { _messages?: Record<string, string> } }).xpos?._messages;
-	if (messages && messages[en]) return messages[en];
-	return (document.documentElement.lang || "").startsWith("en") && localStorage.getItem("xpos_login_lang") === "en" ? en : ar;
+	if (localStorage.getItem("xpos_login_lang") === "en") return en;
+	return (messages && messages[en]) || ar;
 }
 const { logoLight, logoDark } = useBranding();
 

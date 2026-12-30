@@ -36,6 +36,7 @@
 							<span class="font-medium">{{ o.customer_name }}</span>
 							<span class="ms-1 text-xs text-muted-foreground" dir="ltr">{{ o.phone }}</span>
 							<span class="block text-xs text-muted-foreground">{{ o.address }}</span>
+							<span v-if="o.sent_by" class="block text-xs text-violet-700">{{ __("Sent out by {0}", [o.sent_by]) }}</span>
 							<span v-if="o.driver_fee" class="block text-xs text-amber-700">
 								{{ __("Fee kept by driver") }}: {{ money(o.driver_fee) }}
 							</span>
@@ -93,6 +94,7 @@ interface OutOrder {
 	driver_fee: number;
 	grand_total: number;
 	dispatched_at?: string;
+	sent_by?: string;
 }
 
 const props = defineProps<{ open: boolean }>();

@@ -215,7 +215,7 @@
 							:key="p.mode_of_payment"
 							class="flex justify-between items-center px-4 py-2.5"
 						>
-							<span class="text-muted-foreground text-sm">{{ p.mode_of_payment }}</span>
+							<span class="text-muted-foreground text-sm">{{ __(p.mode_of_payment) }}</span>
 							<span class="font-medium text-foreground">{{ money(p.amount) }}</span>
 						</div>
 						<div

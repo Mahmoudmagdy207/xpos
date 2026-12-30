@@ -99,7 +99,7 @@
 									class="flex items-center gap-3"
 								>
 									<span class="text-sm text-muted-foreground w-28 truncate">
-										{{ method.mode_of_payment }}
+										{{ __(method.mode_of_payment) }}
 									</span>
 									<NumberInput
 										v-model="method.opening_amount"

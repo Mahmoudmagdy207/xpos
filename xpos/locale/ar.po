@@ -15715,3 +15715,36 @@ msgstr "لسه مفيش فاتورة على الجهاز ده تتطبع."
 
 msgid "Point of Sale System"
 msgstr "نظام نقاط البيع"
+
+msgid "A sale was refused by the server and is not saved there: open Offline invoices (Needs attention). {0}"
+msgstr "فاتورة اترفضت من السيرفر ومااتسجلتش عليه: افتح «فواتير من غير نت» (محتاجة تدخّل). {0}"
+
+msgid "No connection to the server: these numbers are only what this computer has."
+msgstr "مفيش اتصال بالسيرفر: الأرقام دي اللي على الجهاز ده بس."
+
+msgid "Money settled with drivers, orders paid on another computer or before the connection dropped may be missing, so the expected cash can be wrong. Best: wait for the internet and try again."
+msgstr "فلوس الطيارين، والأوردرات اللي اتدفعت على جهاز تاني أو قبل ما النت يفصل ممكن تكون ناقصة، فالكاش المتوقع ممكن يطلع غلط. الأحسن تستنى النت يرجع وتجرب تاني."
+
+msgid "Try again with the server"
+msgstr "جرب تاني بالسيرفر"
+
+msgid "I know: close on this computer now (sent when the internet returns)"
+msgstr "فاهم: اقفل على الجهاز دلوقتي (هيتبعت لما النت يرجع)"
+
+msgid "Still no connection to the server."
+msgstr "لسه مفيش اتصال بالسيرفر."
+
+msgid "Sent out by {0}"
+msgstr "طلّعه {0}"
+
+msgid "Order {0} was sent out by {1} from another till."
+msgstr "الأوردر {0} طلّعه {1} من كاشير تاني."
+
+msgid "Scheduled: not in the kitchen yet"
+msgstr "مجدول: لسه ماراحش المطبخ"
+
+msgid "{0} pickup order(s) are scheduled for later: they stay and come up in the next shift at their time."
+msgstr "فيه {0} أوردر استلام مجدول: هيفضل مستني ويظهر في الشيفت الجاي في ميعاده."
+
+msgid "Report Catalog"
+msgstr "كل التقارير"

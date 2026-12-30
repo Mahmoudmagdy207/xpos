@@ -962,6 +962,8 @@ export const useCartStore = defineStore("cart", () => {
 
 	function setOrderType(value: string): void {
 		xposOrderType.value = value || "";
+		// A delivery fee belongs to a delivery only (a takeaway or dine-in never pays one).
+		if (value && value !== "Delivery") selectedDeliveryCharge.value = null;
 		if (value !== "Dine In") xposTable.value = "";
 		if (value !== "Takeaway") setPickup(false);
 	}
@@ -2325,6 +2327,12 @@ export const useCartStore = defineStore("cart", () => {
 
 	function setDeliveryCharge(charge: DeliveryCharge | null): void {
 		selectedDeliveryCharge.value = charge;
+		// Choosing a delivery zone makes it a delivery (the fee never lands on a takeaway).
+		if (charge && effectiveOrderType.value && effectiveOrderType.value !== "Delivery") {
+			xposOrderType.value = "Delivery";
+			xposTable.value = "";
+			setPickup(false);
+		}
 	}
 
 	return {

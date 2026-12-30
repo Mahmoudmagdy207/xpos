@@ -76,7 +76,7 @@
 						<div v-if="order.discount" class="flex justify-between"><span>{{ __("Discount") }}</span><span dir="ltr">− {{ money(order.discount) }}</span></div>
 						<div v-for="t in order.taxes" :key="t.label" class="flex justify-between"><span>{{ t.label }}</span><span dir="ltr">{{ money(t.amount) }}</span></div>
 						<div class="flex justify-between border-t border-border pt-1 text-base font-bold"><span>{{ __("Total") }}</span><span dir="ltr">{{ money(order.grand_total) }}</span></div>
-						<div v-for="p in order.payments" :key="p.mode" class="flex justify-between text-xs text-muted-foreground"><span>{{ p.mode }}</span><span dir="ltr">{{ money(p.amount) }}</span></div>
+						<div v-for="p in order.payments" :key="p.mode" class="flex justify-between text-xs text-muted-foreground"><span>{{ __(p.mode) }}</span><span dir="ltr">{{ money(p.amount) }}</span></div>
 						<div v-if="order.change" class="flex justify-between text-xs text-muted-foreground"><span>{{ __("Change") }}</span><span dir="ltr">{{ money(order.change) }}</span></div>
 						<div v-if="order.refunded" class="flex justify-between text-sm font-semibold text-red-600"><span>{{ __("Paid back before") }}</span><span dir="ltr">− {{ money(order.refunded) }}</span></div>
 					</div>

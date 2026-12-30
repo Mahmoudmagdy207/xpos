@@ -30,17 +30,32 @@
 							)
 						}}
 					</p>
-					<p
+					<p v-if="scheduledLater > 0" class="rounded-lg bg-violet-500/10 px-3 py-2 text-sm text-violet-800 dark:text-violet-300">
+						🕒 {{ __("{0} pickup order(s) are scheduled for later: they stay and come up in the next shift at their time.", [scheduledLater]) }}
+					</p>
+					<div
 						v-if="(summary as any).offline"
-						class="text-sm text-amber-700 bg-amber-500/10 rounded-lg px-3 py-2"
+						class="space-y-2 rounded-lg border border-red-300 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300"
 						data-testid="offline-closing-note"
 					>
-						{{
-							__(
-								"No connection to the server. The shift closes on this device and is sent when the connection returns.",
-							)
-						}}
-					</p>
+						<p class="font-bold">
+							{{ __("No connection to the server: these numbers are only what this computer has.") }}
+						</p>
+						<p>
+							{{
+								__(
+									"Money settled with drivers, orders paid on another computer or before the connection dropped may be missing, so the expected cash can be wrong. Best: wait for the internet and try again.",
+								)
+							}}
+						</p>
+						<div class="flex flex-wrap items-center gap-3">
+							<Button size="sm" variant="outline" :disabled="isLoading" @click="retryOnline">{{ __("Try again with the server") }}</Button>
+							<label class="flex items-center gap-2 text-xs font-semibold">
+								<input v-model="offlineAck" type="checkbox" />
+								{{ __("I know: close on this computer now (sent when the internet returns)") }}
+							</label>
+						</div>
+					</div>
 					<div :class="blind ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-3 gap-3'">
 						<Card class="bg-primary/5 border-primary/20">
 							<CardContent class="p-4 text-center">
@@ -171,7 +186,7 @@
 											:data-mode="detail.mode_of_payment"
 										>
 											<td class="px-4 py-2.5 font-medium text-foreground">
-												{{ detail.mode_of_payment }}
+												{{ __(detail.mode_of_payment) }}
 												<span
 													class="block text-[11px] font-normal text-muted-foreground"
 													data-testid="closing-currency"
@@ -263,7 +278,7 @@
 					<Button
 						variant="destructive"
 						class="font-bold"
-						:disabled="isClosing || isLoading"
+						:disabled="isClosing || isLoading || (!!(summary as any)?.offline && !offlineAck)"
 						@click="handleCloseShift"
 					>
 						<template v-if="isClosing">
@@ -282,7 +297,7 @@
 import { ref, computed, onMounted, nextTick } from "vue";
 import { usePosStore } from "@/stores/posStore";
 import { useMoney } from "@/composables/useMoney";
-import { showSuccess, showError } from "@/services/api";
+import { call, showSuccess, showError } from "@/services/api";
 import { hasPermission } from "@/services/userRights";
 import { isNetworkError } from "@/utils";
 import { formatFor, precisionFor, roundFor } from "@/composables/useCurrency";
@@ -407,7 +422,31 @@ async function reloadSummary() {
 	}
 }
 
+/** Closing without the server: only after the cashier says they know the numbers may be short. */
+const offlineAck = ref(false);
+const scheduledLater = ref(0);
+async function retryOnline() {
+	isLoading.value = true;
+	try {
+		const data = (await posStore.fetchClosingData()) as ClosingSummary | undefined;
+		if (data) {
+			summary.value = data;
+			closingDetails.value = buildClosingDetails(data);
+			expectedOffline.value = null;
+			offlineAck.value = false;
+		}
+	} catch (error) {
+		showError(isNetworkError(error) ? __("Still no connection to the server.") : error instanceof Error ? error.message : String(error));
+	} finally {
+		isLoading.value = false;
+	}
+}
+
 onMounted(async () => {
+	void Promise.resolve()
+		.then(() => call<number>("xpos.api.delivery.scheduled_count", { pos_profile: posStore.profileName }))
+		.then((n) => (scheduledLater.value = Number(n) || 0))
+		.catch(() => undefined);
 	try {
 		// A slow or half-working connection must not leave the screen turning: after a few
 		// seconds the totals come from this computer, as without internet.

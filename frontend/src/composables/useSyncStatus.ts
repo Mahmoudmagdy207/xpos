@@ -1,3 +1,4 @@
+import { __ } from "@/lib/translate";
 import { ref, onMounted, onUnmounted } from "vue";
 import { isElectron } from "@/services/electronBridge";
 import { captureError } from "@/services/errorLog";
@@ -86,6 +87,13 @@ export function useSyncStatus() {
 			});
 			lastError.value = `${info.table} #${info.localId} failed permanently: ${info.error}`;
 			cycleHadError.value = true;
+			// The cashier must see it: the sale is listed as "Needs attention" and a red notice shows.
+			if (info.pendingTable === "pending_invoices") {
+				void import("@/stores/offlineStore").then(({ useOfflineStore }) => useOfflineStore().loadPendingInvoices());
+				void import("@/services/api").then(({ showError }) =>
+					showError(__("A sale was refused by the server and is not saved there: open Offline invoices (Needs attention). {0}", [info.error])),
+				);
+			}
 			captureError({
 				source: "dead-letter",
 				title: `Dead-letter: ${info.table} #${info.localId}`,
