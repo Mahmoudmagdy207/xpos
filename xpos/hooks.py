@@ -122,6 +122,8 @@ after_install = ["xpos.install.after_install", "xpos.xpos_restaurant.setup.setup
 after_migrate = [
 	"xpos.patches.add_pos_query_indexes.execute",
 	"xpos.xpos_restaurant.setup.setup_restaurant",
+	# Change given back posts its own ledger entry (turned on again if someone turns it off).
+	"xpos.patches.enable_pos_change_gl_entries.execute",
 	"xpos.x_pos.doctype.referral_code.referral_code.add_customer_company_unique",
 ]
 
