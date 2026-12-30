@@ -157,6 +157,11 @@
 					<button class="ms-auto" @click="doc = null">✕</button>
 				</div>
 				<p v-if="doc.note" class="mb-2 text-sm">{{ doc.note }}</p>
+				<p v-if="doc.docstatus === 2" class="mb-2"><span class="chip bad">{{ __("Cancelled") }}</span></p>
+				<div v-else-if="doc.part && powers[doc.part]" class="mb-2 flex items-center gap-2">
+					<button type="button" class="btn-danger !py-1 text-xs" :disabled="busy" @click="cancelDoc(doc)">✖ {{ __("Cancel it") }}</button>
+					<span class="text-xs text-muted-foreground">{{ __("To correct it: cancel it and enter it again.") }}</span>
+				</div>
 				<table class="tbl">
 					<tbody>
 						<tr v-for="(l, i) in doc.lines" :key="i">
@@ -352,6 +357,23 @@ async function save() {
 	}
 }
 
+const powers = ref<Record<string, boolean>>({});
+async function cancelDoc(d: Row) {
+	const reason = window.prompt(__("Cancel {0}? Write why:", [`${__(d.kind)} · ${d.date}`]));
+	if (!reason || !reason.trim()) return;
+	busy.value = true;
+	error.value = "";
+	try {
+		await call("xpos.api.undo.cancel_stock_document", { name: d.name, reason });
+		doc.value = null;
+		await load();
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	} finally {
+		busy.value = false;
+	}
+}
+
 async function openDoc(name: string) {
 	try {
 		doc.value = (await call<Row>("xpos.api.stock_simple.get_document", { name })) || null;
@@ -366,6 +388,7 @@ onMounted(async () => {
 	loading.value = true;
 	try {
 		ctx.value = (await call<typeof ctx.value>("xpos.api.stock_simple.get_stock_context")) || ctx.value;
+		powers.value = (await call<Record<string, boolean>>("xpos.api.undo.powers").catch(() => ({}))) || {};
 		if (!ctx.value.branches.some((b) => b.branch === branch.value)) branch.value = ctx.value.branches[0]?.branch || "";
 		resetForm();
 		await load();

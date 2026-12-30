@@ -34,6 +34,10 @@
 
 			<!-- Record an expense -->
 			<section v-if="tab === 'add'" class="mx-auto max-w-xl space-y-3">
+				<div v-if="replaces" class="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+					✏️ {{ __("Correcting the expense {0}: when you save, the old one is cancelled.", [replaces]) }}
+					<button type="button" class="btn-ghost ms-auto !py-0.5 text-xs" @click="stopEditing">{{ __("Cancel") }}</button>
+				</div>
 				<div class="card grid gap-2">
 					<label class="col">{{ __("Branch") }}
 						<select v-model="exp.branch" class="field">
@@ -61,7 +65,7 @@
 			<section v-if="tab === 'expenses'" class="mx-auto max-w-5xl space-y-2">
 				<div class="text-sm">{{ __("Total") }}: <b class="text-red-600">{{ money(expenses.reduce((a, r) => a + r.amount, 0)) }}</b></div>
 				<table class="tbl">
-					<thead><tr><th>{{ __("Date") }}</th><th>{{ __("Kind") }}</th><th>{{ __("Branch") }}</th><th>{{ __("Note") }}</th><th>{{ __("Amount") }}</th></tr></thead>
+					<thead><tr><th>{{ __("Date") }}</th><th>{{ __("Kind") }}</th><th>{{ __("Branch") }}</th><th>{{ __("Note") }}</th><th>{{ __("Amount") }}</th><th v-if="powers.expenses"></th></tr></thead>
 					<tbody>
 						<tr v-for="r in expenses" :key="r.name + r.kind">
 							<td dir="ltr" class="text-xs">{{ r.date }}</td>
@@ -69,6 +73,10 @@
 							<td class="text-xs">{{ r.branch }}</td>
 							<td class="text-xs text-muted-foreground">{{ r.note }} · {{ r.by }}</td>
 							<td class="font-bold">{{ money(r.amount) }}</td>
+							<td v-if="powers.expenses" class="whitespace-nowrap">
+								<button v-if="!r.from_drawer" type="button" class="btn-ghost !px-2 !py-0.5 text-xs" :title="__('Correct')" @click="editExpense(r)">✏️</button>
+								<button type="button" class="btn-danger ms-1 !px-2 !py-0.5 text-xs" :title="__('Cancel it')" @click="cancelExpense(r)">✖</button>
+							</td>
 						</tr>
 					</tbody>
 				</table>
@@ -232,6 +240,41 @@ async function fundSafe() {
 	}
 }
 
+// ---- correcting / cancelling an expense (owner, or a job with the power to cancel)
+const powers = ref<Record<string, boolean>>({});
+const replaces = ref("");
+function stopEditing() {
+	replaces.value = "";
+	Object.assign(exp, { kind: "", amount: 0, note: "", date: today });
+}
+async function editExpense(r: Row) {
+	error.value = "";
+	try {
+		const d = await call<Row>("xpos.api.cash_simple.get_expense", { name: r.name });
+		if (!d) return;
+		Object.assign(exp, { branch: d.branch || exp.branch, kind: d.kind, amount: d.amount, mode: d.mode || exp.mode, date: d.date, note: d.note });
+		replaces.value = d.name;
+		tab.value = "add";
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	}
+}
+async function cancelExpense(r: Row) {
+	const reason = window.prompt(__("Cancel the expense {0} ({1})? Write why:", [r.kind, money(r.amount)]));
+	if (!reason || !reason.trim()) return;
+	busy.value = true;
+	error.value = "";
+	try {
+		await call("xpos.api.undo.cancel_expense", { name: r.name, reason });
+		okMsg.value = `✓ ${__("Cancelled")}`;
+		await load();
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	} finally {
+		busy.value = false;
+	}
+}
+
 async function saveExpense() {
 	busy.value = true;
 	error.value = "";
@@ -245,9 +288,15 @@ async function saveExpense() {
 			mode: exp.mode,
 			date: exp.date,
 			note: exp.note,
+			replaces: replaces.value || null,
 		});
 		okMsg.value = r?.pending ? `⏳ ${r.message}` : `✓ ${__("Saved")} (${r.name}) · ${money(exp.amount)}`;
 		Object.assign(exp, { kind: "", amount: 0, note: "" });
+		if (replaces.value) {
+			replaces.value = "";
+			tab.value = "expenses";
+			await load();
+		}
 		ctx.value = (await call<typeof ctx.value>("xpos.api.cash_simple.get_cash_context")) || ctx.value;
 	} catch (e) {
 		error.value = e instanceof Error ? e.message : String(e);
@@ -261,6 +310,7 @@ onMounted(async () => {
 	if (!shownTabs.value.some((t) => t.id === tab.value) && shownTabs.value[0]) tab.value = shownTabs.value[0].id;
 	try {
 		ctx.value = (await call<typeof ctx.value>("xpos.api.cash_simple.get_cash_context")) || ctx.value;
+		powers.value = (await call<Record<string, boolean>>("xpos.api.undo.powers").catch(() => ({}))) || {};
 		const saved = localStorage.getItem("xpos_admin_branch") || "";
 		exp.branch = ctx.value.branches.includes(saved) ? saved : ctx.value.branches[0] || "";
 		const cash = ctx.value.modes.find((m) => m.type === "Cash")?.mode || ctx.value.modes[0]?.mode || "";

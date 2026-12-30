@@ -51,6 +51,10 @@
 
 			<!-- Supplier invoice -->
 			<section v-if="tab === 'invoice'" class="mx-auto max-w-4xl space-y-3">
+				<div v-if="replaces" class="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+					✏️ {{ __("Correcting the invoice {0}: when you save, the old one is cancelled.", [replaces]) }}
+					<button type="button" class="btn-ghost ms-auto !py-0.5 text-xs" @click="replaces = ''">{{ __("Cancel") }}</button>
+				</div>
 				<div class="card text-sm text-muted-foreground">{{ __("The supplier's invoice: the goods go straight into the branch store at these prices. Write what you paid now, if anything; the rest is owed to the supplier.") }}</div>
 				<div class="grid gap-2 sm:grid-cols-4">
 					<label class="col sm:col-span-2">{{ __("Supplier") }}
@@ -149,10 +153,21 @@
 					<span v-if="sheet.owed !== undefined" class="text-sm">· {{ __("We owe") }} <b class="text-red-600">{{ money(sheet.owed) }}</b></span>
 					<button class="ms-auto" @click="sheet = null">✕</button>
 				</div>
+				<div v-if="sheet.invoice && powers.purchase_invoices" class="mb-2 flex flex-wrap items-center gap-2 text-sm">
+					<button type="button" class="btn-ghost !py-1 text-xs" :disabled="busy" @click="editInvoice(sheet.invoice)">✏️ {{ __("Correct") }}</button>
+					<button type="button" class="btn-danger !py-1 text-xs" :disabled="busy" @click="cancelInvoice(sheet.invoice)">✖ {{ __("Cancel it") }}</button>
+					<span v-if="sheet.invoice.payments?.length" class="text-xs text-muted-foreground">{{ __("It has payments: cancel them first from the supplier's statement.") }}</span>
+				</div>
 				<table class="tbl">
 					<tbody>
 						<tr v-for="(l, i) in sheet.rows" :key="i">
 							<td v-for="(c, j) in l" :key="j" :class="j === l.length - 1 ? 'font-semibold' : ''">{{ c }}</td>
+							<td v-if="sheet.docs" class="whitespace-nowrap">
+								<template v-if="sheet.docs[i]">
+									<button v-if="sheet.docs[i]!.kind === 'Invoice'" type="button" class="btn-ghost !px-2 !py-0.5 text-xs" @click="openInvoice(sheet.docs[i]!.doc)">🔎</button>
+									<button v-if="sheet.docs[i]!.kind === 'Payment' && powers.supplier_pay" type="button" class="btn-danger !px-2 !py-0.5 text-xs" :title="__('Cancel it')" :disabled="busy" @click="cancelPayment(sheet.docs[i]!)">✖</button>
+								</template>
+							</td>
 						</tr>
 					</tbody>
 				</table>
@@ -197,7 +212,9 @@ const newSup = reactive({ name: "", phone: "" });
 const blankRow = (): Line => ({ label: "", item: "", qty: null, rate: null });
 const inv = reactive({ supplier: "", branch: "", date: today, bill_no: "", rows: [blankRow(), blankRow(), blankRow()] as Line[], paid: 0, mode: "", note: "" });
 const pay = reactive({ supplier: "", amount: 0, mode: "", date: today, note: "" });
-const sheet = ref<{ title: string; owed?: number; rows: string[][] } | null>(null);
+const sheet = ref<{ title: string; owed?: number; rows: string[][]; docs?: (Row | null)[]; invoice?: Row; supplier?: string } | null>(null);
+const powers = ref<Record<string, boolean>>({});
+const replaces = ref("");
 const busy = ref(false);
 const error = ref("");
 const okMsg = ref("");
@@ -290,8 +307,10 @@ const saveInvoice = () =>
 			paid: inv.paid || 0,
 			mode: inv.mode,
 			note: inv.note,
+			replaces: replaces.value || null,
 		});
 		Object.assign(inv, { supplier: "", bill_no: "", rows: [blankRow(), blankRow(), blankRow()], paid: 0, note: "" });
+		replaces.value = "";
 		return r?.pending ? `⏳ ${r.message}` : `✓ ${__("Saved")} (${r.name}) · ${money(r.total)}`;
 	});
 const savePay = () =>
@@ -310,6 +329,8 @@ async function openStatement(supplier: string) {
 			rows: [[__("Date"), __("Kind"), __("Invoice no."), __("Amount"), __("Balance")]].concat(
 				s.rows.map((r: Row) => [r.date, __(r.kind), r.bill_no || r.doc, money(r.amount), money(r.balance)]),
 			),
+			docs: [null, ...s.rows],
+			supplier,
 		};
 	} catch (e) {
 		fail(e);
@@ -322,14 +343,73 @@ async function openInvoice(name: string) {
 			title: `🧾 ${d.supplier} · ${d.date}${d.bill_no ? " · #" + d.bill_no : ""}`,
 			owed: d.outstanding,
 			rows: d.lines.map((l: Row) => [l.item_name, `${l.qty} ${l.uom}`, money(l.rate), money(l.amount)]).concat([["", "", __("Total"), money(d.total)]]),
+			invoice: d.docstatus === 1 ? d : undefined,
 		};
 	} catch (e) {
 		fail(e);
 	}
 }
 
+// ---- correcting / cancelling (owner, or a job with the power to cancel)
+function askReason(what: string): string | null {
+	const r = window.prompt(__("Cancel {0}? Write why:", [what]));
+	return r && r.trim() ? r.trim() : null;
+}
+function editInvoice(d: Row) {
+	if (d.payments?.length) {
+		error.value = __("Cancel the old invoice's payments first: {0}", [d.payments.map((p: Row) => p.name).join(", ")]);
+		sheet.value = null;
+		return;
+	}
+	Object.assign(inv, {
+		supplier: d.supplier_id,
+		branch: d.branch || inv.branch,
+		date: d.date,
+		bill_no: d.bill_no,
+		note: d.note,
+		paid: 0,
+		rows: d.lines.map((l: Row) => {
+			const m = itemOf(l.item);
+			return { label: m ? label(m) : l.item_name, item: l.item, qty: l.qty, rate: l.rate };
+		}),
+	});
+	replaces.value = d.name;
+	sheet.value = null;
+	tab.value = "invoice";
+	okMsg.value = "";
+	error.value = "";
+}
+async function cancelInvoice(d: Row) {
+	const reason = askReason(`${d.supplier} · ${money(d.total)}`);
+	if (!reason) return;
+	sheet.value = null;
+	await run(async () => {
+		await call("xpos.api.undo.cancel_purchase_invoice", { name: d.name, reason });
+		recent.value = (await call<Row[]>("xpos.api.purchases_simple.get_recent_invoices")) || [];
+		return `✓ ${__("Cancelled")}`;
+	});
+}
+async function cancelPayment(r: Row) {
+	const reason = askReason(`${__("Payment")} ${money(Math.abs(r.amount))} · ${r.date}`);
+	if (!reason) return;
+	const supplier = sheet.value?.supplier;
+	busy.value = true;
+	error.value = "";
+	try {
+		await call("xpos.api.undo.cancel_supplier_payment", { name: r.doc, reason });
+		okMsg.value = `✓ ${__("Cancelled")}`;
+		if (supplier) await openStatement(supplier);
+		ctx.value = (await call<typeof ctx.value>("xpos.api.purchases_simple.get_purchase_context")) || ctx.value;
+	} catch (e) {
+		fail(e);
+	} finally {
+		busy.value = false;
+	}
+}
+
 onMounted(async () => {
 	await loadJobAccess();
+	powers.value = (await call<Record<string, boolean>>("xpos.api.undo.powers").catch(() => ({}))) || {};
 	if (!shownTabs.value.some((t) => t.id === tab.value) && shownTabs.value[0]) tab.value = shownTabs.value[0].id;
 	await load();
 });

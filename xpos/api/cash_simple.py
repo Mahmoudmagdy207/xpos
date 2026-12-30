@@ -98,10 +98,15 @@ def _expense_account(company: str, account: str) -> str:
 
 
 @frappe.whitelist(methods=["POST"])
-def add_expense(branch: str, account: str, amount: float, mode: str, date: str | None = None, note: str | None = None) -> dict:
-	"""An expense paid from a cash box / payment method, on the branch's cost center."""
+def add_expense(branch: str, account: str, amount: float, mode: str, date: str | None = None, note: str | None = None, replaces: str | None = None) -> dict:
+	"""An expense paid from a cash box / payment method, on the branch's cost center. With
+	``replaces``: a correction (the old expense is cancelled once this one is saved)."""
 	_guard(True, 'expenses')
 	check_branch(branch)
+	if replaces:
+		from xpos.api.undo import _check
+
+		_check("expenses")
 	amount = flt(amount)
 	if amount <= 0:
 		frappe.throw(_("Write the amount."))
@@ -113,7 +118,7 @@ def add_expense(branch: str, account: str, amount: float, mode: str, date: str |
 		amount,
 		branch,
 		"xpos.api.cash_simple.add_expense",
-		{"branch": branch, "account": account, "amount": amount, "mode": mode, "date": date, "note": note},
+		{"branch": branch, "account": account, "amount": amount, "mode": mode, "date": date, "note": note, "replaces": replaces},
 		f"{account} · {mode}" + (f" · {note}" if note else ""),
 	)
 	if pending:
@@ -138,7 +143,40 @@ def add_expense(branch: str, account: str, amount: float, mode: str, date: str |
 	je.flags.ignore_permissions = True
 	je.insert()
 	je.submit()
+	if replaces:
+		from xpos.api.undo import cancel_expense
+
+		cancel_expense(replaces, _("Corrected: replaced by {0}").format(je.name))
 	return {"name": je.name}
+
+
+@frappe.whitelist()
+def get_expense(name: str) -> dict:
+	"""One expense, to correct it (the form is filled with it)."""
+	_guard(False, 'expenses')
+	je = frappe.get_doc("Journal Entry", name)
+	debit = next((a for a in je.accounts if flt(a.debit) > 0), None)
+	credit = next((a for a in je.accounts if flt(a.credit) > 0), None)
+	if not debit or not credit:
+		frappe.throw(_("Not found."))
+	mode = frappe.db.get_value("Mode of Payment Account", {"default_account": credit.account, "company": je.company}, "parent") or ""
+	branch = next((b for b in frappe.get_all("Branch", pluck="name") if _branch_cost_center(b) == debit.cost_center), "")
+	note = (je.user_remark or "")
+	if branch and note.endswith(f" — {branch}"):
+		note = note[: -len(f" — {branch}")]
+	elif note == branch:
+		note = ""
+	return {
+		"name": je.name,
+		"branch": branch,
+		"account": debit.account,
+		"kind": frappe.db.get_value("Account", debit.account, "account_name"),
+		"amount": flt(debit.debit),
+		"mode": mode,
+		"date": str(je.posting_date),
+		"note": note,
+		"docstatus": je.docstatus,
+	}
 
 
 @frappe.whitelist()

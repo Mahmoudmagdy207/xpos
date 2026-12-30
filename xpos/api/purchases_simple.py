@@ -164,10 +164,23 @@ def save_invoice(
 	paid: float = 0,
 	mode: str | None = None,
 	note: str | None = None,
+	replaces: str | None = None,
 ) -> dict:
 	"""A supplier's invoice: the goods go into the branch store at these prices, and what was
-	paid now (if anything) is paid at once."""
+	paid now (if anything) is paid at once. With ``replaces``: a correction (the old invoice is
+	cancelled once this one is saved; its payments must be cancelled first)."""
 	_guard(True, 'purchase_invoices')
+	if replaces:
+		from xpos.api.undo import _check
+
+		_check("purchase_invoices")
+		paid_old = frappe.db.sql(
+			"""SELECT DISTINCT pe.name FROM `tabPayment Entry` pe INNER JOIN `tabPayment Entry Reference` r ON r.parent = pe.name
+			WHERE pe.docstatus = 1 AND r.reference_doctype = 'Purchase Invoice' AND r.reference_name = %s""",
+			replaces,
+		)
+		if paid_old:
+			frappe.throw(_("Cancel the old invoice's payments first: {0}").format(", ".join(p[0] for p in paid_old)))
 	if not supplier or not frappe.db.exists("Supplier", supplier):
 		frappe.throw(_("Choose the supplier."))
 	check_branch(branch)
@@ -190,7 +203,7 @@ def save_invoice(
 		total,
 		branch,
 		"xpos.api.purchases_simple.save_invoice",
-		{"supplier": supplier, "branch": branch, "rows": items, "bill_no": bill_no, "date": date, "paid": paid, "mode": mode, "note": note},
+		{"supplier": supplier, "branch": branch, "rows": items, "bill_no": bill_no, "date": date, "paid": paid, "mode": mode, "note": note, "replaces": replaces},
 		f"{supplier}" + (f" · {bill_no}" if bill_no else ""),
 	)
 	if pending:
@@ -224,6 +237,10 @@ def save_invoice(
 		if not mode:
 			frappe.throw(_("Choose how it was paid."))
 		payment = _pay(supplier, paid, mode, date, bill_no or inv.name, against=inv.name)
+	if replaces:
+		from xpos.api.undo import cancel_purchase_invoice
+
+		cancel_purchase_invoice(replaces, _("Corrected: replaced by {0}").format(inv.name))
 	return {"name": inv.name, "total": flt(inv.grand_total), "payment": payment}
 
 
@@ -270,15 +287,28 @@ def get_statement(supplier: str) -> dict:
 def get_invoice(name: str) -> dict:
 	_guard(False, ['purchase_invoices', 'supplier_statement'])
 	doc = frappe.get_doc("Purchase Invoice", name)
+	stores = {branch_store(b): b for b in frappe.get_all("Branch", pluck="name")}
+	payments = frappe.db.sql(
+		"""SELECT DISTINCT pe.name, pe.paid_amount, pe.posting_date FROM `tabPayment Entry` pe
+		INNER JOIN `tabPayment Entry Reference` r ON r.parent = pe.name
+		WHERE pe.docstatus = 1 AND r.reference_doctype = 'Purchase Invoice' AND r.reference_name = %s""",
+		name,
+		as_dict=True,
+	)
 	return {
 		"name": doc.name,
+		"docstatus": doc.docstatus,
+		"supplier_id": doc.supplier,
+		"branch": stores.get(doc.set_warehouse, ""),
+		"note": doc.remarks or "",
+		"payments": [{"name": p.name, "amount": flt(p.paid_amount), "date": str(p.posting_date)} for p in payments],
 		"supplier": doc.supplier_name,
 		"date": str(doc.posting_date),
 		"bill_no": doc.bill_no or "",
 		"store": doc.set_warehouse or "",
 		"total": flt(doc.grand_total),
 		"outstanding": flt(doc.outstanding_amount),
-		"lines": [{"item_name": d.item_name, "qty": flt(d.qty), "uom": d.uom, "rate": flt(d.rate), "amount": flt(d.amount)} for d in doc.items],
+		"lines": [{"item": d.item_code, "item_name": d.item_name, "qty": flt(d.qty), "uom": d.uom, "rate": flt(d.rate), "amount": flt(d.amount)} for d in doc.items],
 	}
 
 

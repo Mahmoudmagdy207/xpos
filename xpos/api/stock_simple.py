@@ -368,14 +368,15 @@ def get_document(name: str) -> dict:
 			{"item_name": d.item_name, "qty": flt(d.qty), "uom": d.uom, "rate": round(flt(d.basic_rate), 2), "from": d.s_warehouse or "", "to": d.t_warehouse or ""}
 			for d in doc.items
 		]
-		return {"name": name, "kind": KIND_LABELS.get(doc.purpose, doc.purpose), "date": str(doc.posting_date), "note": doc.remarks or "", "lines": lines}
+		part = {"Material Receipt": "stock_receive", "Material Transfer": "stock_transfer", "Material Issue": "stock_waste"}.get(doc.purpose, "")
+		return {"name": name, "kind": KIND_LABELS.get(doc.purpose, doc.purpose), "date": str(doc.posting_date), "note": doc.remarks or "", "lines": lines, "part": part, "docstatus": doc.docstatus}
 	if frappe.db.exists("Stock Reconciliation", name):
 		doc = frappe.get_doc("Stock Reconciliation", name)
 		lines = [
 			{"item_name": d.item_name, "qty": flt(d.qty), "uom": "", "rate": round(flt(d.valuation_rate), 2), "before": flt(d.current_qty), "from": "", "to": d.warehouse}
 			for d in doc.items
 		]
-		return {"name": name, "kind": "Count", "date": str(doc.posting_date), "note": "", "lines": lines}
+		return {"name": name, "kind": "Count", "date": str(doc.posting_date), "note": "", "lines": lines, "part": "stock_count", "docstatus": doc.docstatus}
 	frappe.throw(_("Not found."))
 
 

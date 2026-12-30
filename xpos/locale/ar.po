@@ -15415,3 +15415,54 @@ msgstr "فيه {0} تذكرة قديمة مفتوحة: اقفلها"
 
 msgid "Close the kitchen tickets left open for more than 12 hours? The orders and invoices don't change."
 msgstr "تقفل تذاكر المطبخ المفتوحة من أكتر من 12 ساعة؟ الأوردرات والفواتير مش هتتغير."
+
+msgid "Correcting the expense {0}: when you save, the old one is cancelled."
+msgstr "بتعدّل المصروف {0}: لما تحفظ، القديم هيتلغي."
+
+msgid "Correcting the invoice {0}: when you save, the old one is cancelled."
+msgstr "بتعدّل الفاتورة {0}: لما تحفظ، القديمة هتتلغي."
+
+msgid "Correct"
+msgstr "تعديل"
+
+msgid "Cancel it"
+msgstr "إلغاء"
+
+msgid "Cancel the expense {0} ({1})? Write why:"
+msgstr "تلغي المصروف {0} ({1})؟ اكتب السبب:"
+
+msgid "Cancel {0}? Write why:"
+msgstr "تلغي {0}؟ اكتب السبب:"
+
+msgid "It has payments: cancel them first from the supplier's statement."
+msgstr "عليها مدفوعات: الغيها الأول من كشف حساب المورد."
+
+msgid "Cancel the old invoice's payments first: {0}"
+msgstr "الغي مدفوعات الفاتورة القديمة الأول: {0}"
+
+msgid "Cancel its payments first: {0}"
+msgstr "الغي مدفوعاتها الأول: {0}"
+
+msgid "To correct it: cancel it and enter it again."
+msgstr "عشان تعدّلها: الغيها ودخّلها تاني صح."
+
+msgid "Corrected: replaced by {0}"
+msgstr "اتعدّل: اتعمل بداله {0}"
+
+msgid "Only the owner, or a job with the power to cancel, can cancel this."
+msgstr "الإلغاء للمالك بس، أو لوظيفة ليها صلاحية الإلغاء."
+
+msgid "Write why it is cancelled."
+msgstr "اكتب سبب الإلغاء."
+
+msgid "This was cancelled already."
+msgstr "ده متلغي قبل كده."
+
+msgid "Cancelled by {0}: {1}"
+msgstr "لغاه {0}: {1}"
+
+msgid "This belongs to another branch."
+msgstr "ده تبع فرع تاني."
+
+msgid "This drawer expense belongs to a closed shift: only the owner can cancel it."
+msgstr "المصروف ده من درج وردية اتقفلت: المالك بس اللي يقدر يلغيه."
