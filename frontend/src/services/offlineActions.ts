@@ -6,6 +6,7 @@
  */
 import { call } from "@/services/api";
 import { isNetworkError } from "@/utils";
+import { useAuthStore } from "@/stores/authStore";
 
 const KEY = "xpos_offline_actions";
 
@@ -21,6 +22,17 @@ export interface OfflineAction {
 	at: string;
 	errors?: number;
 	last_error?: string;
+	/** Who did it: sent only while that user is signed in (the server checks it is their shift). */
+	user?: string;
+}
+
+function currentUser(): string {
+	try {
+		const u = useAuthStore().userName;
+		return u && u !== "Guest" ? String(u) : "";
+	} catch {
+		return "";
+	}
 }
 
 function read(): OfflineAction[] {
@@ -45,7 +57,7 @@ export function localNow(): string {
 }
 
 export function queueAction(action: Omit<OfflineAction, "id" | "at">): OfflineAction {
-	const full: OfflineAction = { ...action, id: crypto.randomUUID(), at: localNow() };
+	const full: OfflineAction = { ...action, id: crypto.randomUUID(), at: localNow(), user: action.user || currentUser() || undefined };
 	write([...read(), full]);
 	return full;
 }
@@ -68,8 +80,11 @@ export async function flushOfflineActions(): Promise<void> {
 		if (!list.length) return;
 		const left: OfflineAction[] = [];
 		let offline = false;
+		const me = currentUser();
 		for (const a of list) {
-			if (offline) {
+			// Another cashier's action waits until they sign in again (sent as them, never refused
+			// and dropped under someone else).
+			if (offline || (a.user && me && a.user !== me)) {
 				left.push(a);
 				continue;
 			}
