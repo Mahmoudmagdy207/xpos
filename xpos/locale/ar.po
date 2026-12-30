@@ -15748,3 +15748,9 @@ msgstr "فيه {0} أوردر استلام مجدول: هيفضل مستني و�
 
 msgid "Report Catalog"
 msgstr "كل التقارير"
+
+msgid "Each cashier sees only their own active orders (off: all cashiers of the till see them and can finish a colleague's table)"
+msgstr "كل كاشير يشوف أوردراته النشطة بس (لو مقفول: كل كاشيرية الكاشير يشوفوها ويقدروا يقفلوا ترابيزة زميلهم)"
+
+msgid "Each cashier sees only their own active orders"
+msgstr "كل كاشير يشوف أوردراته النشطة بس"

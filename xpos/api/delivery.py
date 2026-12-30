@@ -841,7 +841,23 @@ def get_active_orders(pos_profile: str) -> list[dict]:
 		for r in later:
 			r["scheduled"] = 1
 		rows += later
-	return [r for r in rows if (r.get("xpos_delivery_status") or "") not in ("Out", "Settled", "Returned")]
+	rows = [r for r in rows if (r.get("xpos_delivery_status") or "") not in ("Out", "Settled", "Returned")]
+	# The branch may keep each cashier to their own active orders (off: all of the till's, shared).
+	from xpos.xpos_restaurant.branches import profile_branch
+
+	branch = profile_branch(pos_profile)
+	if (
+		branch
+		and frappe.get_meta("Branch").has_field("xpos_active_own")
+		and cint(frappe.db.get_value("Branch", branch, "xpos_active_own"))
+		and not _is_manager()
+	):
+		from xpos.xpos_restaurant.owner import is_owner
+
+		if not is_owner():
+			me = frappe.session.user
+			rows = [r for r in rows if r.get("scheduled") or (r.get("xpos_placed_by") or r.get("owner")) == me]
+	return rows
 
 
 @frappe.whitelist()

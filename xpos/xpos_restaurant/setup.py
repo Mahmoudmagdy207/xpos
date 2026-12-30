@@ -450,6 +450,7 @@ def get_restaurant_fields() -> dict:
 			{"fieldname": "xpos_inv_copies", "fieldtype": "Int", "label": "Customer copies per shift", "default": "2", "insert_after": "xpos_inv_copies_on"},
 			{"fieldname": "xpos_inv_no_reports", "fieldtype": "Check", "label": "No reports on the cashier", "insert_after": "xpos_inv_copies"},
 			{"fieldname": "xpos_full_close_report", "fieldtype": "Check", "label": "Print the full shift report at closing and drawer count", "insert_after": "xpos_inv_no_reports"},
+			{"fieldname": "xpos_active_own", "fieldtype": "Check", "label": "Each cashier sees only their own active orders", "insert_after": "xpos_full_close_report"},
 		],
 		"POS Device": [
 			# A kitchen or packing screen (Other settings > Printers): it never sells, opens only its
