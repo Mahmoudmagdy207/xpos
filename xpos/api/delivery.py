@@ -224,14 +224,13 @@ def get_customer_contact(customer: str) -> dict:
 
 @frappe.whitelist()
 def get_out_orders(pos_profile: str | None = None) -> list[dict]:
-	"""Orders still out with drivers (what each driver must hand in). On a till, every cashier sees
-	all the orders sent out from it (the driver may come back after the one who sent him signed
-	out); without a till, a cashier sees the orders they sent and a manager all of them."""
+	"""Orders still out with drivers (what each driver must hand in). A cashier sees the orders
+	they sent out (only they settle them with the driver); a manager sees all of the till's."""
 	filters = {"docstatus": 0, "xpos_delivery_status": "Out"}
 	if pos_profile:
 		filters["pos_profile"] = pos_profile
 	rows = frappe.get_all(DOCTYPE, filters=filters, fields=["name", "xpos_dispatched_by"], order_by="xpos_dispatched_at asc")
-	mine = _is_manager() or bool(pos_profile)
+	mine = _is_manager()
 	names = [r.name for r in rows if mine or (r.xpos_dispatched_by or frappe.session.user) == frappe.session.user]
 	out = []
 	for n in names:
@@ -287,10 +286,9 @@ def settle(invoices, pos_opening_shift: str) -> dict:
 	for name in invoices:
 		doc = frappe.get_doc(DOCTYPE, name)
 		by = doc.get("xpos_dispatched_by")
-		# Any cashier with a shift open on the same till takes the driver's money (into their shift).
-		if by and by != shift.user and not _is_manager() and doc.pos_profile != shift.pos_profile:
+		if by and by != shift.user and not _is_manager():
 			frappe.throw(
-				_("Order {0} was sent out by {1} from another till.").format(
+				_("Order {0} was sent out by {1}; only they can settle it.").format(
 					name, frappe.db.get_value("User", by, "full_name") or by
 				)
 			)
