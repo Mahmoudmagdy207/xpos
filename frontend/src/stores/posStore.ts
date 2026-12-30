@@ -46,7 +46,16 @@ export const usePosStore = defineStore("pos", () => {
 	// What a closed shift came out to (counted vs. expected), shown once the shift is closed.
 	const shiftCloseResult = ref<Record<string, any> | null>(null);
 	const printFormats = ref<PrintFormat[]>([]);
-	const lastInvoiceName = ref("");
+	// The last sale printed on this computer (kept over a restart, so "Print last receipt" works).
+	const lastInvoiceName = ref(localStorage.getItem("xpos_last_invoice") || "");
+	watch(lastInvoiceName, (v) => {
+		try {
+			if (v) localStorage.setItem("xpos_last_invoice", v);
+			else localStorage.removeItem("xpos_last_invoice");
+		} catch {
+			/* storage full or blocked */
+		}
+	});
 	const isShiftOpen = computed(() => !!posOpeningShift.value);
 
 	const profileName = computed(() => posProfile.value?.name || "");

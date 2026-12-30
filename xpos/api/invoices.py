@@ -1856,6 +1856,8 @@ def get_invoice_details(invoice_name: str, doctype: str = ""):
 		"pos_profile": getattr(doc, "pos_profile", None),
 		"coupon_code": getattr(doc, "coupon_code", None),
 		"remarks": getattr(doc, "remarks", None),
+		# The order's note: opening the order again (to add, pay or send it out) keeps it.
+		"pos_notes": doc.get("pos_notes") or "",
 		**restaurant_invoice_details(doc),
 		"pos_delivery_charges": getattr(doc, "pos_delivery_charges", None),
 		"xpos_contact_phone": doc.get("xpos_contact_phone"),

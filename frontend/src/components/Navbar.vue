@@ -358,7 +358,7 @@ const showTablesLink = computed(() => {
 	const v = (posStore.posProfile as Record<string, unknown> | null)?.xpos_enable_tables;
 	return v === 1 || v === true;
 });
-const { openInvoicePrintView } = usePrintInvoice();
+const { openInvoicePrintView, printLast } = usePrintInvoice();
 const paymentStore = usePaymentStore();
 const authStore = useAuthStore();
 
@@ -440,9 +440,7 @@ onUnmounted(() => {
 });
 
 function printLastInvoice() {
-	const name = posStore.lastInvoiceName;
-	if (!name) return;
-	void openInvoicePrintView(name);
+	void printLast();
 }
 
 function handleSignOut() {

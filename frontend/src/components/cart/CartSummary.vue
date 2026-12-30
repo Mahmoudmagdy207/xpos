@@ -682,6 +682,7 @@ async function dispatchWithDriver(
 			address: contact.address,
 			location: contact.location || "",
 		});
+		posStore.lastInvoiceName = out.name;
 		// The order leaves now: the kitchen gets it with its number (like a paid sale).
 		if (kitchenEnabled(posStore.posProfile)) await sendKitchenSilently(out.name);
 		if (heldRowId && isElectron()) {

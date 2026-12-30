@@ -26,6 +26,13 @@ function text(html: string): string {
 		.replace(/<script[\s\S]*?<\/script>/gi, " ")
 		.replace(/<[^>]+>/g, " ")
 		.replace(/&nbsp;/g, " ")
+		.replace(/&bull;/g, "•")
+		.replace(/&#(\d+);/g, (_m, n) => String.fromCodePoint(Number(n)))
+		.replace(/&lt;/g, "<")
+		.replace(/&gt;/g, ">")
+		.replace(/&quot;/g, '"')
+		.replace(/&#39;/g, "'")
+		.replace(/&amp;/g, "&")
 		.replace(/\s+/g, " ")
 		.trim()
 		.slice(0, 600);

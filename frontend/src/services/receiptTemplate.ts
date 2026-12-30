@@ -228,7 +228,7 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 			: "";
 		return `
         <div class="payment-row">
-            <span>${esc(p.mode_of_payment)}</span>
+            <span>${esc(__(p.mode_of_payment))}</span>
             <span style="font-weight:700;">${headline}</span>
         </div>${rateLine}`;
 	};
@@ -247,7 +247,7 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 			.map(
 				(leg) => `
         <div class="payment-row change-leg-row">
-            <span>${esc(leg.mode_of_payment)}</span>
+            <span>${esc(__(leg.mode_of_payment))}</span>
             <span>${
 				leg.currency && leg.currency !== currency
 					? fmtNative(leg.amount, leg.currency)

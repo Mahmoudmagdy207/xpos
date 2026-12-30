@@ -1,6 +1,7 @@
 <template>
 	<div
 		class="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-background to-muted p-4"
+		:dir="L('ltr', 'rtl')"
 	>
 		<div class="mb-8 text-center">
 			<img
@@ -9,13 +10,13 @@
 				class="w-16 h-16 mx-auto mb-4 rounded-2xl text-primary-foreground flex items-center justify-center"
 			/>
 			<h1 class="text-2xl font-bold text-foreground">X POS</h1>
-			<p class="text-muted-foreground text-sm mt-1">Point of Sale System</p>
+			<p class="text-muted-foreground text-sm mt-1">{{ L("Point of Sale System", "نظام نقاط البيع") }}</p>
 		</div>
 
 		<Card class="w-full max-w-md">
 			<CardHeader class="text-center">
-				<CardTitle class="text-xl">Welcome back</CardTitle>
-				<CardDescription>Sign in to your account to continue</CardDescription>
+				<CardTitle class="text-xl">{{ L("Welcome back", "أهلاً بيك") }}</CardTitle>
+				<CardDescription>{{ L("Sign in to your account to continue", "سجّل دخولك عشان تكمل") }}</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<form @submit.prevent="handleLogin" class="space-y-4">
@@ -28,7 +29,7 @@
 					</div>
 					<div class="space-y-2">
 						<label for="username" class="text-sm font-medium text-foreground">
-							Email or Username
+							{{ L("Email or Username", "الإيميل أو اسم المستخدم") }}
 						</label>
 						<div class="relative">
 							<User
@@ -38,7 +39,7 @@
 								id="username"
 								v-model="username"
 								type="text"
-								placeholder="Enter your email or username"
+								:placeholder="L('Enter your email or username', 'اكتب الإيميل أو اسم المستخدم')"
 								class="ps-10"
 								:disabled="authStore.isLoading"
 								required
@@ -48,7 +49,7 @@
 					</div>
 
 					<div class="space-y-2">
-						<label for="password" class="text-sm font-medium text-foreground"> Password </label>
+						<label for="password" class="text-sm font-medium text-foreground"> {{ L("Password", "الباسورد") }} </label>
 						<div class="relative">
 							<Lock
 								class="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"
@@ -57,7 +58,7 @@
 								id="password"
 								v-model="password"
 								:type="showPassword ? 'text' : 'password'"
-								placeholder="Enter your password"
+								:placeholder="L('Enter your password', 'اكتب الباسورد')"
 								class="ps-10 pe-10"
 								:disabled="authStore.isLoading"
 								required
@@ -76,7 +77,7 @@
 
 					<div class="flex justify-end">
 						<RouterLink to="/reset-password" class="text-sm text-primary hover:underline">
-							Forgot password?
+							{{ L("Forgot password?", "نسيت الباسورد؟") }}
 						</RouterLink>
 					</div>
 
@@ -88,7 +89,7 @@
 					>
 						<Loader2 v-if="authStore.isLoading" class="w-4 h-4 animate-spin" />
 						<LogIn v-else class="w-4 h-4" />
-						{{ authStore.isLoading ? "Signing in..." : "Sign In" }}
+						{{ authStore.isLoading ? L("Signing in...", "بيسجّل الدخول...") : L("Sign In", "دخول") }}
 					</Button>
 				</form>
 			</CardContent>
@@ -108,6 +109,12 @@ import { User, Lock, Eye, EyeOff, LogIn, Loader2, AlertCircle } from "lucide-vue
 import { useBranding } from "@/composables/useBranding";
 import { isElectron } from "@/services/electronBridge";
 const isDark = inject("isDark")! as boolean;
+/** Before signing in there are no server translations yet: Arabic unless English was chosen. */
+function L(en: string, ar: string): string {
+	const messages = (window as unknown as { xpos?: { _messages?: Record<string, string> } }).xpos?._messages;
+	if (messages && messages[en]) return messages[en];
+	return (document.documentElement.lang || "").startsWith("en") && localStorage.getItem("xpos_login_lang") === "en" ? en : ar;
+}
 const { logoLight, logoDark } = useBranding();
 
 const router = useRouter();

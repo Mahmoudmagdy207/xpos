@@ -252,6 +252,7 @@ import OrderDetailsDialog from "@/components/orders/OrderDetailsDialog.vue";
 import __ from "@/lib/translate";
 import ReceiptPreviewDialog from "@/components/dialogs/ReceiptPreviewDialog.vue";
 import { call, showError } from "@/services/api";
+import { useOfflineStore } from "@/stores/offlineStore";
 import { isElectron } from "@/services/electronBridge";
 import { getAllPendingInvoices } from "@/services/dbBridge";
 import { queueAction, localNow } from "@/services/offlineActions";
@@ -404,6 +405,31 @@ function hm(d: Date): string {
 	return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+/** No internet: the sales of today already sent from this computer still show (from its own
+ * copy), so a customer copy can be printed of them. */
+async function addKeptSent(rows: RecentRow[]) {
+	const seen = new Set(rows.map((r) => r.key));
+	const kept = ((await getAllPendingInvoices().catch(() => [])) || []) as unknown as (LocalInvoice & { server_name?: string })[];
+	const today = new Date().toDateString();
+	for (const inv of kept) {
+		if (!inv.server_name || ["deleted", "cancelled"].includes(String(inv.status))) continue;
+		const d = parseData(inv.data) || {};
+		if (d.is_draft) continue;
+		const at = new Date(String(inv.created_at || "").replace(" ", "T"));
+		if (at.toDateString() !== today || seen.has(`LOCAL-${inv.id}`)) continue;
+		rows.push({
+			key: `LOCAL-${inv.id}`,
+			name: String(inv.server_name),
+			label: String(inv.server_name),
+			customer: inv.customer_name || String(d.customer_name || ""),
+			type: String(d.xpos_order_type || ""),
+			time: hm(at),
+			at: at.getTime() || Date.now(),
+			local: inv,
+		});
+	}
+}
+
 async function loadRecent() {
 	const rows: RecentRow[] = [];
 	// Sales still on this computer (not on the server yet).
@@ -421,6 +447,7 @@ async function loadRecent() {
 			local: inv,
 		});
 	}
+	let serverFailed = false;
 	try {
 		// The open shift only (its name on the server; not there yet: nothing of it on the server).
 		const shift = await posStore.knownServerShift();
@@ -433,7 +460,9 @@ async function loadRecent() {
 		}
 	} catch (error) {
 		if (!isNetworkError(error)) showError(error instanceof Error ? error.message : String(error));
+		else serverFailed = true;
 	}
+	if (serverFailed || !useOfflineStore().isOnline) await addKeptSent(rows);
 	// The same limits on what this computer holds.
 	const minutes = cashierRules.value.hide_minutes || 0;
 	let list = rows.sort((a, b) => b.at - a.at);

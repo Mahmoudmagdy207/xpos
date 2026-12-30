@@ -94,11 +94,11 @@
 					class="text-[11px] text-primary hover:underline focus:outline-none"
 					:title="'Left/Right to cycle · Enter to open · U to toggle'"
 				>
-					{{ item.uom || item.stock_uom }}
+					{{ __(item.uom || item.stock_uom) }}
 					<ChevronDown class="w-3 h-3 inline-block" />
 				</button>
 				<span v-else class="text-[11px] text-muted-foreground">
-					{{ item.uom || item.stock_uom }}
+					{{ __(item.uom || item.stock_uom) }}
 				</span>
 			</div>
 
@@ -128,7 +128,7 @@
 						"
 					>
 						<span class="text-[9px] opacity-50 me-0.5">{{ i + 1 }}.</span>
-						{{ u.uom }}
+						{{ __(u.uom) }}
 						<span v-if="u.conversion_factor !== 1" class="text-[9px] opacity-70">
 							(×{{ u.conversion_factor }})
 						</span>
@@ -196,7 +196,7 @@
 						"
 					>
 						<Percent class="w-3 h-3 inline-block" />
-						{{ hasItemDiscount ? formatDiscount : "Disc" }}
+						{{ hasItemDiscount ? formatDiscount : __("Discount") }}
 					</button>
 				</template>
 			</div>

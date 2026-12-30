@@ -188,7 +188,7 @@
 									/>
 								</div>
 								<p class="text-[11px] font-medium truncate">
-									{{ method.mode_of_payment }}
+									{{ __(method.mode_of_payment) }}
 								</p>
 							</button>
 						</div>
@@ -365,7 +365,7 @@
 							>
 								<div class="flex items-center gap-2">
 									<component :is="getMethodIcon(sp.mode_of_payment)" class="w-5 h-5" />
-									<span class="font-medium text-foreground">{{ sp.mode_of_payment }}</span>
+									<span class="font-medium text-foreground">{{ __(sp.mode_of_payment) }}</span>
 									<span
 										v-if="sp.masked_code"
 										class="font-mono text-xs text-muted-foreground"
@@ -628,7 +628,7 @@
 									class="w-4 h-4 shrink-0"
 								/>
 								<span class="text-xs font-medium text-foreground truncate flex-1">
-									{{ leg.mode_of_payment }}
+									{{ __(leg.mode_of_payment) }}
 								</span>
 								<NumberInput
 									:model-value="leg.amount"
@@ -668,7 +668,7 @@
 								@click="addChangeLeg(mode.mode_of_payment)"
 							>
 								<Plus class="w-3 h-3" />
-								{{ mode.mode_of_payment }}
+								{{ __(mode.mode_of_payment) }}
 								<span v-if="changeRemaining > 0" class="text-muted-foreground">
 									{{
 										formatWithSymbol(

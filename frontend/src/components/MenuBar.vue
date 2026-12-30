@@ -308,7 +308,7 @@ import { unseenCount as errorCount } from "@/services/errorLog";
 
 const router = useRouter();
 const posStore = usePosStore();
-const { openInvoicePrintView } = usePrintInvoice();
+const { openInvoicePrintView, printLast } = usePrintInvoice();
 const cartStore = useCartStore();
 const paymentStore = usePaymentStore();
 const customerStore = useCustomerStore();
@@ -714,11 +714,8 @@ const allMenus = computed<Menu[]>(() => [
 				icon: Printer,
 				shortcut: "Ctrl+P",
 				hidden: () => !hasPermission("allow_reprint_invoice"),
-				disabled: () => !posStore.lastInvoiceName,
 				action: () => {
-					const name = posStore.lastInvoiceName;
-					if (!name) return;
-					void openInvoicePrintView(name);
+					void printLast();
 				},
 			},
 			{ id: "sep-f1", separator: true },

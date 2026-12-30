@@ -248,7 +248,7 @@ import { getCustomer } from "./utils";
 
 const route = useRoute();
 const posStore = usePosStore();
-const { openInvoicePrintView } = usePrintInvoice();
+const { openInvoicePrintView, printLast } = usePrintInvoice();
 const cartStore = useCartStore();
 const customerStore = useCustomerStore();
 const itemStore = useItemStore();
@@ -400,9 +400,7 @@ function handleCashDeposit() {
 }
 
 function handlePrintLast() {
-	const name = posStore.lastInvoiceName;
-	if (!name) return;
-	void openInvoicePrintView(name);
+	void printLast();
 }
 
 function handleShowShortcutsDialog() {

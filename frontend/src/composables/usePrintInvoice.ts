@@ -264,5 +264,25 @@ export function usePrintInvoice() {
 		}
 	}
 
-	return { printInvoice, printInvoiceLocal, printReceiptOffline, openInvoicePrintView };
+	/** "Print last receipt": a sale kept on this computer prints from here (no internet needed);
+	 * one on the server from its print view. */
+	async function printLast() {
+		const name = posStore.lastInvoiceName;
+		if (!name) {
+			showError(__("No sale to print yet on this computer."));
+			return;
+		}
+		const local = /^LOCAL-(\d+)$/.exec(name);
+		if (local) return printInvoiceLocal(Number(local[1]));
+		const { useOfflineStore } = await import("@/stores/offlineStore");
+		if (!useOfflineStore().isOnline) {
+			const { getAllPendingInvoices } = await import("@/services/dbBridge");
+			const rows = ((await getAllPendingInvoices().catch(() => [])) || []) as unknown as { id: number; server_name?: string }[];
+			const row = rows.find((r) => r.server_name === name);
+			if (row) return printInvoiceLocal(Number(row.id));
+		}
+		return openInvoicePrintView(name);
+	}
+
+	return { printInvoice, printInvoiceLocal, printReceiptOffline, openInvoicePrintView, printLast };
 }
