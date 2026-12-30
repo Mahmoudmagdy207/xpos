@@ -330,6 +330,11 @@ async function toggleTestNoPrint() {
 		showPrintLog.value = true;
 		return;
 	}
+	// The owner / admin signed in on this till: no password asked again.
+	if (isOwner.value) {
+		await setTestNoPrint(true);
+		return;
+	}
 	testTarget.value = "print";
 	testUsr.value = testPwd.value = testError.value = "";
 	askTestPassword.value = true;
@@ -350,6 +355,10 @@ async function toggleTestOffline() {
 	if (testOffline.value) {
 		await setTestOffline(false);
 		showSuccess(__("Test ended: the till is online again and sends what was kept."));
+		return;
+	}
+	if (isOwner.value) {
+		await setTestOffline(true);
 		return;
 	}
 	testTarget.value = "offline";
