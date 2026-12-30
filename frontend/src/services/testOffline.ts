@@ -47,6 +47,8 @@ export async function initTestOffline(): Promise<void> {
 	if (!a) return;
 	install();
 	testOffline.value = !!(await a.get().catch(() => false));
+	// Still on after a sign-in / reload: the till starts offline too (not only after a switch).
+	if (testOffline.value) announce(true);
 	a.onChange((on) => {
 		if (on === testOffline.value) return;
 		testOffline.value = on;

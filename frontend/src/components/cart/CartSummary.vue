@@ -539,7 +539,7 @@ import { useCartStore } from "@/stores/cartStore";
 import { ensureDiscountApproval, removeService } from "@/services/discountApproval";
 import { useAuthStore } from "@/stores/authStore";
 import { useOfferStore } from "@/stores/offerStore";
-import { call, showSuccess, showError, showInfo } from "@/services/api";
+import { call, isNetworkError, showSuccess, showError, showInfo } from "@/services/api";
 import { __ } from "@/lib/translate";
 import { isElectron } from "@/services/electronBridge";
 import { isTabConflictError } from "@/utils";
@@ -1307,7 +1307,10 @@ async function saveOpenOrder(place: boolean) {
 		let savedName = "";
 		// Desktop: online drafts go to the server like the web POS (so they can be recalled);
 		// offline they wait in the local queue and sync as drafts.
-		if (isElectron() && window.electronAPI?.db && !offlineStore.isOnline) {
+		/** Kept on this computer (no internet): synced later as a draft. */
+		const saveHere = async () => {
+			const db = window.electronAPI?.db;
+			if (!db) return;
 			const record = plainClone({
 				data: { ...data, is_draft: true, pos_opening_shift_local_id: shiftName },
 				customer_name: cartStore.customerName || data.customer,
@@ -1318,13 +1321,13 @@ async function saveOpenOrder(place: boolean) {
 			const sameRow = cartStore.openLocalHeldId;
 			let rowId = sameRow;
 			if (sameRow) {
-				await window.electronAPI.db.updatePendingInvoice(sameRow, {
+				await db.updatePendingInvoice(sameRow, {
 					data: JSON.stringify(record.data),
 					customer_name: record.customer_name,
 					grand_total: record.grand_total,
 				});
 			} else {
-				rowId = Number((await window.electronAPI.db.addPendingInvoice(record))?.id || 0);
+				rowId = Number((await db.addPendingInvoice(record))?.id || 0);
 			}
 			savedName = `LOCAL-HELD-${rowId}`;
 			adoptSessionForDraft(data.name ? String(data.name) : savedName);
@@ -1334,6 +1337,9 @@ async function saveOpenOrder(place: boolean) {
 			cartStore.forgetOpenLocalHeld();
 			cartStore.clearAll();
 			showSuccess(place ? __("Order placed (kept on this computer)") : holdNote.value || __("Order saved as draft locally"));
+		};
+		if (isElectron() && window.electronAPI?.db && !offlineStore.isOnline) {
+			await saveHere();
 		} else {
 			const serverData = { ...data };
 			if (serverData.pos_opening_shift && /^\d+$/.test(String(serverData.pos_opening_shift))) {
@@ -1345,9 +1351,19 @@ async function saveOpenOrder(place: boolean) {
 				else delete serverData.pos_opening_shift;
 			}
 			if (offlineStore.isOnline) {
-				const saved = await call<{ name: string }>("xpos.api.invoices.save_draft_invoice", {
-					data: JSON.stringify(serverData),
-				});
+				let saved: { name: string } | undefined;
+				try {
+					saved = await call<{ name: string }>("xpos.api.invoices.save_draft_invoice", {
+						data: JSON.stringify(serverData),
+					});
+				} catch (error) {
+					// The connection dropped just now: kept on this computer instead (never lost).
+					if (isElectron() && window.electronAPI?.db && isNetworkError(error)) {
+						await saveHere();
+						return;
+					}
+					throw error;
+				}
 				savedName = saved?.name || "";
 				if (saved?.name) adoptSessionForDraft(saved.name);
 				if (serverData.xpos_table) {
