@@ -24,8 +24,8 @@
 				<tbody>
 					<tr v-for="r in shown" :key="r.item" :class="r.min && r.qty <= r.min ? 'bg-red-50 dark:bg-red-950/30' : ''">
 						<td><b>{{ r.item_name }}</b></td>
-						<td class="text-xs text-muted-foreground">{{ r.group }}</td>
-						<td :class="r.min && r.qty <= r.min ? 'font-bold text-red-600' : ''">{{ r.qty }} {{ r.uom }}</td>
+						<td class="text-xs text-muted-foreground">{{ __(r.group) }}</td>
+						<td :class="r.min && r.qty <= r.min ? 'font-bold text-red-600' : ''">{{ r.qty }} {{ __(r.uom) }}</td>
 						<td><input v-model.number="r.min" type="number" min="0" step="any" class="field w-28" @input="dirty.add(r.item)" /></td>
 						<td><input v-model.number="r.order_qty" type="number" min="0" step="any" class="field w-28" @input="dirty.add(r.item)" /></td>
 					</tr>

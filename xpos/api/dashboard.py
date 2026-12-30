@@ -14,6 +14,7 @@ from frappe.utils import add_days, cint, flt, getdate, nowdate
 from xpos.xpos_restaurant.branches import branch_profiles, visible_branches
 
 MANAGER_ROLES = {"System Manager", "Restaurant Manager", "Restaurant Owner"}
+OLD_TICKET_HOURS = 12  # a kitchen ticket still open after this was left behind
 
 
 def _sales(profiles: list[str], day) -> tuple[float, int]:
@@ -60,9 +61,11 @@ def _now(branch: str, profiles: list[str], warehouses: list[str]) -> dict:
 			)[0]
 			out["out_orders"], out["out_total"] = cint(row[0]), flt(row[1])
 		if frappe.db.exists("DocType", "Kitchen Order"):
-			out["kitchen"] = frappe.db.count(
-				"Kitchen Order", {"status": ["in", ("New", "Preparing", "Ready")], "pos_profile": ["in", profiles]}
-			)
+			# Tickets of the last hours; older ones still open were left behind (shown apart).
+			since = frappe.utils.add_to_date(frappe.utils.now_datetime(), hours=-OLD_TICKET_HOURS)
+			open_ = {"status": ["in", ("New", "Preparing", "Ready")], "pos_profile": ["in", profiles]}
+			out["kitchen"] = frappe.db.count("Kitchen Order", {**open_, "creation": [">=", since]})
+			out["kitchen_old"] = frappe.db.count("Kitchen Order", {**open_, "creation": ["<", since]})
 	# Staff: who is in now (last punch today is IN) and who came late today.
 	if frappe.db.exists("DocType", "Employee Checkin"):
 		employees = frappe.get_all("Employee", filters={"branch": branch, "status": "Active"}, pluck="name")
@@ -150,3 +153,23 @@ def get_dashboard() -> dict:
 	company = frappe.defaults.get_user_default("Company") or frappe.db.get_value("Company", {}, "name")
 	currency = frappe.db.get_value("Company", company, "default_currency") if company else ""
 	return {"date": str(today), "days": [str(d) for d in days7], "currency": currency, "branches": branches}
+
+
+@frappe.whitelist(methods=["POST"])
+def close_old_tickets() -> dict:
+	"""Kitchen tickets left open for hours (never served on the screen): marked served, for the
+	branches this manager sees. Nothing else changes (orders and invoices stay as they are)."""
+	if not MANAGER_ROLES & set(frappe.get_roles()):
+		frappe.throw(_("Not allowed"), frappe.PermissionError)
+	profiles = [p for b in visible_branches() for p in branch_profiles(b)]
+	if not profiles:
+		return {"closed": 0}
+	since = frappe.utils.add_to_date(frappe.utils.now_datetime(), hours=-OLD_TICKET_HOURS)
+	names = frappe.get_all(
+		"Kitchen Order",
+		filters={"status": ["in", ("New", "Preparing", "Ready")], "pos_profile": ["in", profiles], "creation": ["<", since]},
+		pluck="name",
+	)
+	for n in names:
+		frappe.db.set_value("Kitchen Order", n, "status", "Served", update_modified=False)
+	return {"closed": len(names)}

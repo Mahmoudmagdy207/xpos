@@ -73,7 +73,7 @@
 						<tr v-for="(r, i) in inv.rows" :key="i">
 							<td class="min-w-56">
 								<input v-model="r.label" list="pur-materials" class="field w-full" :placeholder="__('Type to search')" @change="pickItem(r)" />
-								<span v-if="r.item" class="text-[11px] text-muted-foreground">{{ itemOf(r.item)?.uom }}</span>
+								<span v-if="r.item" class="text-[11px] text-muted-foreground">{{ __(itemOf(r.item)?.uom || '') }}</span>
 							</td>
 							<td><input v-model.number="r.qty" type="number" min="0" step="any" class="field w-24" /></td>
 							<td><input v-model.number="r.rate" type="number" min="0" step="any" class="field w-28" /></td>
@@ -92,7 +92,7 @@
 					<label class="col">{{ __("Paid now") }}<input v-model.number="inv.paid" type="number" min="0" step="any" class="field" /></label>
 					<label class="col">{{ __("Paid by") }}
 						<select v-model="inv.mode" class="field">
-							<option v-for="m in ctx.modes" :key="m.mode" :value="m.mode">{{ m.mode }}</option>
+							<option v-for="m in ctx.modes" :key="m.mode" :value="m.mode">{{ __(m.mode) }}</option>
 						</select>
 					</label>
 					<div class="text-sm">{{ __("Left to owe") }}<div class="text-xl font-extrabold text-red-600">{{ money(Math.max(invTotal - (inv.paid || 0), 0)) }}</div></div>
@@ -130,7 +130,7 @@
 					<label class="col">{{ __("Amount") }}<input v-model.number="pay.amount" type="number" min="0" step="any" class="field" /></label>
 					<label class="col">{{ __("Paid by") }}
 						<select v-model="pay.mode" class="field">
-							<option v-for="m in ctx.modes" :key="m.mode" :value="m.mode">{{ m.mode }}</option>
+							<option v-for="m in ctx.modes" :key="m.mode" :value="m.mode">{{ __(m.mode) }}</option>
 						</select>
 					</label>
 					<label class="col">{{ __("Date") }}<input v-model="pay.date" type="date" class="field" /></label>

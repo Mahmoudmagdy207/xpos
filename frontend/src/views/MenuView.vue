@@ -138,7 +138,7 @@
 									</td>
 									<td class="whitespace-nowrap">
 										<input v-model.number="r.qty" type="number" min="0" step="any" class="field w-24" :disabled="!can('recipes')" />
-										<span class="ms-1 text-xs text-muted-foreground">{{ materialOf(r.item)?.uom }}</span>
+										<span class="ms-1 text-xs text-muted-foreground">{{ __(materialOf(r.item)?.uom || '') }}</span>
 									</td>
 									<td class="text-sm">{{ money((r.qty || 0) * (materialOf(r.item)?.rate || 0)) }}</td>
 									<td><button v-if="can('recipes')" class="text-red-600" @click="form.recipe.splice(i, 1)">✕</button></td>

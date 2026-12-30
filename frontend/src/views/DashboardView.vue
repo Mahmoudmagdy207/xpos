@@ -74,7 +74,13 @@
 						<div class="text-xl font-extrabold">{{ view.now.out_orders }}</div>
 						<div class="text-xs text-muted-foreground">{{ money(view.now.out_total) }}</div>
 					</div>
-					<div class="card"><div class="text-xs text-muted-foreground">🍳 {{ __("In the kitchen") }}</div><div class="text-xl font-extrabold text-orange-600">{{ view.now.kitchen }}</div></div>
+					<div class="card">
+						<div class="text-xs text-muted-foreground">🍳 {{ __("In the kitchen") }}</div>
+						<div class="text-xl font-extrabold text-orange-600">{{ view.now.kitchen }}</div>
+						<button v-if="view.now.kitchen_old" type="button" class="mt-1 text-xs text-muted-foreground underline" :disabled="closing" @click="closeOld">
+							{{ __("{0} old tickets left open: close them", [view.now.kitchen_old]) }}
+						</button>
+					</div>
 					<div class="card"><div class="text-xs text-muted-foreground">👥 {{ __("Staff in now") }}</div><div class="text-xl font-extrabold">{{ view.now.staff_in }}</div></div>
 					<div class="card"><div class="text-xs text-muted-foreground">⏰ {{ __("Late today") }}</div><div class="text-xl font-extrabold" :class="view.now.staff_late ? 'text-red-600' : ''">{{ view.now.staff_late }}</div></div>
 					<div class="card"><div class="text-xs text-muted-foreground">📦 {{ __("Running low") }}</div><div class="text-xl font-extrabold" :class="view.now.low_stock.length ? 'text-red-600' : ''">{{ view.now.low_stock.length }}</div></div>
@@ -140,6 +146,7 @@ interface Now {
 	out_orders: number;
 	out_total: number;
 	kitchen: number;
+	kitchen_old?: number;
 	staff_in: number;
 	staff_late: number;
 	low_stock: { item: string; item_name: string; qty: number; min: number; warehouse: string }[];
@@ -196,6 +203,7 @@ function sum(list: Branch[]): Branch {
 			out_orders: z((b) => b.now.out_orders),
 			out_total: z((b) => b.now.out_total),
 			kitchen: z((b) => b.now.kitchen),
+			kitchen_old: z((b) => b.now.kitchen_old || 0),
 			staff_in: z((b) => b.now.staff_in),
 			staff_late: z((b) => b.now.staff_late),
 			low_stock: list.flatMap((b) => b.now.low_stock),
@@ -239,6 +247,19 @@ const daysMax = computed(() => niceTop(Math.max(0, ...shownBranches.value.flatMa
 const hoursMax = computed(() => niceTop(Math.max(0, ...view.value.hours)));
 const xOf = (i: number, n: number) => P + 8 + (i * (W - P - 24)) / Math.max(1, n - 1);
 const yOf = (v: number, max: number) => 8 + (1 - v / max) * (H - 30);
+
+const closing = ref(false);
+/** Tickets left open for hours (never served on the screen): marked served. */
+async function closeOld() {
+	if (!confirm(__("Close the kitchen tickets left open for more than 12 hours? The orders and invoices don't change."))) return;
+	closing.value = true;
+	try {
+		await call("xpos.api.dashboard.close_old_tickets");
+		await load();
+	} finally {
+		closing.value = false;
+	}
+}
 
 async function load() {
 	busy.value = true;

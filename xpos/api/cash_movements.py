@@ -215,7 +215,7 @@ def create_pos_expense(payload: str | dict):
 			"doctype": "Journal Entry",
 			"posting_date": nowdate(),
 			"company": company,
-			"user_remark": f"POS Expense: {remarks}" if remarks else "POS Expense",
+			"user_remark": f"{_('POS Expense')}: {remarks}" if remarks else _("POS Expense"),
 			"accounts": [
 				{
 					"account": expense_account,

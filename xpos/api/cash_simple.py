@@ -172,7 +172,7 @@ def get_expenses(branch: str | None = None, from_date: str | None = None, to_dat
 			"kind": names.get(r.account, r.account),
 			"amount": flt(r.debit),
 			"branch": cc_branch.get(r.cost_center, ""),
-			"note": r.user_remark or "",
+			"note": (r.user_remark or "").replace("POS Expense", _("POS Expense")),
 			"by": frappe.utils.get_fullname(r.owner),
 			"from_drawer": bool(frappe.db.exists("POS Cash Movement", {"journal_entry": r.name})),
 		}

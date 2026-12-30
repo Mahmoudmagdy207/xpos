@@ -26,7 +26,7 @@
 					<option v-for="b in ctx.branches" :key="b" :value="b">🏪 {{ b }}</option>
 				</select>
 				<select v-if="tab === 'book'" v-model="mode" class="field w-auto" @change="load">
-					<option v-for="m in ctx.modes" :key="m.mode" :value="m.mode">{{ m.mode }}</option>
+					<option v-for="m in ctx.modes" :key="m.mode" :value="m.mode">{{ __(m.mode) }}</option>
 				</select>
 				<label class="text-sm">{{ __("From") }} <input v-model="fromDate" type="date" class="field w-40" @change="load" /></label>
 				<label class="text-sm">{{ __("To") }} <input v-model="toDate" type="date" class="field w-40" @change="load" /></label>
@@ -47,7 +47,7 @@
 					<label class="col">{{ __("Amount") }}<input v-model.number="exp.amount" type="number" min="0" step="any" class="field" /></label>
 					<label class="col">{{ __("Paid from") }}
 						<select v-model="exp.mode" class="field">
-							<option v-for="m in ctx.modes" :key="m.mode" :value="m.mode">{{ m.mode }}</option>
+							<option v-for="m in ctx.modes" :key="m.mode" :value="m.mode">{{ __(m.mode) }}</option>
 						</select>
 					</label>
 					<label class="col">{{ __("Date") }}<input v-model="exp.date" type="date" class="field" /></label>
@@ -85,7 +85,7 @@
 							<select v-model="fund.branch" class="field w-auto"><option v-for="b in ctx.branches" :key="b" :value="b">🏪 {{ b }}</option></select>
 						</label>
 						<label class="col">{{ __("From") }}
-							<select v-model="fund.mode" class="field w-auto"><option v-for="m in ctx.modes.filter((x) => !String(x.mode).startsWith('خزنة المرتجعات'))" :key="m.mode" :value="m.mode">{{ m.mode }}</option></select>
+							<select v-model="fund.mode" class="field w-auto"><option v-for="m in ctx.modes.filter((x) => !String(x.mode).startsWith('خزنة المرتجعات'))" :key="m.mode" :value="m.mode">{{ __(m.mode) }}</option></select>
 						</label>
 						<label class="col">{{ __("Amount") }} <input v-model.number="fund.amount" type="number" min="0" class="field w-32" /></label>
 						<label class="col">{{ __("Note") }} <input v-model="fund.note" class="field w-48" /></label>

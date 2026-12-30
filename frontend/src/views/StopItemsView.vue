@@ -19,7 +19,7 @@
 				<tbody>
 					<tr v-for="r in shown" :key="r.item" :class="r.stopped ? 'bg-red-50 dark:bg-red-950/30' : ''">
 						<td><b>{{ r.item_name }}</b></td>
-						<td class="text-xs text-muted-foreground">{{ r.group }}</td>
+						<td class="text-xs text-muted-foreground">{{ __(r.group) }}</td>
 						<td>
 							<button
 								class="rounded-full px-3 py-1 text-xs font-bold"

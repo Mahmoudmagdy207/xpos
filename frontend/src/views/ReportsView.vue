@@ -68,7 +68,7 @@
 					<tbody>
 						<tr v-for="r in items.rows" :key="r.item">
 							<td><b>{{ r.item_name }}</b></td>
-							<td class="text-xs text-muted-foreground">{{ r.group }}</td>
+							<td class="text-xs text-muted-foreground">{{ __(r.group) }}</td>
 							<td>{{ r.qty }}</td>
 							<td>{{ money(r.amount) }}</td>
 							<template v-if="!items.hide_costs">

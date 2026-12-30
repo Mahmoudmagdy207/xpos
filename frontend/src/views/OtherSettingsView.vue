@@ -39,7 +39,7 @@
 						<div class="card space-y-2">
 							<b>💳 {{ __("Ways to pay") }}</b>
 							<label v-for="m in till.modes" :key="m" class="row">
-								<span class="flex items-center gap-2"><input type="checkbox" :checked="hasMode(m)" @change="toggleMode(m)" /> {{ m }}</span>
+								<span class="flex items-center gap-2"><input type="checkbox" :checked="hasMode(m)" @change="toggleMode(m)" /> {{ __(m) }}</span>
 								<label v-if="hasMode(m)" class="flex items-center gap-1 text-xs text-muted-foreground">
 									<input type="radio" name="defmode" :checked="defaultMode === m" @change="setDefaultMode(m)" /> {{ __("Default") }}
 								</label>

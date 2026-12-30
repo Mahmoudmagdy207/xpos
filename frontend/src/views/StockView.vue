@@ -37,8 +37,8 @@
 					<tbody>
 						<tr v-for="r in shownBalance" :key="r.item" :class="isLow(r) ? 'low' : ''">
 							<td><b>{{ r.item_name }}</b></td>
-							<td class="text-xs text-muted-foreground">{{ r.group }}</td>
-							<td :class="isLow(r) ? 'font-bold text-red-600' : 'font-semibold'">{{ num(r.qty) }} <span class="text-xs text-muted-foreground">{{ r.uom }}</span></td>
+							<td class="text-xs text-muted-foreground">{{ __(r.group) }}</td>
+							<td :class="isLow(r) ? 'font-bold text-red-600' : 'font-semibold'">{{ num(r.qty) }} <span class="text-xs text-muted-foreground">{{ __(r.uom) }}</span></td>
 							<td class="text-muted-foreground">{{ r.min ? num(r.min) : "—" }}</td>
 							<td v-if="!balance.hide_costs">{{ money(r.value) }}</td>
 						</tr>
@@ -78,7 +78,7 @@
 									:placeholder="__('Type to search')"
 									@change="pickItem(r)"
 								/>
-								<span v-if="r.item" class="text-[11px] text-muted-foreground">{{ itemOf(r.item)?.uom }}</span>
+								<span v-if="r.item" class="text-[11px] text-muted-foreground">{{ __(itemOf(r.item)?.uom || '') }}</span>
 							</td>
 							<td v-if="tab === 'count'" class="text-muted-foreground">{{ r.item ? num(stockOf(r.item)) : "" }}</td>
 							<td><input v-model.number="r.qty" type="number" min="0" step="any" class="field w-28" /></td>
@@ -161,7 +161,7 @@
 					<tbody>
 						<tr v-for="(l, i) in doc.lines" :key="i">
 							<td>{{ l.item_name }}</td>
-							<td>{{ num(l.qty) }} {{ l.uom }}</td>
+							<td>{{ num(l.qty) }} {{ __(l.uom) }}</td>
 							<td v-if="l.before !== undefined" class="text-xs text-muted-foreground">{{ __("was") }} {{ num(l.before) }}</td>
 							<td v-else class="text-xs text-muted-foreground">{{ l.rate ? money(l.rate) : "" }}</td>
 						</tr>
