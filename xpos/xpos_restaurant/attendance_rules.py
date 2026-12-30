@@ -136,8 +136,91 @@ def evaluate(punches: list, rules: frappe._dict, branch: str | None = None) -> d
 	return out
 
 
-def sessions(employee: str, start, end, rules: frappe._dict | None = None) -> list[dict]:
-	"""The employee's sessions whose day is in [start, end], counted by the rules."""
+# ---------------------------------------------------------------- approved months stay as approved
+# When the owner approves a month's salaries, its attendance is kept as it was counted then
+# (Staff Payroll.xpos_snapshot): later changes to shifts, rates or rules don't change that month.
+
+
+def _month_of(day) -> str:
+	return str(getdate(day))[:7]
+
+
+def _snapshots(employee: str, month: str) -> list:
+	"""The approved payrolls of the month that may hold this employee (their branch, or all)."""
+	if not frappe.get_meta("Staff Payroll").has_field("xpos_snapshot"):
+		return []
+	cache = getattr(frappe.local, "xpos_frozen_months", None)
+	if cache is None:
+		cache = frappe.local.xpos_frozen_months = {}
+	key = month
+	if key not in cache:
+		cache[key] = frappe.get_all("Staff Payroll", filters={"month": month, "status": "Approved"}, fields=["name", "branch", "xpos_snapshot"])
+	return cache[key]
+
+
+def frozen(employee: str, month: str) -> dict | None:
+	"""The employee's attendance of an approved month, as approved (None = counted live)."""
+	import json
+
+	for p in _snapshots(employee, month):
+		try:
+			snap = json.loads(p.xpos_snapshot or "{}")
+		except Exception:
+			continue
+		got = (snap.get("attendance") or {}).get(employee)
+		if got:
+			return got
+	return None
+
+
+def _thaw(row: dict) -> frappe._dict:
+	r = frappe._dict(row)
+	r["day"] = getdate(r["day"])
+	r["punches"] = [frappe._dict(p) for p in (r.get("punches") or [])]
+	return r
+
+
+def freeze_rows(rows: list) -> list:
+	"""Sessions as plain data (kept in the approved month)."""
+	out = []
+	for r in rows:
+		d = {k: (str(v) if k in ("day", "in", "out", "shift_start") and v is not None else v) for k, v in r.items() if k != "punches"}
+		d["punches"] = [
+			{
+				"name": p.get("name"),
+				"time": str(p.get("time")),
+				"log_type": p.get("log_type"),
+				"xpos_kind": p.get("xpos_kind") or "",
+				"device_id": p.get("device_id") or "",
+				"xpos_manual_by": p.get("xpos_manual_by") or "",
+				"xpos_manual_reason": p.get("xpos_manual_reason") or "",
+			}
+			for p in (r.get("punches") or [])
+		]
+		out.append(d)
+	return out
+
+
+def employee_snapshot(employee: str, month: str) -> dict:
+	"""What is kept for one employee when a month is approved (counted live now)."""
+	start = getdate(f"{month}-01")
+	end = (start.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+	rules = employee_rules(employee)
+	rows = sessions(employee, start, end, rules, live=True)
+	money = month_money(employee, start, end, rows, rules, live=True)
+	return {"sessions": freeze_rows(rows), "money": money, "rate": rules.rate, "changed_after": 0}
+
+
+def sessions(employee: str, start, end, rules: frappe._dict | None = None, live: bool = False) -> list[dict]:
+	"""The employee's sessions whose day is in [start, end], counted by the rules (an approved
+	month as it was approved, unless live)."""
+	if not live:
+		months = sorted({str(getdate(start))[:7], str(getdate(end))[:7]} | {str(getdate(start) + timedelta(days=d))[:7] for d in range(0, (getdate(end) - getdate(start)).days + 1, 27)})
+		kept = {m: frozen(employee, m) for m in months}
+		if any(kept.values()):
+			live_rows = [r for r in sessions(employee, start, end, rules, live=True) if not kept.get(_month_of(r["day"]))]
+			old = [_thaw(r) for m, k in kept.items() if k for r in k["sessions"] if getdate(start) <= getdate(r["day"]) <= getdate(end)]
+			return sorted(live_rows + old, key=lambda r: (getdate(r["day"]), str(r.get("in") or r.get("out") or "")))
 	from xpos.xpos_restaurant import staff as S
 
 	rules = rules or employee_rules(employee)
@@ -193,8 +276,13 @@ def overtime_for(employee: str, session_punches: list) -> None:
 		).insert(ignore_permissions=True)
 
 
-def month_money(employee: str, start, end, rows: list, rules: frappe._dict | None = None) -> dict:
-	"""Late minutes, absence days and what they do to the salary (each rule optional)."""
+def month_money(employee: str, start, end, rows: list, rules: frappe._dict | None = None, live: bool = False) -> dict:
+	"""Late minutes, absence days and what they do to the salary (each rule optional); an approved
+	month as it was approved."""
+	if not live and str(getdate(start))[:7] == str(getdate(end))[:7]:
+		kept = frozen(employee, str(getdate(start))[:7])
+		if kept and kept.get("money"):
+			return dict(kept["money"])
 	rules = rules or employee_rules(employee)
 	s = settings()
 	today = getdate()

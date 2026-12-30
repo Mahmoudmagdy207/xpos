@@ -45,6 +45,9 @@ def employee_month(employee: str, month: str | None = None) -> dict:
 	rules = R.employee_rules(employee)
 	rows = R.sessions(employee, start, end, rules)
 	money = R.month_money(employee, start, end, rows, rules)
+	kept = R.frozen(employee, month)
+	if kept and kept.get("rate") is not None:
+		rules.rate = kept["rate"]  # the rate it was paid at
 	s = R.settings()
 	ot = {
 		(str(o.attendance_date), o.shift_type): o
@@ -121,6 +124,9 @@ def employee_month(employee: str, month: str | None = None) -> dict:
 	return {
 		"month": month,
 		"employee": employee,
+		# Approved month: shown as approved; "changed" if the owner changed punches afterwards.
+		"frozen": 1 if kept else 0,
+		"changed_after": cint((kept or {}).get("changed_after")),
 		"employee_name": frappe.db.get_value("Employee", employee, "employee_name"),
 		"rules": {
 			"rate": rules.rate,
@@ -217,10 +223,33 @@ def manual_log(month: str | None = None) -> list[dict]:
 	return rows
 
 
+def _refreeze(employee: str, month: str) -> None:
+	"""The owner changed a punch in an approved month: that employee's attendance in the kept
+	month is counted again and marked "changed after approval" (the salary paid stays)."""
+	import json
+
+	for p in frappe.get_all("Staff Payroll", filters={"month": month, "status": "Approved"}, fields=["name", "xpos_snapshot"]):
+		try:
+			snap = json.loads(p.xpos_snapshot or "{}")
+		except Exception:
+			continue
+		if employee not in (snap.get("attendance") or {}):
+			continue
+		frappe.local.xpos_frozen_months = {}
+		fresh = R.employee_snapshot(employee, month)
+		fresh["changed_after"] = 1
+		fresh["changed_by"] = frappe.session.user
+		fresh["changed_at"] = str(frappe.utils.now_datetime())
+		snap["attendance"][employee] = fresh
+		frappe.db.set_value("Staff Payroll", p.name, "xpos_snapshot", json.dumps(snap, ensure_ascii=False, default=str), update_modified=False)
+		frappe.local.xpos_frozen_months = {}
+
+
 def _recount(employee: str, ts) -> None:
 	"""Refresh the overtime of the shift a punch belongs to."""
 	ts = get_datetime(ts)
-	rows = R.sessions(employee, ts.date() - timedelta(days=2), ts.date() + timedelta(days=1))
+	rows = R.sessions(employee, ts.date() - timedelta(days=2), ts.date() + timedelta(days=1), live=True)
+	_refreeze(employee, str(ts)[:7])
 	best = None
 	for r in rows:
 		t0, t1 = get_datetime(r["punches"][0].time), get_datetime(r["punches"][-1].time)

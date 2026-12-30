@@ -632,6 +632,7 @@ def setup_restaurant():
 	free_company_defaults()
 	_keep_packing_at_cashier()
 	_order_notes_on()
+	_freeze_old_payrolls()
 
 	from xpos.xpos_restaurant.owner import setup as setup_owner
 
@@ -865,3 +866,22 @@ def _order_notes_on():
 	for till in frappe.get_all("POS Profile", filters={"disabled": 0}, pluck="name"):
 		frappe.db.set_value("POS Profile", till, "display_additional_notes", 1)
 	frappe.db.set_default("xpos_order_notes_on", "1")
+
+
+def _freeze_old_payrolls():
+	"""Months approved before approved months were kept: kept now (salaries from the rows saved
+	at approval, attendance counted once more)."""
+	if not frappe.get_meta("Staff Payroll").has_field("xpos_snapshot"):
+		return
+	import json
+
+	from xpos.api.staff import frozen_payroll_rows
+	from xpos.xpos_restaurant import attendance_rules as R
+
+	for p in frappe.get_all("Staff Payroll", filters={"status": "Approved", "xpos_snapshot": ["is", "not set"]}, fields=["name", "month"]):
+		try:
+			rows = frozen_payroll_rows(p.name) or []
+			snap = {"rows": rows, "attendance": {r["employee"]: R.employee_snapshot(r["employee"], p.month) for r in rows}, "at": str(frappe.utils.now_datetime()), "late": 1}
+			frappe.db.set_value("Staff Payroll", p.name, "xpos_snapshot", json.dumps(snap, ensure_ascii=False, default=str), update_modified=False)
+		except Exception:
+			frappe.log_error(title=f"XPOS: keeping approved month {p.month}")

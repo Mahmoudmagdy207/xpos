@@ -15202,3 +15202,12 @@ msgstr "احسب من أول بصمة لآخر بصمة"
 
 msgid "Wrong or repeated punches in between don't matter; two shifts the same day count as one."
 msgstr "البصمات الغلط أو المكررة اللي في النص مش بتفرق، والشيفتين في نفس اليوم بيتحسبوا شيفت واحد."
+
+msgid "This month's salaries are approved: it shows as it was approved."
+msgstr "مرتبات الشهر ده اتعتمدت: معروض زي ما اتعتمد."
+
+msgid "The owner changed punches after the approval (the salary paid stays as it was)."
+msgstr "الأونر عدّل بصمات بعد الاعتماد (المرتب اللي اتصرف زي ما هو)."
+
+msgid "Delete the shift {0}? Its {1} punches stay, and each day is counted on the shift nearest to its time. Months whose salaries are approved stay as approved."
+msgstr "تمسح الوردية {0}؟ البصمات بتاعتها ({1}) هتفضل، وكل يوم هيتحسب على أقرب وردية لوقته. والشهور اللي مرتباتها اتعتمدت هتفضل زي ما اتعتمدت."

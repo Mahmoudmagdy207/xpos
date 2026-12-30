@@ -110,14 +110,27 @@ def save_shift(data) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def delete_shift(name: str) -> dict:
-	"""Only the owner, and only a shift nobody clocked into (old punches keep their shift)."""
+	"""Only the owner. The punches stay: each day is counted on the shift nearest to its time;
+	months whose salaries are approved stay as approved (kept at approval)."""
 	_guard(True, 'shifts')
 	if not is_owner():
 		frappe.throw(_("Only the owner deletes a shift."), frappe.PermissionError)
-	if frappe.db.count("Employee Checkin", {"shift": name}):
-		frappe.throw(_("Staff already clocked into this shift: change its times instead."))
-	frappe.delete_doc("Shift Type", name, ignore_permissions=True)
-	return {"ok": True}
+	if not frappe.db.exists("Shift Type", name):
+		return {"ok": True}
+	moved = frappe.db.count("Employee Checkin", {"shift": name})
+	frappe.db.sql("UPDATE `tabEmployee Checkin` SET shift = NULL WHERE shift = %s", name)
+	for sa in frappe.get_all("Shift Assignment", filters={"shift_type": name}, fields=["name", "docstatus"]):
+		doc = frappe.get_doc("Shift Assignment", sa.name)
+		if doc.docstatus == 1:
+			doc.flags.ignore_permissions = True
+			doc.cancel()
+		frappe.delete_doc("Shift Assignment", sa.name, ignore_permissions=True, force=True)
+	frappe.db.delete("Staff Overtime", {"shift_type": name, "status": "Pending"})
+	for doctype, field in (("Staff Overtime", "shift_type"), ("Attendance", "shift"), ("Shift Request", "shift_type"), ("Employee", "default_shift")):
+		if frappe.db.has_column(doctype, field):
+			frappe.db.sql(f"UPDATE `tab{doctype}` SET `{field}` = NULL WHERE `{field}` = %s", name)
+	frappe.delete_doc("Shift Type", name, ignore_permissions=True, force=True)
+	return {"ok": True, "moved": moved}
 
 
 # ------------------------------------------------------------------ staff meals

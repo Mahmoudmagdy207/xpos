@@ -33,7 +33,7 @@
 							<td class="text-xs" dir="ltr">{{ s.from_date ? `${s.from_date} → ${s.to_date || "…"}` : "" }}</td>
 							<td class="whitespace-nowrap text-end">
 								<button class="btn-ghost !py-1 text-xs" @click="editShift(s)">✏️ {{ __("Edit") }}</button>
-								<button v-if="shifts.can_edit_all && !s.used" class="btn-ghost !py-1 text-xs text-red-600" @click="removeShift(s)">🗑</button>
+								<button v-if="shifts.can_edit_all" class="btn-ghost !py-1 text-xs text-red-600" @click="removeShift(s)">🗑</button>
 							</td>
 						</tr>
 					</tbody>
@@ -191,7 +191,10 @@ async function saveShift() {
 	}
 }
 async function removeShift(s: Row) {
-	if (!confirm(__("Delete the shift {0}?", [s.name]))) return;
+	const ask = s.used
+		? __("Delete the shift {0}? Its {1} punches stay, and each day is counted on the shift nearest to its time. Months whose salaries are approved stay as approved.", [s.name, s.used])
+		: __("Delete the shift {0}?", [s.name]);
+	if (!confirm(ask)) return;
 	try {
 		await call("xpos.api.staff_setup.delete_shift", { name: s.name });
 		await load();

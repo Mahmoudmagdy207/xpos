@@ -10,6 +10,12 @@
 			<button class="btn-ghost" @click="showLog = !showLog; showLog && loadLog()">✍ {{ __("Changes by hand") }}</button>
 		</div>
 
+		<!-- An approved month: shown as approved (later changes to shifts / rates don't touch it). -->
+		<div v-if="data && data.frozen" class="rounded-xl border p-2 text-xs" :class="data.changed_after ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-emerald-300 bg-emerald-50 text-emerald-800'">
+			🔒 {{ __("This month's salaries are approved: it shows as it was approved.") }}
+			<b v-if="data.changed_after"> ⚠️ {{ __("The owner changed punches after the approval (the salary paid stays as it was).") }}</b>
+		</div>
+
 		<div v-if="showLog" class="rounded-xl border bg-card p-3 text-sm">
 			<b>✍ {{ __("Changes by hand") }} · {{ month }}</b>
 			<table class="tbl mt-2 w-full">

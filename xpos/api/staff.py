@@ -5,6 +5,8 @@
 
 from datetime import timedelta
 
+import json
+
 import frappe
 from frappe import _
 from frappe.utils import add_months, cint, flt, get_datetime, get_first_day, get_last_day, getdate, nowdate
@@ -422,7 +424,15 @@ def get_month(month: str | None = None, branch: str | None = None) -> dict:
 	rows = []
 	mode = _split_mode()
 	leave_hours = flt(frappe.db.get_single_value("Staff Settings", "leave_day_hours")) or 8
+	# Employees whose month is approved already (any branch's payroll): as approved.
+	approved_rows: dict = {}
+	for p in frappe.get_all("Staff Payroll", filters={"month": month, "status": "Approved"}, pluck="name"):
+		for r in frozen_payroll_rows(p) or []:
+			approved_rows.setdefault(r["employee"], r)
 	for emp in frappe.get_all("Employee", filters=filters, fields=["name", "employee_name", "branch", "xpos_hourly_rate"]):
+		if emp.name in approved_rows:
+			rows.append(approved_rows[emp.name])
+			continue
 		shifts = _shifts_of(emp.name, start, end)
 		minutes = sum(r["minutes"] for r in shifts)
 		history = frappe.get_all(
@@ -478,6 +488,11 @@ def get_month(month: str | None = None, branch: str | None = None) -> dict:
 	payroll = frappe.db.get_value(
 		"Staff Payroll", {"month": month, "branch": branch or ""}, ["name", "status", "prepared_by", "approved_by"], as_dict=True
 	)
+	if payroll and payroll.status == "Approved":
+		# Approved: shown exactly as approved (today's rates and shifts don't change it).
+		kept = frozen_payroll_rows(payroll.name)
+		if kept is not None:
+			rows = kept
 	if payroll and payroll.status == "Prepared":
 		# The owner sees what the manager typed.
 		typed = dict(frappe.get_all("Staff Payroll Row", filters={"parent": payroll.name}, fields=["employee", "advances"], as_list=True))
@@ -732,9 +747,56 @@ def approve_payroll(month: str, branch: str | None = None, advances=None) -> dic
 	doc.status = "Approved"
 	doc.approved_by = frappe.session.user
 	doc.journal_entry = je.name
+	# The month as approved: later changes to rates, shifts or rules don't change it.
+	if doc.meta.has_field("xpos_snapshot"):
+		doc.xpos_snapshot = json.dumps(freeze_month(month, data["rows"]), ensure_ascii=False, default=str)
 	doc.flags.ignore_permissions = True
 	doc.save()
 	return {"name": doc.name, "status": doc.status, "journal_entry": je.name, "total_net": doc.total_net}
+
+
+def freeze_month(month: str, rows: list) -> dict:
+	"""Salaries (every figure shown on the page) and each employee's attendance, as approved."""
+	from xpos.xpos_restaurant import attendance_rules as R
+
+	return {"rows": rows, "attendance": {r["employee"]: R.employee_snapshot(r["employee"], month) for r in rows}, "at": str(frappe.utils.now_datetime())}
+
+
+def frozen_payroll_rows(payroll_name: str) -> list | None:
+	"""An approved month's rows as approved (from its snapshot, else from the rows kept then)."""
+	doc = frappe.get_doc("Staff Payroll", payroll_name)
+	if doc.get("xpos_snapshot"):
+		try:
+			return json.loads(doc.xpos_snapshot).get("rows")
+		except Exception:
+			pass
+	out = []
+	for r in doc.rows:
+		branch = frappe.db.get_value("Employee", r.employee, "branch")
+		out.append(
+			{
+				"employee": r.employee,
+				"employee_name": r.employee_name,
+				"branch": branch,
+				"hours": flt(r.hours),
+				"overtime_hours": flt(r.overtime_hours),
+				"rate": flt(r.rate),
+				"gross": flt(r.gross),
+				"leave_days": flt(r.leave_days),
+				"bonus": flt(r.bonus),
+				"deductions": flt(r.deductions),
+				"late_minutes": 0,
+				"late_deduction": 0,
+				"absent": 0,
+				"allowed_absence": 0,
+				"absence_pay": 0,
+				"absence_deduction": 0,
+				"advances": flt(r.advances),
+				"net": flt(r.net),
+				"by_branch": {branch or "": flt(r.gross)},
+			}
+		)
+	return out
 
 
 def _branch_cost_center(branch: str | None) -> str | None:
