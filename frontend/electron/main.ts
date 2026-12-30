@@ -630,7 +630,7 @@ ipcMain.handle(
 ipcMain.handle(
 	"print:network",
 	async (_event, html: string, ip: string, port: number, widthDots: number) =>
-		skipPrint("Paper (network printer)", `${ip}:${port}`, html) ? { success: true } : printHtmlToNetwork(html, ip, port, widthDots),
+		skipPrint("Paper (network printer)", `${ip}:${port}`, html, widthDots) ? { success: true } : printHtmlToNetwork(html, ip, port, widthDots),
 );
 
 ipcMain.handle("fbr:fiscalize-local", async (_event, url: string, payload: Record<string, unknown>) => {

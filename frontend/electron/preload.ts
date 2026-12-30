@@ -126,7 +126,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	testPrint: {
 		get: (): Promise<{ on: boolean; count: number }> => ipcRenderer.invoke("test-print:get"),
 		set: (on: boolean): Promise<boolean> => ipcRenderer.invoke("test-print:set", on),
-		log: (): Promise<{ at: string; kind: string; target: string; text: string }[]> => ipcRenderer.invoke("test-print:log"),
+		log: (): Promise<{ at: string; kind: string; target: string; text: string; file?: string }[]> => ipcRenderer.invoke("test-print:log"),
+		folder: (): Promise<string> => ipcRenderer.invoke("test-print:folder"),
+		open: (file: string): Promise<string> => ipcRenderer.invoke("test-print:open", file),
 		clear: (): Promise<void> => ipcRenderer.invoke("test-print:clear"),
 		onChange: (cb: (s: { on: boolean; count: number }) => void) => {
 			const h = (_e: unknown, d: { on: boolean; count: number }) => cb(d);

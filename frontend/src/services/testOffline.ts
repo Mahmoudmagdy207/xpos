@@ -68,7 +68,9 @@ export const testPrintCount = ref(0);
 type PrintApi = {
 	get: () => Promise<{ on: boolean; count: number }>;
 	set: (on: boolean) => Promise<boolean>;
-	log: () => Promise<{ at: string; kind: string; target: string; text: string }[]>;
+	log: () => Promise<{ at: string; kind: string; target: string; text: string; file?: string }[]>;
+	folder?: () => Promise<string>;
+	open?: (file: string) => Promise<string>;
 	clear: () => Promise<void>;
 	onChange: (cb: (s: { on: boolean; count: number }) => void) => () => void;
 };
@@ -93,6 +95,13 @@ export async function setTestNoPrint(on: boolean): Promise<void> {
 
 export async function testPrintLog() {
 	return (await printApi()?.log().catch(() => [])) || [];
+}
+
+/** The folder of the test papers (PDFs), or one of them. */
+export async function openTestPapers(file?: string): Promise<void> {
+	const a = printApi();
+	if (file) await a?.open?.(file).catch(() => undefined);
+	else await a?.folder?.().catch(() => undefined);
 }
 
 export async function clearTestPrintLog(): Promise<void> {

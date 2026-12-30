@@ -34,13 +34,17 @@
 			<div class="max-h-[80vh] w-[42rem] overflow-y-auto rounded-xl bg-card p-4 shadow-xl">
 				<div class="mb-2 flex items-center gap-2">
 					<b>🖨️ {{ __("Papers that would have printed") }} ({{ printLog.length }})</b>
-					<button class="ms-auto rounded-md border border-border px-2 py-1 text-xs" @click="clearPrintLog">{{ __("Clear the list") }}</button>
+					<button class="ms-auto rounded-md border border-border px-2 py-1 text-xs" @click="openTestPapers()">📂 {{ __("PDF folder") }}</button>
+					<button class="rounded-md border border-border px-2 py-1 text-xs" @click="clearPrintLog">{{ __("Clear the list") }}</button>
 					<button class="rounded-md bg-red-600 px-2 py-1 text-xs font-bold text-white" @click="endTestNoPrint">{{ __("End the test") }}</button>
 					<button class="rounded-md border border-border px-2 py-1 text-xs" @click="showPrintLog = false">✕</button>
 				</div>
 				<p v-if="!printLog.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
 				<div v-for="(p, i) in printLog" :key="i" class="border-t border-border py-2 text-xs">
-					<div class="flex gap-2 font-semibold"><span dir="ltr">{{ p.at.slice(11, 19) }}</span><span>{{ __(p.kind) }}</span><span class="text-muted-foreground" dir="ltr">{{ p.target }}</span></div>
+					<div class="flex gap-2 font-semibold">
+						<span dir="ltr">{{ p.at.slice(11, 19) }}</span><span>{{ __(p.kind) }}</span><span class="text-muted-foreground" dir="ltr">{{ p.target }}</span>
+						<button v-if="p.file" class="ms-auto text-primary underline" @click="openTestPapers(p.file)">📄 PDF</button>
+					</div>
 					<div class="text-muted-foreground" dir="auto">{{ p.text }}</div>
 				</div>
 			</div>
@@ -240,7 +244,7 @@
 </template>
 
 <script setup lang="ts">
-import { testOffline, setTestOffline, testNoPrint, testPrintCount, setTestNoPrint, testPrintLog, clearTestPrintLog } from "@/services/testOffline";
+import { testOffline, setTestOffline, testNoPrint, testPrintCount, setTestNoPrint, testPrintLog, clearTestPrintLog, openTestPapers } from "@/services/testOffline";
 
 import { ref, computed, inject, onMounted, onUnmounted, type Ref } from "vue";
 import OfflinePendingPanel from "@/components/offline/OfflinePendingPanel.vue";
@@ -319,7 +323,7 @@ const authStore = useAuthStore();
 const canTestOffline = computed(() => isElectron());
 const testTarget = ref<"offline" | "print">("offline");
 const showPrintLog = ref(false);
-const printLog = ref<{ at: string; kind: string; target: string; text: string }[]>([]);
+const printLog = ref<{ at: string; kind: string; target: string; text: string; file?: string }[]>([]);
 async function toggleTestNoPrint() {
 	if (testNoPrint.value) {
 		printLog.value = await testPrintLog();

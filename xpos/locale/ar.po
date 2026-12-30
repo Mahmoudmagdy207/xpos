@@ -15706,3 +15706,12 @@ msgstr "من غير منطقة"
 
 msgid "Number of materials"
 msgstr "عدد الخامات"
+
+msgid "PDF folder"
+msgstr "فولدر الـ PDF"
+
+msgid "No sale to print yet on this computer."
+msgstr "لسه مفيش فاتورة على الجهاز ده تتطبع."
+
+msgid "Point of Sale System"
+msgstr "نظام نقاط البيع"
