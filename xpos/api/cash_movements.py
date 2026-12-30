@@ -156,6 +156,27 @@ def get_cash_movement_context(pos_profile: str):
 
 
 @frappe.whitelist()
+def ensure_drawer_has(opening, amount) -> None:
+	"""Money paid out of the drawer can't be more than the cash in it (the closing would go
+	below zero). Checked online; a payout made without internet is recorded as it happened."""
+	if not opening or flt(amount) <= 0:
+		return
+	from xpos.api.restaurant import _expected_cash
+
+	try:
+		_mode, cash = _expected_cash(opening)
+	except Exception:
+		return  # can't work it out: never stop the cashier for it
+	if flt(amount) > flt(cash) + 0.009:
+		frappe.throw(
+			_("The drawer has only {0} in cash: you can't pay out {1}.").format(
+				frappe.format_value(max(flt(cash), 0), {"fieldtype": "Currency"}),
+				frappe.format_value(flt(amount), {"fieldtype": "Currency"}),
+			),
+			title=_("Not enough cash in the drawer"),
+		)
+
+
 def create_pos_expense(payload: str | dict):
 	"""Creates a POS Expense cash movement with journal entry."""
 
@@ -189,6 +210,8 @@ def create_pos_expense(payload: str | dict):
 	profile = resolve_pos_profile(opening.pos_profile)
 	ensure_cash_movement_allowed(profile, "Expense")
 	amount = validate_cash_movement_amount(profile, payload.get("amount"))
+	if not cint(payload.get("offline")):
+		ensure_drawer_has(opening, amount)
 
 	company = opening.company
 	cost_center = profile.get("cost_center") or frappe.db.get_value("Company", company, "cost_center")

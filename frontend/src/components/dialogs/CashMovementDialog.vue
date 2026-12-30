@@ -306,7 +306,7 @@ async function submit() {
 				queueAction({
 					kind: "payout",
 					method: "xpos.api.cash_movements.create_pos_expense",
-					args: { payload: JSON.stringify(payload) },
+					args: { payload: JSON.stringify({ ...payload, offline: 1 }) },
 					local_shift: String(posStore.posOpeningShift?.name || ""),
 					amount: amount.value,
 					label: reason.value || expenseAccount.value,

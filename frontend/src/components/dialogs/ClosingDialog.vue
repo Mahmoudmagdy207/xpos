@@ -398,7 +398,7 @@ function buildClosingDetails(data: ClosingSummary): ClosingDetail[] {
 				posStore.invoiceCurrency,
 			opening_amount: openingBalances[mode]?.amount ?? 0,
 			expected_amount: expected,
-			closing_amount: expected,
+			closing_amount: Math.max(0, expected), // a drawer never holds less than nothing
 			difference: 0,
 		};
 	});

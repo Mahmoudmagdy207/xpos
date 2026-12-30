@@ -176,6 +176,10 @@ def pay_staff(payload: str | dict) -> dict:
 	opening = frappe.get_doc("POS Opening Shift", opening_name) if opening_name and frappe.db.exists("POS Opening Shift", opening_name) else None
 	profile = resolve_pos_profile(pos_profile)
 	ensure_cash_movement_allowed(profile, "Expense")
+	if not offline:
+		from xpos.api.cash_movements import ensure_drawer_has
+
+		ensure_drawer_has(opening, amount)
 	company = opening.company if opening else profile.company
 	from xpos.api.staff import _advance_account
 

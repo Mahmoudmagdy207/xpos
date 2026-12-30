@@ -15757,3 +15757,12 @@ msgstr "كل كاشير يشوف أوردراته النشطة بس"
 
 msgid "Offline invoices"
 msgstr "فواتير من غير نت"
+
+msgid "The amount for {0} is out of range."
+msgstr "المبلغ المكتوب لـ {0} مش مقبول (مينفعش يبقى بالسالب أو كبير أوي)."
+
+msgid "The drawer has only {0} in cash: you can't pay out {1}."
+msgstr "الدرج فيه {0} كاش بس: مينفعش تصرف {1}."
+
+msgid "Not enough cash in the drawer"
+msgstr "الكاش اللي في الدرج مش مكفي"
