@@ -976,10 +976,12 @@ export function initSyncEngine(context: SyncContext): void {
 		}
 	});
 
-	ipcMain.handle("trigger-sync", async () => {
+	ipcMain.handle("trigger-sync", async (_e, withStuck?: boolean) => {
 		// A background cycle may be running: let it finish, then run the cashier's own (prioritised) one.
 		for (let i = 0; syncState.isSyncing && i < 600; i++) await new Promise((r) => setTimeout(r, 500));
 		if (syncState.isSyncing) return false;
+		// The cashier's "Sync now" also sends the sales that were set aside (tried again now).
+		if (withStuck) await requeueStuckInvoices();
 		await runSyncCycle(true);
 		return true;
 	});
@@ -1041,7 +1043,31 @@ export function updateSyncContext(context: Partial<SyncContext>): void {
 	}
 }
 
+/**
+ * Sales set aside after repeated errors are tried again: every few minutes by themselves, and at
+ * once from "Sync now". The cause is often fixed on the server meanwhile; a sale is never doubled
+ * (the server knows it by its local id). Price / fiscal reviews wait for a person.
+ */
+export async function requeueStuckInvoices(): Promise<number> {
+	try {
+		const res = await execute(
+			"UPDATE `pending_invoices` SET `status` = 'pending', `retry_count` = 0 WHERE `status` IN ('dead_letter', 'failed')",
+			[],
+		);
+		return Number((res as { affectedRows?: number } | null)?.affectedRows || 0);
+	} catch (error) {
+		log.warn(`Could not requeue stuck sales: ${error instanceof Error ? error.message : String(error)}`);
+		return 0;
+	}
+}
+let requeueId: ReturnType<typeof setInterval> | null = null;
+
 function startPeriodicSync(): void {
+	if (requeueId) clearInterval(requeueId);
+	requeueId = setInterval(() => {
+		if (isOnline()) void requeueStuckInvoices();
+	}, 5 * 60_000);
+
 	if (syncIntervalId) clearInterval(syncIntervalId);
 	syncIntervalId = setInterval(() => {
 		if (isOnline() && !syncState.isSyncing) {

@@ -103,6 +103,20 @@
 							</button>
 						</template>
 					</template>
+					<!-- A cashier sees the sales still on this computer (and the ones that need attention). -->
+					<template v-if="!showDiagnostics && (offlineStore.deadLetterCount > 0 || offlineStore.pendingCount > 0)">
+						<div class="h-px bg-border mx-3 my-2" />
+						<button
+							class="w-[calc(100%-12px)] mx-1.5 rounded-lg flex items-center justify-between px-3 py-2 text-[14px] hover:bg-muted"
+							@click.stop="activeMenu = null; showOfflinePanel = true"
+						>
+							<span class="flex items-center gap-2.5">
+								<RefreshCw class="w-4 h-4 text-muted-foreground" />
+								{{ __("Offline invoices") }}
+							</span>
+							<span class="text-[11px] font-bold rounded-full px-2" :class="offlineStore.deadLetterCount > 0 ? 'bg-destructive text-destructive-foreground' : 'bg-muted'">{{ offlineStore.deadLetterCount || offlineStore.pendingCount }}</span>
+						</button>
+					</template>
 					<template v-if="showDiagnostics">
 						<div class="h-px bg-border mx-3 my-2" />
 						<div class="px-4 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
@@ -639,7 +653,10 @@ async function triggerSync() {
 	try {
 		// First what the cashier asked for: the receipt layout, then prices and items (main process).
 		await posStore.refreshReceiptContext(posStore.profileName);
-		const started = await window.electronAPI.triggerSync();
+		// A cashier's "Sync now" also sends the sales set aside after errors (the owner / admin
+		// retries those from Offline invoices).
+		const started = await window.electronAPI.triggerSync(!isOwner.value);
+		void offlineStore.loadPendingInvoices();
 		if (!started) showSuccess(__("A sync is already running"));
 		else showSuccess(__("Sync finished"));
 	} finally {

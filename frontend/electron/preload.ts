@@ -122,7 +122,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		read: (name: string): Promise<string> => ipcRenderer.invoke("logs:read", name),
 	},
 
-	triggerSync: (): Promise<boolean> => ipcRenderer.invoke("trigger-sync"),
+	triggerSync: (withStuck?: boolean): Promise<boolean> => ipcRenderer.invoke("trigger-sync", !!withStuck),
 	testPrint: {
 		get: (): Promise<{ on: boolean; count: number }> => ipcRenderer.invoke("test-print:get"),
 		set: (on: boolean): Promise<boolean> => ipcRenderer.invoke("test-print:set", on),

@@ -15754,3 +15754,6 @@ msgstr "كل كاشير يشوف أوردراته النشطة بس (لو مقف
 
 msgid "Each cashier sees only their own active orders"
 msgstr "كل كاشير يشوف أوردراته النشطة بس"
+
+msgid "Offline invoices"
+msgstr "فواتير من غير نت"
