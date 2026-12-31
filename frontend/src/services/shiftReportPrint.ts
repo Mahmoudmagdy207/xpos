@@ -116,18 +116,19 @@ export function buildShiftReportHtml(r: ShiftReport, opts: { title?: string; bli
 	const mealsBody = (r.meals || []).map((m) => row(`${esc(m.employee)} — ${esc(m.item)}`, `× ${m.qty}`)).join("");
 	const list = (rows: { name: string; qty: number; amount: number }[] | undefined) =>
 		(rows || []).map((i) => `<tr><td>${esc(i.name)}</td><td class="c">${qty(i.qty)}</td><td class="n">${money(i.amount)}</td></tr>`).join("");
-	const section = (title: string, body: string, head = "") =>
-		body ? `<h2>${esc(title)}</h2><table>${head}${body}</table>` : "";
+	const section = (title: string, body: string, head = "", cls = "") =>
+		body ? `<h2>${esc(title)}</h2><table${cls ? ` class="${cls}"` : ""}>${head}${body}</table>` : "";
 	const itemHead = `<tr><th>${esc(__("Item"))}</th><th class="c">${esc(__("Qty"))}</th><th class="n">${esc(__("Amount"))}</th></tr>`;
 	const printed = new Date().toLocaleString();
 	return `<!DOCTYPE html><html dir="${rtl ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${esc(opts.title || __("Shift report"))}</title><style>
 		@page { size: 80mm auto; margin: 2mm; }
-		body{font-family:Tahoma,"Segoe UI",Arial,sans-serif;width:76mm;margin:0;padding:1mm;color:#000;font-size:9.5pt}
+		*{box-sizing:border-box}
+		body{font-family:Tahoma,"Segoe UI",Arial,sans-serif;width:72mm;max-width:100%;margin:0 auto;padding:0;color:#000;font-size:9.5pt;overflow-wrap:anywhere}
 		h1{font-size:13pt;text-align:center;margin:0 0 1mm} h2{font-size:10.5pt;margin:3mm 0 1mm;border-bottom:1px solid #000}
 		.c{text-align:center} .n{text-align:${rtl ? "left" : "right"};white-space:nowrap;direction:ltr}
 		table{width:100%;border-collapse:collapse} td,th{padding:.6mm 0;border-bottom:1px dashed #999;vertical-align:top}
 		th{font-size:8.5pt;text-align:start} tr.tot td{border-top:1px solid #000}
-		.meta td:first-child{width:24mm;color:#333} .foot{text-align:center;font-size:8pt;margin-top:3mm}
+		.meta td:first-child{width:22mm;color:#333} table.closing td,table.closing th{font-size:8pt;padding-inline:.4mm} .foot{text-align:center;font-size:8pt;margin-top:3mm}
 	</style></head><body>
 		<h1>${esc(opts.title || __("Shift report"))}</h1>
 		<table class="meta">
@@ -143,7 +144,7 @@ export function buildShiftReportHtml(r: ShiftReport, opts: { title?: string; bli
 		${section(__("Paid out of the drawer"), payoutsBody)}
 		${section(__("Money back for orders of earlier shifts"), refundRows(r.old_refunds, true))}
 		${section(__("Free orders"), refundRows(r.free_orders, false))}
-		${section(__("Closing"), closing, closingHead)}
+		${section(__("Closing"), closing, closingHead, "closing")}
 		${section(`${__("Items sold")} (${r.items.length})`, list(r.items), itemHead)}
 		${section(__("Extras"), list(r.extras), itemHead)}
 		${section(__("Returned items"), list(r.returned_items), itemHead)}
