@@ -126,6 +126,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	// Mirror of the browser storage in the local database (phase 1 of keeping everything there).
 	kv: {
 		all: (): Promise<Record<string, string>> => ipcRenderer.invoke("kv:all"),
+		allSource: (): Promise<{ values: Record<string, string>; source: "db" | "cache" }> => ipcRenderer.invoke("kv:all-source"),
 		write: (ops: { k: string; v: string | null; t: number }[]): Promise<void> => ipcRenderer.invoke("kv:write", ops),
 		backupNow: (): Promise<string | null> => ipcRenderer.invoke("kv:backup-now"),
 	},

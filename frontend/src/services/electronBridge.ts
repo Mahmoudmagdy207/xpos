@@ -60,6 +60,7 @@ export interface ElectronAPI {
 	triggerSync: (withStuck?: boolean) => Promise<boolean>;
 	kv?: {
 		all: () => Promise<Record<string, string>>;
+		allSource?: () => Promise<{ values: Record<string, string>; source: "db" | "cache" }>;
 		write: (ops: { k: string; v: string | null; t: number }[]) => Promise<void>;
 		backupNow: () => Promise<string | null>;
 	};

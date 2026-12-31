@@ -186,8 +186,9 @@ async function initializeNumberFormat(): Promise<void> {
 	// Desktop: values missing from the browser storage come back from the local database first.
 	if (isElectron()) {
 		try {
-			const { startStorageMirror } = await import("@/services/storageMirror");
-			await startStorageMirror();
+			const { startDatabaseStorage, startStorageMirror } = await import("@/services/storageMirror");
+			// Phase 3: the database only; if that cannot start, phase 2 (mirror) so nothing stops.
+			if (!(await startDatabaseStorage().catch(() => false))) await startStorageMirror();
 		} catch (error) {
 			console.warn("[XPOS] Storage mirror failed to start", error);
 		}

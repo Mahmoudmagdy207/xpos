@@ -70,3 +70,40 @@ describe("storage mirror phase 2", () => {
 		expect(JSON.parse(localStorage.getItem("__xpos_mirror_dirty") || "[]")).not.toContain("b");
 	});
 });
+
+describe("storage phase 3 (database only)", () => {
+	it("replaces localStorage with the database store and empties the browser storage", async () => {
+		vi.resetModules();
+		const db: Record<string, string> = { a: "db-a" };
+		(window as unknown as { electronAPI: unknown }).electronAPI = {
+			kv: {
+				all: async () => ({ ...db }),
+				allSource: async () => ({ values: { ...db }, source: "db" }),
+				write: async (ops: { k: string; v: string | null }[]) => {
+					for (const o of ops) {
+						if (o.v === null) delete db[o.k];
+						else db[o.k] = o.v;
+					}
+				},
+			},
+			db: { logWarning: async () => undefined },
+		};
+		const legacy = window.localStorage;
+		legacy.clear();
+		legacy.setItem("only_browser", "1");
+		const { startDatabaseStorage } = await import("@/services/storageMirror");
+		expect(await startDatabaseStorage()).toBe(true);
+		expect(localStorage.getItem("a")).toBe("db-a");
+		expect(localStorage.getItem("only_browser")).toBe("1");
+		expect(db.only_browser).toBe("1");
+		expect(legacy.length).toBe(0); // nothing left in the browser storage
+		localStorage.setItem("x", "y");
+		expect(Object.keys(localStorage)).toContain("x");
+		await new Promise((r) => setTimeout(r, 700));
+		expect(db.x).toBe("y");
+		expect(legacy.getItem("x")).toBeNull();
+		localStorage.removeItem("a");
+		await new Promise((r) => setTimeout(r, 700));
+		expect(db.a).toBeUndefined();
+	});
+});

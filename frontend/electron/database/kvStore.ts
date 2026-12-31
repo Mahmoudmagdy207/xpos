@@ -22,6 +22,34 @@ const SENSITIVE = [/^xpos_offline_users$/, /^xpos_offline_current$/, /count_code
 const isSensitive = (key: string) => SENSITIVE.some((r) => r.test(key));
 
 const journalFile = () => path.join(app.getPath("userData"), "kv-journal.enc");
+/** Encrypted copy of every value (phase 3): read when the database cannot be reached at start. */
+const cacheFile = () => path.join(app.getPath("userData"), "kv-cache.enc");
+const cache = new Map<string, string>();
+let cacheLoaded = false;
+let cacheTimer: ReturnType<typeof setTimeout> | null = null;
+
+function loadCache(): void {
+	if (cacheLoaded) return;
+	cacheLoaded = true;
+	try {
+		const plain = decryptSecret(fs.readFileSync(cacheFile(), "utf8")) || "{}";
+		for (const [k, v] of Object.entries(JSON.parse(plain) as Record<string, string>)) cache.set(k, v);
+	} catch {
+		/* no cache yet */
+	}
+}
+
+function saveCacheSoon(): void {
+	if (cacheTimer) return;
+	cacheTimer = setTimeout(() => {
+		cacheTimer = null;
+		try {
+			fs.writeFileSync(cacheFile(), encryptSecret(JSON.stringify(Object.fromEntries(cache))), "utf8");
+		} catch (err) {
+			log.warn("Writing the storage cache failed", err);
+		}
+	}, 2000);
+}
 const backupDir = () => path.join(app.getPath("userData"), "backups");
 
 let tableReady = false;
@@ -100,6 +128,12 @@ async function replayJournal(): Promise<void> {
 }
 
 async function write(ops: Op[]): Promise<void> {
+	loadCache();
+	for (const op of ops) {
+		if (op.v === null) cache.delete(op.k);
+		else cache.set(op.k, op.v);
+	}
+	saveCacheSoon();
 	await replayJournal().catch(() => undefined);
 	const failed: Op[] = [];
 	for (const op of ops) {
@@ -116,20 +150,33 @@ async function write(ops: Op[]): Promise<void> {
 }
 
 async function all(): Promise<Record<string, string>> {
-	const out: Record<string, string> = {};
+	return (await allWithSource()).values;
+}
+
+/** Every value: from the database, or (database away) from the encrypted cache file. */
+async function allWithSource(): Promise<{ values: Record<string, string>; source: "db" | "cache" }> {
+	loadCache();
+	let out: Record<string, string> = {};
+	let source: "db" | "cache" = "db";
 	try {
 		await ensureTable();
 		const rows = await query<{ key: string; value: string }>("SELECT `key`, `value` FROM `kv_store`");
 		for (const r of rows) out[r.key] = isSensitive(r.key) ? decryptSecret(r.value) ?? "" : r.value;
 	} catch (err) {
-		log.warn("Reading the storage mirror failed", err);
+		log.warn("Database not reachable: values read from the encrypted cache", err);
+		out = Object.fromEntries(cache);
+		source = "cache";
 	}
-	// What is still only in the journal is newer.
 	for (const op of readJournal()) {
 		if (op.v === null) delete out[op.k];
 		else out[op.k] = op.v;
 	}
-	return out;
+	if (source === "db") {
+		cache.clear();
+		for (const [k, v] of Object.entries(out)) cache.set(k, v);
+		saveCacheSoon();
+	}
+	return { values: out, source };
 }
 
 // ------------------------------------------------------------------ hourly backup
@@ -168,6 +215,7 @@ async function backupNow(): Promise<string | null> {
 
 export function initKvStore(): void {
 	ipcMain.handle("kv:all", () => all());
+	ipcMain.handle("kv:all-source", () => allWithSource());
 	ipcMain.handle("kv:write", (_e, ops: Op[]) => write(Array.isArray(ops) ? ops.slice(0, 500) : []));
 	ipcMain.handle("kv:backup-now", () => backupNow());
 	// Database back after an outage: the journal goes in.

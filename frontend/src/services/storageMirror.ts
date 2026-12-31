@@ -32,6 +32,7 @@ const origRemove = proto.removeItem;
 const origClear = proto.clear;
 
 const waiting = new Map<string, Op>();
+let dbOnly = false;
 
 /** Keys changed here and not yet confirmed written to the database (kept across restarts). */
 const DIRTY = "__xpos_mirror_dirty";
@@ -58,6 +59,8 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 function queue(k: string, v: string | null): void {
 	if (k === DIRTY) return;
 	waiting.set(k, { k, v, t: Date.now() });
+	if (!timer) timer = setTimeout(flush, 500);
+	if (dbOnly) return; // phase 3: the main process journal keeps unsent changes
 	const d = dirty();
 	if (!d.has(k)) {
 		d.add(k);
@@ -74,9 +77,11 @@ async function flush(): Promise<void> {
 	waiting.clear();
 	try {
 		await api.write(ops);
-		const d = dirty();
-		for (const op of ops) if (!waiting.has(op.k)) d.delete(op.k);
-		saveDirty(d);
+		if (!dbOnly) {
+			const d = dirty();
+			for (const op of ops) if (!waiting.has(op.k)) d.delete(op.k);
+			saveDirty(d);
+		}
 	} catch {
 		// The main process keeps a journal when the database is away; only an IPC failure lands here.
 		for (const op of ops) if (!waiting.has(op.k)) waiting.set(op.k, op);
@@ -150,4 +155,113 @@ function compare(saved: Record<string, string>): void {
 		}
 	}
 	if (diff) note(`${diff} value(s) differed from the database: written again`);
+}
+
+
+// ------------------------------------------------------------------ phase 3: the database only
+
+/** True once the browser storage is replaced by the database-backed one. */
+export function storageIsDatabaseOnly(): boolean {
+	return dbOnly;
+}
+
+/**
+ * Phase 3: `localStorage` itself becomes a store held in memory and kept in the local database
+ * (an encrypted copy file is used when the database is away). Nothing is written to the browser
+ * storage any more; what it still held is moved to the database once, then it is emptied. If this
+ * cannot start, phase 2 (mirror) runs instead, so the cashier is never stopped.
+ */
+export async function startDatabaseStorage(): Promise<boolean> {
+	const api = (window as unknown as { electronAPI?: { kv?: Partial<KvApi> & { allSource?: () => Promise<{ values: Record<string, string>; source: "db" | "cache" }> } } }).electronAPI?.kv;
+	if (started || !api?.allSource || !api.write) return false;
+	const res = await api.allSource().catch(() => null);
+	if (!res) return false;
+	const legacy = window.localStorage;
+	const map = new Map<string, string>(Object.entries(res.values || {}).filter(([, v]) => typeof v === "string"));
+	// What only the browser storage has (or changed there and not confirmed) moves to the database.
+	const pending = dirty();
+	const moving: Op[] = [];
+	for (const k of Object.keys(legacy)) {
+		if (k === DIRTY) continue;
+		const v = legacy.getItem(k);
+		if (v === null) continue;
+		if (pending.has(k) || !map.has(k)) {
+			map.set(k, v);
+			moving.push({ k, v, t: Date.now() });
+		}
+	}
+	if (moving.length) await api.write(moving);
+
+	const store = {
+		getItem(k: string): string | null {
+			const v = map.get(String(k));
+			return v === undefined ? null : v;
+		},
+		setItem(k: string, v: string): void {
+			const key = String(k);
+			const value = String(v);
+			map.set(key, value);
+			queue(key, value);
+		},
+		removeItem(k: string): void {
+			const key = String(k);
+			if (map.delete(key)) queue(key, null);
+		},
+		clear(): void {
+			for (const k of map.keys()) queue(k, null);
+			map.clear();
+		},
+		key(i: number): string | null {
+			return [...map.keys()][i] ?? null;
+		},
+		get length(): number {
+			return map.size;
+		},
+	};
+	const proxy = new Proxy(store, {
+		get(t, p) {
+			if (typeof p === "string" && !(p in t)) return map.get(p);
+			return Reflect.get(t, p);
+		},
+		set(t, p, v) {
+			if (typeof p === "string" && !(p in t)) {
+				store.setItem(p, v);
+				return true;
+			}
+			return Reflect.set(t, p, v);
+		},
+		has(t, p) {
+			return p in t || (typeof p === "string" && map.has(p));
+		},
+		deleteProperty(_t, p) {
+			store.removeItem(String(p));
+			return true;
+		},
+		ownKeys() {
+			return [...map.keys()];
+		},
+		getOwnPropertyDescriptor(_t, p) {
+			if (typeof p === "string" && map.has(p)) return { value: map.get(p), enumerable: true, configurable: true, writable: true };
+			return undefined;
+		},
+	}) as unknown as Storage;
+	try {
+		Object.defineProperty(window, "localStorage", { configurable: true, get: () => proxy });
+	} catch {
+		return false;
+	}
+	if (window.localStorage !== proxy) return false;
+	started = true;
+	dbOnly = true;
+	// The browser storage is emptied once its values are safely in the database (or the journal).
+	if (res.source === "db") {
+		try {
+			Storage.prototype.clear.call(legacy);
+		} catch {
+			/* nothing */
+		}
+	}
+	note(`database only (${map.size} values, from ${res.source}${moving.length ? `, ${moving.length} moved` : ""})`);
+	window.addEventListener("beforeunload", () => void flush());
+	return true;
 }
