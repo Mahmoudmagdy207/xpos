@@ -1004,6 +1004,18 @@ def refresh_closing_expected(opening_name: str) -> None:
 		doc.add_comment("Info", _("Expected amounts updated: a drawer payout arrived after closing ({0})").format("; ".join(changed)))
 
 
+@frappe.whitelist(methods=["POST"])
+def recalc_closing(opening_shift: str) -> dict:
+	"""Owner only: work a closed shift's expected amounts out again (e.g. after money that reached
+	the server late). Leaves a note on the closing with the old and new figures."""
+	if "System Manager" not in frappe.get_roles():
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	refresh_closing_expected(opening_shift)
+	name = frappe.db.get_value("POS Closing Shift", {"pos_opening_shift": opening_shift, "docstatus": 1}, "name")
+	rows = frappe.get_all("POS Closing Shift Detail", filters={"parent": name}, fields=["mode_of_payment", "expected_amount", "closing_amount", "difference"]) if name else []
+	return {"closing": name, "rows": rows}
+
+
 @frappe.whitelist()
 def desktop_shift_matches(name: str, pos_profile: str) -> bool:
 	"""Whether the server shift a computer linked to its local shift is really on that till
