@@ -170,6 +170,7 @@
 					<b>🍽️ {{ __("Staff meals") }}</b>
 					<label class="flex items-center gap-2 text-sm"><input v-model="rules.meal_expiry_enabled" type="checkbox" :true-value="1" :false-value="0" :disabled="!rules.can_edit" /> {{ __("Remove meals not handed over") }}</label>
 					<label v-if="rules.meal_expiry_enabled" class="row">{{ __("Remove them at") }}<input v-model="rules.meal_expiry_time" type="time" class="field w-32" dir="ltr" :disabled="!rules.can_edit" /></label>
+					<label class="flex items-center gap-2 text-sm"><input v-model="rules.meal_on_manual_punch" type="checkbox" :true-value="1" :false-value="0" :disabled="!rules.can_edit" /> {{ __("A clock-in added by hand today gets the meal") }}</label>
 				</div>
 				<div class="card space-y-3">
 					<b>💵 {{ __("Salaries and leave") }}</b>

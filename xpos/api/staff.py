@@ -255,6 +255,7 @@ def get_settings() -> dict:
 	return {
 		"meal_expiry_enabled": cint(s.meal_expiry_enabled),
 		"meal_expiry_time": str(s.meal_expiry_time or "07:00:00")[:5],
+		"meal_on_manual_punch": cint(s.get("meal_on_manual_punch")) if s.meta.has_field("meal_on_manual_punch") else 0,
 		"salary_cost_split": s.get("salary_cost_split") or "Home branch",
 		"late_deduct": cint(s.get("late_deduct")),
 		"late_grace_minutes": cint(s.get("late_grace_minutes")),
@@ -268,7 +269,7 @@ def get_settings() -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def save_settings(meal_expiry_enabled=0, meal_expiry_time: str | None = None, salary_cost_split: str | None = None, rules=None) -> dict:
+def save_settings(meal_expiry_enabled=0, meal_expiry_time: str | None = None, salary_cost_split: str | None = None, rules=None, meal_on_manual_punch=None) -> dict:
 	_guard(True, 'staff_info')
 	s = frappe.get_single("Staff Settings")
 	if rules:
@@ -297,6 +298,8 @@ def save_settings(meal_expiry_enabled=0, meal_expiry_time: str | None = None, sa
 		if salary_cost_split in ("Home branch", "By hours"):
 			s.salary_cost_split = salary_cost_split
 	s.meal_expiry_enabled = cint(meal_expiry_enabled)
+	if meal_on_manual_punch is not None and s.meta.has_field("meal_on_manual_punch"):
+		s.meal_on_manual_punch = cint(meal_on_manual_punch)
 	if meal_expiry_time:
 		s.meal_expiry_time = meal_expiry_time if len(meal_expiry_time) > 5 else meal_expiry_time + ":00"
 	s.flags.ignore_permissions = True

@@ -294,7 +294,15 @@ def add_punch(employee: str, time: str, log_type: str, reason: str = "") -> dict
 		doc.db_set("shift", shift, update_modified=False)
 	_recount(employee, ts)
 	_log("Added", employee, ts, log_type, reason.strip())
-	return {"name": doc.name}
+	# A clock-in added by hand for today gets the day's meal too (Staff Settings: on by default).
+	meal = None
+	if log_type == "IN" and getdate(ts) == getdate(nowdate()):
+		settings = frappe.get_single("Staff Settings")
+		if not settings.meta.has_field("meal_on_manual_punch") or cint(settings.get("meal_on_manual_punch")):
+			from xpos.api.attendance import queue_meal
+
+			meal = queue_meal(employee, ts, emp.branch, shift)
+	return {"name": doc.name, "meal": meal}
 
 
 @frappe.whitelist(methods=["POST"])

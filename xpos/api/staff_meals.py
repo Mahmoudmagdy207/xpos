@@ -147,15 +147,34 @@ def _meal_account(company: str) -> str:
 	return name
 
 
+def _meal_note_users(branch: str | None) -> list[str]:
+	"""Who hears of a staff meal handed over with nothing in stock: by permissions. The owner, and
+	whoever may manage staff meals (their job, or a manager role without a job) in that branch."""
+	from xpos.api.staff_setup import ROLES
+	from xpos.xpos_restaurant.access import level
+	from xpos.xpos_restaurant.branches import user_branches
+
+	out = []
+	for user in frappe.get_all("User", filters={"enabled": 1, "user_type": "System User", "name": ["not in", ["Administrator", "Guest"]]}, pluck="name"):
+		roles = set(frappe.get_roles(user))
+		if "System Manager" in roles:
+			out.append(user)
+			continue
+		lvl = level("shifts", user)
+		if not (bool(ROLES & roles) if lvl is None else lvl != "none"):
+			continue
+		allowed = user_branches(user)
+		if branch and allowed is not None and branch not in allowed:
+			continue
+		out.append(user)
+	return out
+
+
 def _tell_managers(meal, profile) -> None:
 	"""A meal handed over with nothing in stock: a note to the owner / branch managers."""
 	try:
 		item_name = frappe.db.get_value("Item", meal.item, "item_name") or meal.item
-		users = set(frappe.get_all("Has Role", filters={"role": ["in", ["System Manager", "Restaurant Manager"]], "parenttype": "User"}, pluck="parent"))
-		users -= {"Administrator", "Guest"}
-		for user in users:
-			if not frappe.db.get_value("User", user, "enabled"):
-				continue
+		for user in _meal_note_users(meal.branch):
 			frappe.get_doc(
 				{
 					"doctype": "Notification Log",

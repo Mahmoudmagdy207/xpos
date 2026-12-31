@@ -15,6 +15,7 @@ SETTINGS_FIELDS = {
 	"shift_window_hours": "float",
 	"meal_expiry_enabled": "int",
 	"meal_expiry_time": "time",
+	"meal_on_manual_punch": "int",
 	"skip_phone_location": "int",
 	"salary_cost_split": "select",
 	"leave_days_per_year": "int",

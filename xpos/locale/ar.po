@@ -15859,3 +15859,6 @@ msgstr "كل المناطق"
 
 msgid "Egypt"
 msgstr "مصر"
+
+msgid "A clock-in added by hand today gets the meal"
+msgstr "البصمة اللي بتتضاف باليد النهارده تطلّع وجبة"
