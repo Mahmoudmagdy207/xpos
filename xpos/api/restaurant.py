@@ -607,6 +607,84 @@ def count_drawer_with_manager(
 	return result
 
 
+COUNT_CODE_ITERATIONS = 150_000
+
+
+def _hash_count_code(code: str, salt: str | None = None) -> str:
+	"""pbkdf2-sha256 (the till checks it with WebCrypto without internet): iter$salt$hex."""
+	import hashlib
+	import secrets
+
+	salt = salt or secrets.token_hex(16)
+	digest = hashlib.pbkdf2_hmac("sha256", code.encode(), bytes.fromhex(salt), COUNT_CODE_ITERATIONS).hex()
+	return f"{COUNT_CODE_ITERATIONS}${salt}${digest}"
+
+
+def _check_count_code(user: str, code: str) -> bool:
+	import hmac
+
+	stored = frappe.db.get_value("User", user, "xpos_count_code") if frappe.get_meta("User").has_field("xpos_count_code") else None
+	if not stored or not code:
+		return False
+	try:
+		_iters, salt, digest = stored.split("$")
+	except ValueError:
+		return False
+	return hmac.compare_digest(_hash_count_code(code, salt).split("$")[2], digest)
+
+
+@frappe.whitelist(methods=["POST"])
+def set_count_code(code: str, user: str | None = None) -> dict:
+	"""A manager sets their own drawer-count code (6 digits); the owner may set anyone's."""
+	from xpos.xpos_restaurant.owner import is_owner
+
+	user = user or frappe.session.user
+	if user != frappe.session.user and not is_owner():
+		frappe.throw(_("Only the owner sets another user's code."), frappe.PermissionError)
+	code = (code or "").strip()
+	if not (code.isdigit() and len(code) == 6):
+		frappe.throw(_("The code is 6 digits."))
+	if not _may_count_drawer(None, user) and not frappe.get_all("POS Profile User", filters={"user": user}, limit=1):
+		frappe.throw(_("This user is not allowed to count the drawer."), frappe.PermissionError)
+	frappe.db.set_value("User", user, "xpos_count_code", _hash_count_code(code), update_modified=False)
+	return {"ok": True}
+
+
+@frappe.whitelist()
+def count_code_users() -> list[dict]:
+	"""Owner: who may count drawers and whether each has a code."""
+	from xpos.xpos_restaurant.owner import is_owner
+
+	if not is_owner():
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	out = []
+	for u in frappe.get_all("User", filters={"enabled": 1, "user_type": "System User", "name": ["not in", ["Guest"]]}, fields=["name", "full_name"] + (["xpos_count_code"] if frappe.get_meta("User").has_field("xpos_count_code") else [])):
+		if _may_count_drawer(None, u.name):
+			out.append({"user": u.name, "full_name": u.full_name or u.name, "has_code": bool(u.get("xpos_count_code"))})
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def verify_drawer_counter(pos_profile: str, manager: str, password: str = "", code: str = "") -> dict:
+	"""Online check of who counts (code or password); the count itself is worked out on the till."""
+	from frappe.utils.password import check_password
+
+	user = _manager_user(manager)
+	if not user or not frappe.db.get_value("User", user, "enabled"):
+		frappe.throw(_("Wrong manager login or password."), frappe.ValidationError)
+	if code:
+		if not _check_count_code(user, code):
+			frappe.throw(_("Wrong code."), frappe.ValidationError)
+	else:
+		try:
+			check_password(user, password)
+		except frappe.AuthenticationError:
+			frappe.throw(_("Wrong manager login or password."), frappe.ValidationError)
+	if not _may_count_drawer(pos_profile, user):
+		frappe.throw(_("This user is not allowed to count the drawer."), frappe.PermissionError)
+	return {"user": user, "full_name": frappe.utils.get_fullname(user)}
+
+
 @frappe.whitelist()
 def get_drawer_counters(pos_profile: str) -> list[dict]:
 	"""Who may count the drawer on this till: kept on the cashier computer, so that without internet
@@ -625,7 +703,11 @@ def get_drawer_counters(pos_profile: str) -> list[dict]:
 		if u == "Guest" or not frappe.db.get_value("User", u, "enabled"):
 			continue
 		if _may_count_drawer(pos_profile, u):
-			out.append({"user": u, "full_name": frappe.utils.get_fullname(u)})
+			row = {"user": u, "full_name": frappe.utils.get_fullname(u)}
+			# The code's hash goes to the cashier computer only (kept encrypted there), for offline counts.
+			if frappe.flags.get("xpos_till_caller") and frappe.get_meta("User").has_field("xpos_count_code"):
+				row["code"] = frappe.db.get_value("User", u, "xpos_count_code") or ""
+			out.append(row)
 	return out
 
 
@@ -667,9 +749,17 @@ def record_offline_drawer_count(
 			"counted_amount": counted,
 			"difference": difference,
 			"result": "Balanced" if abs(difference) < 0.01 else ("Short" if difference < 0 else "Over"),
-			"notes": _("Counted without internet (expected worked out on the cashier computer)") + f" · {tag}",
+			"notes": _("Expected worked out on the cashier computer") + f" · {tag}",
 		}
 	)
+	# The server's own figure when it got the count (sales after the count would show here too).
+	try:
+		if opening.status == "Open":
+			_mode, server_now = _expected_cash(opening)
+			if abs(flt(server_now) - expected) >= 0.01:
+				doc.notes += " · " + _("Server when received: {0}").format(flt(server_now, 2))
+	except Exception:
+		pass
 	doc.insert(ignore_permissions=True)
 	return {"name": doc.name}
 

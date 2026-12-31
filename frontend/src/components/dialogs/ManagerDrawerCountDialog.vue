@@ -26,7 +26,24 @@
 						data-testid="manager-login"
 					/>
 				</label>
-				<label class="block">
+				<div class="flex gap-2 text-xs">
+					<button type="button" class="rounded-full border px-3 py-1" :class="method === 'code' ? 'border-primary bg-primary/10 text-primary' : ''" data-testid="count-by-code" @click="method = 'code'">🔢 {{ __("Count code") }}</button>
+					<button type="button" class="rounded-full border px-3 py-1" :class="method === 'password' ? 'border-primary bg-primary/10 text-primary' : ''" data-testid="count-by-password" @click="method = 'password'">🔑 {{ __("Password") }}</button>
+				</div>
+				<label v-if="method === 'code'" class="block">
+					<span class="mb-1 block text-sm font-medium">{{ __("Manager's count code (6 digits)") }}</span>
+					<input
+						v-model="code"
+						type="password"
+						inputmode="numeric"
+						maxlength="6"
+						autocomplete="new-password"
+						dir="ltr"
+						class="w-full rounded-lg border border-border bg-background px-3 py-2.5 tracking-widest"
+						data-testid="manager-code"
+					/>
+				</label>
+				<label v-else class="block">
 					<span class="mb-1 block text-sm font-medium">{{ __("Manager password") }}</span>
 					<input
 						v-model="password"
@@ -60,7 +77,7 @@
 					<Button type="button" variant="outline" @click="emit('close')">{{ __("Cancel") }}</Button>
 					<Button
 						type="submit"
-						:disabled="busy || !manager || !password || amount === null || amount === undefined"
+						:disabled="busy || !manager || !(method === 'code' ? code.length === 6 : password) || amount === null || amount === undefined"
 					>
 						<Loader2 v-if="busy" class="h-4 w-4 animate-spin" />
 						<span v-else>{{ __("Check") }}</span>
@@ -121,6 +138,7 @@ interface ManagerCountResult {
 	difference: number;
 	counted_amount: number;
 	counted_by_name?: string;
+	expected_amount?: number;
 	currency?: string;
 	symbol?: string;
 	symbol_on_right?: number;
@@ -129,6 +147,8 @@ interface ManagerCountResult {
 const posStore = usePosStore();
 const manager = ref("");
 const password = ref("");
+const code = ref("");
+const method = ref<"code" | "password">("code");
 const amount = ref<number | null>(null);
 const busy = ref(false);
 const error = ref("");
@@ -187,9 +207,9 @@ async function printCountReport(res: ManagerCountResult | null) {
 			{
 				mode: cash,
 				opening: row?.opening || 0,
-				expected: row?.expected || 0,
+				expected: res.expected_amount ?? row?.expected ?? 0,
 				counted: res.counted_amount,
-				difference: fromServer ? res.difference : row?.difference ?? res.difference,
+				difference: fromServer ? res.difference : res.difference,
 			},
 		];
 		report.closed = "";
@@ -201,100 +221,113 @@ async function printCountReport(res: ManagerCountResult | null) {
 	}
 }
 
+type Counter = { user: string; full_name: string; code?: string };
+const CODES_KEY = "xpos_count_codes";
+
+function savedCounters(): Counter[] {
+	try {
+		return JSON.parse(localStorage.getItem(CODES_KEY) || "[]") as Counter[];
+	} catch {
+		return [];
+	}
+}
+
+/** pbkdf2-sha256 check of a count code against the hash this computer keeps (works offline). */
+async function codeMatches(stored: string, typed: string): Promise<boolean> {
+	const [iters, salt, digest] = String(stored || "").split("$");
+	if (!iters || !salt || !digest || !globalThis.crypto?.subtle) return false;
+	const bytes = new Uint8Array((salt.match(/../g) || []).map((h) => parseInt(h, 16)));
+	const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(typed), "PBKDF2", false, ["deriveBits"]);
+	const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: bytes, iterations: Number(iters) }, key, 256);
+	const hex = [...new Uint8Array(bits)].map((x) => x.toString(16).padStart(2, "0")).join("");
+	return hex === digest;
+}
+
+/** Who counts: the code (checked here, online or not) or the password (online; offline only for
+ * someone who signed in on this computer before). */
+async function whoCounts(): Promise<{ user: string; full_name: string }> {
+	const typed = manager.value.trim().toLowerCase();
+	const list = savedCounters();
+	const who = list.find((u) => u.user.toLowerCase() === typed || (u.full_name || "").toLowerCase() === typed);
+	if (method.value === "code") {
+		if (who?.code) {
+			if (await codeMatches(who.code, code.value)) return who;
+			throw new Error(__("Wrong code."));
+		}
+		if (navigator.onLine) {
+			try {
+				return await call("xpos.api.restaurant.verify_drawer_counter", { pos_profile: posStore.profileName, manager: manager.value, code: code.value });
+			} catch (e) {
+				if (!isNetworkError(e)) throw e;
+			}
+		}
+		throw new Error(__("This manager has no count code on this computer yet."));
+	}
+	if (navigator.onLine) {
+		try {
+			return await call("xpos.api.restaurant.verify_drawer_counter", { pos_profile: posStore.profileName, manager: manager.value, password: password.value });
+		} catch (e) {
+			if (!isNetworkError(e)) throw e;
+		}
+	}
+	if (!who) throw new Error(__("This user is not allowed to count the drawer (or was never seen on this computer)."));
+	const desk = (window as unknown as { electronAPI?: { db?: { verifyPassword?: (u: string, p: string) => Promise<boolean> } } }).electronAPI;
+	const ok = await desk?.db?.verifyPassword?.(who.user, password.value).catch(() => false);
+	if (!ok) throw new Error(__("Wrong user or password (without internet only users who signed in on this computer can approve)."));
+	return who;
+}
+
+/**
+ * The count is worked out on this computer, the same way online and offline: the server's latest
+ * figures of the shift (read again now when there is internet) plus what this computer did that
+ * the server does not have yet. Shown at once; recorded on the server (now, or when it answers),
+ * where the server notes its own figure too.
+ */
 async function submit() {
 	const shift = posStore.posOpeningShift?.name;
 	if (!shift || busy.value) return;
 	busy.value = true;
 	error.value = "";
 	try {
-		// The server counts what it has: this computer's sales and payouts go up first (a sale made a
-		// few seconds ago would otherwise be missing and show a false overage).
-		if (isElectron() && navigator.onLine && !(await sendWaitingFirst(String(shift)))) {
-			error.value = __("Some sales are still being sent to the server. Try again in a few seconds.");
-			return;
-		}
-		result.value = (await call("xpos.api.restaurant.count_drawer_with_manager", {
-			opening_shift: shift,
-			manager: manager.value,
-			password: password.value,
-			counted_amount: amount.value,
-		})) as ManagerCountResult;
+		const who = await whoCounts();
+		if (navigator.onLine) await posStore.snapShiftFromServer();
+		const summary = await posStore.localShiftSummary();
+		const cash = posStore.cashModeOfPayment;
+		const expected = Math.round((Number(summary?.expected_amounts?.[cash]?.amount) || 0) * 100) / 100;
+		const counted = Number(amount.value) || 0;
+		const difference = Math.round((counted - expected) * 100) / 100;
+		queueAction({
+			kind: "drawer_count",
+			method: "xpos.api.restaurant.record_offline_drawer_count",
+			local_shift: String(shift),
+			args: { pos_opening_shift: String(shift), manager: who.user, counted_amount: counted, expected_amount: expected, at: localNow(), client_id: crypto.randomUUID() },
+			label: who.full_name,
+		});
+		const { flushOfflineActions } = await import("@/services/offlineActions");
+		void flushOfflineActions().catch(() => undefined);
+		result.value = {
+			result: Math.abs(difference) < 0.01 ? "Balanced" : difference < 0 ? "Short" : "Over",
+			difference,
+			counted_amount: counted,
+			counted_by_name: who.full_name,
+			expected_amount: expected,
+		};
 		void printCountReport(result.value);
 	} catch (e) {
-		if (isNetworkError(e) && isElectron()) {
-			try {
-				result.value = await countOffline(String(shift));
-				void printCountReport(result.value);
-			} catch (e2) {
-				error.value = (e2 as Error)?.message || String(e2);
-			}
-		} else error.value = (e as Error)?.message || String(e);
+		error.value = (e as Error)?.message || String(e);
 	} finally {
 		password.value = "";
+		code.value = "";
 		busy.value = false;
 	}
 }
 
-/** Sends what this computer has not sent yet (sales, payouts, returns); true once nothing waits. */
-async function sendWaitingFirst(shift: string): Promise<boolean> {
-	const api = window.electronAPI as unknown as { triggerSync?: (withStuck?: boolean) => Promise<boolean> } | undefined;
-	const { flushOfflineActions, pendingActions } = await import("@/services/offlineActions");
-	const { getPendingInvoices } = await import("@/services/dbBridge");
-	const until = Date.now() + 15000;
-	let first = true;
-	while (Date.now() < until) {
-		const rows = ((await getPendingInvoices().catch(() => [])) || []) as Record<string, unknown>[];
-		const sales = rows.filter((r) => !["synced", "deleted", "cancelled", "dead_letter", "needs_review"].includes(String(r.status)));
-		const money = ["payout", "order_return", "driver_settle"].reduce((n, k) => n + pendingActions(k as never, shift).length, 0);
-		if (!sales.length && !money) return true;
-		if (first) {
-			first = false;
-			await api?.triggerSync?.(false).catch(() => false);
-			await flushOfflineActions().catch(() => undefined);
-		}
-		await new Promise((r) => setTimeout(r, 1500));
-	}
-	return false;
-}
-
-/**
- * Without internet: the manager's password is checked against the one this computer knows (they
- * signed in here before), the drawer is compared with the cash this computer worked out (opening
- * + its sales − payouts), and the count is recorded on the server when the connection returns.
- */
-async function countOffline(shift: string): Promise<ManagerCountResult> {
-	const list = ((await call<{ user: string; full_name: string }[]>("xpos.api.restaurant.get_drawer_counters", { pos_profile: posStore.profileName }).catch(() => [])) || []) as {
-		user: string;
-		full_name: string;
-	}[];
-	const typed = manager.value.trim().toLowerCase();
-	const who = list.find((u) => u.user.toLowerCase() === typed);
-	if (!who) throw new Error(__("This user is not allowed to count the drawer (or was never seen on this computer)."));
-	const desk = (window as unknown as { electronAPI?: { db?: { verifyPassword?: (u: string, p: string) => Promise<boolean> } } }).electronAPI;
-	const ok = await desk?.db?.verifyPassword?.(who.user, password.value).catch(() => false);
-	if (!ok) throw new Error(__("Wrong user or password (without internet only users who signed in on this computer can approve)."));
-	const summary = await posStore.localShiftSummary();
-	const cash = posStore.cashModeOfPayment;
-	const expected = Math.round((Number(summary?.expected_amounts?.[cash]?.amount) || 0) * 100) / 100;
-	const counted = Number(amount.value) || 0;
-	const difference = Math.round((counted - expected) * 100) / 100;
-	queueAction({
-		kind: "drawer_count",
-		method: "xpos.api.restaurant.record_offline_drawer_count",
-		local_shift: shift,
-		args: { pos_opening_shift: shift, manager: who.user, counted_amount: counted, expected_amount: expected, at: localNow(), client_id: crypto.randomUUID() },
-		label: who.full_name,
-	});
-	return {
-		result: Math.abs(difference) < 0.01 ? "Balanced" : difference < 0 ? "Short" : "Over",
-		difference,
-		counted_amount: counted,
-		counted_by_name: who.full_name,
-	};
-}
-
 onMounted(() => {
-	// Keep who may count the drawer on this computer (for use without internet).
-	if (isElectron()) void call("xpos.api.restaurant.get_drawer_counters", { pos_profile: posStore.profileName }).catch(() => undefined);
+	// Who may count the drawer (and their code's hash) kept on this computer for use without internet.
+	void call<Counter[]>("xpos.api.restaurant.get_drawer_counters", { pos_profile: posStore.profileName })
+		.then((list) => {
+			if (Array.isArray(list) && list.length) localStorage.setItem(CODES_KEY, JSON.stringify(list));
+		})
+		.catch(() => undefined);
 });
 </script>

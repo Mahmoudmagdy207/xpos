@@ -31,6 +31,21 @@
 				}}
 			</p>
 
+			<!-- Drawer-count code: 6 digits a manager types on any cashier computer (works without internet). -->
+			<div class="mx-auto mb-4 max-w-3xl space-y-2 rounded-xl border border-border bg-card p-3 text-sm" data-testid="count-code-card">
+				<b>🔢 {{ __("Drawer count code") }}</b>
+				<p class="text-xs text-muted-foreground">{{ __("6 digits you type on the cashier to count the drawer, even without internet. Different from your password.") }}</p>
+				<div class="flex flex-wrap items-center gap-2">
+					<select v-if="codeUsers.length" v-model="codeFor" class="rounded-lg border border-border bg-background px-2 py-1.5">
+						<option value="">{{ __("Me") }}</option>
+						<option v-for="u in codeUsers" :key="u.user" :value="u.user">{{ u.full_name }}{{ u.has_code ? " ✓" : "" }}</option>
+					</select>
+					<input v-model="newCode" type="password" inputmode="numeric" maxlength="6" dir="ltr" autocomplete="new-password" class="w-32 rounded-lg border border-border bg-background px-2 py-1.5 tracking-widest" :placeholder="__('6 digits')" />
+					<button class="rounded-lg bg-primary px-3 py-1.5 text-primary-foreground disabled:opacity-50" :disabled="!/^\d{6}$/.test(newCode)" @click="saveCode">{{ __("Save") }}</button>
+					<span v-if="codeMsg" class="text-xs">{{ codeMsg }}</span>
+				</div>
+			</div>
+
 			<div v-if="loading && !shifts.length" class="flex justify-center py-16">
 				<Loader2 class="h-8 w-8 animate-spin text-primary" />
 			</div>
@@ -273,5 +288,28 @@ async function printCountReport(name: string, res: CountResult & { mode_of_payme
 	}
 }
 
-onMounted(load);
+const newCode = ref("");
+const codeFor = ref("");
+const codeMsg = ref("");
+const codeUsers = ref<{ user: string; full_name: string; has_code: boolean }[]>([]);
+async function loadCodeUsers() {
+	// Only the owner gets the list (to set others' codes); others set their own.
+	codeUsers.value = ((await call("xpos.api.restaurant.count_code_users").catch(() => [])) || []) as typeof codeUsers.value;
+}
+async function saveCode() {
+	codeMsg.value = "";
+	try {
+		await call("xpos.api.restaurant.set_count_code", { code: newCode.value, user: codeFor.value || null });
+		codeMsg.value = "✓ " + __("Saved");
+		newCode.value = "";
+		void loadCodeUsers();
+	} catch (e) {
+		codeMsg.value = (e as Error)?.message || String(e);
+	}
+}
+
+onMounted(() => {
+	void load();
+	void loadCodeUsers();
+});
 </script>

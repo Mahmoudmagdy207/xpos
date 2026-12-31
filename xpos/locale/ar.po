@@ -15865,3 +15865,39 @@ msgstr "البصمة اللي بتتضاف باليد النهارده تطلّ�
 
 msgid "Some sales are still being sent to the server. Try again in a few seconds."
 msgstr "لسه فيه فواتير بتترفع على السيرفر. جرب تاني بعد ثواني."
+
+msgid "Count code"
+msgstr "كود الجرد"
+
+msgid "Manager's count code (6 digits)"
+msgstr "كود الجرد بتاع المدير (6 أرقام)"
+
+msgid "Wrong code."
+msgstr "الكود غلط."
+
+msgid "This manager has no count code on this computer yet."
+msgstr "المدير ده مالوش كود جرد على الجهاز ده لسه (محتاج نت مرة)."
+
+msgid "Drawer count code"
+msgstr "كود جرد الدرج"
+
+msgid "6 digits you type on the cashier to count the drawer, even without internet. Different from your password."
+msgstr "6 أرقام بتكتبها على الكاشير عشان تجرد الدرج، حتى من غير نت. مختلف عن الباسورد."
+
+msgid "Me"
+msgstr "أنا"
+
+msgid "6 digits"
+msgstr "6 أرقام"
+
+msgid "The code is 6 digits."
+msgstr "الكود 6 أرقام."
+
+msgid "Only the owner sets another user's code."
+msgstr "الأونر بس اللي يحط كود لحد تاني."
+
+msgid "Expected worked out on the cashier computer"
+msgstr "المتوقع اتحسب على جهاز الكاشير"
+
+msgid "Server when received: {0}"
+msgstr "السيرفر لما وصله: {0}"

@@ -662,6 +662,7 @@ export const usePosStore = defineStore("pos", () => {
 	}
 
 	const SNAP_KEY = "shift_snapshot";
+	let snapRetry = 0;
 
 	/** The server's figures of the open shift, kept here while online (every minute and after money
 	 * reached the server), with what the server had of this computer's work at that moment. */
@@ -670,6 +671,9 @@ export const usePosStore = defineStore("pos", () => {
 		if (!shift?.name || !navigator.onLine) return;
 		try {
 			const server = await serverShiftForClosing();
+			// What the server had of this computer's work, read before and after its figures: if
+			// something went up in between, read again (else it would be counted twice or missed).
+			const before = (await localShiftItems()).filter((i) => i.sent).map((i) => i.key).join("|");
 			let summary = (await call<ShiftSummary>("xpos.api.shifts.get_shift_summary", { opening_shift: server })) as Record<string, any> | undefined;
 			// Blind closing: the figures come for this computer only (never shown on the screen).
 			if (summary?.blind_closing) summary = await call<Record<string, any>>("xpos.api.shifts.device_shift_figures", { opening_shift: server });
@@ -677,6 +681,11 @@ export const usePosStore = defineStore("pos", () => {
 			const { invoices: _drop, ...figures } = summary;
 			void _drop;
 			const sent = (await localShiftItems()).filter((i) => i.sent).map((i) => i.key);
+			if (sent.join("|") !== before) {
+				if ((snapRetry = snapRetry + 1) <= 3) return snapShiftFromServer();
+				return;
+			}
+			snapRetry = 0;
 			const snap = JSON.stringify({ shift: String(shift.name), at: Date.now(), summary: figures, sent });
 			// Kept in this computer's database (not the browser storage).
 			const { setSetting } = await import("@/services/dbBridge");
