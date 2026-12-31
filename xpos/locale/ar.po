@@ -15850,3 +15850,12 @@ msgstr "هنا بيتعدل وجبات الموظفين بس (أصناف الم�
 
 msgid "Write the meal's name."
 msgstr "اكتب اسم الوجبة."
+
+msgid "Commercial"
+msgstr "شركة"
+
+msgid "All Territories"
+msgstr "كل المناطق"
+
+msgid "Egypt"
+msgstr "مصر"

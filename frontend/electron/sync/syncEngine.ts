@@ -318,9 +318,12 @@ async function detectDeletions(config: SyncTableConfig): Promise<number> {
 
 	const serverNameSet = new Set(serverNames.map((r) => r.name));
 
-	const localRows = await query<Record<string, string>>(
-		`SELECT \`${primaryKey}\` FROM \`${config.idbStore}\``,
-	);
+	// Rows made on this computer and not sent yet (a customer added without internet) are not on
+	// the server by nature: never taken for deleted ones.
+	const localOnly = (await tableHasColumn(config.idbStore, "is_local")) ? " WHERE IFNULL(`is_local`, 0) = 0" : "";
+	const localRows = (
+		await query<Record<string, string>>(`SELECT \`${primaryKey}\` FROM \`${config.idbStore}\`${localOnly}`)
+	).filter((r) => !String(r[primaryKey] || "").startsWith("local_"));
 
 	const toDelete = localRows.filter((row) => !serverNameSet.has(row[primaryKey]));
 
@@ -384,6 +387,24 @@ async function pushLocalCustomers(): Promise<number> {
 	const rows = await query<Record<string, unknown>>(
 		"SELECT * FROM `customers` WHERE `is_local` = 1 ORDER BY `synced_at` ASC LIMIT 50",
 	).catch(() => [] as Record<string, unknown>[]);
+	// A waiting sale whose customer (added here offline) is no longer on this computer: the customer
+	// is made again from the sale (its name), so the sale can still go up.
+	const orphans = await query<Record<string, unknown>>(
+		"SELECT DISTINCT JSON_UNQUOTE(JSON_EXTRACT(`data`, '$.customer')) AS customer, `customer_name` FROM `pending_invoices` WHERE `status` <> 'synced' AND JSON_UNQUOTE(JSON_EXTRACT(`data`, '$.customer')) LIKE 'local\\_%' LIMIT 50",
+	).catch(() => [] as Record<string, unknown>[]);
+	for (const o of orphans) {
+		const id = String(o.customer || "");
+		if (!id || rows.some((r) => String(r.name) === id)) continue;
+		const mapped = await getMeta(`customer_map:${id}`);
+		if (mapped) {
+			await execute(
+				"UPDATE `pending_invoices` SET `data` = JSON_SET(`data`, '$.customer', ?) WHERE `status` <> 'synced' AND JSON_VALUE(`data`, '$.customer') = ?",
+				[mapped, id],
+			);
+			continue;
+		}
+		rows.push({ name: id, local_id: id, customer_name: o.customer_name || id, mobile_no: "", xpos_delivery_address: "" });
+	}
 	for (const row of rows) {
 		if (!isOnline()) break;
 		const localName = String(row.name);
@@ -833,6 +854,8 @@ async function runSyncCycle(manual = false): Promise<void> {
 		}
 
 		if (syncCycleCount === 1 || syncCycleCount % DELETION_CHECK_EVERY === 0) {
+			// Customers added offline go up first, so the deletion check finds them on the server.
+			totalPushed += await pushLocalCustomers().catch(() => 0);
 			for (const table of pullTables) {
 				if (!isOnline()) break;
 				try {

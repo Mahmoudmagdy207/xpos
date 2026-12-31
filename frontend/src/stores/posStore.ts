@@ -620,7 +620,7 @@ export const usePosStore = defineStore("pos", () => {
 				sent: String(row.status) === "synced",
 				paid,
 				grand: Number(inv.grand_total ?? row.grand_total) || 0,
-				net: Number(inv.net_total ?? inv.grand_total) || 0,
+				net: Number(inv.net_total) || Number(inv.grand_total ?? row.grand_total) || 0,
 				isReturn: !!inv.is_return,
 				invoice: {
 					name: String(row.local_id || row.id),
