@@ -125,6 +125,8 @@ after_migrate = [
 	# Change given back posts its own ledger entry (turned on again if someone turns it off).
 	"xpos.patches.enable_pos_change_gl_entries.execute",
 	"xpos.x_pos.doctype.referral_code.referral_code.add_customer_company_unique",
+	# Older invoices get the cashier computer of their shift.
+	"xpos.xpos_restaurant.device_stamp.backfill",
 ]
 
 # Uninstallation
@@ -224,7 +226,11 @@ doc_events = {
 	},
 	"Product Bundle": {"validate": "xpos.xpos_restaurant.owner.recipe_change", "on_trash": "xpos.xpos_restaurant.owner.recipe_change"},
 	"Sales Invoice": {
-		"before_validate": ["xpos.xpos_restaurant.branches.branch_cost_center", "xpos.api.charges.apply"],
+		"before_validate": [
+			"xpos.xpos_restaurant.branches.branch_cost_center",
+			"xpos.api.charges.apply",
+			"xpos.xpos_restaurant.device_stamp.stamp",
+		],
 		"validate": "xpos.x_pos.api.invoice.validate",
 		"before_print": "xpos.api.print_formats.enforce_reprint_right",
 		"before_submit": [

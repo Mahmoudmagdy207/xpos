@@ -15784,3 +15784,6 @@ msgstr "تاريخ الإنشاء"
 
 msgid "Select..."
 msgstr "اختار..."
+
+msgid "Device"
+msgstr "الجهاز"

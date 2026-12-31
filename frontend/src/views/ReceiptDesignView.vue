@@ -55,6 +55,7 @@
 					<div class="card">
 						<h3>{{ __("Order details") }}</h3>
 						<label class="row"><span>{{ __("Cashier") }}</span><input v-model="d.show_cashier" type="checkbox" /></label>
+						<label class="row"><span>{{ __("Cashier device") }}</span><input v-model="d.show_device" type="checkbox" /></label>
 						<label class="row"><span>{{ __("Customer") }}</span><input v-model="d.show_customer" type="checkbox" /></label>
 						<label class="row"><span>{{ __("Item code") }}</span><input v-model="d.show_item_code" type="checkbox" /></label>
 						<label class="row"><span>{{ __("Item notes and options") }}</span><input v-model="d.show_notes" type="checkbox" /></label>

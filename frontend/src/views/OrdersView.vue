@@ -31,6 +31,7 @@
 							<span dir="ltr">{{ r.label }}</span>
 							<span class="flex items-center gap-1"><Clock class="h-3 w-3" /> {{ r.time }}</span>
 							<span v-if="r.till && r.till !== posStore.profileName">🖥 {{ r.till }}</span>
+							<span v-if="r.device || r.local" dir="ltr" data-testid="order-device">💻 {{ r.device || posStore.deviceCode }}</span>
 						</div>
 					</div>
 					<b v-if="r.total !== undefined" class="text-sm" :class="r.isReturn ? 'text-red-600' : ''">{{ money(r.total) }}</b>
@@ -408,6 +409,8 @@ interface RecentRow {
 	isReturn?: boolean;
 	/** The cashier computer's own id of the sale (to find it on the server later). */
 	localId?: string;
+	/** The cashier computer it came from (BR04-POS02). */
+	device?: string;
 }
 
 const detailsRow = ref<RecentRow | null>(null);
@@ -488,7 +491,7 @@ async function loadRecent() {
 			: [];
 		for (const r of server) {
 			const at = new Date(String(r.creation || "").replace(" ", "T"));
-			rows.push({ key: r.name, name: r.name, label: r.name, customer: r.customer_name || "", type: r.xpos_order_type || "", time: r.posting_time || hm(at), at: at.getTime() || 0 });
+			rows.push({ key: r.name, name: r.name, label: r.name, customer: r.customer_name || "", type: r.xpos_order_type || "", time: r.posting_time || hm(at), at: at.getTime() || 0, device: r.xpos_device || "" });
 		}
 	} catch (error) {
 		if (!isNetworkError(error)) showError(error instanceof Error ? error.message : String(error));
@@ -560,6 +563,7 @@ async function loadAll() {
 			till: r.pos_profile,
 			total: Number(r.grand_total) || 0,
 			isReturn: !!r.is_return,
+			device: r.xpos_device || "",
 		}));
 	} catch (error) {
 		if (isNetworkError(error) && isElectron()) {

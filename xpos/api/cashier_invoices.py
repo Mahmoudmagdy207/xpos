@@ -108,7 +108,7 @@ def recent(pos_profile: str, opening_shift: str | None = None) -> list[dict]:
 		dt = "Sales Invoice" if frappe.db.exists("Sales Invoice", name) else "POS Invoice"
 		meta = frappe.get_meta(dt)
 		fields = ["name", "customer_name", "posting_date", "posting_time", "is_return", "creation"]
-		fields += [f for f in ("xpos_order_type", "xpos_table") if meta.has_field(f)]
+		fields += [f for f in ("xpos_order_type", "xpos_table", "xpos_device") if meta.has_field(f)]
 		row = frappe.db.get_value(dt, name, fields, as_dict=True)
 		if row:
 			row["posting_time"] = str(row.posting_time or "")[:5]
@@ -238,7 +238,7 @@ def all_invoices(pos_profile: str, day: str | None = None, search: str | None = 
 		if search:
 			or_filters = {"name": ["like", f"%{search}%"], "customer_name": ["like", f"%{search}%"]}
 		fields = ["name", "customer_name", "posting_date", "posting_time", "grand_total", "is_return", "pos_profile", "creation", "owner"]
-		fields += [f for f in ("xpos_order_type", "xpos_table") if meta.has_field(f)]
+		fields += [f for f in ("xpos_order_type", "xpos_table", "xpos_device") if meta.has_field(f)]
 		out += frappe.get_all(dt, filters=filters, or_filters=or_filters, fields=fields, order_by="creation desc", limit_page_length=300, ignore_permissions=True)
 	out.sort(key=lambda r: str(r.creation), reverse=True)
 	for r in out:

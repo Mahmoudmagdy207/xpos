@@ -59,6 +59,8 @@ export interface ReceiptDesign {
 	show_phone: boolean;
 	show_tax_id: boolean;
 	show_cashier: boolean;
+	/** The cashier computer the sale came from (BR04-POS02). */
+	show_device: boolean;
 	show_customer: boolean;
 	show_item_code: boolean;
 	show_notes: boolean;
@@ -82,6 +84,7 @@ export const DEFAULT_RECEIPT_DESIGN: ReceiptDesign = {
 	show_phone: true,
 	show_tax_id: false,
 	show_cashier: true,
+	show_device: false,
 	show_customer: true,
 	show_item_code: false,
 	show_notes: true,
@@ -351,6 +354,14 @@ export function buildReceiptHtml(snapshot: ReceiptSnapshot, ctx: ReceiptContext)
 				? `<div class="meta-row">
             <span class="meta-label">${L("Cashier")}:</span>
             <span class="meta-value">${esc(snapshot.cashier)}</span>
+        </div>`
+				: ""
+		}
+        ${
+			d.show_device && ((snapshot as { xpos_device?: string }).xpos_device || ctx.device_code)
+				? `<div class="meta-row">
+            <span class="meta-label">${L("Device")}:</span>
+            <span class="meta-value" dir="ltr">${esc(String((snapshot as { xpos_device?: string }).xpos_device || ctx.device_code))}</span>
         </div>`
 				: ""
 		}

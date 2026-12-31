@@ -238,6 +238,17 @@ def _invoice_fields() -> list[dict]:
 			"collapsible": 1,
 		},
 		{
+			# The cashier computer it came from (its shift's device, e.g. BR04-POS02).
+			"fieldname": "xpos_device",
+			"fieldtype": "Data",
+			"label": "Cashier device",
+			"insert_after": "xpos_restaurant_section",
+			"read_only": 1,
+			"in_standard_filter": 1,
+			"search_index": 1,
+			"no_copy": 1,
+		},
+		{
 			"fieldname": "xpos_order_type",
 			"fieldtype": "Select",
 			"label": "Order Type",
