@@ -155,7 +155,6 @@ def get_cash_movement_context(pos_profile: str):
 	}
 
 
-@frappe.whitelist()
 def ensure_drawer_has(opening, amount) -> None:
 	"""Money paid out of the drawer can't be more than the cash in it (the closing would go
 	below zero). Checked online; a payout made without internet is recorded as it happened."""
@@ -177,6 +176,7 @@ def ensure_drawer_has(opening, amount) -> None:
 		)
 
 
+@frappe.whitelist()
 def create_pos_expense(payload: str | dict):
 	"""Creates a POS Expense cash movement with journal entry."""
 
