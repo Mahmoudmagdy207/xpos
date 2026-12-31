@@ -133,13 +133,13 @@
 											</div>
 										</td>
 										<td class="px-4 py-3 text-end text-muted-foreground">
-											{{ qty(item.qty) }} {{ item.uom }}
+											{{ qty(item.qty) }} {{ item.uom ? __(item.uom) : "" }}
 										</td>
 										<td class="px-4 py-3 text-end text-muted-foreground">
 											{{ amount(item.rate) }}
 										</td>
 										<td class="px-4 py-3 text-end font-medium text-foreground">
-											{{ amount(item.amount ?? 0) }}
+											{{ amount(item.amount ?? (Number(item.rate) || 0) * (Number(item.qty) || 0)) }}
 										</td>
 									</tr>
 								</tbody>
@@ -153,7 +153,7 @@
 					<div class="rounded-lg border border-border p-4 space-y-2">
 						<div class="flex justify-between text-sm">
 							<span class="text-muted-foreground">{{ __("Net Total") }}</span>
-							<span class="text-foreground">{{ money(invoice!.net_total) }}</span>
+							<span class="text-foreground">{{ money(invoice!.net_total ?? lineTotal) }}</span>
 						</div>
 						<div v-if="invoice!.total_taxes_and_charges" class="flex justify-between text-sm">
 							<span class="text-muted-foreground">{{ __("Taxes & Charges") }}</span>
@@ -320,7 +320,7 @@ import __ from "@/lib/translate";
 import { computed, ref } from "vue";
 import { Invoice } from "@/types/pos.types";
 import { useRouter } from "vue-router";
-import { call, showError } from "@/services/api";
+import { call, isNetworkError, showError } from "@/services/api";
 import { usePrintInvoice } from "@/composables/usePrintInvoice";
 import { Badge } from "../ui/badge";
 
@@ -328,7 +328,15 @@ const props = defineProps<{
 	invoice: Invoice | null;
 }>();
 
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; orderReturn: [order: Invoice] }>();
+
+/** A sale kept on this computer may carry no line amounts / net total: worked out from its lines. */
+const lineTotal = computed(() =>
+	((props.invoice?.items as { amount?: number; rate?: number; qty?: number }[] | undefined) || []).reduce(
+		(s, i) => s + (i.amount ?? (Number(i.rate) || 0) * (Number(i.qty) || 0)),
+		0,
+	),
+);
 
 const posStore = usePosStore();
 const { openInvoicePrintView } = usePrintInvoice();
@@ -415,6 +423,11 @@ async function repeatFromOrder(order: Invoice) {
 
 async function returnFromOrder(order: Invoice) {
 	emit("close");
+	// A sale still on this computer (or no internet): the restaurant's own return, which works offline.
+	if (String(order.name || "").startsWith("LOCAL-")) {
+		emit("orderReturn", order);
+		return;
+	}
 
 	try {
 		const details = await call<{
@@ -466,7 +479,12 @@ async function returnFromOrder(order: Invoice) {
 
 		router.push("/pos");
 	} catch (error) {
+		if (isNetworkError(error)) {
+			emit("orderReturn", order);
+			return;
+		}
 		console.error("Error preparing return:", error);
+		showError(error instanceof Error ? error.message : String(error));
 	}
 }
 </script>

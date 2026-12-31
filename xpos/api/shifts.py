@@ -746,6 +746,10 @@ def _get_shift_tax_summary(invoices: list, doctype: str = "Sales Invoice") -> li
 		group_by="account_head, rate",
 		order_by="account_head",
 	)
+	# The closing screen reads ``tax_amount`` and a readable name (it showed 0.00 before).
+	for t in taxes:
+		t["tax_amount"] = flt(t.get("amount"))
+		t["description"] = (t.get("account_head") or "").rsplit(" - ", 1)[0]
 
 	return taxes
 

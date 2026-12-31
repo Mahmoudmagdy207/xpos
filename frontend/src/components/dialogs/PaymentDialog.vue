@@ -353,7 +353,7 @@
 							:disabled="!selectedMethod || tenderedAmount <= 0 || referenceMissing"
 						>
 							<Plus class="w-4 h-4" />
-							Add {{ selectedMethod }} &mdash;
+							{{ __("Add {0}", [__(selectedMethod || "")]) }} &mdash;
 							{{ formatWithSymbol(selectedCurrency, tenderedAmount) }}
 						</Button>
 

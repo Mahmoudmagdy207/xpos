@@ -150,8 +150,8 @@
 					pos_profile: posStore.profileName,
 				}"
 				:default-page-size="20"
-				empty-title="No orders found"
-				empty-description="Try adjusting your filters"
+				:empty-title="__('No orders found')"
+				:empty-description="__('Try adjusting your filters')"
 				:empty-icon="FileText"
 				item-key="name"
 			>
@@ -228,6 +228,16 @@
 			v-model:open="showDetails"
 			:invoice="selectedOrder"
 			@close="showDetails = false"
+			@order-return="openOrderReturn"
+		/>
+		<!-- The restaurant's return (also without internet, for a sale kept on this computer). -->
+		<OrderDetailsDialog
+			:open="!!detailsRow"
+			:invoice="detailsRow?.name || ''"
+			:local-data="detailsRow?.local ? parseData(detailsRow.local.data) : null"
+			:local-id="detailsRow?.localId"
+			@close="detailsRow = null"
+			@done="afterOrderReturn"
 		/>
 	</div>
 </template>
@@ -319,6 +329,28 @@ function viewLocalInvoice(inv: LocalInvoice) {
 		grand_total: inv.grand_total ?? (d.grand_total as number),
 	};
 	showDetails.value = true;
+}
+
+/** Return of a sale from its details: the restaurant's return dialog (works offline). */
+function openOrderReturn(order: Invoice) {
+	const name = String(order.name || "");
+	const local = name.startsWith("LOCAL-") ? localInvoices.value.find((i) => `LOCAL-${i.id}` === name) : undefined;
+	detailsRow.value = {
+		key: name,
+		name,
+		label: name,
+		customer: String(order.customer_name || ""),
+		type: "",
+		time: "",
+		at: Date.now(),
+		local,
+		localId: local ? String((local as LocalInvoice & { local_id?: string }).local_id || "") || undefined : undefined,
+	};
+}
+
+function afterOrderReturn() {
+	detailsRow.value = null;
+	void loadLocalInvoices();
 }
 
 function localStatusLabel(status: string): string {
