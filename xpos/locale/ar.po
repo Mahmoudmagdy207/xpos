@@ -15862,3 +15862,6 @@ msgstr "مصر"
 
 msgid "A clock-in added by hand today gets the meal"
 msgstr "البصمة اللي بتتضاف باليد النهارده تطلّع وجبة"
+
+msgid "Some sales are still being sent to the server. Try again in a few seconds."
+msgstr "لسه فيه فواتير بتترفع على السيرفر. جرب تاني بعد ثواني."

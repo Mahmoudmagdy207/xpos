@@ -207,6 +207,12 @@ async function submit() {
 	busy.value = true;
 	error.value = "";
 	try {
+		// The server counts what it has: this computer's sales and payouts go up first (a sale made a
+		// few seconds ago would otherwise be missing and show a false overage).
+		if (isElectron() && navigator.onLine && !(await sendWaitingFirst(String(shift)))) {
+			error.value = __("Some sales are still being sent to the server. Try again in a few seconds.");
+			return;
+		}
 		result.value = (await call("xpos.api.restaurant.count_drawer_with_manager", {
 			opening_shift: shift,
 			manager: manager.value,
@@ -227,6 +233,28 @@ async function submit() {
 		password.value = "";
 		busy.value = false;
 	}
+}
+
+/** Sends what this computer has not sent yet (sales, payouts, returns); true once nothing waits. */
+async function sendWaitingFirst(shift: string): Promise<boolean> {
+	const api = window.electronAPI as unknown as { triggerSync?: (withStuck?: boolean) => Promise<boolean> } | undefined;
+	const { flushOfflineActions, pendingActions } = await import("@/services/offlineActions");
+	const { getPendingInvoices } = await import("@/services/dbBridge");
+	const until = Date.now() + 15000;
+	let first = true;
+	while (Date.now() < until) {
+		const rows = ((await getPendingInvoices().catch(() => [])) || []) as Record<string, unknown>[];
+		const sales = rows.filter((r) => !["synced", "deleted", "cancelled", "dead_letter", "needs_review"].includes(String(r.status)));
+		const money = ["payout", "order_return", "driver_settle"].reduce((n, k) => n + pendingActions(k as never, shift).length, 0);
+		if (!sales.length && !money) return true;
+		if (first) {
+			first = false;
+			await api?.triggerSync?.(false).catch(() => false);
+			await flushOfflineActions().catch(() => undefined);
+		}
+		await new Promise((r) => setTimeout(r, 1500));
+	}
+	return false;
 }
 
 /**

@@ -82,7 +82,7 @@ export function buildShiftReportHtml(r: ShiftReport, opts: { title?: string; bli
 		...(t.free_count ? [row(`${esc(__("Free orders"))} (${t.free_count})`, money(t.free || 0))] : []),
 		row(`<b>${esc(__("Net"))}</b>`, `<b>${money(t.net)}</b>`, "tot"),
 	].join("");
-	const pays = r.payments.map((p) => row(esc(p.mode), money(p.amount))).join("");
+	const pays = r.payments.map((p) => row(esc(__(p.mode)), money(p.amount))).join("");
 	const types = r.order_types.map((o) => `<tr><td>${esc(__(o.type))}</td><td class="c">${o.orders}</td><td class="n">${money(o.amount)}</td></tr>`).join("");
 	const closingHead = opts.blind
 		? `<tr><th>${esc(__("Method"))}</th><th class="n">${esc(__("Opening"))}</th><th class="n">${esc(__("Counted"))}</th></tr>`
@@ -90,8 +90,8 @@ export function buildShiftReportHtml(r: ShiftReport, opts: { title?: string; bli
 	const closing = r.closing
 		.map((c) =>
 			opts.blind
-				? `<tr><td>${esc(c.mode)}</td><td class="n">${money(c.opening)}</td><td class="n">${money(c.counted)}</td></tr>`
-				: `<tr><td>${esc(c.mode)}</td><td class="n">${money(c.opening)}</td><td class="n">${money(c.expected)}</td><td class="n">${money(c.counted)}</td><td class="n"><b>${money(c.difference)}</b></td></tr>`,
+				? `<tr><td>${esc(__(c.mode))}</td><td class="n">${money(c.opening)}</td><td class="n">${money(c.counted)}</td></tr>`
+				: `<tr><td>${esc(__(c.mode))}</td><td class="n">${money(c.opening)}</td><td class="n">${money(c.expected)}</td><td class="n">${money(c.counted)}</td><td class="n"><b>${money(c.difference)}</b></td></tr>`,
 		)
 		.join("");
 	const outs = (r.payouts || []).map((p) => row(esc(p.label), money(p.amount))).join("");
@@ -107,7 +107,7 @@ export function buildShiftReportHtml(r: ShiftReport, opts: { title?: string; bli
 			.join("");
 	const refundRows = (list: Refund[] | undefined, withShift: boolean) => {
 		const rows = (list || [])
-			.map((f) => row(`${esc(f.invoice)}${f.kind === "Free" ? ` <small>(${esc(__("Free"))})</small>` : ""}${withShift && f.shift ? ` <small>· ${esc(__("shift"))} ${esc(f.shift)}</small>` : ""}${f.mode ? ` <small>· ${esc(f.mode)}</small>` : ""}${f.reason ? `<br><small>${esc(f.reason)}</small>` : ""}`, money(f.amount)))
+			.map((f) => row(`${esc(f.invoice)}${f.kind === "Free" ? ` <small>(${esc(__("Free"))})</small>` : ""}${withShift && f.shift ? ` <small>· ${esc(__("shift"))} ${esc(f.shift)}</small>` : ""}${f.mode ? ` <small>· ${esc(__(f.mode))}</small>` : ""}${f.reason ? `<br><small>${esc(f.reason)}</small>` : ""}`, money(f.amount)))
 			.join("");
 		const total = (list || []).reduce((a, f) => a + (Number(f.amount) || 0), 0);
 		return rows ? rows + row(`<b>${esc(__("Total"))}</b>`, `<b>${money(total)}</b>`, "tot") : "";
