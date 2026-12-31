@@ -935,7 +935,7 @@ def create_closing_shift(data: str | dict, local_id: str | None = None) -> dict:
 	return {"name": closing_shift.name}
 
 
-TILL_PAYOUT_METHODS = ("xpos.api.cash_movements.create_pos_expense", "xpos.api.staff_cash.pay_staff")
+TILL_PAYOUT_METHODS = ("xpos.api.cash_movements.create_pos_expense", "xpos.api.staff_cash.pay_staff", "xpos.api.order_returns.create")
 
 
 def apply_till_payouts(opening, payouts) -> None:
@@ -952,6 +952,16 @@ def apply_till_payouts(opening, payouts) -> None:
 		if method not in TILL_PAYOUT_METHODS:
 			continue
 		args = p.get("args") or {}
+		if method == "xpos.api.order_returns.create":
+			# A return made here offline: its money left this shift's drawer.
+			frappe.db.savepoint("till_payout")
+			try:
+				frappe.get_attr(method)(args.get("data") or "{}", pos_opening_shift=opening.name)
+			except Exception:
+				frappe.db.rollback(save_point="till_payout")
+				frappe.log_error(title="Till return with closing", message=frappe.get_traceback())
+				frappe.clear_messages()
+			continue
 		payload = args.get("payload") or {}
 		try:
 			payload = json.loads(payload) if isinstance(payload, str) else dict(payload)

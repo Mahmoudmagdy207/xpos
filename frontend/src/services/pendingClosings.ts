@@ -102,7 +102,10 @@ export async function syncPendingClosings(): Promise<void> {
 			let payouts: { method: string; args: Record<string, unknown> }[] = [];
 			try {
 				const { pendingActions } = await import("@/services/offlineActions");
-				payouts = pendingActions("payout", String(item.opening_shift)).map((a) => ({ method: a.method, args: a.args }));
+				payouts = [...pendingActions("payout", String(item.opening_shift)), ...pendingActions("order_return", String(item.opening_shift))].map((a) => ({
+					method: a.method,
+					args: a.args,
+				}));
 			} catch {
 				payouts = [];
 			}

@@ -523,6 +523,11 @@ def create(data, pos_opening_shift: str = "") -> dict:
 	log.flags.ignore_permissions = True
 	log.flags.ignore_user_permissions = True
 	log.insert()
+	# Sent after its shift was closed (no internet then): the closing shows it now.
+	if shift and frappe.db.get_value("POS Opening Shift", shift, "status") == "Closed":
+		from xpos.api.shifts import refresh_closing_expected
+
+		refresh_closing_expected(shift)
 	return {"name": log.name, "return_invoice": ret.name, "amount": amount}
 
 
