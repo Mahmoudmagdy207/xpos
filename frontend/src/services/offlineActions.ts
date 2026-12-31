@@ -71,6 +71,15 @@ export function pendingPayoutTotal(localShift: string): number {
 	return pendingActions("payout", localShift).reduce((s, a) => s + (Number(a.amount) || 0), 0);
 }
 
+/** What happened to a waiting action goes to the till's log file (so a stuck one can be traced). */
+function note(text: string): void {
+	try {
+		void window.electronAPI?.db?.logWarning?.(`[offline actions] ${text}`)?.catch?.(() => undefined);
+	} catch {
+		/* no log */
+	}
+}
+
 let flushing = false;
 export async function flushOfflineActions(): Promise<void> {
 	if (flushing) return;
@@ -85,6 +94,7 @@ export async function flushOfflineActions(): Promise<void> {
 			// Another cashier's action waits until they sign in again (sent as them, never refused
 			// and dropped under someone else).
 			if (offline || (a.user && me && a.user !== me)) {
+				if (!offline) note(`waits for ${a.user} to sign in (${a.kind}, now ${me})`);
 				left.push(a);
 				continue;
 			}
@@ -92,6 +102,7 @@ export async function flushOfflineActions(): Promise<void> {
 			if (a.local_shift) {
 				const server = await window.electronAPI?.serverShiftName?.(a.local_shift).catch(() => null);
 				if (!server) {
+					note(`waits: shift ${a.local_shift} not on the server yet (${a.kind})`);
 					left.push(a); // its shift is not on the server yet
 					continue;
 				}
@@ -104,10 +115,16 @@ export async function flushOfflineActions(): Promise<void> {
 			}
 			try {
 				await call(a.method, args);
+				note(`sent: ${a.kind} ${a.label || ""}`);
 			} catch (error) {
 				if (isNetworkError(error)) {
 					offline = true;
 					left.push(a);
+				} else {
+					note(`refused (${(a.errors || 0) + 1}): ${a.kind} ${a.method}: ${String((error as Error)?.message || error).slice(0, 300)}`);
+				}
+				if (isNetworkError(error)) {
+					/* kept above */
 				} else if ((a.errors || 0) < 20 || (a.kind === "order_return" && (a.errors || 0) < 2000)) {
 					// A return keeps trying (its order may still be on its way to the server).
 					left.push({ ...a, errors: (a.errors || 0) + 1, last_error: String((error as Error)?.message || error).slice(0, 300) });
