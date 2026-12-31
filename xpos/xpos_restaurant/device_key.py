@@ -42,6 +42,7 @@ ALLOWED_METHOD_PREFIXES = (
 	"frappe.ping",
 	"frappe.desk.reportview.get",
 	"frappe.desk.reportview.get_count",
+	"xpos.xpos_restaurant.customer_contact.create_from_till",
 )
 
 
@@ -62,6 +63,8 @@ KEY_ONLY_METHODS = {
 	"xpos.api.shifts.create_opening_shift",
 	"xpos.api.shifts.create_closing_shift",
 	"xpos.api.invoices.create_invoice",
+	# A customer added on the till without internet (sent before the sales that use it).
+	"xpos.xpos_restaurant.customer_contact.create_from_till",
 }
 
 

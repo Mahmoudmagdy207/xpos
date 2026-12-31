@@ -71,7 +71,14 @@ def create_from_till(local_id: str, customer_name: str, mobile_no: str = "", add
 	returns the same customer. A phone that already belongs to a customer links to that one."""
 	from xpos.api.delivery import _save_contact
 
-	if not frappe.has_permission("Customer", "create") and not frappe.has_permission("POS Invoice", "create"):
+	# The till's own key uploads it (an approved desktop: checked by the key guard).
+	from xpos.xpos_restaurant.device_key import DEVICE_ROLE
+
+	if (
+		not frappe.has_permission("Customer", "create")
+		and not frappe.has_permission("POS Invoice", "create")
+		and DEVICE_ROLE not in frappe.get_roles()
+	):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	local_id = (local_id or "").strip()[:140]
 	customer_name = (customer_name or "").strip()[:140]
