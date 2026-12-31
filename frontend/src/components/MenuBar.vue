@@ -218,6 +218,8 @@
 			<span v-if="posStore.deviceCode" dir="ltr">💻 {{ posStore.deviceCode }}</span>
 			<span v-if="posStore.deviceCode" class="text-muted-foreground">·</span>
 			<span>👤 {{ authStore.userFullName || authStore.userName }}</span>
+			<!-- The program's version (to check an update is installed). -->
+			<span v-if="appVersion" class="font-normal text-muted-foreground" dir="ltr" data-testid="app-version">· v{{ appVersion }}</span>
 		</div>
 		<WebOrdersButton v-if="posStore.profileName" class="me-1 scale-90" />
 		<WebOrdersButton kind="phone" v-if="posStore.profileName" class="me-1 scale-90" />
@@ -261,6 +263,13 @@
 import { testOffline, setTestOffline, testNoPrint, testPrintCount, setTestNoPrint, testPrintLog, clearTestPrintLog, openTestPapers } from "@/services/testOffline";
 
 import { ref, computed, inject, onMounted, onUnmounted, type Ref } from "vue";
+const appVersion = ref("");
+onMounted(() => {
+	void (window as unknown as { electronAPI?: { getPlatformInfo?: () => Promise<{ version: string }> } }).electronAPI
+		?.getPlatformInfo?.()
+		.then((i) => (appVersion.value = i?.version || ""))
+		.catch(() => undefined);
+});
 import OfflinePendingPanel from "@/components/offline/OfflinePendingPanel.vue";
 import ManagerDrawerCountDialog from "@/components/dialogs/ManagerDrawerCountDialog.vue";
 import WebOrdersButton from "@/components/WebOrdersButton.vue";
