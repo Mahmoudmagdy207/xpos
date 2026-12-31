@@ -1,3 +1,4 @@
+import { initKvStore } from "./database/kvStore";
 import { machineId, machineName } from "./machineId";
 import { app, BrowserWindow, ipcMain, shell, session, Menu } from "electron";
 import path from "path";
@@ -681,6 +682,7 @@ app.whenReady().then(async () => {
 	}
 
 	registerDbHandlers();
+	initKvStore();
 	initScreens();
 	initTablesLan();
 	initTestPrint();

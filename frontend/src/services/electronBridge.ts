@@ -58,6 +58,11 @@ export interface ElectronAPI {
 	onMainError: (callback: (err: { message: string; stack?: string }) => void) => () => void;
 	logs: ElectronLogsAPI;
 	triggerSync: (withStuck?: boolean) => Promise<boolean>;
+	kv?: {
+		all: () => Promise<Record<string, string>>;
+		write: (ops: { k: string; v: string | null; t: number }[]) => Promise<void>;
+		backupNow: () => Promise<string | null>;
+	};
 	testOffline?: {
 		get: () => Promise<boolean>;
 		set: (on: boolean) => Promise<boolean>;

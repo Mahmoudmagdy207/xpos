@@ -123,6 +123,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	},
 
 	triggerSync: (withStuck?: boolean): Promise<boolean> => ipcRenderer.invoke("trigger-sync", !!withStuck),
+	// Mirror of the browser storage in the local database (phase 1 of keeping everything there).
+	kv: {
+		all: (): Promise<Record<string, string>> => ipcRenderer.invoke("kv:all"),
+		write: (ops: { k: string; v: string | null; t: number }[]): Promise<void> => ipcRenderer.invoke("kv:write", ops),
+		backupNow: (): Promise<string | null> => ipcRenderer.invoke("kv:backup-now"),
+	},
 	testPrint: {
 		get: (): Promise<{ on: boolean; count: number }> => ipcRenderer.invoke("test-print:get"),
 		set: (on: boolean): Promise<boolean> => ipcRenderer.invoke("test-print:set", on),

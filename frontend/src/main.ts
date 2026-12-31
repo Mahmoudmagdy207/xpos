@@ -183,6 +183,15 @@ async function initializeNumberFormat(): Promise<void> {
 }
 
 (async () => {
+	// Desktop: values missing from the browser storage come back from the local database first.
+	if (isElectron()) {
+		try {
+			const { startStorageMirror } = await import("@/services/storageMirror");
+			await startStorageMirror();
+		} catch (error) {
+			console.warn("[XPOS] Storage mirror failed to start", error);
+		}
+	}
 	const app = createApp(App);
 	const pinia = createPinia();
 	window.__ = translate;
