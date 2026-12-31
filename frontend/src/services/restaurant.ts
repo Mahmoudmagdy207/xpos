@@ -4,6 +4,7 @@
 import { call } from "@/services/api";
 import __ from "@/lib/translate";
 import type { POSItem } from "@/types/pos.types";
+import { dbStamp } from "@/utils/dbTime";
 
 export type OrderType = "Takeaway" | "Delivery" | "Dine In";
 /** Item group of the billing items created for priced modifiers (see Item Modifier Group). */
@@ -270,7 +271,7 @@ export async function localTableOrders(posProfile: string): Promise<LocalTableOr
 			grand_total: Number(row.grand_total) || 0,
 			total_qty: (data.items || []).reduce((n: number, i: any) => n + (Number(i.qty) || 0), 0),
 			customer_name: data.customer_name || row.customer_name || null,
-			since: String(row.created_at || "") || null,
+			since: dbStamp(row.created_at) || null,
 		});
 	}
 	return out;

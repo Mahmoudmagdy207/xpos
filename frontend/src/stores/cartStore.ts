@@ -41,6 +41,7 @@ import type { CartPricingLine, FreeItemLine } from "@/services/pricingEngine";
 import { nowDate, toDateOrNow } from "@/utils/datetime";
 import { debounce, isNetworkError, isOnline } from "@/utils";
 import { isElectron } from "@/services/electronBridge";
+import { dbStamp } from "@/utils/dbTime";
 
 let cartRowSeq = 0;
 
@@ -1812,8 +1813,8 @@ export const useCartStore = defineStore("cart", () => {
 				customer: data.customer || "",
 				customer_name: [data.xpos_table ? `🪑 ${data.xpos_table}` : "", data.customer_name || row.customer_name || ""].filter(Boolean).join(" · "),
 				grand_total: Number(row.grand_total) || 0,
-				creation: String(row.created_at || ""),
-				modified: String(row.created_at || ""),
+				creation: dbStamp(row.created_at),
+				modified: dbStamp(row.created_at),
 			});
 		}
 		return out.reverse();

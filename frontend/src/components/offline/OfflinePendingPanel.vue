@@ -280,6 +280,7 @@
 </template>
 
 <script setup lang="ts">
+import { dbDate } from "@/utils/dbTime";
 import { computed, onMounted, reactive } from "vue";
 import { useOfflineStore } from "@/stores/offlineStore";
 import { usePosStore } from "@/stores/posStore";
@@ -397,7 +398,7 @@ function statusLabel(status: string): string {
 
 function formatTime(isoString: string) {
 	try {
-		const d = new Date(isoString);
+		const d = dbDate(isoString);
 		return d.toLocaleString(undefined, {
 			month: "short",
 			day: "numeric",

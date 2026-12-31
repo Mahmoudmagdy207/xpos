@@ -185,10 +185,11 @@ import { NumberInput } from "@/components/ui/number-input";
 import { Search, RotateCcw, ArrowLeft, Loader2 } from "lucide-vue-next";
 import __ from "@/lib/translate";
 import type { GiftCardRefund } from "@/types/pos.types";
+import { dbDate, dbStamp } from "@/utils/dbTime";
 
 /** A local time from the database: a Date or "YYYY-MM-DD hh:mm:ss" text. */
 function asDate(raw: unknown): Date {
-	return raw instanceof Date ? raw : new Date(String(raw || "").replace(" ", "T"));
+	return dbDate(raw);
 }
 
 const props = defineProps<{ open: boolean }>();
@@ -309,7 +310,7 @@ async function searchLocal(term: string): Promise<SearchInvoice[]> {
 			name,
 			customer: String(data.customer || ""),
 			customer_name: customer,
-			posting_date: String(row.created_at || "").slice(0, 10),
+			posting_date: dbStamp(row.created_at).slice(0, 10),
 			grand_total: Number(data.grand_total ?? row.grand_total) || 0,
 		} as SearchInvoice);
 		if (out.length >= 20) break;

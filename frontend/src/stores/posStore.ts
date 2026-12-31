@@ -23,6 +23,7 @@ import {
 } from "@/types/pos.types";
 import { isOnline, isNetworkError } from "@/utils";
 import { setTillSymbol, symbolFor } from "@/composables/useCurrency";
+import { dbDate } from "@/utils/dbTime";
 
 export const usePosStore = defineStore("pos", () => {
 	const isLoading = ref(true);
@@ -576,12 +577,7 @@ export const usePosStore = defineStore("pos", () => {
 	function madeSinceOpening(row: Record<string, unknown>, inv: Record<string, any>, shift: Record<string, any>): boolean {
 		const start = Date.parse(String(shift.period_start_date || "").replace(" ", "T"));
 		const c = row.created_at as unknown;
-		const made =
-			c instanceof Date
-				? c.getTime()
-				: /^\d{4}-\d{2}-\d{2} /.test(String(c || ""))
-					? Date.parse(String(c).replace(" ", "T"))
-					: Date.parse(String(c || ""));
+		const made = dbDate(c).getTime();
 		if (!Number.isFinite(start) || !Number.isFinite(made)) return false;
 		if (inv.pos_profile && shift.pos_profile && inv.pos_profile !== shift.pos_profile) return false;
 		return made >= start - 60_000;

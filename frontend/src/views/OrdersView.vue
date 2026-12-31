@@ -267,10 +267,11 @@ import { useOfflineStore } from "@/stores/offlineStore";
 import { isElectron } from "@/services/electronBridge";
 import { getAllPendingInvoices } from "@/services/dbBridge";
 import { queueAction, localNow } from "@/services/offlineActions";
+import { dbDate } from "@/utils/dbTime";
 
 /** A local time from the database: a Date or "YYYY-MM-DD hh:mm:ss" text. */
 function asDate(raw: unknown): Date {
-	return raw instanceof Date ? raw : new Date(String(raw || "").replace(" ", "T"));
+	return dbDate(raw);
 }
 
 interface LocalInvoice {
@@ -379,7 +380,7 @@ function localStatusVariant(
 
 function formatDateTime(value: string): string {
 	if (!value) return "";
-	const d = new Date(value);
+	const d = dbDate(value);
 	if (Number.isNaN(d.getTime())) return "";
 	return d.toLocaleString(undefined, {
 		month: "short",
@@ -526,8 +527,7 @@ async function loadAllLocal() {
 		const d = parseData(inv.data) || {};
 		if (d.is_draft) continue;
 		// The database may hand the time over as a Date (not text): either way, this computer's day.
-		const raw = inv.created_at as unknown;
-		const at = raw instanceof Date ? raw : new Date(String(raw || "").replace(" ", "T"));
+		const at = dbDate(inv.created_at);
 		const p = (n: number) => String(n).padStart(2, "0");
 		const day = Number.isNaN(at.getTime()) ? "" : `${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())}`;
 		if (allDay.value && day && day !== allDay.value) continue;

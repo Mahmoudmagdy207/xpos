@@ -10,6 +10,7 @@
 import { useAuthStore } from "@/stores/authStore";
 import { call } from "@/services/api";
 import { isOnline } from "@/utils";
+import { dbStamp } from "@/utils/dbTime";
 
 export interface ActiveOrder {
 	name: string;
@@ -81,7 +82,7 @@ async function localState(profile: string): Promise<{ drafts: ActiveOrder[]; rep
 			customer: data.customer,
 			customer_name: data.customer_name || row.customer_name || data.customer || "",
 			grand_total: Number(row.grand_total) || 0,
-			creation: String(row.created_at || ""),
+			creation: dbStamp(row.created_at),
 			xpos_order_type: data.xpos_order_type,
 			xpos_table: data.xpos_table || null,
 			xpos_source: data.xpos_source || null,
@@ -130,7 +131,11 @@ export async function fetchActiveOrders(profile: string): Promise<ActiveOrder[]>
 		server = [];
 	}
 	const { drafts, replaced, closed } = await localState(profile);
-	const fromServer = server.filter((o) => !replaced.has(o.name) && !closed.has(o.name));
+	// No internet: a pickup kept for later (nobody took it yet) is hidden; it can't be taken here
+	// now, and comes back with the connection.
+	const { isOnline } = await import("@/utils");
+	const online = isOnline();
+	const fromServer = server.filter((o) => !replaced.has(o.name) && !closed.has(o.name) && (online || !o.scheduled));
 	const meals = await mealOrders(profile);
 	return [...fromServer, ...drafts, ...meals].sort((a, b) => String(a.creation).localeCompare(String(b.creation)));
 }
