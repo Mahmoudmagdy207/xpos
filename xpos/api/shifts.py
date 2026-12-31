@@ -898,6 +898,10 @@ def create_closing_shift(data: str | dict, local_id: str | None = None) -> dict:
 		}
 	)
 
+	# Money paid out of the drawer on the till without internet comes with its closing: recorded
+	# first, so the server's expected cash counts it (no false shortage when it would arrive later).
+	apply_till_payouts(opening, data.get("payouts"))
+
 	payment_details = data.get("payment_reconciliation") or data.get("closing_details") or []
 	# The till's own expected figures are never trusted: they are what the count is reconciled against.
 	expected_amounts = get_shift_expected_amounts(
@@ -925,6 +929,65 @@ def create_closing_shift(data: str | dict, local_id: str | None = None) -> dict:
 	closing_shift.submit()
 
 	return {"name": closing_shift.name}
+
+
+TILL_PAYOUT_METHODS = ("xpos.api.cash_movements.create_pos_expense", "xpos.api.staff_cash.pay_staff")
+
+
+def apply_till_payouts(opening, payouts) -> None:
+	"""Record the drawer payouts a till made without internet for this shift (each once: they carry
+	a client_request_id, and the till may still send them on its own later). One that fails is
+	logged and does not stop the closing; it arrives later and the closing is corrected then."""
+	if isinstance(payouts, str):
+		try:
+			payouts = json.loads(payouts)
+		except ValueError:
+			payouts = []
+	for p in payouts or []:
+		method = (p or {}).get("method")
+		if method not in TILL_PAYOUT_METHODS:
+			continue
+		args = p.get("args") or {}
+		payload = args.get("payload") or {}
+		try:
+			payload = json.loads(payload) if isinstance(payload, str) else dict(payload)
+		except ValueError:
+			continue
+		payload["pos_opening_shift"] = opening.name
+		payload["offline"] = 1
+		frappe.db.savepoint("till_payout")
+		try:
+			frappe.get_attr(method)(json.dumps(payload))
+		except Exception:
+			frappe.db.rollback(save_point="till_payout")
+			frappe.log_error(title="Till payout with closing", message=frappe.get_traceback())
+			frappe.clear_messages()
+
+
+def refresh_closing_expected(opening_name: str) -> None:
+	"""A payout that reached the server after its shift was closed: the closing's expected amounts
+	and differences are worked out again, so it shows no false shortage."""
+	closing = frappe.db.get_value(
+		"POS Closing Shift", {"pos_opening_shift": opening_name, "docstatus": 1}, "name", order_by="creation desc"
+	)
+	if not closing:
+		return
+	opening = frappe.get_doc("POS Opening Shift", opening_name)
+	expected = get_shift_expected_amounts(
+		opening, get_invoice_type(), get_shift_invoices(opening, get_invoice_type(), CLOSING_INVOICE_FIELDS)
+	)
+	doc = frappe.get_doc("POS Closing Shift", closing)
+	changed = []
+	for row in doc.payment_reconciliation:
+		amount = flt((expected.get(row.mode_of_payment) or {}).get("amount", 0))
+		if abs(amount - flt(row.expected_amount)) < 0.005:
+			continue
+		changed.append(f"{row.mode_of_payment}: {flt(row.expected_amount)} → {amount}")
+		row.db_set(
+			{"expected_amount": amount, "difference": flt(row.closing_amount) - amount}, update_modified=False
+		)
+	if changed:
+		doc.add_comment("Info", _("Expected amounts updated: a drawer payout arrived after closing ({0})").format("; ".join(changed)))
 
 
 @frappe.whitelist()

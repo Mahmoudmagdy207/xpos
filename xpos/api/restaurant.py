@@ -702,7 +702,7 @@ def set_language(lang: str) -> str:
 
 
 @frappe.whitelist(methods=["POST"])
-def close_shift_deferred(opening_shift: str, closing_details: str | list, local_id: str) -> dict:
+def close_shift_deferred(opening_shift: str, closing_details: str | list, local_id: str, payouts: str | list | None = None) -> dict:
 	"""Close a shift the till closed offline. Safe to send twice: the device's ``local_id`` (or an
 	already closed shift) returns the existing closing instead of making another one."""
 	from xpos.api.shifts import close_shift
@@ -716,6 +716,13 @@ def close_shift_deferred(opening_shift: str, closing_details: str | list, local_
 		)
 	if existing:
 		return {"name": existing, "duplicate": True, **_closing_result(existing)}
+
+	# Drawer payouts made on the till without internet come with the closing and are recorded first,
+	# so the expected cash counts them (each once; a failure here only logs and the closing goes on).
+	if payouts:
+		from xpos.api.shifts import apply_till_payouts
+
+		apply_till_payouts(frappe.get_doc("POS Opening Shift", opening_shift), payouts)
 
 	frappe.flags.xpos_deferred_close = True
 	try:

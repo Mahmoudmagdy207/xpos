@@ -237,4 +237,9 @@ def pay_staff(payload: str | dict) -> dict:
 		}
 	)
 	doc.insert(ignore_permissions=True)
+	# Sent after its shift was closed (no internet then): the closing shows it now.
+	if movement and opening.status == "Closed":
+		from xpos.api.shifts import refresh_closing_expected
+
+		refresh_closing_expected(opening.name)
 	return {"name": doc.name, "room": round(room - amount, 2) if kind == "Advance" else room}

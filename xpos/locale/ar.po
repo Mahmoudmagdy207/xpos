@@ -15766,3 +15766,6 @@ msgstr "الدرج فيه {0} كاش بس: مينفعش تصرف {1}."
 
 msgid "Not enough cash in the drawer"
 msgstr "الكاش اللي في الدرج مش مكفي"
+
+msgid "Expected amounts updated: a drawer payout arrived after closing ({0})"
+msgstr "اتعدّل المتوقع: مصروف من الدرج وصل بعد قفل الشيفت ({0})"

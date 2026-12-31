@@ -271,6 +271,11 @@ def create_pos_expense(payload: str | dict):
 		company=company,
 		client_request_id=client_id or None,
 	)
+	# Sent after its shift was closed (no internet then): the closing shows it now.
+	if opening.status == "Closed":
+		from xpos.api.shifts import refresh_closing_expected
+
+		refresh_closing_expected(opening.name)
 
 	return movement
 

@@ -97,11 +97,21 @@ export async function syncPendingClosings(): Promise<void> {
 				shift = name;
 			}
 			let result: { name?: string; total_difference?: number } | undefined;
+			// The drawer payouts made here for this shift go with it (recorded first on the server,
+			// so its expected cash has them even if they would be sent later on their own).
+			let payouts: { method: string; args: Record<string, unknown> }[] = [];
+			try {
+				const { pendingActions } = await import("@/services/offlineActions");
+				payouts = pendingActions("payout", String(item.opening_shift)).map((a) => ({ method: a.method, args: a.args }));
+			} catch {
+				payouts = [];
+			}
 			try {
 				result = (await call("xpos.api.restaurant.close_shift_deferred", {
 				opening_shift: shift,
 				closing_details: JSON.stringify(item.closing_details),
 				local_id: item.local_id,
+				...(payouts.length ? { payouts: JSON.stringify(payouts) } : {}),
 			})) as { name?: string; total_difference?: number } | undefined;
 			} catch (error) {
 				// The server refused this closing: say why (once per reason) instead of retrying silently.
