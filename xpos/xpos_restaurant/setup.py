@@ -577,7 +577,15 @@ def get_restaurant_fields() -> dict:
 				"label": "Hide in POS Item List",
 				"insert_after": "xpos_modifier_groups",
 				"description": "For items sold only as a modifier choice (e.g. a size upgrade): kept off the POS item grid.",
-			}
+			},
+			{
+				# A staff meal that is not sold: made here from its recipe, or bought from outside.
+				"fieldname": "xpos_staff_meal",
+				"fieldtype": "Select",
+				"label": "Staff meal",
+				"options": "\nInside\nOutside",
+				"insert_after": "xpos_hide_in_pos",
+			},
 		],
 		"Item Group": _modifier_fields("parent_item_group")
 		+ [

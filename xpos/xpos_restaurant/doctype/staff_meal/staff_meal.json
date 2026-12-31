@@ -7,7 +7,7 @@
  "owner": "Administrator",
  "modified_by": "Administrator",
  "creation": "2026-12-17 15:00:00.000000",
- "modified": "2026-12-17 16:10:00.000000",
+ "modified": "2026-12-31 11:15:56.000000",
  "field_order": [
   "employee",
   "employee_name",
@@ -23,7 +23,10 @@
   "sent_by",
   "sent_at",
   "pos_opening_shift",
-  "pos_profile"
+  "pos_profile",
+  "source",
+  "cost",
+  "stock_missing"
  ],
  "fields": [
   {
@@ -127,6 +130,24 @@
    "fieldname": "pos_profile",
    "fieldtype": "Data",
    "label": "Till",
+   "read_only": 1
+  },
+  {
+   "fieldname": "source",
+   "fieldtype": "Data",
+   "label": "Source",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cost",
+   "fieldtype": "Currency",
+   "label": "Cost",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stock_missing",
+   "fieldtype": "Check",
+   "label": "Not in stock when handed over",
    "read_only": 1
   }
  ],

@@ -14,7 +14,12 @@
 					<div class="text-sm text-muted-foreground">🍽️ {{ m.item_name }} <span v-if="m.qty > 1">× {{ m.qty }}</span></div>
 				</div>
 				<div class="flex gap-2">
-					<Button size="sm" :disabled="busy === m.name" data-testid="meal-send-kitchen" @click="send(m)">
+					<!-- Bought from outside: nothing for the kitchen to make, handed over now. -->
+					<Button v-if="m.source === 'Outside'" size="sm" variant="outline" :disabled="busy === m.name" data-testid="meal-give-now" @click="giveNow(m)">
+						<Loader2 v-if="busy === m.name" class="h-4 w-4 animate-spin" />
+						🤝 {{ __("Hand over") }}
+					</Button>
+					<Button v-else size="sm" :disabled="busy === m.name" data-testid="meal-send-kitchen" @click="send(m)">
 						<Loader2 v-if="busy === m.name" class="h-4 w-4 animate-spin" />
 						🍳 {{ __("Send to the kitchen") }}
 					</Button>
@@ -42,6 +47,26 @@ const emit = defineEmits<{ close: []; changed: [] }>();
 const posStore = usePosStore();
 const authStore = useAuthStore();
 const busy = ref("");
+
+/** A meal bought from outside: handed over at once (one leaves stock). Works without internet. */
+async function giveNow(m: StaffMeal) {
+	if (!posStore.posOpeningShift?.name) {
+		showError(__("Open a shift first."));
+		return;
+	}
+	busy.value = m.name;
+	try {
+		const { deliverMeal } = await import("@/services/staffMealOrders");
+		await deliverMeal(posStore.posProfile as never, String(posStore.posOpeningShift.name), m);
+		showSuccess(__("{0}'s meal handed over", [m.employee_name]));
+		emit("changed");
+		if (props.meals.length <= 1) emit("close");
+	} catch (e) {
+		showError(e instanceof Error ? e.message : String(e));
+	} finally {
+		busy.value = "";
+	}
+}
 
 /** Kitchen paper (and screens) now; an active order until it is handed over. Works without internet. */
 async function send(m: StaffMeal) {

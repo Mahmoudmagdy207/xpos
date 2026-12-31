@@ -64,7 +64,7 @@ def get_employees(branch: str | None = None) -> list[dict]:
 	rows = frappe.get_all(
 		"Employee",
 		filters={"branch": scope} if scope else {},
-		fields=["name", "employee_name", "first_name", "cell_number", "branch", "status", "xpos_hourly_rate", "attendance_device_id", "xpos_meal_item", "xpos_meal_qty"]
+		fields=["name", "employee_name", "first_name", "cell_number", "branch", "status", "xpos_hourly_rate", "attendance_device_id", "xpos_meal_item", "xpos_meal_qty"] + (["xpos_meal_fixed"] if frappe.get_meta("Employee").has_field("xpos_meal_fixed") else [])
 		+ [f for f in ("xpos_shift_hours", "xpos_allowed_absence", "xpos_weekly_off", "xpos_count_early", "xpos_first_last") if frappe.get_meta("Employee").has_field(f)],
 		order_by="employee_name asc",
 		ignore_permissions=True,
@@ -142,6 +142,8 @@ def save_employee(data) -> dict:
 				frappe.throw(_("Choose the meal from the items list."))
 		doc.xpos_meal_item = item
 		doc.xpos_meal_qty = flt(data.get("xpos_meal_qty")) or 1
+		if doc.meta.has_field("xpos_meal_fixed") and "xpos_meal_fixed" in data:
+			doc.xpos_meal_fixed = cint(data.get("xpos_meal_fixed"))
 	if "status" in data and data["status"] in ("Active", "Left", "Inactive", "Suspended"):
 		doc.status = data["status"]
 	if data.get("pin"):
@@ -310,13 +312,10 @@ def save_settings(meal_expiry_enabled=0, meal_expiry_time: str | None = None, sa
 @frappe.whitelist()
 def get_meal_items() -> list[dict]:
 	_guard(False, ['staff'])
-	return frappe.get_all(
-		"Item",
-		filters={"disabled": 0, "is_sales_item": 1},
-		fields=["name", "item_name"],
-		order_by="item_name asc",
-		limit=1000,
-	)
+	# Menu items and the staff-only meals (made here from a recipe, or bought from outside).
+	from xpos.api.meal_plan import _items
+
+	return [{"name": i["item"], "item_name": i["item_name"], "kind": i["kind"]} for i in _items()]
 
 
 # ------------------------------------------------------------------ days and months

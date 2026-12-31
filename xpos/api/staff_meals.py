@@ -43,6 +43,8 @@ def get_waiting(pos_profile: str | None = None) -> list[dict]:
 	for r in rows:
 		r.item_name, r.item_group, r.uom = frappe.db.get_value("Item", r.item, ["item_name", "item_group", "stock_uom"]) or (r.item, "", "")
 		r.item_name = r.item_name or r.item
+		# Bought from outside: handed over as it is (nothing for the kitchen to make).
+		r.source = frappe.db.get_value("Item", r.item, "xpos_staff_meal") or "Menu"
 	return rows
 
 
@@ -145,6 +147,31 @@ def _meal_account(company: str) -> str:
 	return name
 
 
+def _tell_managers(meal, profile) -> None:
+	"""A meal handed over with nothing in stock: a note to the owner / branch managers."""
+	try:
+		item_name = frappe.db.get_value("Item", meal.item, "item_name") or meal.item
+		users = set(frappe.get_all("Has Role", filters={"role": ["in", ["System Manager", "Restaurant Manager"]], "parenttype": "User"}, pluck="parent"))
+		users -= {"Administrator", "Guest"}
+		for user in users:
+			if not frappe.db.get_value("User", user, "enabled"):
+				continue
+			frappe.get_doc(
+				{
+					"doctype": "Notification Log",
+					"for_user": user,
+					"type": "Alert",
+					"document_type": "Staff Meal",
+					"document_name": meal.name,
+					"subject": _("Staff meal handed over with nothing in stock: {0} ({1}) in {2}. Record its purchase.").format(
+						item_name, meal.employee_name, meal.branch or profile.name
+					),
+				}
+			).insert(ignore_permissions=True)
+	except Exception:
+		frappe.log_error(title="Staff meal stock note")
+
+
 def _components(item: str, qty: float) -> list[tuple[str, float]]:
 	"""A meal with a recipe (Product Bundle) uses its ingredients."""
 	if frappe.db.exists("Product Bundle", {"new_item_code": item, "disabled": 0}):
@@ -173,30 +200,46 @@ def give(name: str, pos_profile: str, skip: int = 0, pos_opening_shift: str = ""
 	profile = frappe.get_cached_doc("POS Profile", pos_profile)
 	lines = _components(meal.item, flt(meal.qty) or 1)
 	entry = None
+	cost = 0.0
+	missing = 0
 	if lines:
 		account = _meal_account(profile.company)
-		se = frappe.get_doc(
-			{
-				"doctype": "Stock Entry",
-				"stock_entry_type": "Material Issue",
-				"purpose": "Material Issue",
-				"company": profile.company,
-				"remarks": _("Staff meal: {0}").format(meal.employee_name),
-				"items": [
-					{
-						"item_code": code,
-						"qty": qty,
-						"s_warehouse": profile.warehouse,
-						"expense_account": account,
-						"cost_center": profile.cost_center,
-					}
-					for code, qty in lines
-				],
-			}
-		)
-		se.flags.ignore_permissions = True
-		se.insert()
-		se.submit()
-		entry = se.name
-	meal.db_set({"status": "Given", "given_by": frappe.session.user, "given_at": _when(at), "stock_entry": entry})
+		# Not enough in stock (an outside meal not bought in Purchases, or materials short): the meal
+		# is handed over anyway (the cashier is never stopped) and the manager sees it as missing.
+		frappe.db.savepoint("staff_meal_stock")
+		try:
+			se = frappe.get_doc(
+				{
+					"doctype": "Stock Entry",
+					"stock_entry_type": "Material Issue",
+					"purpose": "Material Issue",
+					"company": profile.company,
+					"remarks": _("Staff meal: {0}").format(meal.employee_name),
+					"items": [
+						{
+							"item_code": code,
+							"qty": qty,
+							"s_warehouse": profile.warehouse,
+							"expense_account": account,
+							"cost_center": profile.cost_center,
+						}
+						for code, qty in lines
+					],
+				}
+			)
+			se.flags.ignore_permissions = True
+			se.insert()
+			se.submit()
+			entry = se.name
+			cost = flt(se.total_outgoing_value)
+		except Exception:
+			frappe.db.rollback(save_point="staff_meal_stock")
+			frappe.clear_messages()
+			missing = 1
+			cost = sum(flt(frappe.db.get_value("Item", code, "valuation_rate")) * flt(qty) for code, qty in lines)
+			_tell_managers(meal, profile)
+	extra = {}
+	if meal.meta.has_field("cost"):
+		extra = {"cost": round(cost, 2), "stock_missing": missing}
+	meal.db_set({"status": "Given", "given_by": frappe.session.user, "given_at": _when(at), "stock_entry": entry, **extra})
 	return {"status": "Given", "stock_entry": entry}

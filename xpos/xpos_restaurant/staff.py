@@ -68,6 +68,8 @@ def custom_fields() -> dict:
 				"insert_after": "xpos_pin",
 			},
 			{"fieldname": "xpos_meal_qty", "fieldtype": "Float", "label": "Meal qty", "default": "1", "insert_after": "xpos_meal_item"},
+			# Always this meal (e.g. does not eat chicken), not the branch's meal of the day.
+			{"fieldname": "xpos_meal_fixed", "fieldtype": "Check", "label": "Always this meal", "insert_after": "xpos_meal_qty"},
 			{"fieldname": "xpos_face", "fieldtype": "Long Text", "label": "Face", "hidden": 1, "insert_after": "xpos_meal_qty"},
 			{
 				"fieldname": "xpos_other_branches",
@@ -123,6 +125,8 @@ def custom_fields() -> dict:
 			{"fieldname": "xpos_to_date", "fieldtype": "Date", "label": "Until", "insert_after": "xpos_from_date"},
 		],
 		"Branch": [
+			# The staff meal of each weekday and of special dates (JSON, from the Staff Meals screen).
+			{"fieldname": "xpos_meal_plan", "fieldtype": "Long Text", "label": "Staff meal plan", "hidden": 1, "insert_after": "branch"},
 			{"fieldname": "xpos_lat", "fieldtype": "Float", "precision": "7", "label": "Latitude", "insert_after": "branch"},
 			{"fieldname": "xpos_lng", "fieldtype": "Float", "precision": "7", "label": "Longitude", "insert_after": "xpos_lat"},
 			{

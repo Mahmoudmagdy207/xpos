@@ -26,6 +26,8 @@ export interface ServerMeal {
 	sent_by?: string | null;
 	sent_at?: string | null;
 	pos_profile?: string | null;
+	/** Menu, Inside (made here from its recipe) or Outside (bought: handed over as it is). */
+	source?: string;
 }
 
 export interface MealEntry {

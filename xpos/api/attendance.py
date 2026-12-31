@@ -329,11 +329,15 @@ def _meal_expiry(ts):
 
 
 def queue_meal(employee: str, ts, branch: str | None = None, shift: str | None = None) -> str | None:
-	"""The employee's daily meal waits for the cashier (once per day)."""
-	item, qty, emp_branch = frappe.db.get_value("Employee", employee, ["xpos_meal_item", "xpos_meal_qty", "branch"]) or (None, 0, None)
+	"""The employee's daily meal waits for the cashier (once per day): the branch's meal of the day,
+	or the employee's own fixed meal, or (no meal planned that day) the employee's own meal."""
+	from xpos.api.meal_plan import meal_for
+
+	emp_branch = frappe.db.get_value("Employee", employee, "branch")
+	day = getdate(ts)
+	item, qty = meal_for(employee, day, branch or emp_branch)
 	if not item:
 		return None
-	day = getdate(ts)
 	if frappe.db.exists("Staff Meal", {"employee": employee, "meal_date": day}):
 		return None
 	frappe.get_doc(
@@ -346,6 +350,7 @@ def queue_meal(employee: str, ts, branch: str | None = None, shift: str | None =
 			"qty": flt(qty) or 1,
 			"status": "Waiting",
 			"expires_at": _meal_expiry(ts),
+			"source": frappe.db.get_value("Item", item, "xpos_staff_meal") or "Menu",
 		}
 	).insert(ignore_permissions=True)
 	return frappe.db.get_value("Item", item, "item_name") or item
@@ -354,9 +359,10 @@ def queue_meal(employee: str, ts, branch: str | None = None, shift: str | None =
 def catch_up_meal(doc, method=None) -> None:
 	"""Employee saved with a meal (new or changed): if they already clocked in for today's shift
 	and got no meal for it, the meal waits for the cashier now instead of from their next clock-in."""
-	if not doc.is_new() and not (doc.has_value_changed("xpos_meal_item") or doc.has_value_changed("xpos_meal_qty")):
+	if not doc.is_new() and not (doc.has_value_changed("xpos_meal_item") or doc.has_value_changed("xpos_meal_qty") or doc.has_value_changed("xpos_meal_fixed")):
 		return
-	if not doc.get("xpos_meal_item"):
+	from xpos.api.meal_plan import meal_for
+	if not meal_for(doc.name, getdate(now_datetime()), doc.get("branch"))[0]:
 		# The meal was taken off the employee: one still waiting at the till goes (one already sent
 		# to the kitchen stays an active order: the cashier hands it over or deletes it).
 		for name in frappe.get_all("Staff Meal", filters={"employee": doc.name, "status": "Waiting"}, pluck="name"):
@@ -364,8 +370,10 @@ def catch_up_meal(doc, method=None) -> None:
 		return
 	now = now_datetime()
 	# A meal still waiting at the till (not sent to the kitchen yet) takes the new item / qty.
-	for name in frappe.get_all("Staff Meal", filters={"employee": doc.name, "status": "Waiting"}, pluck="name"):
-		frappe.db.set_value("Staff Meal", name, {"item": doc.xpos_meal_item, "qty": flt(doc.get("xpos_meal_qty")) or 1})
+	for m in frappe.get_all("Staff Meal", filters={"employee": doc.name, "status": "Waiting"}, fields=["name", "meal_date", "branch"]):
+		item, qty = meal_for(doc.name, m.meal_date, m.branch)
+		if item:
+			frappe.db.set_value("Staff Meal", m.name, {"item": item, "qty": qty, "source": frappe.db.get_value("Item", item, "xpos_staff_meal") or "Menu"})
 	first_in = frappe.get_all(
 		"Employee Checkin",
 		filters={"employee": doc.name, "log_type": "IN", "time": [">=", now - timedelta(hours=16)]},
@@ -385,7 +393,7 @@ def catch_up_meal(doc, method=None) -> None:
 	)
 	if removed:
 		frappe.db.set_value(
-			"Staff Meal", removed, {"status": "Waiting", "item": doc.xpos_meal_item, "qty": flt(doc.get("xpos_meal_qty")) or 1, "expires_at": expiry}
+			"Staff Meal", removed, dict(zip(("item", "qty"), meal_for(doc.name, getdate(ts), doc.get("branch")))) | {"status": "Waiting", "expires_at": expiry}
 		)
 		return
 	try:

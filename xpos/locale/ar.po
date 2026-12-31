@@ -15787,3 +15787,66 @@ msgstr "اختار..."
 
 msgid "Device"
 msgstr "الجهاز"
+
+msgid "Weekly meal plan"
+msgstr "جدول الوجبات الأسبوعي"
+
+msgid "Everyone who clocks in gets the meal of the day; an employee marked 'Always this meal' gets their own. A day with no meal: each employee's own meal."
+msgstr "كل موظف يبصم بتطلعله وجبة اليوم، والموظف المتعلم عليه «وجبته ثابتة» بتطلعله وجبته هو. اليوم اللي مالوش وجبة: كل موظف ياخد وجبته."
+
+msgid "No meal planned"
+msgstr "مفيش وجبة"
+
+msgid "A different meal on a certain day"
+msgstr "وجبة مختلفة في يوم معيّن"
+
+msgid "Save the plan"
+msgstr "حفظ الجدول"
+
+msgid "Staff meals (not sold)"
+msgstr "وجبات الموظفين (مش بتتباع)"
+
+msgid "New meal"
+msgstr "وجبة جديدة"
+
+msgid "Made here: its materials leave stock when it is handed over. Bought from outside: buy it from Purchases (quantity and price); one leaves stock with each meal."
+msgstr "من جوه: خاماتها بتتخصم من المخزن لما تتسلم. من بره: اشتريها من المشتريات (الكمية والسعر)، وكل وجبة بتتسلم بتتخصم واحدة من المخزن."
+
+msgid "Made here (recipe)"
+msgstr "من جوه المحل (ليها وصفة)"
+
+msgid "Bought from outside"
+msgstr "من بره المحل"
+
+msgid "Recipe"
+msgstr "الوصفة"
+
+msgid "Handed over with nothing in stock: record its purchase."
+msgstr "اتسلمت ومفيش منها في المخزن: سجّل شراها."
+
+msgid "Not in stock"
+msgstr "مش في المخزن"
+
+msgid "Always this meal"
+msgstr "وجبته ثابتة (مش وجبة اليوم)"
+
+msgid "Staff meals: each employee by day"
+msgstr "وجبات الموظفين: كل موظف بالأيام"
+
+msgid "A week"
+msgstr "أسبوع"
+
+msgid "A month"
+msgstr "شهر"
+
+msgid "Hand over"
+msgstr "سلّم"
+
+msgid "Staff meal handed over with nothing in stock: {0} ({1}) in {2}. Record its purchase."
+msgstr "وجبة موظفين اتسلمت ومفيش منها في المخزن: {0} ({1}) في {2}. سجّل شراها."
+
+msgid "Only staff meals are changed here (menu items from the Menu)."
+msgstr "هنا بيتعدل وجبات الموظفين بس (أصناف المنيو من شاشة المنيو)."
+
+msgid "Write the meal's name."
+msgstr "اكتب اسم الوجبة."

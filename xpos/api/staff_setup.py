@@ -149,7 +149,8 @@ def get_meals(date: str | None = None, branch: str | None = None) -> dict:
 	rows = frappe.get_all(
 		"Staff Meal",
 		filters=filters,
-		fields=["name", "employee_name", "branch", "item", "qty", "status", "given_by", "given_at", "expires_at"],
+		fields=["name", "employee_name", "branch", "item", "qty", "status", "given_by", "given_at", "expires_at"]
+		+ (["stock_missing"] if frappe.get_meta("Staff Meal").has_field("stock_missing") else []),
 		order_by="creation desc",
 	)
 	names = dict(frappe.get_all("Item", filters={"name": ["in", list({r.item for r in rows}) or [""]]}, fields=["name", "item_name"], as_list=True))
@@ -167,6 +168,7 @@ def get_meals(date: str | None = None, branch: str | None = None) -> dict:
 				"status": r.status,
 				"given_by": frappe.utils.get_fullname(r.given_by) if r.given_by else "",
 				"given_at": str(r.given_at or "")[11:16],
+				"stock_missing": cint(r.get("stock_missing")),
 			}
 			for r in rows
 		],

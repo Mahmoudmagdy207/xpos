@@ -92,6 +92,8 @@
 						</select>
 					</label>
 					<label v-if="edit.xpos_meal_item" class="col">{{ __("Meal qty") }}<input v-model.number="edit.xpos_meal_qty" type="number" min="1" class="field" /></label>
+					<!-- Always this meal (e.g. does not eat chicken), not the branch's meal of the day. -->
+					<label v-if="edit.xpos_meal_item" class="flex items-center gap-2 text-sm"><input v-model="edit.xpos_meal_fixed" type="checkbox" :true-value="1" :false-value="0" /> {{ __("Always this meal") }}</label>
 					<label class="col">{{ __("Day length (hours)") }}<input v-model.number="edit.xpos_shift_hours" type="number" min="0" step="0.5" class="field" :placeholder="__('The shift\'s length')" /></label>
 					<label class="col">{{ __("Days off allowed a month") }}<input v-model.number="edit.xpos_allowed_absence" type="number" min="0" class="field" /></label>
 					<label class="col flex-row items-center gap-2"><input v-model="edit.xpos_count_early" type="checkbox" :true-value="1" :false-value="0" /> {{ __("Count arriving early") }}</label>
@@ -293,8 +295,16 @@
 						<option value="cost">{{ __("Salaries against sales") }}</option>
 						<option value="statement">{{ __("Employee statement") }}</option>
 						<option value="meals">{{ __("Staff meals by branch") }}</option>
+						<option value="meal_grid">{{ __("Staff meals: each employee by day") }}</option>
 					</select>
-					<input v-if="report !== 'statement'" v-model="month" type="month" class="field w-44" @change="loadReport" />
+					<template v-if="report === 'meal_grid'">
+						<input v-model="gridStart" type="date" class="field w-40" @change="loadReport" />
+						<select v-model.number="gridDays" class="field w-auto" @change="loadReport">
+							<option :value="7">{{ __("A week") }}</option>
+							<option :value="31">{{ __("A month") }}</option>
+						</select>
+					</template>
+					<input v-else-if="report !== 'statement'" v-model="month" type="month" class="field w-44" @change="loadReport" />
 					<template v-else>
 						<select v-model="stEmployee" class="field w-auto" @change="loadReport">
 							<option value="">— {{ __("Employee") }} —</option>
@@ -343,7 +353,36 @@
 						<tr v-for="r in repRows" :key="r.branch"><td><b>{{ r.branch || "—" }}</b></td><td>{{ r.Given }}</td><td>{{ r.Skipped }}</td><td>{{ r.Expired }}</td><td>{{ r.Waiting }}</td><td>{{ money(r.cost) }}</td></tr>
 					</tbody>
 				</table>
-				<p v-if="report !== 'statement' && !repRows.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+				<div v-if="report === 'meal_grid' && grid" class="overflow-x-auto">
+					<table class="tbl text-xs">
+						<thead>
+							<tr>
+								<th>{{ __("Employee") }}</th>
+								<th v-for="d in grid.dates" :key="d" dir="ltr">{{ d.slice(5) }}</th>
+								<th>{{ __("Total") }}</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr v-for="r in grid.rows" :key="r.employee">
+								<td><b>{{ r.employee_name }}</b></td>
+								<td v-for="d in grid.dates" :key="d">
+									<template v-if="r.days[d]">
+										<div>{{ ({ Menu: "📋", Inside: "🍳", Outside: "🛍️" } as Record<string, string>)[r.days[d].source] || "" }} {{ r.days[d].item }}</div>
+										<div class="text-muted-foreground">{{ money(r.days[d].cost) }} <span v-if="r.days[d].missing" class="text-red-600" :title="__('Handed over with nothing in stock: record its purchase.')">⚠</span></div>
+									</template>
+								</td>
+								<td><b>{{ money(r.total) }}</b></td>
+							</tr>
+							<tr>
+								<td><b>{{ __("Total") }}</b></td>
+								<td v-for="d in grid.dates" :key="d"><b>{{ money(grid.per_day[d] || 0) }}</b></td>
+								<td><b>{{ money(grid.total) }}</b></td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+				<p v-if="report !== 'statement' && report !== 'meal_grid' && !repRows.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
+				<p v-if="report === 'meal_grid' && grid && !grid.rows.length" class="text-sm text-muted-foreground">{{ __("Nothing yet.") }}</p>
 			</section>
 
 			<!-- Month & payroll -->
@@ -476,11 +515,24 @@ const statement = ref<Row | null>(null);
 const stEmployee = ref("");
 const stYear = ref(new Date().getFullYear());
 
+// Staff meals, each employee by day (a week or a month from a date).
+const gridStart = ref((() => {
+	const d = new Date();
+	d.setDate(d.getDate() - ((d.getDay() + 1) % 7)); // from Saturday
+	return d.toISOString().slice(0, 10);
+})());
+const gridDays = ref(7);
+const grid = ref<{ dates: string[]; rows: { employee: string; employee_name: string; days: Record<string, { item: string; source: string; status: string; cost: number; missing: number }>; total: number }[]; per_day: Record<string, number>; total: number } | null>(null);
+
 async function loadReport() {
 	await run(async () => {
 		if (!balances.value.length) balances.value = (await call<Row[]>("xpos.api.staff.get_leave_balances", { branch: branch.value })) || [];
 		if (report.value === "statement") {
 			statement.value = stEmployee.value ? await call<Row>("xpos.api.staff.report_statement", { employee: stEmployee.value, year: stYear.value }) : null;
+			return;
+		}
+		if (report.value === "meal_grid") {
+			grid.value = (await call<typeof grid.value>("xpos.api.meal_plan.report_grid", { start: gridStart.value, days: gridDays.value, branch: branch.value })) || null;
 			return;
 		}
 		const method = { attendance: "report_attendance", cost: "report_cost", meals: "report_meals" }[report.value] as string;

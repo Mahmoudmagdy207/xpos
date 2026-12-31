@@ -64,6 +64,74 @@
 
 			<!-- Staff meals -->
 			<section v-if="tab === 'meals'" class="mx-auto max-w-4xl space-y-3">
+				<!-- The meal of each weekday and of special days (per branch). -->
+				<div class="card space-y-3" data-testid="meal-plan">
+					<div class="flex flex-wrap items-center gap-2">
+						<b>📅 {{ __("Weekly meal plan") }}</b>
+						<select v-if="plan.branches.length > 1" v-model="plan.branch" class="field w-auto" @change="loadPlan">
+							<option v-for="b in plan.branches" :key="b" :value="b">🏪 {{ b }}</option>
+						</select>
+					</div>
+					<p class="text-xs text-muted-foreground">{{ __("Everyone who clocks in gets the meal of the day; an employee marked 'Always this meal' gets their own. A day with no meal: each employee's own meal.") }}</p>
+					<div class="grid gap-2 sm:grid-cols-2">
+						<label v-for="d in WEEK" :key="d.n" class="row">
+							<span>{{ __(d.label) }}</span>
+							<select v-model="plan.week[d.n]" class="field w-56">
+								<option :value="undefined">— {{ __("No meal planned") }} —</option>
+								<option v-for="it in plan.items" :key="it.item" :value="it.item">{{ KIND_ICON[it.kind] }} {{ it.item_name }}</option>
+							</select>
+						</label>
+					</div>
+					<div class="space-y-2">
+						<b class="text-sm">⭐ {{ __("A different meal on a certain day") }}</b>
+						<div v-for="(d, i) in plan.days" :key="i" class="flex flex-wrap items-center gap-2">
+							<input v-model="d.date" type="date" class="field w-40" />
+							<select v-model="d.item" class="field w-56">
+								<option v-for="it in plan.items" :key="it.item" :value="it.item">{{ KIND_ICON[it.kind] }} {{ it.item_name }}</option>
+							</select>
+							<button class="btn-ghost" @click="plan.days.splice(i, 1)">✕</button>
+						</div>
+						<button class="btn-ghost text-sm" @click="plan.days.push({ date: mealDate, item: plan.items[0]?.item })">+ {{ __("Add a day") }}</button>
+					</div>
+					<button class="btn-primary" :disabled="busy || !plan.branch" @click="savePlan">💾 {{ __("Save the plan") }}</button>
+				</div>
+
+				<!-- Staff-only meals: made here from a recipe, or bought from outside. -->
+				<div class="card space-y-2" data-testid="meal-items">
+					<div class="flex flex-wrap items-center gap-2">
+						<b>🍲 {{ __("Staff meals (not sold)") }}</b>
+						<button class="btn-ghost text-sm" @click="mealItem = { item: '', item_name: '', kind: 'Inside', recipe: [] }">+ {{ __("New meal") }}</button>
+					</div>
+					<p class="text-xs text-muted-foreground">{{ __("Made here: its materials leave stock when it is handed over. Bought from outside: buy it from Purchases (quantity and price); one leaves stock with each meal.") }}</p>
+					<div class="flex flex-wrap gap-2">
+						<button v-for="it in plan.items.filter((x) => x.kind !== 'Menu')" :key="it.item" class="chip" @click="openMealItem(it.item)">{{ KIND_ICON[it.kind] }} {{ it.item_name }}</button>
+					</div>
+					<div v-if="mealItem" class="space-y-2 rounded-lg border p-3">
+						<label class="row">{{ __("Name") }}<input v-model="mealItem.item_name" class="field w-56" /></label>
+						<label class="row">{{ __("Kind") }}
+							<select v-model="mealItem.kind" class="field w-56" :disabled="!!mealItem.item">
+								<option value="Inside">🍳 {{ __("Made here (recipe)") }}</option>
+								<option value="Outside">🛍️ {{ __("Bought from outside") }}</option>
+							</select>
+						</label>
+						<div v-if="mealItem.kind === 'Inside'" class="space-y-1">
+							<b class="text-sm">{{ __("Recipe") }}</b>
+							<div v-for="(r, i) in mealItem.recipe" :key="i" class="flex items-center gap-2">
+								<select v-model="r.item" class="field flex-1">
+									<option v-for="m in plan.materials" :key="m.item" :value="m.item">{{ m.item_name }} ({{ m.uom }})</option>
+								</select>
+								<input v-model.number="r.qty" type="number" min="0" step="0.001" class="field w-24" />
+								<button class="btn-ghost" @click="mealItem.recipe.splice(i, 1)">✕</button>
+							</div>
+							<button class="btn-ghost text-sm" @click="mealItem.recipe.push({ item: plan.materials[0]?.item, qty: 1 })">+ {{ __("Add a material") }}</button>
+						</div>
+						<div class="flex gap-2">
+							<button class="btn-primary" :disabled="busy || !mealItem.item_name" @click="saveMealItem">💾 {{ __("Save") }}</button>
+							<button class="btn-ghost" @click="mealItem = null">{{ __("Cancel") }}</button>
+						</div>
+					</div>
+				</div>
+
 				<div class="flex flex-wrap items-center gap-2">
 					<input v-model="mealDate" type="date" class="field w-40" @change="load" />
 					<select v-if="meals.branches.length > 1" v-model="mealBranch" class="field w-auto" @change="load">
@@ -78,7 +146,7 @@
 					<tbody>
 						<tr v-for="m in meals.rows" :key="m.name">
 							<td><b>{{ m.employee }}</b></td>
-							<td>{{ m.qty }} × {{ m.item }}</td>
+							<td>{{ m.qty }} × {{ m.item }} <span v-if="m.stock_missing" class="chip bad" :title="__('Handed over with nothing in stock: record its purchase.')">⚠ {{ __("Not in stock") }}</span></td>
 							<td class="text-xs">{{ m.branch }}</td>
 							<td><span class="chip" :class="STATUS_CLASS[m.status]">{{ __(m.status) }}</span></td>
 							<td class="text-xs">{{ m.given_by }} <span dir="ltr">{{ m.given_at }}</span></td>
@@ -140,6 +208,26 @@ const shift = ref<Row | null>(null);
 const meals = ref<{ rows: Row[]; counts: Record<string, number>; branches: string[] }>({ rows: [], counts: {}, branches: [] });
 const mealDate = ref(new Date().toISOString().slice(0, 10));
 const mealBranch = ref("");
+// Python weekdays (0 = Monday), shown from Saturday.
+const WEEK = [
+	{ n: "5", label: "Saturday" },
+	{ n: "6", label: "Sunday" },
+	{ n: "0", label: "Monday" },
+	{ n: "1", label: "Tuesday" },
+	{ n: "2", label: "Wednesday" },
+	{ n: "3", label: "Thursday" },
+	{ n: "4", label: "Friday" },
+];
+const KIND_ICON: Record<string, string> = { Menu: "📋", Inside: "🍳", Outside: "🛍️" };
+const plan = ref<{ branch: string; branches: string[]; week: Record<string, string | undefined>; days: { date: string; item: string }[]; items: Row[]; materials: Row[] }>({
+	branch: "",
+	branches: [],
+	week: {},
+	days: [],
+	items: [],
+	materials: [],
+});
+const mealItem = ref<{ item: string; item_name: string; kind: string; recipe: { item: string; qty: number }[] } | null>(null);
 const rules = ref<Row>({ can_edit: false });
 const busy = ref(false);
 const error = ref("");
@@ -165,10 +253,59 @@ async function load() {
 	error.value = "";
 	try {
 		if (tab.value === "shifts") shifts.value = (await call<typeof shifts.value>("xpos.api.staff_setup.get_shifts")) || shifts.value;
-		if (tab.value === "meals") meals.value = (await call<typeof meals.value>("xpos.api.staff_setup.get_meals", { date: mealDate.value, branch: mealBranch.value || null })) || meals.value;
+		if (tab.value === "meals") {
+			meals.value = (await call<typeof meals.value>("xpos.api.staff_setup.get_meals", { date: mealDate.value, branch: mealBranch.value || null })) || meals.value;
+			if (!plan.value.branches.length) await loadPlan();
+		}
 		if (tab.value === "rules") rules.value = (await call<Row>("xpos.api.staff_setup.get_staff_settings")) || rules.value;
 	} catch (e) {
 		fail(e);
+	}
+}
+
+async function loadPlan() {
+	try {
+		const p = await call<typeof plan.value>("xpos.api.meal_plan.get_plan", { branch: plan.value.branch || null });
+		if (p) plan.value = { ...p, week: { ...(p.week || {}) } };
+	} catch (e) {
+		fail(e);
+	}
+}
+async function savePlan() {
+	busy.value = true;
+	error.value = "";
+	try {
+		const week = Object.fromEntries(Object.entries(plan.value.week).filter(([, v]) => !!v));
+		const p = await call<typeof plan.value>("xpos.api.meal_plan.save_plan", { branch: plan.value.branch, week: JSON.stringify(week), days: JSON.stringify(plan.value.days) });
+		if (p) plan.value = { ...p, week: { ...(p.week || {}) } };
+		okMsg.value = `✓ ${__("Saved")}`;
+	} catch (e) {
+		fail(e);
+	} finally {
+		busy.value = false;
+	}
+}
+async function openMealItem(item: string) {
+	try {
+		const m = await call<{ item: string; item_name: string; kind: string; recipe: { item: string; qty: number }[] }>("xpos.api.meal_plan.get_meal_item", { item });
+		if (m) mealItem.value = { ...m, recipe: m.recipe || [] };
+	} catch (e) {
+		fail(e);
+	}
+}
+async function saveMealItem() {
+	if (!mealItem.value) return;
+	busy.value = true;
+	error.value = "";
+	try {
+		const r = await call<{ item: string; items: Row[] }>("xpos.api.meal_plan.save_meal_item", { data: JSON.stringify(mealItem.value) });
+		if (r?.items) plan.value.items = r.items;
+		okMsg.value = `✓ ${__("Saved")}: ${mealItem.value.item_name}`;
+		mealItem.value = null;
+	} catch (e) {
+		fail(e);
+	} finally {
+		busy.value = false;
 	}
 }
 
