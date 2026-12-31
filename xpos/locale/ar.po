@@ -15781,3 +15781,6 @@ msgstr "آخر تعديل بواسطة"
 
 msgid "Created On"
 msgstr "تاريخ الإنشاء"
+
+msgid "Select..."
+msgstr "اختار..."

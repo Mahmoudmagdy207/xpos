@@ -210,6 +210,11 @@ function fromLocal(d: Record<string, any>, label: string, localId?: string): Ord
 		}
 	}
 	const created = String(d.posting_date || "") + " " + String(d.posting_time || "");
+	const payments = ((d.payments as Record<string, any>[]) || []).filter((p) => Number(p.amount)).map((p) => ({ mode: String(p.mode_of_payment), amount: Number(p.amount) || 0 }));
+	const itemsTotal = items.reduce((s, i) => s + i.amount, 0);
+	// A sale kept on this computer may carry no totals: what was paid (less the change), else its lines.
+	const paid = payments.reduce((s, p) => s + p.amount, 0) - (Number(d.change_amount) || 0);
+	const grandTotal = Number(d.rounded_total || d.grand_total) || (paid > 0 ? paid : itemsTotal);
 	return {
 		name: label,
 		local_id: localId,
@@ -224,9 +229,9 @@ function fromLocal(d: Record<string, any>, label: string, localId?: string): Ord
 		items,
 		taxes: [],
 		discount: Number(d.discount_amount) || 0,
-		items_total: items.reduce((s, i) => s + i.amount, 0),
-		grand_total: Number(d.rounded_total || d.grand_total) || 0,
-		payments: ((d.payments as Record<string, any>[]) || []).filter((p) => Number(p.amount)).map((p) => ({ mode: String(p.mode_of_payment), amount: Number(p.amount) || 0 })),
+		items_total: itemsTotal,
+		grand_total: Math.round(grandTotal * 100) / 100,
+		payments,
 		change: Number(d.change_amount) || 0,
 		contact: {},
 		history: [],
