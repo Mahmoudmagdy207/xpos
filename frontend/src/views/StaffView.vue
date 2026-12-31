@@ -110,6 +110,37 @@
 						<button class="btn-primary" :disabled="busy" @click="saveEmployee">{{ __("Save") }}</button>
 						<button class="btn-ghost" @click="edit = null">{{ __("Cancel") }}</button>
 					</div>
+					<!-- The employee's own user: login code, password / 4-digit PIN, job (permissions). -->
+					<div v-if="edit.name" class="col space-y-2 rounded-xl border border-dashed p-3 sm:col-span-3" data-testid="employee-login">
+						<div class="flex items-center gap-2">
+							<b>🔐 {{ __("Sign-in to the system") }}</b>
+							<button v-if="!login" class="btn-ghost text-xs" @click="loadLogin(edit.name)">{{ __("Show") }}</button>
+							<span v-if="login?.user" class="chip" :class="login.enabled ? 'ok' : 'bad'">{{ login.enabled ? __("Active") : __("Closed") }} · {{ login.user }}</span>
+						</div>
+						<template v-if="login">
+							<p class="text-xs text-muted-foreground">{{ __("Suspending the employee closes this user everywhere (a cashier with an open shift finishes it first).") }}</p>
+							<label v-if="!login.user" class="row">{{ __("Link an existing user") }}
+								<select v-model="loginForm.user" class="field w-56">
+									<option value="">— {{ __("Make a new user") }} —</option>
+									<option v-for="u in login.free_users" :key="u.user" :value="u.user">{{ u.full_name }} ({{ u.user }})</option>
+								</select>
+							</label>
+							<label class="row">{{ __("Login code") }}<input v-model.trim="loginForm.code" dir="ltr" class="field w-40" placeholder="1023" /></label>
+							<label class="row">{{ __("Password") }}<input v-model="loginForm.password" type="password" autocomplete="new-password" dir="ltr" class="field w-40" :placeholder="login.user || loginForm.user ? __('Leave empty to keep it') : ''" /></label>
+							<label class="row">{{ __("Cashier PIN (4 digits, optional)") }}<input v-model="loginForm.pin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" dir="ltr" class="field w-28" :placeholder="login.has_pin ? '••••' : ''" /></label>
+							<label class="row">{{ __("Job (what they may do)") }}
+								<select v-model="loginForm.job" class="field w-56">
+									<option value="">—</option>
+									<option v-for="j in login.jobs" :key="j" :value="j">{{ j }}</option>
+								</select>
+							</label>
+							<label class="flex items-center gap-2 text-sm"><input v-model="loginForm.cashier" type="checkbox" :true-value="1" :false-value="0" /> {{ __("Works on the branch's cashier computers") }}</label>
+							<div class="flex gap-2">
+								<button class="btn-primary" :disabled="busy || !loginForm.code" @click="saveLogin(edit.name)">💾 {{ __("Save the sign-in") }}</button>
+								<button v-if="login.user" class="btn-ghost text-xs" :disabled="busy" @click="unlinkLogin(edit.name)">{{ __("Unlink the user") }}</button>
+							</div>
+						</template>
+					</div>
 				</div>
 				<datalist id="branches"><option v-for="b in branches" :key="b" :value="b" /></datalist>
 				<table class="tbl">
@@ -432,7 +463,7 @@
 
 <script setup lang="ts">
 import { isEmbedded } from "@/services/embed";
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { ArrowLeft, Users } from "lucide-vue-next";
 import { call, showSuccess } from "@/services/api";
 import { formatWithGivenSymbol } from "@/composables/useCurrency";
@@ -482,6 +513,48 @@ const error = ref("");
 const busy = ref(false);
 const employees = ref<Row[]>([]);
 const edit = ref<Row | null>(null);
+// The employee's sign-in (their own user).
+const login = ref<Row | null>(null);
+const loginForm = ref<{ user: string; code: string; password: string; pin: string; job: string; cashier: number }>({ user: "", code: "", password: "", pin: "", job: "", cashier: 1 });
+watch(
+	() => edit.value?.name,
+	() => {
+		login.value = null;
+	},
+);
+async function loadLogin(employee: string) {
+	try {
+		const r = await call<Row>("xpos.xpos_restaurant.staff_login.get_login", { employee });
+		login.value = r || null;
+		loginForm.value = { user: "", code: String(r?.code || ""), password: "", pin: "", job: String(r?.job || ""), cashier: r?.user ? (r.cashier ? 1 : 0) : 1 };
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	}
+}
+async function saveLogin(employee: string) {
+	busy.value = true;
+	error.value = "";
+	try {
+		const r = await call<Row>("xpos.xpos_restaurant.staff_login.save_login", { employee, ...loginForm.value });
+		login.value = r || null;
+		loginForm.value.password = "";
+		loginForm.value.pin = "";
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	} finally {
+		busy.value = false;
+	}
+}
+async function unlinkLogin(employee: string) {
+	busy.value = true;
+	try {
+		login.value = (await call<Row>("xpos.xpos_restaurant.staff_login.unlink_login", { employee })) || null;
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	} finally {
+		busy.value = false;
+	}
+}
 const day = ref(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10));
 const dayRows = ref<Row[]>([]);
 const overtime = ref<Row[]>([]);

@@ -390,6 +390,19 @@ async function runMigrations(): Promise<void> {
 		log.warn("Migration for app_settings.value failed", err);
 	}
 
+	// The cashier PIN's hash (4 digits, checked here even offline).
+	try {
+		const [found] = await db.execute<RowDataPacket[]>(
+			"SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'pos_users' AND COLUMN_NAME = 'pin_hash'",
+		);
+		if ((found as RowDataPacket[]).length === 0) {
+			await db.execute("ALTER TABLE `pos_users` ADD COLUMN `pin_hash` VARCHAR(255) DEFAULT NULL");
+			log.info("Migration: added pos_users.pin_hash");
+		}
+	} catch (err) {
+		log.warn("Migration for pos_users.pin_hash failed", err);
+	}
+
 	// The customer's delivery address (shared by every computer of the branch, works offline).
 	try {
 		const [found] = await db.execute<RowDataPacket[]>(

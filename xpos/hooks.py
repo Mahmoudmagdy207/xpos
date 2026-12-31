@@ -127,6 +127,8 @@ after_migrate = [
 	"xpos.x_pos.doctype.referral_code.referral_code.add_customer_company_unique",
 	# Older invoices get the cashier computer of their shift.
 	"xpos.xpos_restaurant.device_stamp.backfill",
+	# Employees sign in with their login code.
+	"xpos.xpos_restaurant.staff_login.allow_login_by_code",
 ]
 
 # Uninstallation
@@ -191,7 +193,9 @@ extend_doctype_class = {
 
 doc_events = {
 	"Address": {"on_update": "xpos.xpos_restaurant.customer_contact.on_address_change"},
-	"Employee": {"on_update": "xpos.api.attendance.catch_up_meal"},
+	# A suspended employee's user closes once their shift is closed.
+	"POS Closing Shift": {"on_submit": "xpos.xpos_restaurant.staff_login.on_closing_submit"},
+	"Employee": {"on_update": ["xpos.api.attendance.catch_up_meal", "xpos.xpos_restaurant.staff_login.on_employee_update"]},
 	"Item": {"validate": "xpos.xpos_restaurant.menu.hide_raw_material"},
 	"Journal Entry": {
 		"before_insert": "xpos.api.customer_credit.read_latest_before_spend",

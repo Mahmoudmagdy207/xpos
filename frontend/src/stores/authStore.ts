@@ -199,6 +199,16 @@ export const useAuthStore = defineStore("auth", () => {
 		}
 	}
 
+	/** pbkdf2-sha256 check of a cashier PIN against the hash synced to this computer. */
+	async function pinMatches(stored: string, pin: string): Promise<boolean> {
+		const [iters, salt, digest] = stored.split("$");
+		if (!iters || !salt || !digest || !globalThis.crypto?.subtle) return false;
+		const bytes = new Uint8Array((salt.match(/../g) || []).map((h) => parseInt(h, 16)));
+		const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+		const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: bytes, iterations: Number(iters) }, key, 256);
+		return [...new Uint8Array(bits)].map((x) => x.toString(16).padStart(2, "0")).join("") === digest;
+	}
+
 	async function loginOffline(username: string, password: string): Promise<boolean> {
 		try {
 			const posUser = await window.electronAPI!.db.getPosUser(username);
@@ -213,9 +223,11 @@ export const useAuthStore = defineStore("auth", () => {
 				return false;
 			}
 
+			// The employee's 4-digit cashier PIN: checked here (works with or without internet).
+			const pinOk = /^\d{4}$/.test(password) && !!userData.pin_hash && (await pinMatches(String(userData.pin_hash), password));
 			// Same users and passwords as the web POS: ask the server first, and
 			// fall back to the password cached on this device when offline.
-			const server = await window.electronAPI!.db.serverLogin(username, password);
+			const server = pinOk ? { ok: true, name: String(userData.name || username) } : await window.electronAPI!.db.serverLogin(username, password);
 			if (server.ok) {
 				username = server.name || username;
 			} else if (server.reason === "invalid") {

@@ -417,6 +417,9 @@ def get_restaurant_fields() -> dict:
 			{"fieldname": "xpos_free_left", "fieldtype": "Float", "label": "Free orders left", "insert_after": "xpos_job", "read_only": 1},
 			# Drawer-count code (6 digits, kept hashed): counts on any till of the branch, even offline.
 			{"fieldname": "xpos_count_code", "fieldtype": "Data", "label": "Drawer count code", "hidden": 1, "insert_after": "xpos_free_left", "no_copy": 1},
+			# 4-digit PIN for the cashier (hashed) and "close after the open shift" (employee suspended).
+			{"fieldname": "xpos_pin", "fieldtype": "Data", "label": "Cashier PIN", "hidden": 1, "insert_after": "xpos_count_code", "no_copy": 1},
+			{"fieldname": "xpos_disable_after_shift", "fieldtype": "Check", "label": "Close after the open shift", "hidden": 1, "insert_after": "xpos_pin"},
 		],
 		"Branch": [
 			# Set from Other settings > Kitchen sections.

@@ -235,7 +235,7 @@ def get_pos_users(
 	)
 
 	if not profile_users:
-		return _head_users(set()) if limit_start == 0 else []
+		return _with_pins(_head_users(set())) if limit_start == 0 else []
 
 	# Every till each user may open, so a desktop shows a cashier only their own branch's tills.
 	allowed: dict[str, list[str]] = {}
@@ -294,7 +294,17 @@ def get_pos_users(
 		results.extend(_head_users({r["name"] for r in results}))
 		results.extend(_kitchen_users({r["name"] for r in results}))
 
-	return results
+	return _with_pins(results)
+
+
+def _with_pins(rows: list[dict]) -> list[dict]:
+	"""The 4-digit cashier PIN's hash (pbkdf2), checked on the cashier computer, even offline."""
+	if not rows or not frappe.get_meta("User").has_field("xpos_pin"):
+		return rows
+	pins = dict(frappe.get_all("User", filters={"name": ["in", [r["name"] for r in rows]], "xpos_pin": ["is", "set"]}, fields=["name", "xpos_pin"], as_list=True))
+	for r in rows:
+		r["pin_hash"] = pins.get(r["name"]) or ""
+	return rows
 
 
 def _head_users(skip: set) -> list[dict]:
