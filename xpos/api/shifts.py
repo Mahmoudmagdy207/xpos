@@ -635,6 +635,30 @@ def get_shift_summary(opening_shift: str):
 	}
 
 
+@frappe.whitelist()
+def device_shift_figures(opening_shift: str) -> dict:
+	"""The shift's figures for the cashier computer only (its desktop key acting as the cashier),
+	kept on the computer for a closing without internet. Never shown on the screen: under blind
+	closing the cashier still counts without seeing what the drawer should hold."""
+	if not frappe.flags.get("xpos_till_caller"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	opening = frappe.get_doc("POS Opening Shift", opening_shift)
+	ensure_shift_access(opening)
+	doctype = get_invoice_type()
+	invoices = get_shift_invoices(opening, doctype, SUMMARY_INVOICE_FIELDS)
+	return {
+		"total_invoices": len(invoices),
+		"grand_total": sum(flt(row_value(inv, "grand_total", 0)) for inv in invoices),
+		"net_total": sum(flt(row_value(inv, "net_total", 0)) for inv in invoices),
+		"returns_count": sum(1 for inv in invoices if inv.get("is_return")),
+		"payment_summary": get_shift_payment_totals(doctype, invoices, resolve_cash_mode_of_payment(opening.pos_profile)),
+		"opening_balances": {
+			d.mode_of_payment: {"amount": flt(d.amount), "currency": row_value(d, "currency") or ""} for d in opening.balance_details
+		},
+		"expected_amounts": get_shift_expected_amounts(opening, doctype, invoices),
+	}
+
+
 def ensure_shift_access(opening) -> None:
 	"""Shift figures are for the shift's own cashier or someone allowed to close shifts."""
 	user = frappe.session.user

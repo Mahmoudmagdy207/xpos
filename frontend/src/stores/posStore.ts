@@ -661,6 +661,8 @@ export const usePosStore = defineStore("pos", () => {
 		return items;
 	}
 
+	const SNAP_KEY = "shift_snapshot";
+
 	/** The server's figures of the open shift, kept here while online (every minute and after money
 	 * reached the server), with what the server had of this computer's work at that moment. */
 	async function snapShiftFromServer(): Promise<void> {
@@ -668,10 +670,17 @@ export const usePosStore = defineStore("pos", () => {
 		if (!shift?.name || !navigator.onLine) return;
 		try {
 			const server = await serverShiftForClosing();
-			const summary = await call<ShiftSummary>("xpos.api.shifts.get_shift_summary", { opening_shift: server });
-			if (!summary || posOpeningShift.value?.name !== shift.name) return;
+			let summary = (await call<ShiftSummary>("xpos.api.shifts.get_shift_summary", { opening_shift: server })) as Record<string, any> | undefined;
+			// Blind closing: the figures come for this computer only (never shown on the screen).
+			if (summary?.blind_closing) summary = await call<Record<string, any>>("xpos.api.shifts.device_shift_figures", { opening_shift: server });
+			if (!summary?.expected_amounts || posOpeningShift.value?.name !== shift.name) return;
+			const { invoices: _drop, ...figures } = summary;
+			void _drop;
 			const sent = (await localShiftItems()).filter((i) => i.sent).map((i) => i.key);
-			localStorage.setItem("xpos_shift_snapshot", JSON.stringify({ shift: String(shift.name), at: Date.now(), summary, sent }));
+			const snap = JSON.stringify({ shift: String(shift.name), at: Date.now(), summary: figures, sent });
+			// Kept in this computer's database (not the browser storage).
+			const { setSetting } = await import("@/services/dbBridge");
+			await setSetting(SNAP_KEY, snap, "shift");
 		} catch {
 			/* offline or refused: the last snapshot stays */
 		}
@@ -689,7 +698,8 @@ export const usePosStore = defineStore("pos", () => {
 		// then what this computer did that the server did not have then: the same figures as online.
 		let snap: { shift: string; summary: ShiftSummary; sent: string[] } | null = null;
 		try {
-			const s = JSON.parse(localStorage.getItem("xpos_shift_snapshot") || "null");
+			const { getSetting } = await import("@/services/dbBridge");
+			const s = JSON.parse((await getSetting(SNAP_KEY).catch(() => null)) || "null");
 			if (s && s.shift === String(shift.name) && s.summary?.expected_amounts) snap = s;
 		} catch {
 			snap = null;
@@ -702,6 +712,7 @@ export const usePosStore = defineStore("pos", () => {
 		let grand = 0;
 		let net = 0;
 		let returns = 0;
+		let snapInvoices = 0;
 		if (snap) {
 			const ss = snap.summary as Record<string, any>;
 			for (const [m, v] of Object.entries((ss.opening_balances || {}) as Record<string, ShiftModeTotal>)) add(opening, m, Number(v.amount) || 0);
@@ -710,7 +721,7 @@ export const usePosStore = defineStore("pos", () => {
 			grand = Number(ss.grand_total) || 0;
 			net = Number(ss.net_total) || 0;
 			returns = Number(ss.returns_count) || 0;
-			invoices.push(...((ss.invoices || []) as ShiftSummary["invoices"]));
+			snapInvoices = Number(ss.total_invoices) || 0;
 		} else {
 			for (const d of shift.balance_details || []) add(opening, d.mode_of_payment, Number(d.opening_amount) || 0);
 			for (const [m, v] of Object.entries(opening)) add(expected, m, v.amount);
@@ -735,7 +746,7 @@ export const usePosStore = defineStore("pos", () => {
 		return {
 			net_total: net,
 			grand_total: grand,
-			total_invoices: invoices.length,
+			total_invoices: snapInvoices + invoices.length,
 			returns_count: returns,
 			payment_summary: paid,
 			opening_balances: opening,

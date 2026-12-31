@@ -376,6 +376,20 @@ async function runMigrations(): Promise<void> {
 		await db.execute("DELETE FROM `sync_meta` WHERE `key` = 'last_sync_pos_profiles'").catch(() => null);
 	}
 
+	// Settings may hold a whole shift's figures (kept for closing without internet).
+	try {
+		const [found] = await db.execute<RowDataPacket[]>(
+			"SELECT DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'app_settings' AND COLUMN_NAME = 'value'",
+		);
+		const type = String((found as RowDataPacket[])[0]?.DATA_TYPE || "").toLowerCase();
+		if (type && type !== "mediumtext" && type !== "longtext") {
+			await db.execute("ALTER TABLE `app_settings` MODIFY `value` MEDIUMTEXT");
+			log.info("Migration: app_settings.value is MEDIUMTEXT");
+		}
+	} catch (err) {
+		log.warn("Migration for app_settings.value failed", err);
+	}
+
 	// The customer's delivery address (shared by every computer of the branch, works offline).
 	try {
 		const [found] = await db.execute<RowDataPacket[]>(
