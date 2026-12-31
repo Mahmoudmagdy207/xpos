@@ -639,9 +639,19 @@ export const usePosStore = defineStore("pos", () => {
 		// Driver settlements of server orders made without internet came into the drawer.
 		const { pendingActions } = await import("@/services/offlineActions");
 		for (const a of pendingActions("driver_settle", String(shift.name))) {
-			const paid: Record<string, number> = {};
-			for (const r of JSON.parse(String(a.args.invoices || "[]")) as { mode: string; amount?: number }[]) paid[r.mode] = (paid[r.mode] || 0) + (Number(r.amount) || 0);
-			items.push({ key: `drv:${a.id}`, sent: false, paid, grand: 0, net: 0, isReturn: false });
+			// Each settled order is a sale of this shift (the server counts it once it is settled).
+			for (const r of JSON.parse(String(a.args.invoices || "[]")) as { name?: string; mode: string; amount?: number }[]) {
+				const amount = Number(r.amount) || 0;
+				items.push({
+					key: `drv:${a.id}:${r.name || ""}`,
+					sent: false,
+					paid: { [r.mode]: amount },
+					grand: amount,
+					net: amount,
+					isReturn: false,
+					invoice: { name: String(r.name || ""), customer: "", customer_name: "", grand_total: amount, is_return: false },
+				});
+			}
 		}
 		// Money paid back for returns / free orders made here in this shift (any order's shift).
 		const { shiftReturns } = await import("@/services/orderReturns");

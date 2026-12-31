@@ -4,6 +4,7 @@
  * same without internet; a payment made offline waits in the queue (and already leaves the drawer).
  */
 import { reactive } from "vue";
+import __ from "@/lib/translate";
 import { call } from "@/services/api";
 import { isNetworkError, isOnline } from "@/utils";
 import { isElectron } from "@/services/electronBridge";
@@ -143,7 +144,7 @@ export async function payStaff(args: {
 	reason: string;
 	approval: Approval;
 }): Promise<{ queued: boolean }> {
-	const label = args.kind === "Advance" ? "Advance" : "Bonus";
+	const label = args.kind === "Advance" ? __("Advance") : __("Bonus");
 	const payload = {
 		staff_cash: 1,
 		pos_profile: args.profile,

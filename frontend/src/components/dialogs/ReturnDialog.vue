@@ -186,6 +186,11 @@ import { Search, RotateCcw, ArrowLeft, Loader2 } from "lucide-vue-next";
 import __ from "@/lib/translate";
 import type { GiftCardRefund } from "@/types/pos.types";
 
+/** A local time from the database: a Date or "YYYY-MM-DD hh:mm:ss" text. */
+function asDate(raw: unknown): Date {
+	return raw instanceof Date ? raw : new Date(String(raw || "").replace(" ", "T"));
+}
+
 const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ (e: "close"): void }>();
 
@@ -292,7 +297,7 @@ async function searchLocal(term: string): Promise<SearchInvoice[]> {
 	localSales.clear();
 	const out: SearchInvoice[] = [];
 	for (const { row, data } of sales.reverse()) {
-		const at = new Date(String(row.created_at || "").replace(" ", "T")).getTime();
+		const at = asDate(row.created_at).getTime();
 		if (at && at < since) continue;
 		const local = `LOCAL-${row.id}`;
 		const name = String(row.server_name || local);

@@ -268,6 +268,11 @@ import { isElectron } from "@/services/electronBridge";
 import { getAllPendingInvoices } from "@/services/dbBridge";
 import { queueAction, localNow } from "@/services/offlineActions";
 
+/** A local time from the database: a Date or "YYYY-MM-DD hh:mm:ss" text. */
+function asDate(raw: unknown): Date {
+	return raw instanceof Date ? raw : new Date(String(raw || "").replace(" ", "T"));
+}
+
 interface LocalInvoice {
 	id: number;
 	customer_name?: string;
@@ -455,7 +460,7 @@ async function addKeptSent(rows: RecentRow[]) {
 		if (!inv.server_name || ["deleted", "cancelled"].includes(String(inv.status))) continue;
 		const d = parseData(inv.data) || {};
 		if (d.is_draft) continue;
-		const at = new Date(String(inv.created_at || "").replace(" ", "T"));
+		const at = asDate(inv.created_at);
 		if (at.toDateString() !== today || seen.has(`LOCAL-${inv.id}`)) continue;
 		rows.push({
 			key: `LOCAL-${inv.id}`,
@@ -475,7 +480,7 @@ async function loadRecent() {
 	// Sales still on this computer (not on the server yet).
 	for (const inv of localInvoices.value) {
 		const d = parseData(inv.data) || {};
-		const at = new Date(String(inv.created_at || "").replace(" ", "T"));
+		const at = asDate(inv.created_at);
 		rows.push({
 			key: `LOCAL-${inv.id}`,
 			name: `LOCAL-${inv.id}`,
@@ -520,10 +525,12 @@ async function loadAllLocal() {
 		if (["deleted", "cancelled"].includes(String(inv.status))) continue;
 		const d = parseData(inv.data) || {};
 		if (d.is_draft) continue;
-		const at = new Date(String(inv.created_at || "").replace(" ", "T"));
+		// The database may hand the time over as a Date (not text): either way, this computer's day.
+		const raw = inv.created_at as unknown;
+		const at = raw instanceof Date ? raw : new Date(String(raw || "").replace(" ", "T"));
 		const p = (n: number) => String(n).padStart(2, "0");
 		const day = Number.isNaN(at.getTime()) ? "" : `${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())}`;
-		if (allDay.value && day !== allDay.value) continue;
+		if (allDay.value && day && day !== allDay.value) continue;
 		const label = String(inv.server_name || `LOCAL-${inv.id}`);
 		const customer = inv.customer_name || String(d.customer_name || "");
 		if (q && !label.toLowerCase().includes(q) && !customer.toLowerCase().includes(q)) continue;
