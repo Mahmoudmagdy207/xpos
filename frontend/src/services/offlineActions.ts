@@ -80,6 +80,9 @@ function note(text: string): void {
 	}
 }
 
+/** Money and returns keep trying (about a day and a half): a server fault must not lose them. */
+const MONEY = new Set<OfflineAction["kind"]>(["order_return", "payout", "driver_settle", "driver_return", "drawer_count"]);
+
 let flushing = false;
 export async function flushOfflineActions(): Promise<void> {
 	if (flushing) return;
@@ -125,7 +128,7 @@ export async function flushOfflineActions(): Promise<void> {
 				}
 				if (isNetworkError(error)) {
 					/* kept above */
-				} else if ((a.errors || 0) < 20 || (a.kind === "order_return" && (a.errors || 0) < 2000)) {
+				} else if ((a.errors || 0) < 20 || (MONEY.has(a.kind) && (a.errors || 0) < 2000)) {
 					// A return keeps trying (its order may still be on its way to the server).
 					left.push({ ...a, errors: (a.errors || 0) + 1, last_error: String((error as Error)?.message || error).slice(0, 300) });
 				}
