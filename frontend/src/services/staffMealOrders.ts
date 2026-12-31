@@ -154,12 +154,34 @@ async function kitchen(profile: Profile, meal: ServerMeal, qty: number, cashier:
 	}).catch(() => null);
 }
 
-/** "Send to the kitchen". */
+const NEEDS_NET = () => __("Staff meals need the internet: another till may hand the same meal over. Try again when the connection is back.");
+
+/** Taken on the server first (one till only, even at the same second); never without internet. */
+async function takeOnServer(method: string, args: Record<string, unknown>, done: (r: { status?: string; mine?: number }) => boolean): Promise<void> {
+	if (typeof navigator !== "undefined" && !navigator.onLine) throw new Error(NEEDS_NET());
+	let r: { status?: string; mine?: number; by?: string } | undefined;
+	try {
+		r = await call<{ status?: string; mine?: number; by?: string }>(method, args);
+	} catch (e) {
+		if (isNetworkError(e)) throw new Error(NEEDS_NET());
+		throw e;
+	}
+	if (!done(r || {})) throw new Error(__("This meal was already taken by {0}.", [r?.by || __("another cashier")]));
+}
+
+/** "Send to the kitchen": taken on the server first, then the kitchen paper. */
 export async function sendMeal(profile: Profile, shift: string, meal: ServerMeal, cashier: string): Promise<void> {
-	await kitchen(profile, meal, Number(meal.qty) || 1, cashier);
 	const sent_at = localNow();
+	await takeOnServer("xpos.api.staff_meals.send", { name: meal.name, pos_profile: profile.name, pos_opening_shift: shift, at: sent_at }, (r) => r.status === "Sent" && !!r.mine);
+	await kitchen(profile, meal, Number(meal.qty) || 1, cashier);
 	note({ meal: meal.name, employee_name: meal.employee_name, item: meal.item, item_name: meal.item_name, item_group: meal.item_group, uom: meal.uom, qty: Number(meal.qty) || 1, profile: profile.name, shift, sent_at, state: "sent", at: Date.now() });
-	await serverOrQueue("meal_send", "xpos.api.staff_meals.send", { name: meal.name, pos_profile: profile.name, pos_opening_shift: shift, at: sent_at }, shift, meal.employee_name);
+}
+
+/** A meal bought from outside, handed over straight from the waiting list: taken on the server first. */
+export async function giveWaitingMeal(profile: Profile, shift: string, meal: ServerMeal): Promise<void> {
+	const at = localNow();
+	await takeOnServer("xpos.api.staff_meals.give", { name: meal.name, pos_profile: profile.name, pos_opening_shift: shift, at }, (r) => r.status === "Given");
+	note({ meal: meal.name, employee_name: meal.employee_name, item: meal.item, item_name: meal.item_name, qty: Number(meal.qty) || 1, profile: profile.name, sent_at: "", shift, state: "given", at: Date.now() } as MealEntry);
 }
 
 /** Handed over (from the active orders): it leaves stock now. */

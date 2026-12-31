@@ -901,3 +901,29 @@ def assert_no_active_orders(pos_profile: str | None, user: str | None) -> None:
 		+ lines,
 		title=_("Finish the active orders first"),
 	)
+
+
+@frappe.whitelist(methods=["POST"])
+def claim_web_order(name: str, pos_profile: str) -> dict:
+	"""Pressing Pay on an online order nobody took yet: it is taken here first (before the kitchen
+	paper), so two cashiers pressing at the same second never take it twice."""
+	from xpos.api.profiles import user_may_use_profile
+	from xpos.utils import read_latest_on_lock
+	from xpos.xpos_restaurant.cashier_rules import actor
+
+	if not user_may_use_profile(pos_profile):
+		frappe.throw(_("You are not allowed to use this POS Profile"), frappe.PermissionError)
+	read_latest_on_lock()
+	frappe.db.get_value(DOCTYPE, name, "name", for_update=True)
+	row = frappe.db.get_value(DOCTYPE, name, ["docstatus", "pos_profile", "xpos_placed", "xpos_placed_by", "owner"], as_dict=True)
+	if not row or row.docstatus == 2:
+		frappe.throw(_("This order was cancelled."))
+	me = actor()
+	if row.docstatus == 1 or (row.xpos_placed and (row.xpos_placed_by or "") != me):
+		who = frappe.db.get_value("User", row.xpos_placed_by, "full_name") if row.xpos_placed_by else ""
+		frappe.throw(_("This order was already taken by {0}.").format(who or _("another cashier")))
+	if row.pos_profile != pos_profile:
+		frappe.throw(_("This order is not open on this till."))
+	if not row.xpos_placed:
+		frappe.db.set_value(DOCTYPE, name, {"xpos_placed": 1, "xpos_placed_by": me}, update_modified=False)
+	return {"ok": 1}

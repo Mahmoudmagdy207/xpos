@@ -73,12 +73,13 @@
 // Orders waiting to go out: online/WhatsApp orders ("web") or delivery orders taken by phone
 // ("phone"). Each can be sent to the kitchen once (then only what was added) and goes out with a
 // driver; it leaves the list when it goes out.
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { Bike, Clock, MessageCircle } from "lucide-vue-next";
 import { call, showError, showInfo, showSuccess } from "@/services/api";
 import { usePosStore } from "@/stores/posStore";
 import { useCartStore } from "@/stores/cartStore";
+import { useOfflineStore } from "@/stores/offlineStore";
 import { useMoney } from "@/composables/useMoney";
 import { __ } from "@/lib/translate";
 
@@ -102,6 +103,7 @@ interface WaitingOrder {
 
 const posStore = usePosStore();
 const cartStore = useCartStore();
+const offlineStore = useOfflineStore();
 const router = useRouter();
 const { money } = useMoney();
 const orders = ref<WaitingOrder[]>([]);
@@ -127,8 +129,20 @@ const clock = (v?: string | null) => {
 	return Number.isFinite(t) ? new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
 };
 
+/** No internet: online orders nobody took yet are hidden (they can't be taken here now); they
+ * come back by themselves with the connection. */
+function hideWhileOffline() {
+	if (props.kind === "phone") return;
+	orders.value = [];
+	open.value = false;
+}
+
 async function load() {
-	if (!posStore.profileName || !navigator.onLine) return;
+	if (!posStore.profileName) return;
+	if (!navigator.onLine || !offlineStore.isOnline) {
+		hideWhileOffline();
+		return;
+	}
 	try {
 		const list =
 			(await call<WaitingOrder[]>("xpos.api.delivery.get_waiting_orders", {
@@ -144,8 +158,10 @@ async function load() {
 		}
 		known = new Set(list.map((o) => o.name));
 		orders.value = list;
-	} catch {
-		/* not configured or offline: no badge */
+	} catch (e) {
+		/* not configured: no badge; the connection dropped: online orders hidden */
+		const { isNetworkError } = await import("@/services/api");
+		if (isNetworkError(e)) hideWhileOffline();
 	}
 }
 
@@ -180,11 +196,20 @@ async function openOrder(name: string): Promise<boolean> {
 	return false;
 }
 
+const onOnline = () => void load();
+watch(
+	() => offlineStore.isOnline,
+	(on) => (on ? void load() : hideWhileOffline()),
+);
 onMounted(() => {
+	window.addEventListener("offline", hideWhileOffline);
+	window.addEventListener("online", onOnline);
 	void load();
 	timer = setInterval(() => void load(), 20000);
 });
 onBeforeUnmount(() => {
+	window.removeEventListener("offline", hideWhileOffline);
+	window.removeEventListener("online", onOnline);
 	if (timer) clearInterval(timer);
 });
 </script>

@@ -55,6 +55,19 @@ def _when(at):
 		return now_datetime()
 
 
+def _lock_meal(name: str):
+	"""Two tills pressing at the same second: the second waits here and then sees the first's work."""
+	from xpos.utils import read_latest_on_lock
+
+	read_latest_on_lock()
+	frappe.db.get_value("Staff Meal", name, "name", for_update=True)
+	return frappe.get_doc("Staff Meal", name)
+
+
+def _who(user: str | None) -> str:
+	return (frappe.db.get_value("User", user, "full_name") if user else "") or user or ""
+
+
 @frappe.whitelist(methods=["POST"])
 def send(name: str, pos_profile: str, pos_opening_shift: str = "", at: str = "") -> dict:
 	"""The cashier sent the meal to the kitchen: it is an active order of this cashier until it is
@@ -62,13 +75,14 @@ def send(name: str, pos_profile: str, pos_opening_shift: str = "", at: str = "")
 	from xpos.xpos_restaurant.cashier_rules import actor
 
 	_require_pos_user()
-	meal = frappe.get_doc("Staff Meal", name)
+	meal = _lock_meal(name)
 	if meal.status != "Waiting":
-		return {"status": meal.status}
+		mine = meal.status == "Sent" and meal.get("sent_by") == actor()
+		return {"status": meal.status, "mine": 1 if mine else 0, "by": _who(meal.get("sent_by") or meal.get("given_by"))}
 	meal.db_set(
 		{"status": "Sent", "sent_by": actor(), "sent_at": _when(at), "pos_profile": pos_profile, "pos_opening_shift": pos_opening_shift or ""}
 	)
-	return {"status": "Sent"}
+	return {"status": "Sent", "mine": 1}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -205,9 +219,9 @@ def _components(item: str, qty: float) -> list[tuple[str, float]]:
 def give(name: str, pos_profile: str, skip: int = 0, pos_opening_shift: str = "", at: str = "") -> dict:
 	"""The cashier handed the meal over (or it was skipped). Safe to send twice."""
 	_require_pos_user()
-	meal = frappe.get_doc("Staff Meal", name)
+	meal = _lock_meal(name)
 	if meal.status not in ("Waiting", "Sent"):
-		return {"status": meal.status}
+		return {"status": meal.status, "by": _who(meal.get("given_by") or meal.get("sent_by"))}
 	if pos_opening_shift and not meal.get("pos_opening_shift"):
 		meal.db_set("pos_opening_shift", pos_opening_shift)
 	if meal.status == "Waiting" and meal.expires_at and meal.expires_at < now_datetime() and not at:

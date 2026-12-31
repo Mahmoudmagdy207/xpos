@@ -268,7 +268,11 @@ def _guard_stale_draft(doctype: str, invoice_name: str, client_modified) -> None
 	if not client_modified:
 		return
 
-	current_modified = frappe.db.get_value(doctype, invoice_name, "modified")
+	# Locked first: two tills saving at the same second, the second waits and sees the first's save.
+	from xpos.utils import read_latest_on_lock
+
+	read_latest_on_lock()
+	current_modified = frappe.db.get_value(doctype, invoice_name, "modified", for_update=True)
 	if current_modified and str(current_modified) != str(client_modified):
 		frappe.throw(
 			_("This tab was changed on another terminal. Reload it and try again."),

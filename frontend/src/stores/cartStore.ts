@@ -125,6 +125,8 @@ export const useCartStore = defineStore("cart", () => {
 	const showActiveOrders = ref(false);
 	/** The open order was placed (kitchen + bill): saved again it stays placed. */
 	const xposPlaced = ref(false);
+	/** Where the open order came from ("WhatsApp" = an online order). */
+	const xposSource = ref("");
 
 	/** An approved edit of a placed order (lines may be lowered / removed until it is saved). */
 	const editApproval = ref<import("@/services/activeApproval").Approval | null>(null);
@@ -1691,6 +1693,7 @@ export const useCartStore = defineStore("cart", () => {
 		openLocalHeldId.value = 0;
 		lockedQty.value = {};
 		xposPlaced.value = false;
+		xposSource.value = "";
 		editApproval.value = null;
 		discountApproval.value = null;
 		serviceRemoved.value = false;
@@ -1969,6 +1972,7 @@ export const useCartStore = defineStore("cart", () => {
 			// (A held order is still free to change: nothing of it went to the kitchen.)
 			const placed = !!Number(result.xpos_placed || 0);
 			xposPlaced.value = placed;
+			xposSource.value = String(result.xpos_source || "");
 			serviceRemoved.value = !!Number(result.xpos_service_removed || 0);
 			serviceApproval.value = result.xpos_service_removed_by
 				? { approver: String(result.xpos_service_removed_by), approver_name: String(result.xpos_service_removed_by), reason: String(result.xpos_service_reason || ""), at: "" }
@@ -2339,6 +2343,7 @@ export const useCartStore = defineStore("cart", () => {
 		openLocalHeldId,
 		lockedQty,
 		xposPlaced,
+		xposSource,
 		editApproval,
 		discountApproval,
 		serviceRemoved,

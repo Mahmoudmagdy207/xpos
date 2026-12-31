@@ -1302,6 +1302,25 @@ async function saveOpenOrder(place: boolean) {
 		const editedName = cartStore.currentDraftName || "";
 		// Placed orders: the kitchen gets what is new now (the cart is still here to compare).
 		const billSnapshot = place ? cartStore.getReceiptSnapshot(cartStore.currentDraftName || "", authStore.userFullName) : null;
+		// An online order nobody took yet: taken on the server first (before the kitchen paper), so
+		// two cashiers never take it twice; without internet it waits for the connection.
+		if (place && cartStore.xposSource === "WhatsApp" && !cartStore.xposPlaced && cartStore.currentDraftName && !cartStore.openLocalHeldId) {
+			if (!offlineStore.isOnline) {
+				showError(__("An online order needs the internet to be taken. It waits until the connection is back."));
+				return;
+			}
+			try {
+				await call("xpos.api.delivery.claim_web_order", { name: cartStore.currentDraftName, pos_profile: profileName });
+			} catch (error) {
+				if (isNetworkError(error)) showError(__("An online order needs the internet to be taken. It waits until the connection is back."));
+				else {
+					showError(error instanceof Error ? error.message : String(error));
+					cartStore.clearAll();
+				}
+				return;
+			}
+			cartStore.xposPlaced = true;
+		}
 		if (place && kitchenEnabled(posStore.posProfile)) await sendKitchenSilently();
 
 		let savedName = "";

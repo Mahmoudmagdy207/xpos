@@ -48,7 +48,7 @@ const posStore = usePosStore();
 const authStore = useAuthStore();
 const busy = ref("");
 
-/** A meal bought from outside: handed over at once (one leaves stock). Works without internet. */
+/** A meal bought from outside: handed over at once (one leaves stock). Needs the internet. */
 async function giveNow(m: StaffMeal) {
 	if (!posStore.posOpeningShift?.name) {
 		showError(__("Open a shift first."));
@@ -56,19 +56,20 @@ async function giveNow(m: StaffMeal) {
 	}
 	busy.value = m.name;
 	try {
-		const { deliverMeal } = await import("@/services/staffMealOrders");
-		await deliverMeal(posStore.posProfile as never, String(posStore.posOpeningShift.name), m);
+		const { giveWaitingMeal } = await import("@/services/staffMealOrders");
+		await giveWaitingMeal(posStore.posProfile as never, String(posStore.posOpeningShift.name), m);
 		showSuccess(__("{0}'s meal handed over", [m.employee_name]));
 		emit("changed");
 		if (props.meals.length <= 1) emit("close");
 	} catch (e) {
 		showError(e instanceof Error ? e.message : String(e));
+		emit("changed"); // taken by another till: the list is read again
 	} finally {
 		busy.value = "";
 	}
 }
 
-/** Kitchen paper (and screens) now; an active order until it is handed over. Works without internet. */
+/** Kitchen paper (and screens) now; an active order until it is handed over. Needs the internet. */
 async function send(m: StaffMeal) {
 	if (!posStore.posOpeningShift?.name) {
 		showError(__("Open a shift first."));
@@ -83,6 +84,7 @@ async function send(m: StaffMeal) {
 		if (props.meals.length <= 1) emit("close");
 	} catch (e) {
 		showError(e instanceof Error ? e.message : String(e));
+		emit("changed"); // taken by another till: the list is read again
 	} finally {
 		busy.value = "";
 	}
