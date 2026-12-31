@@ -93,6 +93,7 @@ export async function flushOfflineActions(): Promise<void> {
 		const left: OfflineAction[] = [];
 		let offline = false;
 		const me = currentUser();
+		let sentAny = false;
 		for (const a of list) {
 			// Another cashier's action waits until they sign in again (sent as them, never refused
 			// and dropped under someone else).
@@ -119,6 +120,7 @@ export async function flushOfflineActions(): Promise<void> {
 			try {
 				await call(a.method, args);
 				note(`sent: ${a.kind} ${a.label || ""}`);
+				sentAny = true;
 			} catch (error) {
 				if (isNetworkError(error)) {
 					offline = true;
@@ -137,6 +139,8 @@ export async function flushOfflineActions(): Promise<void> {
 		// Anything added while sending stays too.
 		const added = read().slice(list.length);
 		write([...left, ...added]);
+		// The server has more of this shift now: its figures are read again (for a closing offline).
+		if (sentAny) window.dispatchEvent(new CustomEvent("xpos:offline-actions-sent"));
 	} finally {
 		flushing = false;
 	}

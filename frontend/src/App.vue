@@ -503,6 +503,11 @@ onMounted(() => {
 	// Payouts / staff meals done without internet go up when it is back (desktop).
 	if (isElectron()) {
 		startOfflineActions();
+		// The server's figures of the open shift kept here every minute, so a closing without internet
+		// shows the same expected amounts as online.
+		setInterval(() => void posStore.snapShiftFromServer(), 60_000);
+		setTimeout(() => void posStore.snapShiftFromServer(), 10_000);
+		window.addEventListener("xpos:offline-actions-sent", () => void posStore.snapShiftFromServer());
 		void initTestOffline();
 		void initTestPrint();
 		// Active orders read every minute while online, so none disappears when the internet drops.

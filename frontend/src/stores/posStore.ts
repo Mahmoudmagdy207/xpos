@@ -587,23 +587,15 @@ export const usePosStore = defineStore("pos", () => {
 		return made >= start - 60_000;
 	}
 
-	async function localShiftSummary(): Promise<ShiftSummary | null> {
+	/** Everything this computer did in the open shift, one entry per sale / payout / return /
+	 * settlement, with a key that says whether the server had it at the last snapshot. */
+	async function localShiftItems(): Promise<{ key: string; sent: boolean; paid: Record<string, number>; payout?: number; invoice?: ShiftSummary["invoices"][number]; grand: number; net: number; isReturn: boolean }[]> {
 		const shift = posOpeningShift.value;
-		if (!shift?.name) return null;
+		if (!shift?.name) return [];
+		const cash = cashModeOfPayment.value;
+		const items: Awaited<ReturnType<typeof localShiftItems>> = [];
 		const { getPendingInvoices } = await import("@/services/dbBridge");
 		const rows = ((await getPendingInvoices().catch(() => [])) || []) as Record<string, unknown>[];
-		const cash = cashModeOfPayment.value;
-		const cur = String(posProfile.value?.currency || "");
-		const add = (bag: Record<string, ShiftModeTotal>, mode: string, amount: number) => {
-			bag[mode] = { amount: Math.round(((bag[mode]?.amount || 0) + amount) * 100) / 100, currency: cur };
-		};
-		const opening: Record<string, ShiftModeTotal> = {};
-		for (const d of shift.balance_details || []) add(opening, d.mode_of_payment, Number(d.opening_amount) || 0);
-		const paid: Record<string, ShiftModeTotal> = {};
-		let grand = 0;
-		let net = 0;
-		let returns = 0;
-		const invoices: ShiftSummary["invoices"] = [];
 		for (const row of rows) {
 			let data: unknown = row.data;
 			try {
@@ -620,39 +612,124 @@ export const usePosStore = defineStore("pos", () => {
 			if (!(await sameShift(of, String(shift.name))) && !madeSinceOpening(row, inv, shift)) continue;
 			// An order still open (held or placed, not paid) is not a sale of the shift.
 			if (inv.is_draft) continue;
-			for (const p of inv.payments || []) add(paid, String(p.mode_of_payment), Number(p.amount) || 0);
-			if (Number(inv.change_amount)) add(paid, cash, -Number(inv.change_amount));
-			grand += Number(inv.grand_total ?? row.grand_total) || 0;
-			net += Number(inv.net_total ?? inv.grand_total) || 0;
-			if (inv.is_return) returns++;
-			invoices.push({
-				name: String(row.local_id || row.id),
-				customer: String(inv.customer || ""),
-				customer_name: String(inv.customer_name || row.customer_name || ""),
-				grand_total: Number(inv.grand_total ?? row.grand_total) || 0,
-				is_return: !!inv.is_return,
+			const paid: Record<string, number> = {};
+			for (const p of inv.payments || []) paid[String(p.mode_of_payment)] = (paid[String(p.mode_of_payment)] || 0) + (Number(p.amount) || 0);
+			if (Number(inv.change_amount)) paid[cash] = (paid[cash] || 0) - Number(inv.change_amount);
+			items.push({
+				key: `inv:${row.local_id || row.id}`,
+				sent: String(row.status) === "synced",
+				paid,
+				grand: Number(inv.grand_total ?? row.grand_total) || 0,
+				net: Number(inv.net_total ?? inv.grand_total) || 0,
+				isReturn: !!inv.is_return,
+				invoice: {
+					name: String(row.local_id || row.id),
+					customer: String(inv.customer || ""),
+					customer_name: String(inv.customer_name || row.customer_name || ""),
+					grand_total: Number(inv.grand_total ?? row.grand_total) || 0,
+					is_return: !!inv.is_return,
+				},
 			});
 		}
-		const expected: Record<string, ShiftModeTotal> = {};
-		for (const [m, v] of Object.entries(opening)) add(expected, m, v.amount);
-		for (const [m, v] of Object.entries(paid)) add(expected, m, v.amount);
-		// Payouts made without internet already left the drawer.
 		// Every payout of the shift made here (sent or not): the drawer gave that money out.
-		const { shiftPayoutTotal } = await import("@/services/payoutLedger");
-		const payouts = shiftPayoutTotal(String(shift.name));
-		if (payouts) add(expected, cash, -payouts);
+		const { shiftPayouts } = await import("@/services/payoutLedger");
+		for (const r of shiftPayouts(String(shift.name))) {
+			items.push({ key: `pay:${r.cid}`, sent: !r.pending, paid: {}, payout: Number(r.amount) || 0, grand: 0, net: 0, isReturn: false });
+		}
 		// Driver settlements of server orders made without internet came into the drawer.
-		const { pendingSettlementTotals } = await import("@/services/offlineDrivers");
-		for (const [m, v] of Object.entries(pendingSettlementTotals(String(shift.name)))) {
-			add(paid, m, v);
-			add(expected, m, v);
+		const { pendingActions } = await import("@/services/offlineActions");
+		for (const a of pendingActions("driver_settle", String(shift.name))) {
+			const paid: Record<string, number> = {};
+			for (const r of JSON.parse(String(a.args.invoices || "[]")) as { mode: string; amount?: number }[]) paid[r.mode] = (paid[r.mode] || 0) + (Number(r.amount) || 0);
+			items.push({ key: `drv:${a.id}`, sent: false, paid, grand: 0, net: 0, isReturn: false });
 		}
 		// Money paid back for returns / free orders made here in this shift (any order's shift).
 		const { shiftReturns } = await import("@/services/orderReturns");
+		const queuedReturns = new Set(
+			pendingActions("order_return").map((a) => {
+				try {
+					return String(JSON.parse(String(a.args.data || "{}")).client_id || "");
+				} catch {
+					return "";
+				}
+			}),
+		);
 		for (const r of shiftReturns(String(shift.name))) {
 			if (!r.mode || r.mode === "__safe__") continue;
-			add(paid, r.mode, -r.amount);
-			add(expected, r.mode, -r.amount);
+			items.push({ key: `ret:${r.client_id}`, sent: !queuedReturns.has(r.client_id) && r.sent !== false, paid: { [r.mode]: -r.amount }, grand: 0, net: 0, isReturn: false });
+		}
+		return items;
+	}
+
+	/** The server's figures of the open shift, kept here while online (every minute and after money
+	 * reached the server), with what the server had of this computer's work at that moment. */
+	async function snapShiftFromServer(): Promise<void> {
+		const shift = posOpeningShift.value;
+		if (!shift?.name || !navigator.onLine) return;
+		try {
+			const server = await serverShiftForClosing();
+			const summary = await call<ShiftSummary>("xpos.api.shifts.get_shift_summary", { opening_shift: server });
+			if (!summary || posOpeningShift.value?.name !== shift.name) return;
+			const sent = (await localShiftItems()).filter((i) => i.sent).map((i) => i.key);
+			localStorage.setItem("xpos_shift_snapshot", JSON.stringify({ shift: String(shift.name), at: Date.now(), summary, sent }));
+		} catch {
+			/* offline or refused: the last snapshot stays */
+		}
+	}
+
+	async function localShiftSummary(): Promise<ShiftSummary | null> {
+		const shift = posOpeningShift.value;
+		if (!shift?.name) return null;
+		const cash = cashModeOfPayment.value;
+		const cur = String(posProfile.value?.currency || "");
+		const add = (bag: Record<string, ShiftModeTotal>, mode: string, amount: number) => {
+			bag[mode] = { amount: Math.round(((bag[mode]?.amount || 0) + amount) * 100) / 100, currency: bag[mode]?.currency || cur };
+		};
+		// The server's figures at the last snapshot (when this computer was online in this shift),
+		// then what this computer did that the server did not have then: the same figures as online.
+		let snap: { shift: string; summary: ShiftSummary; sent: string[] } | null = null;
+		try {
+			const s = JSON.parse(localStorage.getItem("xpos_shift_snapshot") || "null");
+			if (s && s.shift === String(shift.name) && s.summary?.expected_amounts) snap = s;
+		} catch {
+			snap = null;
+		}
+		const sentAtSnap = new Set(snap?.sent || []);
+		const opening: Record<string, ShiftModeTotal> = {};
+		const paid: Record<string, ShiftModeTotal> = {};
+		const expected: Record<string, ShiftModeTotal> = {};
+		const invoices: ShiftSummary["invoices"] = [];
+		let grand = 0;
+		let net = 0;
+		let returns = 0;
+		if (snap) {
+			const ss = snap.summary as Record<string, any>;
+			for (const [m, v] of Object.entries((ss.opening_balances || {}) as Record<string, ShiftModeTotal>)) add(opening, m, Number(v.amount) || 0);
+			for (const [m, v] of Object.entries((ss.payment_summary || {}) as Record<string, ShiftModeTotal>)) add(paid, m, Number(v.amount) || 0);
+			for (const [m, v] of Object.entries((ss.expected_amounts || {}) as Record<string, ShiftModeTotal>)) add(expected, m, Number(v.amount) || 0);
+			grand = Number(ss.grand_total) || 0;
+			net = Number(ss.net_total) || 0;
+			returns = Number(ss.returns_count) || 0;
+			invoices.push(...((ss.invoices || []) as ShiftSummary["invoices"]));
+		} else {
+			for (const d of shift.balance_details || []) add(opening, d.mode_of_payment, Number(d.opening_amount) || 0);
+			for (const [m, v] of Object.entries(opening)) add(expected, m, v.amount);
+		}
+		for (const it of await localShiftItems()) {
+			if (snap && sentAtSnap.has(it.key)) continue; // the server had it already
+			const payout = Number(it.payout) || 0;
+			if (payout) {
+				add(expected, cash, -payout);
+				continue;
+			}
+			for (const [m, v] of Object.entries(it.paid)) {
+				add(paid, m, v);
+				add(expected, m, v);
+			}
+			grand += it.grand;
+			net += it.net;
+			if (it.isReturn) returns++;
+			if (it.invoice) invoices.push(it.invoice);
 		}
 		if (!Object.keys(expected).length) add(expected, cash, 0);
 		return {
@@ -1005,6 +1082,7 @@ export const usePosStore = defineStore("pos", () => {
 		printBackupReceipt,
 		cashModeOfPayment,
 		localShiftSummary,
+		snapShiftFromServer,
 		offlineInvoiceCount,
 		giftCards,
 		giftCardMode,
