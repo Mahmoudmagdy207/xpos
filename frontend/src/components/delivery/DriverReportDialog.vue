@@ -110,7 +110,7 @@ const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ (e: "close"): void }>();
 const posStore = usePosStore();
 
-const today = new Date().toISOString().slice(0, 10);
+const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const fromDate = ref(today);
 const toDate = ref(today);
 const loading = ref(false);

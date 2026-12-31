@@ -482,7 +482,7 @@ const error = ref("");
 const busy = ref(false);
 const employees = ref<Row[]>([]);
 const edit = ref<Row | null>(null);
-const day = ref(new Date().toISOString().slice(0, 10));
+const day = ref(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10));
 const dayRows = ref<Row[]>([]);
 const overtime = ref<Row[]>([]);
 const pendingCount = ref(0);
@@ -540,7 +540,7 @@ async function loadReport() {
 	});
 }
 const kindOf = (k: string) => KINDS.find((x) => x.id === k) || { icon: "", label: k };
-const newReq = reactive({ employee: "", kind: "Advance", amount: 0, days: 1, date: new Date().toISOString().slice(0, 10), reason: "" });
+const newReq = reactive({ employee: "", kind: "Advance", amount: 0, days: 1, date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), reason: "" });
 
 async function addRequest() {
 	busy.value = true;
@@ -580,7 +580,7 @@ const mealSettings = ref<{ meal_expiry_enabled: number; meal_expiry_time: string
 	salary_cost_split: "Home branch",
 	is_owner: false,
 });
-const today = new Date().toISOString().slice(0, 10);
+const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const WEEKDAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 function toggleOff(w: string) {
 	if (!edit.value) return;

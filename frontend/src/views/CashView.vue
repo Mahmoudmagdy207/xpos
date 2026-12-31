@@ -176,7 +176,7 @@ const TABS = [
 	{ id: "closings", label: "Shift closings", icon: "🔒" },
 	{ id: "counts", label: "Drawer counts", icon: "🧮" },
 ];
-const today = new Date().toISOString().slice(0, 10);
+const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const params = new URLSearchParams(location.search);
 // Tabs a job (made by the owner) doesn't include are hidden; the server checks again.
 const TAB_PART: Record<string, string | string[]> = { add: "expenses", expenses: "expenses", book: "cash_book", closings: "closings", counts: "closings" };

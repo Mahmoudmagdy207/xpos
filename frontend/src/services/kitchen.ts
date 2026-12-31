@@ -565,7 +565,7 @@ export async function cancelOrderInKitchen(
 }
 
 function nextLocalTicketNo(): number {
-	const day = new Date().toISOString().slice(0, 10);
+	const day = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 	const kept = readJson<{ day: string; n: number }>("xpos_local_ticket_no", { day, n: 0 });
 	const n = (kept.day === day ? kept.n : 0) + 1;
 	try {

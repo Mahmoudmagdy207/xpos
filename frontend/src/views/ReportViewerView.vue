@@ -325,7 +325,7 @@ function exportCsv() {
 	const downloadUrl = URL.createObjectURL(blob);
 	const anchor = document.createElement("a");
 	anchor.href = downloadUrl;
-	anchor.download = `${slugify(activeReport.value?.title || "report")}-${new Date().toISOString().slice(0, 10)}.csv`;
+	anchor.download = `${slugify(activeReport.value?.title || "report")}-${new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)}.csv`;
 	anchor.style.display = "none";
 	document.body.appendChild(anchor);
 	anchor.click();

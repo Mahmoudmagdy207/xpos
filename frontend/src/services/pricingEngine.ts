@@ -134,7 +134,7 @@ function round(value: number, precision = 2): number {
 }
 
 function today(): string {
-	return new Date().toISOString().slice(0, 10);
+	return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
 export async function loadPricingRuleSnapshot(posProfile: string): Promise<PricingRuleSnapshot[]> {

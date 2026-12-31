@@ -98,7 +98,7 @@ function clearValue() {
 
 function setNow() {
 	if (props.mode === "date") {
-		onValueChange(new Date().toISOString().slice(0, 10));
+		onValueChange(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10));
 	} else {
 		onValueChange(new Date().toISOString().slice(0, 19));
 	}

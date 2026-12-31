@@ -309,7 +309,7 @@ const calendarDays = computed((): CalendarDay[] => {
 		startDow = startDow === 0 ? 6 : startDow - 1;
 	}
 
-	const today = new Date().toISOString().slice(0, 10);
+	const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 	const days: CalendarDay[] = [];
 
 	const prevMonthLast = new Date(year, month, 0).getDate();

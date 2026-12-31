@@ -143,7 +143,7 @@ const paper = computed(() => String((posStore.posProfile as Record<string, unkno
 
 const sample: ReceiptSnapshot = {
 	name: "ACC-SINV-2026-00123",
-	posting_date: new Date().toISOString().slice(0, 10),
+	posting_date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10),
 	posting_time: new Date().toTimeString().slice(0, 8),
 	is_return: false,
 	cashier: "cashier1",

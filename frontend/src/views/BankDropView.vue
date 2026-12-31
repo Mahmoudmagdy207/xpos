@@ -730,7 +730,7 @@ async function handleSave() {
 	if (!canSubmit.value) return;
 	isSaving.value = true;
 	try {
-		const postingDate = new Date().toISOString().slice(0, 10);
+		const postingDate = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 		if (isElectronMode) {
 			await createBankDrop({
 				to_account: form.value.target_account,

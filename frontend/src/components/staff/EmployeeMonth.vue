@@ -206,7 +206,7 @@ async function load() {
 }
 
 const hm = (m: number) => (m ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}` : "—");
-const future = (d: string) => d > new Date().toISOString().slice(0, 10);
+const future = (d: string) => d > new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const dayLabel = (d: Row) => `${__(d.weekday)} ${d.date.slice(8)}/${d.date.slice(5, 7)}`;
 const stateLabel = (s: string) =>
 	({ Complete: "✅", "Missing out": "⚠ " + __("No leaving time"), "Missing in": "⚠ " + __("No arriving time"), "On leave": "🚶 " + __("Out with permission") })[s] || s;

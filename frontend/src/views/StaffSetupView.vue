@@ -207,7 +207,7 @@ const tab = ref(TABS.some((t) => t.id === params.get("tab")) ? String(params.get
 const shifts = ref<{ rows: Row[]; branches: string[]; can_edit_all: boolean }>({ rows: [], branches: [], can_edit_all: false });
 const shift = ref<Row | null>(null);
 const meals = ref<{ rows: Row[]; counts: Record<string, number>; branches: string[] }>({ rows: [], counts: {}, branches: [] });
-const mealDate = ref(new Date().toISOString().slice(0, 10));
+const mealDate = ref(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10));
 const mealBranch = ref("");
 // Python weekdays (0 = Monday), shown from Saturday.
 const WEEK = [

@@ -920,7 +920,7 @@ function copySaturday() {
 	for (let d = 0; d < 7; d++) hours.value.week[d] = sat.map((p) => [p[0], p[1]] as Period);
 }
 function addSpecial() {
-	hours.value?.special.push({ date: new Date().toISOString().slice(0, 10), closed: 1, periods: [["12:00", "02:00"]], note: "" });
+	hours.value?.special.push({ date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), closed: 1, periods: [["12:00", "02:00"]], note: "" });
 }
 async function saveHours() {
 	if (!hours.value) return;

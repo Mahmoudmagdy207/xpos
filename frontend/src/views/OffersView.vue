@@ -191,7 +191,7 @@ function newOffer() {
 		free_item: data.value.items[0]?.item || "",
 		free_qty: 1,
 		branch: branchFilter.value || (data.value.all_branches === false ? data.value.branches[0] : ""),
-		from_date: new Date().toISOString().slice(0, 10),
+		from_date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10),
 		to_date: "",
 		auto: 1,
 		active: 1,

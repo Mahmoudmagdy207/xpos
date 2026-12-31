@@ -192,7 +192,7 @@ const TABS = [
 	{ id: "invoice", label: "Supplier invoice", icon: "🧾" },
 	{ id: "pay", label: "Pay a supplier", icon: "💵" },
 ];
-const today = new Date().toISOString().slice(0, 10);
+const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const params = new URLSearchParams(location.search);
 // Tabs a job (made by the owner) doesn't include are hidden; the server checks again.
 const TAB_PART: Record<string, string | string[]> = { suppliers: ["suppliers", "supplier_statement"], invoice: "purchase_invoices", pay: "supplier_pay" };

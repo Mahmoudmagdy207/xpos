@@ -441,7 +441,7 @@ export const usePosStore = defineStore("pos", () => {
 					pos_profile: profileName,
 					company: companyName,
 					user: authStore.userName,
-					opening_date: new Date().toISOString().slice(0, 10),
+					opening_date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10),
 					opening_amounts: balanceDetails,
 				}));
 				const result = (await window.electronAPI!.db.checkOpenShift(
@@ -928,7 +928,7 @@ export const usePosStore = defineStore("pos", () => {
 					total_counted: rows.reduce((a, r) => a + r.closing_amount, 0),
 					total_invoices: offlineInvoiceCount.value,
 					pos_profile: posProfile.value?.name,
-					posting_date: new Date().toISOString().slice(0, 10),
+					posting_date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10),
 				};
 				resetAfterClose();
 				return { name: queued.local_id, offline: true };
