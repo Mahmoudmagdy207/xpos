@@ -804,7 +804,8 @@ def resolve_returned(invoice: str, action: str, waste=None) -> dict:
 
 
 @frappe.whitelist()
-def get_active_orders(pos_profile: str) -> list[dict]:
+def get_active_orders(pos_profile: str, for_user: str | None = None) -> list[dict]:
+	# for_user: only keys the till's kept copy per user (the list is always for the signed-in user).
 	from xpos.api.profiles import user_may_use_profile
 
 	if not user_may_use_profile(pos_profile):

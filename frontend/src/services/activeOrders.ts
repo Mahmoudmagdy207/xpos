@@ -7,6 +7,7 @@
  * list still shows them and each one opens, takes additions and is paid; orders placed offline
  * live in this computer's database until they go up.
  */
+import { useAuthStore } from "@/stores/authStore";
 import { call } from "@/services/api";
 import { isOnline } from "@/utils";
 
@@ -108,12 +109,23 @@ async function localState(profile: string): Promise<{ drafts: ActiveOrder[]; rep
 	return { drafts, replaced, closed };
 }
 
+/** The signed-in user: the list read online is kept per user (a branch may keep each cashier to
+ * their own orders, and without internet the last copy is shown). */
+function me(): string {
+	try {
+		const u = useAuthStore().userName;
+		return u && u !== "Guest" ? String(u) : "";
+	} catch {
+		return "";
+	}
+}
+
 export async function fetchActiveOrders(profile: string): Promise<ActiveOrder[]> {
 	if (!profile) return [];
 	let server: ActiveOrder[] = [];
 	try {
 		// Offline this is the last list read online (kept by the api layer).
-		server = (await call<ActiveOrder[]>("xpos.api.delivery.get_active_orders", { pos_profile: profile })) || [];
+		server = (await call<ActiveOrder[]>("xpos.api.delivery.get_active_orders", { pos_profile: profile, for_user: me() })) || [];
 	} catch {
 		server = [];
 	}
@@ -148,7 +160,7 @@ export async function refreshActiveOrders(profile: string | null | undefined): P
 	if (!profile || refreshing || !isOnline()) return;
 	refreshing = true;
 	try {
-		const list = (await call<ActiveOrder[]>("xpos.api.delivery.get_active_orders", { pos_profile: profile })) || [];
+		const list = (await call<ActiveOrder[]>("xpos.api.delivery.get_active_orders", { pos_profile: profile, for_user: me() })) || [];
 		for (const o of list.slice(0, 120)) {
 			if (!isOnline()) break;
 			await call("xpos.api.invoices.get_invoice_details", { invoice_name: o.name }).catch(() => undefined);
