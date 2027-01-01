@@ -30,7 +30,8 @@ def apply():
 		return
 	if not frappe.db.get_value("User", acting, "enabled"):
 		return
-	if not (is_pos_user(acting) or KITCHEN_ROLE in frappe.get_roles(acting)):
+	# The owner has no till rows (Users settings takes them off) and works on any till.
+	if not (is_pos_user(acting) or {KITCHEN_ROLE, "Restaurant Owner"} & set(frappe.get_roles(acting))):
 		return
 	# set_user() starts a fresh request context; keep the call's arguments.
 	form_dict = frappe.local.form_dict
