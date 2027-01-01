@@ -157,6 +157,8 @@ import { ArrowLeft, Calculator, Loader2, RefreshCw, User } from "lucide-vue-next
 import { call } from "@/services/api";
 import { formatWithGivenSymbol } from "@/composables/useCurrency";
 import __ from "@/lib/translate";
+import { usePosStore } from "@/stores/posStore";
+import { useAuthStore } from "@/stores/authStore";
 
 interface CountRow {
 	name: string;
@@ -174,6 +176,8 @@ interface ShiftRow {
 	pos_profile: string;
 	period_start_date: string;
 	counts: CountRow[];
+	/** This till's own shift, counted on this computer (no internet). */
+	local?: boolean;
 }
 interface CountResult {
 	expected_amount: number;
@@ -234,8 +238,26 @@ async function load() {
 		symbolOnRight.value = data?.symbol_on_right || 0;
 	} catch (e) {
 		const msg = (e as Error)?.message || "";
-		error.value =
-			msg === "__offline__" || /network|fetch|ERR_INTERNET/i.test(msg)
+		const offline = msg === "__offline__" || /network|fetch|ERR_INTERNET/i.test(msg) || !navigator.onLine;
+		// No internet on a till: this till's own shift is counted here (as with the manager's code),
+		// and the count goes to the server when the internet is back.
+		const pos = usePosStore();
+		const own = pos.posOpeningShift as { name?: string; period_start_date?: string } | null;
+		if (offline && own?.name && (window as unknown as { electronAPI?: unknown }).electronAPI) {
+			shifts.value = [
+				{
+					name: String(own.name),
+					user: "",
+					cashier_name: useAuthStore().userFullName || "",
+					pos_profile: pos.profileName || "",
+					period_start_date: String(own.period_start_date || ""),
+					counts: [],
+					local: true,
+				},
+			];
+			error.value = "";
+		} else
+			error.value = offline
 				? __("Counting the drawer needs the internet. Without it, close the shift from the menu (it is counted and sent when the internet is back).")
 				: msg || __("Only a manager can count the drawer.");
 	} finally {
@@ -247,6 +269,17 @@ async function count(shift: ShiftRow) {
 	const amount = amounts[shift.name];
 	if (amount === undefined || amount === null || busy.value) return;
 	busy.value = shift.name;
+	if (shift.local) {
+		try {
+			results[shift.name] = await countHere(shift.name, Number(amount) || 0);
+			amounts[shift.name] = undefined;
+		} catch (e) {
+			error.value = (e as Error)?.message || String(e);
+		} finally {
+			busy.value = "";
+		}
+		return;
+	}
 	try {
 		const res = (await call("xpos.api.restaurant.count_drawer", {
 			opening_shift: shift.name,
@@ -257,10 +290,39 @@ async function count(shift: ShiftRow) {
 		void printCountReport(shift.name, res as CountResult & { mode_of_payment?: string });
 		await load();
 	} catch (e) {
-		error.value = (e as Error)?.message || String(e);
+		const msg = (e as Error)?.message || String(e);
+		// The internet dropped and this is this till's own shift: counted here instead.
+		const pos = usePosStore();
+		const own = String(pos.posOpeningShift?.name || "");
+		const ownServer = own ? await pos.knownServerShift().catch(() => "") : "";
+		if ((msg === "__offline__" || /network|fetch|ERR_INTERNET/i.test(msg) || !navigator.onLine) && own && (shift.name === own || shift.name === ownServer)) {
+			results[shift.name] = await countHere(own, Number(amount) || 0);
+			amounts[shift.name] = undefined;
+		} else error.value = msg;
 	} finally {
 		busy.value = "";
 	}
+}
+
+/** Without internet: worked out on this computer (the last server figures plus what was done
+ * here since), kept, and recorded on the server when the internet is back. */
+async function countHere(shiftName: string, counted: number): Promise<CountResult> {
+	const pos = usePosStore();
+	const { getActingUser } = await import("@/services/electronBridge");
+	const { queueAction, localNow } = await import("@/services/offlineActions");
+	const summary = await pos.localShiftSummary();
+	const cash = pos.cashModeOfPayment;
+	const expected = Math.round((Number(summary?.expected_amounts?.[cash]?.amount) || 0) * 100) / 100;
+	const difference = Math.round((counted - expected) * 100) / 100;
+	const me = String(getActingUser() || useAuthStore().userName || "");
+	queueAction({
+		kind: "drawer_count",
+		method: "xpos.api.restaurant.record_offline_drawer_count",
+		local_shift: shiftName,
+		args: { pos_opening_shift: shiftName, manager: me, counted_amount: counted, expected_amount: expected, at: localNow(), client_id: crypto.randomUUID() },
+		label: useAuthStore().userFullName || me,
+	});
+	return { expected_amount: expected, counted_amount: counted, difference, result: Math.abs(difference) < 0.01 ? "Balanced" : difference < 0 ? "Short" : "Over" };
 }
 
 /** The branch asks for the full shift report at a drawer count: print it with this count. */
