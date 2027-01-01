@@ -297,6 +297,25 @@ def unlock(pos_profile: str, usr: str, pwd: str) -> dict:
 	return {"ok": 1, "manager": frappe.db.get_value("User", manager, "full_name") or manager, "user": manager}
 
 
+@frappe.whitelist(methods=["POST"])
+def unlock_self(pos_profile: str) -> dict:
+	"""The one signed in on the till may open the invoices himself (the owner, or this branch's
+	manager): no password asked again, he is already signed in."""
+	from xpos.xpos_restaurant.branches import user_branches
+
+	_till(pos_profile)
+	who = actor()
+	roles = set(frappe.get_roles(who))
+	branch = frappe.db.get_value("POS Profile", pos_profile, "xpos_branch")
+	if who != "Administrator" and not ({"System Manager", "Restaurant Owner"} & roles):
+		allowed = user_branches(who) if "Restaurant Manager" in roles else []
+		if "Restaurant Manager" not in roles or (allowed is not None and branch not in allowed):
+			frappe.throw(_("Only the branch manager or the owner can open the invoices."), frappe.PermissionError)
+	frappe.cache.set_value(_unlock_key(who, pos_profile), who, expires_in_sec=UNLOCK_SECONDS)
+	_log("Show all invoices", who, pos_profile, manager=who)
+	return {"ok": 1, "manager": frappe.db.get_value("User", who, "full_name") or who, "user": who}
+
+
 @frappe.whitelist()
 def get_invoice_unlockers(pos_profile: str) -> list[dict]:
 	"""Who may open all the invoices on this till (the same rule as unlock): kept on the cashier

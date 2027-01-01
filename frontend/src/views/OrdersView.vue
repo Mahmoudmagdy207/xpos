@@ -14,7 +14,7 @@
 			<label class="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-xs" data-testid="copy-with-notes">
 				<input v-model="copyWithNotes" type="checkbox" /> 🖨 {{ __("Customer copy with the notes") }}
 			</label>
-			<button v-if="!unlockedView" class="ms-auto rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted" data-testid="orders-unlock" @click="unlockOpen = true">🔓 {{ __("Show all invoices") }}</button>
+			<button v-if="!unlockedView" class="ms-auto rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted" data-testid="orders-unlock" @click="openAllInvoices">🔓 {{ __("Show all invoices") }}</button>
 		</div>
 		<div class="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 sm:p-4">
 			<p v-if="!recentRows.length" class="py-10 text-center text-sm text-muted-foreground">{{ __("No orders found") }}</p>
@@ -722,6 +722,39 @@ async function printCopy(r: RecentRow) {
 		}
 	} catch (error) {
 		showError(error instanceof Error ? error.message : String(error));
+	} finally {
+		busy.value = "";
+	}
+}
+
+/** The owner or this branch's manager signed in here: the invoices open without asking for a
+ * password again (he is already signed in). Anyone else types a manager's user and password. */
+async function openAllInvoices() {
+	const { useAuthStore } = await import("@/stores/authStore");
+	const me = String(useAuthStore().userName || "");
+	const list = ((await call<{ user: string; full_name: string }[]>("xpos.api.cashier_invoices.get_invoice_unlockers", { pos_profile: posStore.profileName }).catch(() => [])) || []) as {
+		user: string;
+		full_name: string;
+	}[];
+	const mine = me ? list.find((u) => u.user.toLowerCase() === me.toLowerCase()) : undefined;
+	if (!mine) {
+		unlockOpen.value = true;
+		return;
+	}
+	busy.value = "unlock";
+	try {
+		const res = await call<{ manager?: string; user?: string }>("xpos.api.cashier_invoices.unlock_self", { pos_profile: posStore.profileName });
+		openedBy.value = { user: res?.user || mine.user, full_name: res?.manager || mine.full_name };
+		unlockedNow.value = true;
+		await loadAll();
+	} catch (error) {
+		if (isNetworkError(error) && isElectron()) {
+			openedBy.value = { user: mine.user, full_name: mine.full_name };
+			queueAction({ kind: "invoice_unlock", method: "xpos.api.cashier_invoices.log_offline_unlock", args: { pos_profile: posStore.profileName, manager: mine.user, at: localNow() }, label: mine.full_name });
+			unlockedNow.value = true;
+			allLocal.value = true;
+			await loadAll();
+		} else showError(error instanceof Error ? error.message : String(error));
 	} finally {
 		busy.value = "";
 	}

@@ -354,7 +354,7 @@ async function toggleTestNoPrint() {
 		return;
 	}
 	// The owner / admin signed in on this till: no password asked again.
-	if (isOwner.value) {
+	if (isOwner.value || (await ownerSignedIn())) {
 		await setTestNoPrint(true);
 		return;
 	}
@@ -380,13 +380,21 @@ async function toggleTestOffline() {
 		showSuccess(__("Test ended: the till is online again and sends what was kept."));
 		return;
 	}
-	if (isOwner.value) {
+	if (isOwner.value || (await ownerSignedIn())) {
 		await setTestOffline(true);
 		return;
 	}
 	testTarget.value = "offline";
 	testUsr.value = testPwd.value = testError.value = "";
 	askTestPassword.value = true;
+}
+/** The owner is the one signed in on the till: no password asked again (he is signed in). */
+async function ownerSignedIn(): Promise<boolean> {
+	try {
+		return !!(await call<{ ok?: boolean }>("xpos.api.test_mode.may_start", {}))?.ok;
+	} catch {
+		return false;
+	}
 }
 async function confirmTestOffline() {
 	testError.value = "";

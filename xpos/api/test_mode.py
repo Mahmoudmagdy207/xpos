@@ -24,3 +24,12 @@ def check_admin(usr: str, pwd: str) -> dict:
 	if not is_owner(user):
 		frappe.throw(_("Only the owner can turn this on."), frappe.PermissionError)
 	return {"ok": True, "user": user}
+
+
+@frappe.whitelist(methods=["POST"])
+def may_start() -> dict:
+	"""The one signed in on the till is the owner: the test modes start without his password again."""
+	from xpos.xpos_restaurant.cashier_rules import actor
+	from xpos.xpos_restaurant.owner import is_owner
+
+	return {"ok": bool(is_owner(actor()))}
