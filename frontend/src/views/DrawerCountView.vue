@@ -226,6 +226,8 @@ async function load() {
 	loading.value = true;
 	error.value = "";
 	try {
+		// No internet: not the last list read online (old shifts), this till's own shift.
+		if (!navigator.onLine) throw new Error("__offline__");
 		const data = (await call("xpos.api.restaurant.get_drawer_count_shifts")) as {
 			shifts: ShiftRow[];
 			currency?: string;

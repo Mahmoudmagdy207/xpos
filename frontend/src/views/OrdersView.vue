@@ -604,6 +604,8 @@ async function loadAllLocal() {
 
 async function loadAll() {
 	busy.value = "all";
+	// No internet: this computer's own sales (not the last list read online).
+	if (!navigator.onLine && isElectron()) allLocal.value = true;
 	if (allLocal.value) {
 		try {
 			await loadAllLocal();
