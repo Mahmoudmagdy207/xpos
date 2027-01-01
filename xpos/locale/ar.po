@@ -15970,3 +15970,6 @@ msgstr "الوجبة دي اتاخدت بالفعل من {0}."
 
 msgid "You have the power to approve this ({0}): just write the reason."
 msgstr "معاك صلاحية الموافقة على ده ({0}): اكتب السبب بس."
+
+msgid "Rounded down for the customer"
+msgstr "تقريب لصالح العميل"

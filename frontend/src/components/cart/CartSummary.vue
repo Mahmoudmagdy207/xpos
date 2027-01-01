@@ -49,6 +49,11 @@
 				</span>
 			</div>
 
+			<div v-if="cartStore.roundedOff > 0" class="flex items-center justify-between text-sm" data-testid="rounded-off">
+				<span class="text-muted-foreground">{{ __("Rounded down for the customer") }}</span>
+				<span class="font-medium text-emerald-600 dark:text-emerald-400">-{{ money(cartStore.roundedOff) }}</span>
+			</div>
+
 			<div v-if="cartStore.serviceRemoved && cartStore.effectiveOrderType === 'Dine In'" class="flex items-center justify-between text-xs text-muted-foreground">
 				<span>🚫 {{ __("Service removed") }}<template v-if="cartStore.serviceApproval?.approver_name"> · {{ cartStore.serviceApproval.approver_name }}</template></span>
 				<button class="underline" @click="cartStore.serviceRemoved = false; cartStore.serviceApproval = null">{{ __("Put it back") }}</button>

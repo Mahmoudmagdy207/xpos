@@ -431,11 +431,20 @@ export const useCartStore = defineStore("cart", () => {
 			total += selectedDeliveryCharge.value.rate || 0;
 		}
 		total = isReturnMode.value ? total : Math.max(0, total);
+		unroundedTotal.value = total;
 		// card value is exact money, so a sale that sells or spends one is never rounded
 		if (!posStore.disableRoundedTotal && total !== 0 && !isGiftCardSale.value && !giftCardTender.value) {
-			total = Math.round(total);
+			// A sale: the whole pound BELOW, for the customer (58.50 -> 58; the server does the same).
+			total = total > 0 && !isReturnMode.value ? Math.floor(total + 1e-6) : Math.round(total);
 		}
 		return roundFor(posStore.invoiceCurrency || posStore.currency, total);
+	});
+	/** The total before the whole-pound rounding (set while the total is worked out). */
+	const unroundedTotal = ref(0);
+	/** Taken off for the customer to make a whole pound (shown on the cart as its own line). */
+	const roundedOff = computed(() => {
+		const cut = Math.round((unroundedTotal.value - grandTotal.value) * 100) / 100;
+		return cut > 0.004 && !isReturnMode.value ? cut : 0;
 	});
 
 	const isEmpty = computed(() => items.value.length === 0);
@@ -2413,6 +2422,7 @@ export const useCartStore = defineStore("cart", () => {
 		includedTaxAmount,
 		totalTaxAmount,
 		grandTotal,
+		roundedOff,
 		isEmpty,
 		customerName,
 		totalPayments,

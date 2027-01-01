@@ -235,7 +235,7 @@ doc_events = {
 			"xpos.api.charges.apply",
 			"xpos.xpos_restaurant.device_stamp.stamp",
 		],
-		"validate": "xpos.x_pos.api.invoice.validate",
+		"validate": ["xpos.x_pos.api.invoice.validate", "xpos.xpos_restaurant.rounding.round_down"],
 		"before_print": "xpos.api.print_formats.enforce_reprint_right",
 		"before_submit": [
 			"xpos.x_pos.api.invoice.before_submit",
