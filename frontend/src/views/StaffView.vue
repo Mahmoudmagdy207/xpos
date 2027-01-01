@@ -15,9 +15,12 @@
 					{{ __(t.label) }}<span v-if="t.id === 'overtime' && pendingCount" class="ms-1 rounded-full bg-destructive px-1.5 text-[11px] text-white">{{ pendingCount }}</span><span v-if="t.id === 'requests' && reqPending" class="ms-1 rounded-full bg-destructive px-1.5 text-[11px] text-white">{{ reqPending }}</span>
 				</button>
 			</nav>
+			<button v-if="tab !== 'employee_month'" class="rounded-lg border px-3 py-1.5 text-sm font-semibold" :disabled="pdfBusy" :title="__('Save this page as a PDF file')" @click="savePdf">
+				{{ pdfBusy ? "…" : "⬇ PDF" }}
+			</button>
 		</header>
 
-		<main class="flex-1 overflow-y-auto p-4">
+		<main ref="mainEl" class="flex-1 overflow-y-auto p-4">
 			<p v-if="error" class="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
 
 			<!-- Employees -->
@@ -472,6 +475,7 @@ import { usePosStore } from "@/stores/posStore";
 import { __ } from "@/lib/translate";
 import { canDo, loadJobAccess } from "@/composables/useJobAccess";
 import FingerprintPanel from "@/components/staff/FingerprintPanel.vue";
+import { downloadPdf } from "@/services/pdfExport";
 import EmployeeMonth from "@/components/staff/EmployeeMonth.vue";
 
 type Row = Record<string, any>;
@@ -509,6 +513,22 @@ function openEmployee(emp: string) {
 }
 
 const tab = ref("today");
+const mainEl = ref<HTMLElement | null>(null);
+const pdfBusy = ref(false);
+async function savePdf() {
+	const part = mainEl.value?.querySelector<HTMLElement>(":scope > section");
+	if (!part) return;
+	pdfBusy.value = true;
+	try {
+		const label = __(tabs.find((t) => t.id === tab.value)?.label || "Staff");
+		const stamp = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+		await downloadPdf(part, [label, branch.value, stamp].filter(Boolean).join(" - "));
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	} finally {
+		pdfBusy.value = false;
+	}
+}
 const error = ref("");
 const busy = ref(false);
 const employees = ref<Row[]>([]);

@@ -340,12 +340,14 @@ def session_of(employee: str, ts) -> list:
 		order_by="time asc",
 	)
 	session = []
+	prev_end = None
 	for r in rows:
-		if not session or new_session(session, get_datetime(r.time), fl):
+		if not session or new_session(session, get_datetime(r.time), fl, prev_end=prev_end):
+			prev_end = session[-1].time if session else None
 			session = [r]
 		else:
 			session.append(r)
-	if session and new_session(session, ts, fl):
+	if session and new_session(session, ts, fl, prev_end=prev_end):
 		return []
 	return session
 
@@ -353,14 +355,81 @@ def session_of(employee: str, ts) -> list:
 GAP_AFTER_OUT_HOURS = 4  # a punch this long after a clock-out starts the next shift
 
 
-def new_session(session: list, ts, first_last: bool = False) -> bool:
+ANCHOR_HOURS = 4  # a first punch this close to a shift start is that shift's start
+AFTER_END_HOURS = 3  # a punch this long after the shift's end starts another shift
+EXIT_BEFORE_HOURS = 2  # a punch from this long before a shift's end ...
+EXIT_AFTER_HOURS = 3  # ... to this long after it, far from any start, is that shift's leaving
+STRAY_HOURS = 8  # a lone punch this soon after the last shift ended is a stray one
+
+
+def _bounds_around(ts, branch: str | None) -> list:
+	"""(shift name, start, end) of the shifts of the day before, the day and the day after."""
+	cache = getattr(frappe.local, "xpos_shift_bounds", None)
+	if cache is None:
+		cache = frappe.local.xpos_shift_bounds = {}
+	key = (str(ts.date()), branch or "")
+	if key not in cache:
+		cache[key] = [(st.name, *_shift_bounds(st, day)) for st, day in _shifts_around(ts, branch)]
+	return cache[key]
+
+
+def shift_started(ts, branch: str | None = None, hours: float = ANCHOR_HOURS):
+	"""The shift whose start is nearest to ts, if within `hours` (name, start, end), else None."""
+	ts = get_datetime(ts)
+	best = None
+	for name, start, end in _bounds_around(ts, branch):
+		gap = abs((ts - start).total_seconds())
+		if gap <= hours * 3600 and (best is None or gap < best[0]):
+			best = (gap, name, start, end)
+	return best[1:] if best else None
+
+
+def exit_shift(ts, branch: str | None = None):
+	"""The shift a punch at ts is the leaving of (name, start, end): near that shift's end and far
+	from every shift's start (e.g. 05:20 of a 19:00-05:00 shift). None otherwise."""
+	ts = get_datetime(ts)
+	bounds = _bounds_around(ts, branch)
+	if any(abs((ts - start).total_seconds()) <= EXIT_AFTER_HOURS * 3600 for _n, start, _e in bounds):
+		return None
+	best = None
+	for name, start, end in bounds:
+		if end - timedelta(hours=EXIT_BEFORE_HOURS) <= ts <= end + timedelta(hours=EXIT_AFTER_HOURS):
+			gap = abs((ts - end).total_seconds())
+			if best is None or gap < best[0]:
+				best = (gap, name, start, end)
+	return best[1:] if best else None
+
+
+def _first_last_splits(session: list, ts, branch: str | None, prev_end=None) -> bool:
+	""""First to last" employees (the device doesn't say in or out): the shift's times decide
+	where one shift ends, not only the 16 hours."""
+	first_t = get_datetime(session[0].time)
+	anchor = shift_started(first_t, branch)
+	# Long after the end of the shift it started: a punch at noon isn't last night's leaving.
+	if anchor and ts > anchor[2] + timedelta(hours=AFTER_END_HOURS):
+		return True
+	if len(session) == 1 and ts - first_t >= timedelta(hours=ANCHOR_HOURS):
+		# A lone leaving punch (05:20 after a night shift) doesn't start the next shift, unless ts
+		# is the leaving of a shift that starts near it (22:08 then 05:20: a late night shift).
+		if exit_shift(first_t, branch):
+			ends = exit_shift(ts, branch)
+			if not (ends and abs((first_t - ends[1]).total_seconds()) <= ANCHOR_HOURS * 3600):
+				return True
+		# A stray punch soon after a shift ended, then a punch at a shift's start: two things.
+		near = shift_started(ts, branch, hours=2)
+		if near and prev_end and first_t - get_datetime(prev_end) <= timedelta(hours=STRAY_HOURS) and (not anchor or anchor[1] != near[1]):
+			return True
+	return False
+
+
+def new_session(session: list, ts, first_last: bool = False, branch: str | None = None, prev_end=None) -> bool:
 	"""Whether a punch at ts starts a new shift after these punches: too long after the shift's
 	first punch, or a while after it was clocked out (a shift ended; not out on permission).
-	"First to last" employees: only the first rule (all of the day's punches are one shift)."""
+	"First to last" employees: by the shift times (the in / out on their punches isn't used)."""
 	if ts - get_datetime(session[0].time) > timedelta(hours=SESSION_HOURS):
 		return True
 	if first_last:
-		return False
+		return _first_last_splits(session, ts, branch or session[0].get("xpos_branch"), prev_end)
 	last = session[-1]
 	return (
 		last.log_type == "OUT"

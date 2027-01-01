@@ -1,5 +1,5 @@
 <template>
-	<div class="space-y-3">
+	<div ref="rootEl" class="space-y-3">
 		<div class="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 text-sm print:hidden">
 			<select v-model="employee" class="field w-auto" @change="load">
 				<option value="">— {{ __("All employees") }} —</option>
@@ -7,6 +7,7 @@
 			</select>
 			<input v-model="month" type="month" class="field w-auto" @change="load" />
 			<button class="btn-ghost" @click="print">🖨 {{ __("Print") }}</button>
+			<button class="btn-ghost" :disabled="pdfBusy" @click="savePdf">⬇ {{ pdfBusy ? "…" : "PDF" }}</button>
 			<button class="btn-ghost" @click="showLog = !showLog; showLog && loadLog()">✍ {{ __("Changes by hand") }}</button>
 		</div>
 
@@ -260,6 +261,22 @@ const logLabel = (d: string) => String(d || "").replace(/^Added/, __("Added")).r
 
 function print() {
 	window.print();
+}
+
+const rootEl = ref<HTMLElement | null>(null);
+const pdfBusy = ref(false);
+async function savePdf() {
+	if (!rootEl.value) return;
+	pdfBusy.value = true;
+	try {
+		const { downloadPdf } = await import("@/services/pdfExport");
+		const who = data.value?.employee_name || __("All employees");
+		await downloadPdf(rootEl.value, `${who} - ${month.value}`);
+	} catch (e) {
+		error.value = e instanceof Error ? e.message : String(e);
+	} finally {
+		pdfBusy.value = false;
+	}
 }
 
 onMounted(async () => {

@@ -82,7 +82,8 @@ def evaluate(punches: list, rules: frappe._dict, branch: str | None = None) -> d
 	day = start.date() if start and abs((t_in - start).total_seconds()) < 12 * 3600 else t_in.date()
 	out = {
 		"day": day,
-		"shift": first.get("shift") or shift,
+		# "First to last": the shift by the times (the one saved on the punch may be wrong).
+		"shift": (shift or first.get("shift")) if rules.get("first_last") else (first.get("shift") or shift),
 		"shift_start": start,
 		"in": first.time if first.log_type == "IN" else None,
 		"out": None,
@@ -98,6 +99,15 @@ def evaluate(punches: list, rules: frappe._dict, branch: str | None = None) -> d
 		"punches": punches,
 	}
 	fl = bool(rules.get("first_last"))
+	if fl and len(punches) == 1:
+		from xpos.xpos_restaurant import staff as S
+
+		# A lone punch at a shift's leaving time (05:20 after a night): that shift, no arriving time.
+		ex = S.exit_shift(t_in, branch or rules.branch)
+		if ex:
+			out.update(day=ex[1].date(), shift=ex[0], shift_start=ex[1], out=first.time, status="Missing in")
+			out["in"] = None
+			return out
 	if fl:
 		# From the first punch to the last, whatever each punch was marked (in / out).
 		out["in"] = first.time
@@ -237,7 +247,13 @@ def sessions(employee: str, start, end, rules: frappe._dict | None = None, live:
 	)
 	groups: list[list] = []
 	for c in checkins:
-		if not groups or S.new_session(groups[-1], get_datetime(c.time), bool(rules.get("first_last"))):
+		if not groups or S.new_session(
+			groups[-1],
+			get_datetime(c.time),
+			bool(rules.get("first_last")),
+			branch=c.get("xpos_branch") or rules.branch,
+			prev_end=groups[-2][-1].time if len(groups) > 1 else None,
+		):
 			groups.append([c])
 		else:
 			groups[-1].append(c)

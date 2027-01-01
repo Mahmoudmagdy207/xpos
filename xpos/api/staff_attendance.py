@@ -387,3 +387,26 @@ def missing_recent(branch: str | None = None, days: int = 3) -> list[dict]:
 			if r["status"] in ("Missing in", "Missing out"):
 				out.append({"employee": emp.name, "employee_name": emp.employee_name, "day": str(r["day"]), "status": r["status"]})
 	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def recount_overtime(month: str) -> dict:
+	"""Count the waiting overtime of a month again (after the way punches make up a shift changed).
+	Approved / rejected overtime and months whose salaries are approved stay as they are."""
+	from xpos.xpos_restaurant.owner import is_owner
+
+	if not (is_owner() or "System Manager" in frappe.get_roles()):
+		frappe.throw(_("Only the owner can do this."), frappe.PermissionError)
+	start, end = _month_bounds(month)
+	done = []
+	for e in frappe.get_all("Employee", filters={"status": "Active"}, pluck="name"):
+		if _locked(e, month):
+			continue
+		frappe.db.delete("Staff Overtime", {"employee": e, "attendance_date": ["between", [start, end]], "status": "Pending"})
+		n = 0
+		for r in R.sessions(e, start, end, live=True):
+			if r["status"] == "Complete" and r.get("in"):
+				R.overtime_for(e, r["punches"])
+				n += 1
+		done.append(e)
+	return {"employees": len(done)}
