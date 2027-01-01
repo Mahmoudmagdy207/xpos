@@ -645,6 +645,11 @@ def create_invoice(data: str | dict, local_id: str | None = None):
 	elif discount_amount:
 		invoice_doc.discount_amount = discount_amount
 		invoice_doc.apply_discount_on = data.get("apply_discount_on") or "Grand Total"
+	else:
+		# No invoice discount sent: none stays from an earlier save (e.g. the whole-pound rounding
+		# of a held order, worked out again now).
+		invoice_doc.additional_discount_percentage = 0
+		invoice_doc.discount_amount = 0
 
 	invoice_doc.pos_notes = data.get("pos_notes", "")
 	apply_restaurant_fields(invoice_doc, data)
@@ -1406,6 +1411,9 @@ def save_draft_invoice(data: str | dict):
 	elif data.get("discount_amount"):
 		invoice_doc.discount_amount = flt(data["discount_amount"])
 		invoice_doc.apply_discount_on = data.get("apply_discount_on") or "Grand Total"
+	else:
+		invoice_doc.additional_discount_percentage = 0
+		invoice_doc.discount_amount = 0
 
 	invoice_doc.pos_notes = data.get("pos_notes") or ""
 	apply_restaurant_fields(invoice_doc, data)

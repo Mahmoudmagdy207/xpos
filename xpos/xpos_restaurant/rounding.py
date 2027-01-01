@@ -25,9 +25,13 @@ def round_down(doc, method=None) -> None:
 	cut = flt(total - math.floor(total + 1e-6), 2)
 	if cut < 0.01:
 		return
+	# Remembered for the price check (profile_rules.repricing_changes): this is not a discount change.
+	doc.flags.xpos_round_sent_pct = flt(doc.get("additional_discount_percentage"))
+	doc.flags.xpos_round_sent_amount = flt(doc.get("discount_amount"))
 	if flt(doc.get("additional_discount_percentage")):
 		# The percentage already worked out as an amount: keep that amount and add the fraction.
 		doc.additional_discount_percentage = 0
+	before_cut = flt(doc.get("discount_amount"))
 	doc.discount_amount = flt(flt(doc.get("discount_amount")) + cut, 2)
 	doc.apply_discount_on = doc.get("apply_discount_on") or "Grand Total"
 	doc.calculate_taxes_and_totals()
@@ -37,3 +41,6 @@ def round_down(doc, method=None) -> None:
 		doc.apply_discount_on = "Grand Total"
 		doc.discount_amount = flt(doc.discount_amount + left, 2)
 		doc.calculate_taxes_and_totals()
+	doc.flags.xpos_rounded_down = True
+	# What the rounding itself added (not a discount the cashier gave).
+	doc.flags.xpos_round_cut = flt(flt(doc.discount_amount) - before_cut, 2)

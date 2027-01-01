@@ -643,6 +643,13 @@ async function pushTable(config: SyncTableConfig): Promise<{ synced: number; fai
 				{ httpMethod: "POST", actingUser },
 			);
 
+			// A sale must come back as an invoice. Anything else (the server asked to price it again,
+			// or gave no answer) is NOT sent: it stays to be looked at, never marked as done.
+			if ((pendingTable === "pending_invoices" || pendingTable === "pending_purchases") && !serverResult?.name) {
+				const status = String((serverResult as { status?: string } | undefined)?.status || "");
+				throw new Error(status === "reprice_required" ? "The server priced this sale differently (reprice_required)" : `No invoice came back from the server${status ? ` (${status})` : ""}`);
+			}
+
 			if (serverResult?.name) {
 				await execute(
 					`INSERT INTO \`sync_id_map\` (\`local_id\`, \`server_name\`, \`doctype\`)
@@ -1047,6 +1054,13 @@ async function retrySetAsideAfterUpdate(): Promise<void> {
 	try {
 		const version = app.getVersion();
 		if ((await getMeta("dead_letter_retry_version")) === version) return;
+		// A sale marked as sent although the server gave no invoice back (it asked to price it again):
+		// it was never recorded there. Sent again; the server answers with the invoice if it has one.
+		const lost = await execute(
+			"UPDATE `pending_invoices` SET `status` = 'pending', `retry_count` = 0 WHERE `status` = 'synced' AND (`server_name` IS NULL OR `server_name` = '') AND COALESCE(JSON_VALUE(`data`, '$.is_draft'), 'false') IN ('false', '0', 'null') AND `created_at` >= NOW() - INTERVAL 2 DAY",
+			[],
+		).catch(() => null);
+		if (lost) log.warn("[SyncEngine] Sales marked sent without a server invoice: sent again");
 		for (const table of ["pending_invoices", "pending_purchases"]) {
 			const res = await execute(
 				`UPDATE \`${table}\` SET \`status\` = 'pending', \`retry_count\` = 0 WHERE \`status\` = 'dead_letter'`,

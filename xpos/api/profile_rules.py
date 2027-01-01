@@ -390,7 +390,8 @@ def validate_sale_discounts(pos, doc, sale_rows, offer_names, paid_lines, coupon
 			)
 		line_manual[row.name or row.idx] = manual
 
-	discount = flt(doc.discount_amount)
+	# The whole-pound rounding for the customer is not a discount the cashier gave.
+	discount = flt(doc.discount_amount) - flt(doc.flags.get("xpos_round_cut"))
 	invoice_manual_pct = 0.0
 	if discount > tolerance:
 		base = (
@@ -500,7 +501,13 @@ def repricing_changes(doc, quoted: list[tuple], data: dict) -> dict | None:
 	sent_pct = flt(data.get("additional_discount_percentage"))
 	sent_amount = flt(data.get("discount_amount"))
 	currency_tolerance = 0.5 / 10 ** doc.precision("discount_amount")
-	if sent_pct:
+	if doc.flags.get("xpos_rounded_down"):
+		# The whole-pound rounding for the customer (rounding.round_down) added the fraction to
+		# the invoice discount: compare with what the invoice had before it.
+		discount_changed = abs(flt(doc.flags.xpos_round_sent_pct) - sent_pct) > 0.005 or (
+			not sent_pct and abs(flt(doc.flags.xpos_round_sent_amount) - sent_amount) > currency_tolerance
+		)
+	elif sent_pct:
 		discount_changed = abs(flt(doc.additional_discount_percentage) - sent_pct) > 0.005
 	else:
 		discount_changed = abs(flt(doc.discount_amount) - sent_amount) > currency_tolerance
