@@ -443,7 +443,11 @@ const { openInvoicePrintView } = usePrintInvoice();
 const unlockedNow = ref(false);
 const restrictedView = computed(() => !!cashierRules.value.restricted && !cashierRules.value.unlocked && !unlockedNow.value);
 // Opened by the branch manager: every invoice of the branch (all tills), with amounts.
-const unlockedView = computed(() => !!cashierRules.value.restricted && (unlockedNow.value || !!cashierRules.value.unlocked));
+// The owner (no cashier limits) on the desktop: the branch's invoices straight away (the old
+// order history list is empty on a till).
+const unlockedView = computed(
+	() => (!!cashierRules.value.restricted && (unlockedNow.value || !!cashierRules.value.unlocked)) || (isElectron() && !cashierRules.value.restricted),
+);
 // Today on this computer's clock (toISOString is UTC: before 2 am Cairo it gave yesterday).
 const allDay = ref((() => {
 	const d = new Date();
