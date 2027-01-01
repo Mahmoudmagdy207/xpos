@@ -101,6 +101,12 @@ def is_superuser(user: str) -> bool:
 	return user == "Administrator" or "System Manager" in frappe.get_roles(user)
 
 
+def is_owner_user(user: str) -> bool:
+	"""The restaurant's owner (Users settings: "Owner"): every till right, with or without a till
+	row (an owner's till rows are taken off, and closing a shift was then refused)."""
+	return "Restaurant Owner" in frappe.get_roles(user)
+
+
 def is_pos_manager(user: str | None = None) -> bool:
 	"""Whether ``user`` may act on POS records owned by another cashier."""
 	user = user or frappe.session.user
@@ -116,7 +122,7 @@ def user_has_pos_permission(key: str, user: str | None = None, pos_profile: str 
 	user = user or frappe.session.user
 	if user == "Guest":
 		return False
-	if is_superuser(user):
+	if is_superuser(user) or is_owner_user(user):
 		return True
 	role_name = get_user_pos_role(user, pos_profile)
 	return bool(get_role_permissions(role_name).get(key))
@@ -142,7 +148,7 @@ def get_my_pos_permissions(pos_profile: str | None = None) -> dict:
 	if user == "Guest":
 		return {key: False for key in ALL_PERMISSION_KEYS}
 
-	if is_superuser(user):
+	if is_superuser(user) or is_owner_user(user):
 		return all_enabled()
 
 	role_name = get_user_pos_role(user, pos_profile)
@@ -157,7 +163,7 @@ def get_current_user_permissions() -> dict:
 
 	role_name = get_user_pos_role(user)
 
-	if is_superuser(user):
+	if is_superuser(user) or is_owner_user(user):
 		permissions = all_enabled()
 	else:
 		permissions = get_role_permissions(role_name)

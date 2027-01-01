@@ -44,6 +44,11 @@ def user_may_use_profile(profile_name: str, user: str | None = None) -> bool:
 		return False
 	if is_superuser(user):
 		return True
+	from xpos.api.auth import is_owner_user
+
+	# The owner works on any till (an owner's till rows are taken off in Users settings).
+	if is_owner_user(user):
+		return True
 
 	return bool(
 		frappe.db.exists(
