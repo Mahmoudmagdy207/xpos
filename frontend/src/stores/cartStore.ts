@@ -1813,6 +1813,8 @@ export const useCartStore = defineStore("cart", () => {
 				customer: data.customer || "",
 				customer_name: [data.xpos_table ? `🪑 ${data.xpos_table}` : "", data.customer_name || row.customer_name || ""].filter(Boolean).join(" · "),
 				grand_total: Number(row.grand_total) || 0,
+				// The list shows "N items" (it said 0 for an order kept on this computer).
+				total_qty: ((data.items as { qty?: number; xpos_modifier_of?: string }[]) || []).filter((i) => !i.xpos_modifier_of).reduce((a, i) => a + (Number(i.qty) || 0), 0),
 				creation: dbStamp(row.created_at),
 				modified: dbStamp(row.created_at),
 			});

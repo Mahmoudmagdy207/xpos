@@ -109,7 +109,7 @@
 				data-testid="table-actions"
 			>
 				<div class="mb-3 flex items-baseline justify-between">
-					<h2 class="text-xl font-black">{{ __("Table") }} {{ selected.name }}</h2>
+					<h2 class="text-xl font-black">{{ selected.name }}</h2>
 					<span class="text-lg font-bold">{{ money(selected.grand_total) }}</span>
 				</div>
 				<div class="grid gap-2">

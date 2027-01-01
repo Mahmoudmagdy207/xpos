@@ -8810,11 +8810,11 @@ msgstr "احفظ الطلب الحالي كمسودة (أو امسحه) قبل �
 
 #: xpos/xpos_restaurant
 msgid "Table {0} merged into {1}"
-msgstr "ترابيزة {0} اتدمجت في {1}"
+msgstr "{0} اتدمجت في {1}"
 
 #: xpos/xpos_restaurant
 msgid "Table {0} moved to {1}"
-msgstr "ترابيزة {0} اتنقلت لـ {1}"
+msgstr "{0} اتنقلت لـ {1}"
 
 #: xpos/xpos_restaurant
 msgid "Tables"
@@ -13269,7 +13269,7 @@ msgid "Cashier address on the shop network, e.g. 192.168.1.21"
 msgstr "عنوان الكاشير على شبكة المحل، مثلاً 192.168.1.21"
 
 msgid "Table {0} is open on cashier {1}. Add to it from there."
-msgstr "الترابيزة {0} مفتوحة على كاشير {1}. ضيف عليها من هناك."
+msgstr "{0} مفتوحة على كاشير {1}. ضيف عليها من هناك."
 
 msgid "The order of table {0} was opened before the internet dropped; it opens when it is back."
 msgstr "أوردر الترابيزة {0} اتفتح قبل ما النت يقطع، هيفتح لما النت يرجع."
