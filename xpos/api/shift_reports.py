@@ -200,6 +200,17 @@ def _shift_data(name: str) -> dict:
 	change = flt(
 		frappe.db.sql("SELECT SUM(change_amount) FROM `tabSales Invoice` WHERE name IN %(names)s", {"names": names})[0][0]
 	)
+	# Change handed back comes out of the drawer: taken off the cash method (paid 500 for 200 = 200).
+	if change:
+		by_mode = {p.mode: p for p in pays}
+		for inv_name, amt in frappe.db.sql(
+			"SELECT name, change_amount FROM `tabSales Invoice` WHERE name IN %(names)s AND change_amount > 0", {"names": names}
+		):
+			modes = frappe.get_all("Sales Invoice Payment", filters={"parent": inv_name, "amount": [">", 0]}, pluck="mode_of_payment", order_by="idx asc")
+			cash = next((m for m in modes if frappe.get_cached_value("Mode of Payment", m, "type") == "Cash"), modes[0] if modes else None)
+			if cash in by_mode:
+				by_mode[cash].amount = flt(by_mode[cash].amount) - flt(amt)
+		pays = sorted(pays, key=lambda p: -flt(p.amount))
 
 	# Order types
 	types = {}
