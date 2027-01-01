@@ -328,13 +328,23 @@ def _meal_expiry(ts):
 	return at if at > ts else at + timedelta(days=1)
 
 
+def meal_day(ts):
+	"""The work day a clock-in belongs to: it starts at the meal time of Staff Settings (07:00).
+	Leaving a night shift at 05:30 belongs to the day before; coming in at 17:00 is today's meal
+	(the 05:30 punch was taking today's meal and it was gone by 07:00)."""
+	ts = get_datetime(ts)
+	settings = frappe.get_cached_doc("Staff Settings")
+	start = get_datetime(f"{ts.date()} {settings.get('meal_expiry_time') or '07:00:00'}")
+	return getdate(ts) if ts >= start else getdate(ts) - timedelta(days=1)
+
+
 def queue_meal(employee: str, ts, branch: str | None = None, shift: str | None = None) -> str | None:
 	"""The employee's daily meal waits for the cashier (once per day): the branch's meal of the day,
 	or the employee's own fixed meal, or (no meal planned that day) the employee's own meal."""
 	from xpos.api.meal_plan import meal_for
 
 	emp_branch = frappe.db.get_value("Employee", employee, "branch")
-	day = getdate(ts)
+	day = meal_day(ts)
 	item, qty = meal_for(employee, day, branch or emp_branch)
 	if not item:
 		return None
@@ -389,11 +399,11 @@ def catch_up_meal(doc, method=None) -> None:
 		return
 	# Taken off the employee earlier today and given back: that same meal waits again.
 	removed = frappe.db.get_value(
-		"Staff Meal", {"employee": doc.name, "meal_date": getdate(ts), "status": "Skipped", "given_by": ["is", "not set"]}, "name"
+		"Staff Meal", {"employee": doc.name, "meal_date": meal_day(ts), "status": "Skipped", "given_by": ["is", "not set"]}, "name"
 	)
 	if removed:
 		frappe.db.set_value(
-			"Staff Meal", removed, dict(zip(("item", "qty"), meal_for(doc.name, getdate(ts), doc.get("branch")))) | {"status": "Waiting", "expires_at": expiry}
+			"Staff Meal", removed, dict(zip(("item", "qty"), meal_for(doc.name, meal_day(ts), doc.get("branch")))) | {"status": "Waiting", "expires_at": expiry}
 		)
 		return
 	try:
