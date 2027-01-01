@@ -206,6 +206,28 @@
 
 			<!-- Overtime -->
 			<section v-if="tab === 'overtime'" class="mx-auto max-w-4xl space-y-3">
+				<div class="flex flex-wrap items-center gap-2 text-sm print:hidden">
+					<button class="rounded-lg border px-3 py-1 font-semibold" :class="otView === 'Pending' ? 'bg-primary text-primary-foreground' : ''" @click="otView = 'Pending'; load()">{{ __("Waiting") }}</button>
+					<button class="rounded-lg border px-3 py-1 font-semibold" :class="otView === 'Decided' ? 'bg-primary text-primary-foreground' : ''" @click="otView = 'Decided'; load()">{{ __("Decided") }}</button>
+					<div class="flex-1" />
+					<template v-if="otView === 'Decided'">
+						<input v-model="otMonth" type="month" class="field w-auto" />
+						<button v-if="isOwnerUser" class="rounded-lg border px-3 py-1" :disabled="busy" :title="__('Counts the month\'s overtime again from the punches; approved ones whose minutes are wrong go back to waiting.')" @click="recountOt">🔄 {{ __("Count the month again") }}</button>
+					</template>
+				</div>
+				<div v-if="otView === 'Decided'" class="space-y-2">
+					<p v-if="!decidedOt.length" class="rounded-lg bg-muted p-3 text-sm">{{ __("Nothing decided in this month.") }}</p>
+					<div v-for="o in decidedOt" :key="o.name" class="card flex flex-wrap items-center gap-3">
+						<div class="min-w-[180px] flex-1">
+							<b>{{ o.employee_name }}</b>
+							<div class="text-sm text-muted-foreground">{{ o.attendance_date }} · {{ o.shift_type }}</div>
+							<div class="text-sm">{{ __("Stayed extra") }}: <b>{{ fmtMinutes(o.minutes) }}</b> · {{ __("Counted") }}: <b>{{ fmtMinutes(o.approved_minutes) }}</b> × {{ o.multiplier }}</div>
+						</div>
+						<span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="o.status === 'Approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'">{{ o.status === "Approved" ? __("Approved") : __("Rejected") }}</span>
+						<button v-if="canDo('overtime_approve', true)" class="btn-ghost print:hidden" :disabled="busy" @click="decide(o, 'Pending')">↩ {{ __("Send back to waiting") }}</button>
+					</div>
+				</div>
+				<template v-else>
 				<p v-if="!overtime.length" class="rounded-lg bg-green-50 p-3 text-sm text-green-800">{{ __("No overtime waiting for approval.") }}</p>
 				<div v-for="o in overtime" :key="o.name" class="card flex flex-wrap items-center gap-3">
 					<div class="min-w-[180px] flex-1">
@@ -226,6 +248,7 @@
 						<button class="btn-danger" :disabled="busy" @click="decide(o, 'Rejected')">✕ {{ __("Reject") }}</button>
 					</template>
 				</div>
+				</template>
 			</section>
 
 			<!-- Advances, deductions, bonuses and leave -->
@@ -579,6 +602,22 @@ const day = ref(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).to
 const dayRows = ref<Row[]>([]);
 const overtime = ref<Row[]>([]);
 const pendingCount = ref(0);
+const otView = ref<"Pending" | "Decided">("Pending");
+const otMonth = ref(new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 7));
+const decidedAll = ref<Row[]>([]);
+const decidedOt = computed(() => decidedAll.value.filter((o) => String(o.attendance_date || "").startsWith(otMonth.value)));
+const isOwnerUser = ref(false);
+async function recountOt() {
+	if (!confirm(__("Count the overtime of {0} again from the punches?", [otMonth.value]))) return;
+	busy.value = true;
+	await run(async () => {
+		const r = await call<{ changed: Row[] }>("xpos.api.staff_attendance.recount_overtime", { month: otMonth.value });
+		const n = r?.changed?.length || 0;
+		showSuccess(n ? __("{0} decided overtime had wrong minutes: sent back to waiting.", [n]) : __("Counted again: nothing decided was wrong."));
+		await load();
+	});
+	busy.value = false;
+}
 const month = ref(new Date().toISOString().slice(0, 7));
 const monthRows = ref<Row[]>([]);
 const payroll = ref<Row | null>(null);
@@ -742,6 +781,10 @@ async function load() {
 		const ot = await call<Row[]>("xpos.api.staff.get_overtime", { status: "Pending", branch: branch.value });
 		overtime.value = ot || [];
 		pendingCount.value = overtime.value.length;
+		if (tab.value === "overtime" && otView.value === "Decided") {
+			decidedAll.value = (await call<Row[]>("xpos.api.staff.get_overtime", { status: "Decided", branch: branch.value })) || [];
+			isOwnerUser.value = !!(await call<{ ok: boolean }>("xpos.api.test_mode.may_start").catch(() => null))?.ok;
+		}
 		if (tab.value === "people") {
 			employees.value = (await call<Row[]>("xpos.api.staff.get_employees", { branch: branch.value })) || [];
 			if (punchApi) punch.value = await punchApi.get();

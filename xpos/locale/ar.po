@@ -16000,3 +16000,27 @@ msgstr "طابعة التجميع مابتردش: بلّغ التجميع إن �
 
 msgid "Save this page as a PDF file"
 msgstr "احفظ الصفحة دي ملف PDF"
+
+msgid "Decided"
+msgstr "اتقرر"
+
+msgid "Count the month again"
+msgstr "احسب الشهر من جديد"
+
+msgid "Counts the month's overtime again from the punches; approved ones whose minutes are wrong go back to waiting."
+msgstr "بيحسب أوفرتايم الشهر من البصمات من جديد؛ اللي اتوافق عليه ودقايقه غلط بيرجع مستني."
+
+msgid "Nothing decided in this month."
+msgstr "مفيش حاجة اتقررت في الشهر ده."
+
+msgid "Send back to waiting"
+msgstr "رجّعه مستني"
+
+msgid "Count the overtime of {0} again from the punches?"
+msgstr "تحسب أوفرتايم {0} من البصمات من جديد؟"
+
+msgid "{0} decided overtime had wrong minutes: sent back to waiting."
+msgstr "{0} أوفرتايم متقرر كانت دقايقه غلط: رجع مستني."
+
+msgid "Counted again: nothing decided was wrong."
+msgstr "اتحسب من جديد: مفيش حاجة متقررة كانت غلط."

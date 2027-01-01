@@ -374,7 +374,7 @@ def get_day(day: str | None = None, branch: str | None = None) -> list[dict]:
 @frappe.whitelist()
 def get_overtime(status: str = "Pending", branch: str | None = None) -> list[dict]:
 	_guard(False, 'attendance')
-	filters = {"status": status} if status else {}
+	filters = {"status": ["in", ["Approved", "Rejected"]]} if status == "Decided" else ({"status": status} if status else {})
 	scope = _scope(branch)
 	if scope:
 		filters["employee"] = ["in", frappe.get_all("Employee", filters={"branch": scope}, pluck="name") or [""]]
@@ -390,12 +390,19 @@ def get_overtime(status: str = "Pending", branch: str | None = None) -> list[dic
 @frappe.whitelist(methods=["POST"])
 def decide_overtime(name: str, status: str, approved_minutes=None, multiplier=None) -> dict:
 	_guard(True, 'overtime_approve')
-	if status not in ("Approved", "Rejected"):
+	if status not in ("Approved", "Rejected", "Pending"):
 		frappe.throw(_("Choose approve or reject."))
 	doc = frappe.get_doc("Staff Overtime", name)
 	from xpos.xpos_restaurant.branches import check_branch
 
 	check_branch(frappe.db.get_value("Employee", doc.employee, "branch"))
+	if doc.status != "Pending" or status == "Pending":
+		# Changing a decision: not in a month whose salaries are approved (only the owner).
+		from xpos.api.staff_attendance import _locked
+		from xpos.xpos_restaurant.owner import is_owner
+
+		if _locked(doc.employee, str(doc.attendance_date)[:7]) and not is_owner():
+			frappe.throw(_("The salaries of this month are approved: only the owner changes its punches."), frappe.PermissionError)
 	doc.status = status
 	if approved_minutes is not None:
 		doc.approved_minutes = max(cint(approved_minutes), 0)

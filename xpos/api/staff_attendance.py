@@ -391,22 +391,48 @@ def missing_recent(branch: str | None = None, days: int = 3) -> list[dict]:
 
 @frappe.whitelist(methods=["POST"])
 def recount_overtime(month: str) -> dict:
-	"""Count the waiting overtime of a month again (after the way punches make up a shift changed).
-	Approved / rejected overtime and months whose salaries are approved stay as they are."""
+	"""Count a month's overtime again (after the way punches make up a shift changed). Waiting
+	overtime is counted afresh; an approved / rejected one whose minutes are no longer right goes
+	back to waiting with the right minutes (or away when there is no extra time now). Months whose
+	salaries are approved stay as they are."""
 	from xpos.xpos_restaurant.owner import is_owner
 
 	if not (is_owner() or "System Manager" in frappe.get_roles()):
 		frappe.throw(_("Only the owner can do this."), frappe.PermissionError)
 	start, end = _month_bounds(month)
-	done = []
+	s = R.settings()
+	changed = []
 	for e in frappe.get_all("Employee", filters={"status": "Active"}, pluck="name"):
 		if _locked(e, month):
 			continue
+		rows = [r for r in R.sessions(e, start, end, live=True) if r["status"] == "Complete" and r.get("in")]
+		extra = {(str(r["day"]), r["shift"]): int(r["extra"]) for r in rows}
+		by_day: dict = {}
+		for (d, sh), m in extra.items():
+			by_day.setdefault(d, []).append((sh, m))
+		for o in frappe.get_all(
+			"Staff Overtime",
+			filters={"employee": e, "attendance_date": ["between", [start, end]], "status": ["in", ["Approved", "Rejected"]]},
+			fields=["name", "employee_name", "attendance_date", "shift_type", "status", "minutes"],
+		):
+			d = str(o.attendance_date)
+			now = extra.get((d, o.shift_type))
+			if now is None:
+				# Same day and the same minutes under the other shift's name: only the name was wrong.
+				same = [sh for sh, m in by_day.get(d, []) if m == cint(o.minutes)]
+				if same:
+					frappe.db.set_value("Staff Overtime", o.name, "shift_type", same[0], update_modified=False)
+					continue
+				now = 0
+			if now == cint(o.minutes):
+				continue
+			changed.append({"employee": o.employee_name, "day": d, "was": cint(o.minutes), "now": now, "status": o.status})
+			if now >= s.min_ot:
+				frappe.db.set_value("Staff Overtime", o.name, {"status": "Pending", "minutes": now, "approved_minutes": now, "approved_by": None})
+			else:
+				frappe.delete_doc("Staff Overtime", o.name, ignore_permissions=True, force=True)
 		frappe.db.delete("Staff Overtime", {"employee": e, "attendance_date": ["between", [start, end]], "status": "Pending"})
-		n = 0
-		for r in R.sessions(e, start, end, live=True):
-			if r["status"] == "Complete" and r.get("in"):
-				R.overtime_for(e, r["punches"])
-				n += 1
-		done.append(e)
-	return {"employees": len(done)}
+		# Waiting ones counted afresh (the ones just sent back are re-made with the same minutes).
+		for r in rows:
+			R.overtime_for(e, r["punches"])
+	return {"changed": changed}
