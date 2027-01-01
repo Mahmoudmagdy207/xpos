@@ -328,6 +328,8 @@ async function confirm() {
 		});
 		showSuccess(res.queued ? __("Saved on this computer: it goes to the server when the internet is back.") : mode.value === "Free" ? __("The order is free now.") : __("The return is done."));
 		emit("done");
+		// Still "busy" here, so close() would refuse: the form stayed open with Confirm working.
+		busy.value = false;
 		close();
 	} catch (error) {
 		const msg = error instanceof Error ? error.message : String(error);

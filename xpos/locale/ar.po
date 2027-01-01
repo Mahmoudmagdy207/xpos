@@ -1123,7 +1123,7 @@ msgstr "المدينة"
 #: frontend/src/views/PurchaseOrderView.vue:607
 #: frontend/src/views/ReportsIndexView.vue:137
 msgid "Clear"
-msgstr ""
+msgstr "مسح"
 
 #: frontend/src/components/core/QueryFilterPanel.vue:140
 #: frontend/src/components/offline/OfflinePendingPanel.vue:60
@@ -4644,7 +4644,7 @@ msgstr "أخرى"
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:334
 msgid "Other shift"
-msgstr "وردية تانية"
+msgstr "شيفت تاني"
 
 #: frontend/src/components/items/ItemCard.vue:44
 #: frontend/src/components/items/ItemListRow.vue:46
@@ -7522,7 +7522,7 @@ msgstr "البيعة دي زيادة عن حد الآجل بـ {0}"
 
 #: frontend/src/components/dialogs/DraftInvoiceDialog.vue:314
 msgid "This shift"
-msgstr "الوردية دي"
+msgstr "الشيفت ده"
 
 #: frontend/src/components/cart/CartSummary.vue:778
 #: frontend/src/components/dialogs/PaymentDialog.vue:1598
@@ -8385,7 +8385,7 @@ msgstr "سيتم إرجاعها إلى"
 
 #: xpos/api/cash_movements.py:267
 msgid "{0} can only create deposits for their own shift"
-msgstr "لا يمكن لـ {0} إنشاء ودائع إلا لوردية عملهم الخاصة"
+msgstr "لا يمكن لـ {0} إنشاء ودائع إلا للشيفت عملهم الخاصة"
 
 #: xpos/api/cash_movements.py:177
 msgid "{0} can only create expenses for their own shift"
@@ -9146,11 +9146,11 @@ msgstr "مبيعات آخر 7 أيام"
 
 #: frontend/src/components/dialogs/ShiftCloseResultDialog.vue
 msgid "Shift Closing Result"
-msgstr "نتيجة قفل الوردية"
+msgstr "نتيجة قفل الشيفت"
 
 #: frontend/src/components/dialogs/ShiftCloseResultDialog.vue
 msgid "The shift is closed. Here is how your count compares."
-msgstr "الوردية اتقفلت. دي نتيجة العدّ بتاعك."
+msgstr "الشيفت اتقفل. دي نتيجة العدّ بتاعك."
 
 #: frontend/src/components/dialogs/ShiftCloseResultDialog.vue
 msgid "You Counted"
@@ -9170,7 +9170,7 @@ msgstr "زيادة"
 
 #: frontend/src/components/dialogs/ShiftCloseResultDialog.vue
 msgid "Show Over / Short to Cashier After Closing"
-msgstr "اعرض للكاشير العجز أو الزيادة بعد قفل الوردية"
+msgstr "اعرض للكاشير العجز أو الزيادة بعد قفل الشيفت"
 
 #: frontend/src/components/dialogs/ShiftCloseResultDialog.vue
 msgid "Count the drawer and enter what you counted. Expected amounts are hidden for this POS Profile."
@@ -9258,11 +9258,11 @@ msgstr "جرد الدرج"
 
 #: xpos/xpos_restaurant
 msgid "Count the cash in the drawer and enter it. The cashier keeps selling; the shift stays open."
-msgstr "عُدّ الفلوس اللي في الدرج واكتب المبلغ. الكاشير يكمّل بيع عادي والوردية فاضلة مفتوحة."
+msgstr "عُدّ الفلوس اللي في الدرج واكتب المبلغ. الكاشير يكمّل بيع عادي والشيفت فاضل مفتوح."
 
 #: xpos/xpos_restaurant
 msgid "No open shift to count right now."
-msgstr "مفيش وردية مفتوحة دلوقتي."
+msgstr "مفيش شيفت مفتوح دلوقتي."
 
 #: xpos/xpos_restaurant
 msgid "Since"
@@ -9294,7 +9294,7 @@ msgstr "جرد الدرج للمدير بس."
 
 #: xpos/xpos_restaurant
 msgid "This shift is already closed."
-msgstr "الوردية دي اتقفلت خلاص."
+msgstr "الشيفت ده اتقفل خلاص."
 
 #: xpos/xpos_restaurant
 msgid "The counted amount cannot be negative."
@@ -9330,7 +9330,7 @@ msgstr "سجل جرد الدرج"
 
 #: xpos/xpos_restaurant
 msgid "The manager signs in here to count. The cashier stays signed in and the shift stays open."
-msgstr "المدير يكتب بياناته هنا ويجرد. الكاشير يفضل داخل والوردية مفتوحة."
+msgstr "المدير يكتب بياناته هنا ويجرد. الكاشير يفضل داخل والشيفت مفتوح."
 
 #: xpos/xpos_restaurant
 msgid "Manager login"
@@ -9362,19 +9362,19 @@ msgstr "اللغة دي مش متاحة"
 
 #: xpos/xpos_restaurant
 msgid "Offline shift closing sent: {0}"
-msgstr "اتبعتت قفلة الوردية اللي اتعملت أوفلاين: {0}"
+msgstr "اتبعتت قفلة الشيفت اللي اتعملت أوفلاين: {0}"
 
 #: xpos/xpos_restaurant
 msgid "A shift closed offline is waiting to be sent to the server."
-msgstr "فيه وردية اتقفلت أوفلاين مستنية تتبعت للسيرفر."
+msgstr "فيه شيفت اتقفل أوفلاين مستني يتبعت للسيرفر."
 
 #: xpos/xpos_restaurant
 msgid "No connection to the server. The shift closes on this device and is sent when the connection returns."
-msgstr "مفيش اتصال بالسيرفر. الوردية هتتقفل على الجهاز ده وتتبعت أول ما الاتصال يرجع."
+msgstr "مفيش اتصال بالسيرفر. الشيفت هيتقفل على الجهاز ده ويتبعت أول ما الاتصال يرجع."
 
 #: xpos/xpos_restaurant
 msgid "Shift closed on this device"
-msgstr "الوردية اتقفلت على الجهاز ده"
+msgstr "الشيفت اتقفل على الجهاز ده"
 
 #: xpos/xpos_restaurant
 msgid "It will be sent when the connection returns, and the result will appear then."

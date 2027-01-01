@@ -31,6 +31,8 @@ export interface PackingSlip {
 	table?: string;
 	customer?: string;
 	notes?: string;
+	/** When the order was made (default: now). */
+	at?: Date;
 	items: { item_name: string; qty: number; notes?: string | null }[];
 }
 
@@ -108,11 +110,13 @@ export function buildPackingSlipHtml(slip: PackingSlip): string {
 		.join(" — ");
 	// The receipt's number (the same one the kitchen calls out).
 	const no = orderNumber({ order_no: slip.invoice || "", ticket_no: slip.ticketNo || 0 });
-	const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+	const when = slip.at && !Number.isNaN(slip.at.getTime()) ? slip.at : new Date();
+	const time = when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 	return `<!doctype html><html dir="auto"><head><meta charset="utf-8"><title>Packing</title>
 	<style>
 		@page { size: 80mm auto; margin: 2mm; }
-		body { font-family: Tahoma, "Segoe UI", Arial, sans-serif; margin: 0; color: #000; width: 76mm; }
+		* { box-sizing: border-box; }
+		body { font-family: Tahoma, "Segoe UI", Arial, sans-serif; margin: 0 auto; color: #000; width: 72mm; max-width: 100%; overflow-wrap: anywhere; }
 		.head { text-align: center; font-size: 14px; font-weight: bold; border-bottom: 1px dashed #000; padding-bottom: 2px; }
 		.no { text-align: center; font-size: 40px; font-weight: bold; line-height: 1.1; margin: 4px 0 2px; }
 		.no .pre { display: block; font-size: 11px; font-weight: normal; }
@@ -125,7 +129,7 @@ export function buildPackingSlipHtml(slip: PackingSlip): string {
 		.note { font-weight: normal; font-size: 14px; unicode-bidi: plaintext; }
 		.order-note { margin-top: 4px; border: 1px solid #000; padding: 3px; font-size: 14px; unicode-bidi: plaintext; }
 	</style></head><body>
-	<div class="head">${esc(slip.title || `📦 ${__("Packing")}`)}</div>
+	<div class="head">${esc(slip.title || __("Packing"))}</div>
 	<div class="no">#${esc(no.big)}${no.small ? `<span class="pre">${esc(no.small)}</span>` : ""}</div>
 	${meta ? `<div class="meta">${meta}</div>` : ""}
 	${slip.customer ? `<div class="meta">${esc(slip.customer)}</div>` : ""}

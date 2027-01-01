@@ -109,9 +109,11 @@ import { fetchActiveOrders, type ActiveOrder } from "@/services/activeOrders";
 import { useCartStore } from "@/stores/cartStore";
 import { usePosStore } from "@/stores/posStore";
 import { isOnline } from "@/utils";
+import { useRouter } from "vue-router";
 import __ from "@/lib/translate";
 
 const cartStore = useCartStore();
+const router = useRouter();
 const authStore = useAuthStore();
 const posStore = usePosStore();
 const FILTERS = [
@@ -204,6 +206,8 @@ async function open(o: ActiveOrder) {
 			return;
 		}
 		close();
+		// Opened from another page (orders, tables...): the order shows on the sale screen.
+		if (router.currentRoute.value.path !== "/pos") void router.push("/pos");
 	} finally {
 		opening.value = false;
 	}

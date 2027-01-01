@@ -397,6 +397,19 @@ onMounted(async () => {
 	if (isElectron()) void call("xpos.api.cashier_invoices.get_invoice_unlockers", { pos_profile: posStore.profileName }).catch(() => undefined);
 	if (unlockedView.value) await loadAll();
 	else if (restrictedView.value) await loadRecent();
+	// A sale waiting to go up: the list is read again until it is on the server (no more "waiting").
+	refreshTimer = setInterval(() => {
+		if (busy.value || !recentRows.value.some((r) => r.local && !(r.local as { server_name?: string }).server_name)) return;
+		void (async () => {
+			await loadLocalInvoices();
+			if (unlockedView.value) await loadAll();
+			else if (restrictedView.value) await loadRecent();
+		})();
+	}, 15_000);
+});
+let refreshTimer: ReturnType<typeof setInterval> | null = null;
+onBeforeUnmount(() => {
+	if (refreshTimer) clearInterval(refreshTimer);
 });
 
 // ---------------------------------------------------------------- the branch's limits
@@ -450,6 +463,11 @@ const allLocal = ref(false);
 function hm(d: Date): string {
 	return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
+/** The server's "19:51:14.2" shown like this computer's own times ("07:51 PM"). */
+function hmText(t: unknown): string {
+	const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ""));
+	return m ? hm(new Date(2000, 0, 1, Number(m[1]), Number(m[2]))) : "";
+}
 
 /** No internet: the sales of today already sent from this computer still show (from its own
  * copy), so a customer copy can be printed of them. */
@@ -502,7 +520,7 @@ async function loadRecent() {
 			: [];
 		for (const r of server) {
 			const at = new Date(String(r.creation || "").replace(" ", "T"));
-			rows.push({ key: r.name, name: r.name, label: r.name, customer: r.customer_name || "", type: r.xpos_order_type || "", time: r.posting_time || hm(at), at: at.getTime() || 0, device: r.xpos_device || "" });
+			rows.push({ key: r.name, name: r.name, label: r.name, customer: r.customer_name || "", type: r.xpos_order_type || "", time: hmText(r.posting_time) || hm(at), at: at.getTime() || 0, device: r.xpos_device || "" });
 		}
 	} catch (error) {
 		if (!isNetworkError(error)) showError(error instanceof Error ? error.message : String(error));
@@ -570,7 +588,7 @@ async function loadAll() {
 			label: r.name,
 			customer: r.customer_name || "",
 			type: r.xpos_order_type || "",
-			time: r.posting_time || "",
+			time: hmText(r.posting_time),
 			at: new Date(String(r.creation || "").replace(" ", "T")).getTime() || 0,
 			till: r.pos_profile,
 			total: Number(r.grand_total) || 0,
@@ -614,7 +632,7 @@ async function reprintKitchenFor(r: RecentRow) {
 				"xpos.api.cashier_invoices.order_items",
 				{ pos_profile: posStore.profileName, invoice: r.name },
 			);
-			order = { ref: r.name, orderNo: r.name, orderType: o.order_type, table: o.table, customer: o.customer_name, notes: o.notes, items: o.items };
+			order = { ref: r.name, orderNo: await kitchenNo(r), orderType: o.order_type, table: o.table, customer: o.customer_name, notes: o.notes, items: o.items };
 		}
 		if (reprintKitchen(posStore.posProfile as never, order)) showSuccess(__("Sent to the kitchen printer again"));
 		else showError(__("No kitchen printer for these items."));
@@ -625,15 +643,32 @@ async function reprintKitchenFor(r: RecentRow) {
 	}
 }
 
+/** The number the kitchen paper had: a sale made here keeps its number here ("LOCAL-184" → #184)
+ * after it went up as ACC-SINV-2027-00002 (that would print #2). */
+async function keptSale(r: RecentRow): Promise<{ no: string; at?: Date }> {
+	const at = r.at ? new Date(r.at) : undefined;
+	if (r.local) return { no: r.label, at };
+	if (!isElectron()) return { no: r.name, at };
+	const kept = ((await getAllPendingInvoices().catch(() => [])) || []) as unknown as { id: number; server_name?: string; created_at?: unknown }[];
+	const row = kept.find((k) => k.server_name === r.name);
+	// Made here: its own number and the time it was made (the server's is when it went up).
+	return row ? { no: `LOCAL-${row.id}`, at: dbDate(row.created_at) } : { no: r.name, at };
+}
+async function kitchenNo(r: RecentRow): Promise<string> {
+	return (await keptSale(r)).no;
+}
+
 async function printOrder(r: RecentRow) {
 	busy.value = r.key;
 	try {
+		const { no, at } = await keptSale(r);
 		let slip: PackingSlip;
 		if (r.local) {
 			const d = parseData(r.local.data) || {};
 			slip = {
-				title: `🧾 ${__("Order")}`,
-				invoice: r.label,
+				title: __("Order"),
+				invoice: no,
+				at,
 				orderType: String(d.xpos_order_type || ""),
 				table: String(d.xpos_table || ""),
 				customer: r.customer,
@@ -644,7 +679,7 @@ async function printOrder(r: RecentRow) {
 				"xpos.api.cashier_invoices.order_items",
 				{ pos_profile: posStore.profileName, invoice: r.name },
 			);
-			slip = { title: `🧾 ${__("Order")}`, invoice: r.label, orderType: o.order_type, table: o.table, customer: o.customer_name, items: o.items };
+			slip = { title: __("Order"), invoice: no, at, orderType: o.order_type, table: o.table, customer: o.customer_name, items: o.items };
 		}
 		await printReceiptHtml(buildPackingSlipHtml(slip));
 	} catch (error) {
