@@ -115,6 +115,29 @@ def approve(pos_profile: str, usr: str, pwd: str, action: str, invoice: str = ""
 	return {"token": token, "approver": user, "approver_name": frappe.db.get_value("User", user, "full_name") or user, "owner": bool(is_owner(user))}
 
 
+@frappe.whitelist(methods=["POST"])
+def approve_self(pos_profile: str, action: str, invoice: str = "", reason: str = "") -> dict:
+	"""The one signed in on the till has this power himself: no password asked again."""
+	_till(pos_profile)
+	if action not in PARTS:
+		frappe.throw(_("Unknown action"))
+	reason = (reason or "").strip()[:300]
+	if not reason:
+		frappe.throw(_("Write the reason."))
+	user = actor()
+	if not may_approve(user, PARTS[action]):
+		frappe.throw(_("{0} does not have the power to approve this.").format(frappe.db.get_value("User", user, "full_name") or user), frappe.PermissionError)
+	token = frappe.generate_hash(length=24)
+	frappe.cache.set_value(
+		f"xpos_active_edit:{token}",
+		json.dumps({"user": user, "action": action, "invoice": invoice, "reason": reason, "by": user, "profile": pos_profile}),
+		expires_in_sec=TOKEN_MINUTES * 60,
+	)
+	from xpos.xpos_restaurant.owner import is_owner
+
+	return {"token": token, "approver": user, "approver_name": frappe.db.get_value("User", user, "full_name") or user, "owner": bool(is_owner(user))}
+
+
 def _take_token(token: str, action: str) -> dict:
 	key = f"xpos_active_edit:{token}"
 	raw = frappe.cache.get_value(key)

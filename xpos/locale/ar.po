@@ -15967,3 +15967,6 @@ msgstr "وجبات الموظفين محتاجة نت: ممكن جهاز تان�
 
 msgid "This meal was already taken by {0}."
 msgstr "الوجبة دي اتاخدت بالفعل من {0}."
+
+msgid "You have the power to approve this ({0}): just write the reason."
+msgstr "معاك صلاحية الموافقة على ده ({0}): اكتب السبب بس."

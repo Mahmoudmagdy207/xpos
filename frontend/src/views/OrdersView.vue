@@ -731,7 +731,10 @@ async function printCopy(r: RecentRow) {
  * password again (he is already signed in). Anyone else types a manager's user and password. */
 async function openAllInvoices() {
 	const { useAuthStore } = await import("@/stores/authStore");
-	const me = String(useAuthStore().userName || "");
+	const { getActingUser } = await import("@/services/electronBridge");
+	const auth = useAuthStore();
+	// The signed-in user's account (the code or name typed at sign-in is not the account).
+	const me = String(getActingUser() || auth.userEmail || auth.userName || "");
 	const list = ((await call<{ user: string; full_name: string }[]>("xpos.api.cashier_invoices.get_invoice_unlockers", { pos_profile: posStore.profileName }).catch(() => [])) || []) as {
 		user: string;
 		full_name: string;

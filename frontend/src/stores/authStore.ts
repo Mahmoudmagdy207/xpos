@@ -127,7 +127,9 @@ export const useAuthStore = defineStore("auth", () => {
 			posRole.value = String(posUser.role || "");
 			setActingUser((posUser.name as string) || lastUser);
 			user.value = {
-				user: lastUser,
+				// The account (e-mail), not the code typed at sign-in ("258"): every per-user list and
+				// power on the till is kept by account.
+				user: (posUser.name as string) || lastUser,
 				user_email: (posUser.email as string) || lastUser,
 				user_fullname: (posUser.full_name as string) || lastUser,
 			};
@@ -255,6 +257,8 @@ export const useAuthStore = defineStore("auth", () => {
 				}
 			}
 
+			// Signed in with the employee code: from here on the account itself.
+			username = String(userData.name || username);
 			isAuthenticated.value = true;
 			isOfflineAuth.value = true;
 			isKitchenUser.value = userData.role === "Kitchen";

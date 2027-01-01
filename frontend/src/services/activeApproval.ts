@@ -76,6 +76,30 @@ export async function requestApproval(
 	}
 }
 
+/** The signed-in user himself may approve this (kept on this computer for use without internet). */
+export async function mayApproveSelf(profile: string, action: ApprovalAction): Promise<{ user: string; full_name: string; owner?: boolean } | null> {
+	const { getActingUser } = await import("@/services/electronBridge");
+	const me = String(getActingUser() || "").toLowerCase();
+	if (!me) return null;
+	const approvers = ((await fetchApprovers(profile, action).catch(() => [])) || []) as { user: string; full_name: string; owner?: boolean }[];
+	return approvers.find((a) => a.user.toLowerCase() === me) || null;
+}
+
+/** Approved by the signed-in user himself (he has the power): only the reason is written. */
+export async function approveSelf(profile: string, action: ApprovalAction, invoice: string, reason: string): Promise<Approval> {
+	const mine = await mayApproveSelf(profile, action);
+	if (!mine) throw new Error(__("This user does not have the power to approve this (or was never seen on this computer)."));
+	const offline = (): Approval => ({ approver: mine.user, approver_name: mine.full_name, reason, offline: true, self: true, owner: !!mine.owner, at: localNow() });
+	if (!isOnline()) return offline();
+	try {
+		const res = await call<{ token: string; approver: string; approver_name: string; owner?: boolean }>("xpos.api.active_orders.approve_self", { pos_profile: profile, action, invoice, reason });
+		return { approver: res.approver, approver_name: res.approver_name, token: res.token, owner: !!res.owner, self: true, reason, at: localNow() };
+	} catch (error) {
+		if (isNetworkError(error)) return offline();
+		throw error;
+	}
+}
+
 /** After the edited order was saved: what was taken off, under which approval. */
 export function recordEdit(profile: string, invoice: string, removed: { item_code: string; item_name: string; qty: number }[], a: Approval): void {
 	if (!removed.length) return;
