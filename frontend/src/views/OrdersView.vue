@@ -24,7 +24,7 @@
 						<div class="flex items-center gap-2 text-sm font-semibold">
 							<User class="h-3 w-3" /> {{ r.customer || __("Unknown Customer") }}
 							<Badge v-if="r.type" variant="secondary" class="text-[10px]">{{ __(r.type) }}</Badge>
-							<Badge v-if="r.local && r.local.status !== 'synced'" variant="warning" class="text-[10px]">{{ __("Pending sync") }}</Badge>
+							<Badge v-if="r.waiting || (r.local && r.local.status !== 'synced')" variant="warning" class="text-[10px]">{{ __("Pending sync") }}</Badge>
 							<Badge v-if="r.isReturn" variant="destructive" class="text-[10px]">↩ {{ __("Return") }}</Badge>
 						</div>
 						<div class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
@@ -36,9 +36,10 @@
 					</div>
 					<b v-if="r.total !== undefined" class="text-sm" :class="r.isReturn ? 'text-red-600' : ''">{{ money(r.total) }}</b>
 					<button v-if="unlockedView && !r.isReturn" class="rounded-lg border border-primary/40 px-3 py-1.5 text-sm text-primary hover:bg-primary/5" data-testid="order-details-btn" @click="openDetails(r)">📋 {{ __("Details") }}</button>
-					<button class="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted" :disabled="busy === r.key" @click="reprintKitchenFor(r)">🍳 {{ __("Kitchen again") }}</button>
-					<button class="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted" :disabled="busy === r.key" @click="printOrder(r)">🧾 {{ __("Print the order") }}</button>
+					<button v-if="!r.waiting" class="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted" :disabled="busy === r.key" @click="reprintKitchenFor(r)">🍳 {{ __("Kitchen again") }}</button>
+					<button v-if="!r.waiting" class="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted" :disabled="busy === r.key" @click="printOrder(r)">🧾 {{ __("Print the order") }}</button>
 					<button
+						v-if="!r.waiting"
 						class="rounded-lg border border-amber-300 px-3 py-1.5 text-sm text-amber-700 hover:bg-amber-50 disabled:opacity-40"
 						:disabled="busy === r.key || (!unlockedView && copiesLeft() === 0)"
 						@click="printCopy(r)"
@@ -430,6 +431,8 @@ interface RecentRow {
 	localId?: string;
 	/** The cashier computer it came from (BR04-POS02). */
 	device?: string;
+	/** A return made here without internet, not on the server yet (nothing to print from it). */
+	waiting?: boolean;
 }
 
 const detailsRow = ref<RecentRow | null>(null);
@@ -569,6 +572,31 @@ async function loadAllLocal() {
 			local: inv,
 			isReturn: !!d.is_return,
 			localId: inv.local_id ? String(inv.local_id) : undefined,
+		});
+	}
+	// Returns made here without internet: shown at once, waiting for the server.
+	const { pendingActions } = await import("@/services/offlineActions");
+	for (const a of pendingActions("order_return")) {
+		let data: Record<string, unknown> = {};
+		try {
+			data = JSON.parse(String((a.args as { data?: string }).data || "{}"));
+		} catch {
+			/* keep the amount only */
+		}
+		const at = new Date(String(data.at || "").replace(" ", "T"));
+		const label = String(a.label || data.invoice || "");
+		if (q && !label.toLowerCase().includes(q)) continue;
+		list.push({
+			key: `RET-${a.id}`,
+			name: label,
+			label,
+			customer: "",
+			type: "",
+			time: hm(at),
+			at: at.getTime() || Date.now(),
+			total: -(Number(a.amount) || 0),
+			isReturn: true,
+			waiting: true,
 		});
 	}
 	recentRows.value = list.sort((a, b) => b.at - a.at);

@@ -248,8 +248,10 @@ export const useOfflineStore = defineStore("offline", () => {
 	}
 
 	function handleOnline() {
+		// Told twice (the browser and the test mode): one message.
+		const was = isOnline.value;
 		isOnline.value = true;
-		showSuccess(__("Internet connection restored"));
+		if (!was) showSuccess(__("Internet connection restored"));
 
 		if (offlineModeEnabled.value && pendingCount.value > 0) {
 			syncPendingInvoices();
@@ -257,8 +259,9 @@ export const useOfflineStore = defineStore("offline", () => {
 	}
 
 	function handleOffline() {
+		const was = isOnline.value;
 		isOnline.value = false;
-		showError(__("You are offline. Check your internet connection."));
+		if (was) showError(__("You are offline. Check your internet connection."));
 	}
 
 	function ensureDeleteAllowed(): boolean {

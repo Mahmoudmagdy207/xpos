@@ -194,7 +194,12 @@ function fromLocal(d: Record<string, any>, label: string, localId?: string): Ord
 			item_name: String(i.item_name || i.item_code || ""),
 			qty,
 			rate,
-			amount: Number(i.amount ?? rate * qty - (Number(i.discount_amount) || 0) * qty) || 0,
+			// After the line's discount (a percentage or an amount per piece), as on the server.
+			amount:
+				Number(
+					i.amount ??
+						(Number(i.discount_percentage) ? rate * qty * (1 - Number(i.discount_percentage) / 100) : rate * qty - (Number(i.discount_amount) || 0) * qty),
+				) || 0,
 			returned: 0,
 			modifier_of: String(i.xpos_modifier_of || ""),
 			notes: String(i.additional_notes || i.pos_notes || ""),
