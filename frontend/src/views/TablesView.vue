@@ -278,6 +278,24 @@ async function openTab(table: TableInfo) {
 	void router.push("/pos");
 }
 
+/** The order already went to the kitchen: the packing station gets a paper with the new table. */
+async function tellPacking(kind: "move" | "merge", from: TableInfo, to: TableInfo) {
+	try {
+		const { kitchenEnabled, kotOnPayment } = await import("@/services/kitchen");
+		const profile = posStore.posProfile as never;
+		if (!kitchenEnabled(profile) || kotOnPayment(profile)) return;
+		const { printTableMoveSlip, receiptNumber } = await import("@/services/packing");
+		const { useAuthStore } = await import("@/stores/authStore");
+		const order = from.invoice ? await receiptNumber(from.invoice, posStore.profileName || "") : "";
+		const ok = await printTableMoveSlip(profile, { kind, from: from.name, to: to.name, order, cashier: useAuthStore().userFullName || "" });
+		if (!ok && (posStore.posProfile as { xpos_packing_printer_ip?: string } | null)?.xpos_packing_printer_ip) {
+			showError(__("The packing printer did not answer: tell the packing station the table changed."));
+		}
+	} catch {
+		/* a paper is a help: the move itself is done */
+	}
+}
+
 function startPicking(mode: "move" | "merge", table: TableInfo) {
 	selected.value = null;
 	picking.value = { mode, from: table };
@@ -292,6 +310,7 @@ async function finishPicking(target: TableInfo) {
 			await transferTable(posStore.profileName, pick.from.invoice, target.name);
 			if (cartStore.currentDraftName === pick.from.invoice) cartStore.setTable(target.name);
 			showSuccess(__("Table {0} moved to {1}", [pick.from.name, target.name]));
+			void tellPacking("move", pick.from, target);
 		} else {
 			if (target.status !== "Occupied" || !target.invoice) return;
 			if (
@@ -304,6 +323,7 @@ async function finishPicking(target: TableInfo) {
 			await mergeTabs(posStore.profileName, pick.from.invoice, target.invoice);
 			mergeSentRecords(pick.from.invoice, target.invoice);
 			showSuccess(__("Table {0} merged into {1}", [pick.from.name, target.name]));
+			void tellPacking("merge", pick.from, target);
 		}
 	} catch (e) {
 		showError(String((e as Error)?.message || e));

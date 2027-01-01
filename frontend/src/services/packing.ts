@@ -140,6 +140,37 @@ export function buildPackingSlipHtml(slip: PackingSlip): string {
 }
 
 /** The packing copy of a paid order, for a branch that doesn't send orders to the kitchen. */
+/**
+ * A table moved or merged after its order went to the kitchen: a small paper for the packing
+ * station (the packing printer, or the cashier's printer when the branch says so), so the food
+ * goes to the new table. Never opens a print window.
+ */
+export async function printTableMoveSlip(
+	profile: PackingProfile | null | undefined,
+	move: { kind: "move" | "merge"; from: string; to: string; order?: string; cashier?: string },
+): Promise<boolean> {
+	const target = packingTarget(profile);
+	if (!target) return false;
+	const title = move.kind === "move" ? `🔁 ${__("Table moved")}` : `🔁 ${__("Tables merged")}`;
+	const line = move.kind === "move" ? __("From {0} to {1}", [move.from, move.to]) : __("{0} merged into {1}", [move.from, move.to]);
+	const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+	const html = `<!doctype html><html dir="auto"><head><meta charset="utf-8"><style>
+		@page { size: 80mm auto; margin: 2mm; } * { box-sizing: border-box; }
+		body { font-family: Tahoma, "Segoe UI", Arial, sans-serif; margin: 0 auto; width: 72mm; max-width: 100%; color: #000; text-align: center; }
+		.t { font-size: 18px; font-weight: bold; border-bottom: 1px dashed #000; padding-bottom: 3px; }
+		.m { font-size: 24px; font-weight: bold; margin: 8px 0; unicode-bidi: plaintext; }
+		.s { font-size: 12px; }
+	</style></head><body><div class="t">${esc(title)}</div><div class="m">${esc(line)}</div>${
+		move.order ? `<div class="s">${esc(__("Order"))}: ${esc(move.order)}</div>` : ""
+	}<div class="s">${esc(time)}${move.cashier ? ` · ${esc(move.cashier)}` : ""}</div></body></html>`;
+	if (target === "cashier") {
+		await printReceiptHtml(html);
+		return true;
+	}
+	const printer = { ip: String(profile?.xpos_packing_printer_ip || "").trim(), port: Number(profile?.xpos_packing_printer_port) || 9100, paper_width: profile?.xpos_packing_paper_width || "80mm" };
+	return canPrintToNetwork() ? await printToNetwork(html, printer) : false;
+}
+
 export async function printPackingCopy(
 	profile: PackingProfile | null | undefined,
 	slip: PackingSlip,

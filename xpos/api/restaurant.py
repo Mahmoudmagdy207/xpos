@@ -367,16 +367,26 @@ def transfer_table(pos_profile: str, invoice: str, table: str) -> dict:
 	busy = _open_tab_for_table(doctype, pos_profile, table, exclude=invoice)
 	if busy:
 		frappe.throw(_("Table {0} already has an open tab ({1}). Use Merge instead.").format(table, busy))
+	old_table = doc.get("xpos_table") or ""
 	doc.db_set({"xpos_table": table, "xpos_order_type": "Dine In"})
 	frappe.db.sql(
 		"update `tabKitchen Order` set table_no = %s where order_ref = %s and status in ('New','Preparing','Ready')",
 		(table, invoice),
 	)
+	_note_on_screens(invoice, _("🔁 Moved from {0} to {1}").format(old_table, table) if old_table else _("🔁 Moved to {0}").format(table))
 	return {
 		"invoice": invoice,
 		"table": table,
 		"modified": str(frappe.db.get_value(doctype, invoice, "modified")),
 	}
+
+
+def _note_on_screens(order_ref: str, note: str) -> None:
+	"""The kitchen / packing screens show the move on the order's open tickets."""
+	for name, notes in frappe.db.sql(
+		"select name, notes from `tabKitchen Order` where order_ref = %s and status in ('New','Preparing','Ready')", (order_ref,)
+	):
+		frappe.db.set_value("Kitchen Order", name, "notes", f"{note}\n{notes}" if notes else note, update_modified=True)
 
 
 @frappe.whitelist()
@@ -422,6 +432,7 @@ def merge_tabs(pos_profile: str, source_invoice: str, target_invoice: str) -> di
 		"update `tabKitchen Order` set order_ref = %s, table_no = %s where order_ref = %s",
 		(target.name, target.get("xpos_table") or "", source.name),
 	)
+	_note_on_screens(target.name, _("🔁 {0} merged into {1}").format(source.get("xpos_table") or source.name, target.get("xpos_table") or target.name))
 	frappe.delete_doc(doctype, source.name, ignore_permissions=True)
 	return {
 		"invoice": target.name,

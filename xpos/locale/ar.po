@@ -15973,3 +15973,27 @@ msgstr "معاك صلاحية الموافقة على ده ({0}): اكتب ال�
 
 msgid "Rounded down for the customer"
 msgstr "تقريب لصالح العميل"
+
+msgid "🔁 Moved from {0} to {1}"
+msgstr "🔁 اتنقلت من {0} لـ {1}"
+
+msgid "🔁 Moved to {0}"
+msgstr "🔁 اتنقلت لـ {0}"
+
+msgid "🔁 {0} merged into {1}"
+msgstr "🔁 {0} اتدمجت مع {1}"
+
+msgid "Table moved"
+msgstr "نقل ترابيزة"
+
+msgid "Tables merged"
+msgstr "دمج ترابيزات"
+
+msgid "From {0} to {1}"
+msgstr "من {0} ← لـ {1}"
+
+msgid "{0} merged into {1}"
+msgstr "{0} اتدمجت مع {1}"
+
+msgid "The packing printer did not answer: tell the packing station the table changed."
+msgstr "طابعة التجميع مابتردش: بلّغ التجميع إن الترابيزة اتغيرت."
