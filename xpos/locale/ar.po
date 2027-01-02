@@ -16120,3 +16120,6 @@ msgstr "مشي"
 
 msgid "OT"
 msgstr "أوفرتايم"
+
+msgid "Back to the list"
+msgstr "رجوع للقايمة"

@@ -20,7 +20,7 @@
 
 		<!-- Menu items: list on one side, the item on the other -->
 		<div v-if="tab === 'items'" class="flex min-h-0 flex-1">
-			<aside class="flex w-80 flex-none flex-col border-e border-border bg-card/50">
+			<aside class="w-full flex-none flex-col border-e border-border bg-card/50 md:flex md:w-80" :class="phoneDetail ? 'hidden' : 'flex'">
 				<div class="space-y-2 p-3">
 					<!-- Items taken off the menu are kept apart, so the list holds only what is sold. -->
 					<div class="flex gap-1 rounded-lg bg-muted p-1 text-xs">
@@ -69,7 +69,8 @@
 				</div>
 			</aside>
 
-			<main class="min-w-0 flex-1 overflow-y-auto p-4 pb-24">
+			<main class="min-w-0 flex-1 overflow-y-auto p-4 pb-24 md:block" :class="phoneDetail ? 'block' : 'hidden'">
+				<button class="mb-3 rounded-lg border px-3 py-1.5 text-sm font-semibold md:hidden" @click="phoneDetail = false">→ {{ __("Back to the list") }}</button>
 				<p v-if="!form.item_name && !form.isNew" class="mt-10 text-center text-muted-foreground">{{ __("Choose an item from the list, or add a new one.") }}</p>
 				<div v-else class="mx-auto max-w-3xl space-y-4">
 					<div class="card flex flex-wrap items-start gap-4">
@@ -163,7 +164,7 @@
 
 		<!-- Extras groups -->
 		<div v-if="tab === 'extras'" class="flex min-h-0 flex-1">
-			<aside class="w-72 flex-none overflow-y-auto border-e border-border bg-card/50 p-3 pb-24">
+			<aside class="w-full flex-none overflow-y-auto border-e border-border bg-card/50 p-3 pb-24 md:block md:w-72" :class="phoneDetail ? 'hidden' : 'block'">
 				<button v-if="can('modifiers')" class="btn-primary mb-2 w-full !py-1.5 text-sm" @click="newGroup">＋ {{ __("New extras group") }}</button>
 				<button
 					v-for="m in data.modifier_groups"
@@ -175,7 +176,8 @@
 					{{ m.group_name }}
 				</button>
 			</aside>
-			<main class="min-w-0 flex-1 overflow-y-auto p-4 pb-24">
+			<main class="min-w-0 flex-1 overflow-y-auto p-4 pb-24 md:block" :class="phoneDetail ? 'block' : 'hidden'">
+				<button class="mb-3 rounded-lg border px-3 py-1.5 text-sm font-semibold md:hidden" @click="phoneDetail = false">→ {{ __("Back to the list") }}</button>
 				<p v-if="!grp.name && !grp.isNew" class="mt-10 text-center text-muted-foreground">{{ __("Choose a group, or add a new one (Size, Sauces, Remove...).") }}</p>
 				<div v-else class="mx-auto max-w-2xl space-y-3">
 					<div class="card grid gap-2 sm:grid-cols-3">
@@ -256,7 +258,7 @@
 
 <script setup lang="ts">
 // The simple menu: items (price, picture, extras, recipe) and the extras groups.
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { call } from "@/services/api";
 import { __ } from "@/lib/translate";
 import { canDo, loadJobAccess } from "@/composables/useJobAccess";
@@ -440,7 +442,12 @@ function fillForm(d: Row) {
 		branch_prices: (d.branch_prices || []).map((r: Row) => ({ branch: r.branch, price: r.price })),
 	});
 }
+/** Phones: the list or the chosen item / group, one at a time. */
+const phoneDetail = ref(false);
+watch(tab, () => (phoneDetail.value = false));
+
 async function openItem(item: string) {
+	phoneDetail.value = true;
 	error.value = "";
 	try {
 		fillForm((await call<Row>("xpos.api.menu_simple.get_item", { item })) || {});
@@ -456,6 +463,7 @@ function addBranchPrice() {
 	if (free) form.branch_prices.push({ branch: free, price: form.price || 0 });
 }
 function newItem() {
+	phoneDetail.value = true;
 	Object.assign(form, emptyForm(), { isNew: true, group: groupFilter.value, recipe: [{ label: "", item: "", qty: null }] });
 }
 async function saveItem() {
@@ -517,6 +525,7 @@ async function onPicture(ev: Event) {
 }
 
 async function openGroup(name: string) {
+	phoneDetail.value = true;
 	error.value = "";
 	try {
 		Object.assign(grp, { isNew: false }, (await call<Row>("xpos.api.menu_simple.get_modifier_group", { name })) || {});
@@ -525,6 +534,7 @@ async function openGroup(name: string) {
 	}
 }
 function newGroup() {
+	phoneDetail.value = true;
 	Object.assign(grp, { name: "", isNew: true, group_name: "", min_select: 0, max_select: 0, options: [{ option_name: "", price: 0, item: "", is_default: 0 }], used_by: [] });
 }
 async function saveGroup() {

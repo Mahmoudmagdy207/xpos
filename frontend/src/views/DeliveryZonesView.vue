@@ -13,9 +13,9 @@
 			</div>
 		</header>
 
-		<main class="flex flex-1 overflow-hidden">
+		<main class="flex flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
 			<!-- Zones list + form -->
-			<section class="w-[360px] max-w-[45%] shrink-0 overflow-y-auto border-e border-border bg-card p-3 space-y-3">
+			<section class="w-full shrink-0 space-y-3 border-b border-border bg-card p-3 md:w-[360px] md:max-w-[45%] md:overflow-y-auto md:border-b-0 md:border-e">
 				<p v-if="!canEdit" class="rounded-lg bg-amber-50 p-2 text-sm text-amber-800">
 					{{ __("Only a manager can change delivery zones.") }}
 				</p>
@@ -71,7 +71,7 @@
 				</div>
 			</section>
 
-			<section class="relative flex-1">
+			<section class="relative h-[65vh] flex-none md:h-auto md:flex-1">
 				<div ref="mapEl" class="absolute inset-0" />
 				<MapSearch @pick="goTo" />
 			</section>

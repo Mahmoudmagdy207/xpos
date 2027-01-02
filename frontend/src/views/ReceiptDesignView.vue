@@ -24,9 +24,9 @@
 		</header>
 
 		<p v-if="loading" class="p-5 text-sm text-muted-foreground">{{ __("Loading...") }}</p>
-		<main v-else class="flex flex-1 overflow-hidden">
+		<main v-else class="flex flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
 			<!-- Settings -->
-			<section class="w-[380px] max-w-[45%] shrink-0 overflow-y-auto border-e border-border bg-card p-4">
+			<section class="w-full shrink-0 border-b border-border bg-card p-4 md:w-[380px] md:max-w-[45%] md:overflow-y-auto md:border-b-0 md:border-e">
 				<p v-if="!canEdit" class="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
 					{{ __("Only a manager can change the receipt.") }}
 				</p>
@@ -104,7 +104,7 @@
 			</section>
 
 			<!-- Live preview -->
-			<section class="flex min-w-0 flex-1 justify-center overflow-auto p-6">
+			<section class="flex min-w-0 justify-center overflow-auto p-6 md:flex-1">
 				<div class="flex flex-col items-center gap-2">
 					<span class="text-xs font-semibold text-muted-foreground">{{ __("Preview") }} · {{ paper }}</span>
 					<!-- An iframe keeps the receipt's own CSS from touching this page. -->

@@ -50,7 +50,7 @@
 			</aside>
 
 			<!-- One shift -->
-			<main class="min-w-0 flex-1 overflow-y-auto p-4 pb-24">
+			<main class="min-w-0 flex-1 overflow-y-auto p-4 pb-24" :class="shift ? '' : 'hidden md:block'">
 				<p v-if="!shift" class="no-print text-sm text-muted-foreground">{{ __("Choose a shift to see its report.") }}</p>
 				<template v-else>
 					<div class="no-print mb-3 flex flex-wrap items-center gap-2">
