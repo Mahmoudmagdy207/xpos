@@ -1,7 +1,7 @@
 <template>
 	<div class="space-y-3">
 		<div class="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 text-sm print:hidden">
-			<input v-model="month" type="month" class="field w-auto" @change="load" />
+			<input v-model="month" type="month" class="field w-auto" />
 			<input v-model.trim="search" class="field w-48" :placeholder="__('Search by name')" />
 			<label class="flex items-center gap-1"><input v-model="hideEmpty" type="checkbox" /> {{ __("Hide who has no punches") }}</label>
 			<button class="btn-ghost" :disabled="busy" @click="load">🔄</button>
@@ -40,7 +40,7 @@
 						<tr>
 							<th class="lbl">{{ __("Left at") }}</th>
 							<td v-for="d in data.days" :key="d.date" :class="cellClass(e, d.date)">
-								<template v-if="e.cells[d.date]?.out">{{ e.cells[d.date].out }}<div v-if="e.cells[d.date].next" class="nx">+1</div></template>
+								<template v-if="e.cells[d.date]?.out">{{ e.cells[d.date].out }}<div v-if="e.cells[d.date].next" class="nx" dir="ltr">+1</div></template>
 								<template v-else>{{ dash(e, d.date) }}</template>
 							</td>
 						</tr>
@@ -157,6 +157,11 @@ const cellClass = (e: Emp, d: string) => {
 };
 
 watch(() => props.branch, load);
+let timer: ReturnType<typeof setTimeout> | undefined;
+watch(month, (m) => {
+	clearTimeout(timer);
+	if (/^\d{4}-\d{2}$/.test(m)) timer = setTimeout(load, 400);
+});
 onMounted(load);
 </script>
 
