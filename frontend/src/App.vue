@@ -198,7 +198,7 @@ import {
 	startKitchenQueue,
 } from "@/services/kitchen";
 import { refreshReceiptPrinter } from "@/services/networkPrinter";
-import { refreshDeviceRole, startScreenQueue, startScreenUploads } from "@/services/lanScreens";
+import { deviceRole, refreshDeviceRole, startScreenQueue, startScreenUploads } from "@/services/lanScreens";
 import { loadCashierRules } from "@/services/cashierRules";
 import { startOfflineActions } from "@/services/offlineActions";
 import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from "vue";
@@ -524,6 +524,8 @@ onMounted(() => {
 			if (name) void import("@/services/lanTables").then(({ refreshLanTables }) => refreshLanTables(name));
 			if (name) void import("@/services/discountApproval").then(({ primeDiscountPowers }) => primeDiscountPowers());
 			if (name) void import("@/services/staffCash").then(({ primeStaffCash }) => primeStaffCash(name));
+			// A kitchen / packing screen added or changed later reaches this till without a restart.
+			if (name) void import("@/services/lanScreens").then(({ refreshLanScreens }) => refreshLanScreens(name));
 		}, 120_000);
 	}
 	void refreshDeviceRole().then((role) => {
@@ -532,7 +534,13 @@ onMounted(() => {
 		const want = role.kind === "Packing" ? "packing" : "kitchen";
 		if (useAuthStore().isAuthenticated && appRoute.name !== want && appRoute.name !== "login") void appRouter.replace({ name: want });
 	});
-	setInterval(() => void refreshDeviceRole(), 5 * 60_000);
+	// The owner made this computer a screen (or a till again) while it was open: switch by itself.
+	setInterval(() => {
+		const before = deviceRole();
+		void refreshDeviceRole().then((role) => {
+			if ((role.kind || "") !== (before.kind || "") || (role.station || "") !== (before.station || "")) window.location.reload();
+		});
+	}, 2 * 60_000);
 	// Printer settings, cached for printing while offline.
 	refreshStationCache().catch(() => undefined);
 	watch(
