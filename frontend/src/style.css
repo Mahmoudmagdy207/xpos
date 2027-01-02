@@ -263,3 +263,49 @@ html[lang^="ar"] button {
 		user-select: text;
 	}
 }
+
+/* Phones (the owner / manager screens opened on a phone): the tabs row scrolls sideways under
+   the title, wide tables scroll inside their box, and buttons are big enough to press. */
+@media (max-width: 767px) {
+	.h-dvh > header {
+		flex-wrap: wrap;
+		padding: 6px 8px;
+		row-gap: 6px;
+	}
+	.h-dvh > header > nav {
+		order: 99;
+		width: 100%;
+		margin-inline-start: 0 !important;
+		flex-wrap: nowrap !important;
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+	}
+	.h-dvh > header > nav > * {
+		flex-shrink: 0;
+		white-space: nowrap;
+	}
+	.h-dvh main {
+		padding: 8px;
+	}
+	.h-dvh main table:not(.grid-tbl) {
+		display: block;
+		max-width: 100%;
+		overflow-x: auto;
+		white-space: nowrap;
+		-webkit-overflow-scrolling: touch;
+	}
+	.h-dvh main button,
+	.h-dvh main select,
+	.h-dvh main input:not([type="checkbox"]):not([type="radio"]):not([type="color"]) {
+		min-height: 38px;
+	}
+	.h-dvh main table button {
+		min-height: 34px;
+		padding-inline: 6px;
+	}
+	.h-dvh main input[type="checkbox"],
+	.h-dvh main input[type="radio"] {
+		width: 20px;
+		height: 20px;
+	}
+}
