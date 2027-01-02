@@ -212,7 +212,7 @@
 					<div class="flex-1" />
 					<template v-if="otView === 'Decided'">
 						<input v-model="otMonth" type="month" class="field w-auto" />
-						<button v-if="isOwnerUser" class="rounded-lg border px-3 py-1" :disabled="busy" :title="__('Counts the month\'s overtime again from the punches; approved ones whose minutes are wrong go back to waiting.')" @click="recountOt">🔄 {{ __("Count the month again") }}</button>
+						<button v-if="isOwnerUser" class="rounded-lg border px-3 py-1" :disabled="busy" :title="__('Counts the month\'s overtime again from the punches: the time stayed beyond the shift\'s hours (coming late takes from it). Changed ones wait for approval again.')" @click="recountOt">🔄 {{ __("Count the month again") }}</button>
 					</template>
 				</div>
 				<div v-if="otView === 'Decided'" class="space-y-2">
@@ -613,7 +613,7 @@ async function recountOt() {
 	await run(async () => {
 		const r = await call<{ changed: Row[] }>("xpos.api.staff_attendance.recount_overtime", { month: otMonth.value });
 		const n = r?.changed?.length || 0;
-		showSuccess(n ? __("{0} decided overtime had wrong minutes: sent back to waiting.", [n]) : __("Counted again: nothing decided was wrong."));
+		showSuccess(n ? __("{0} overtime changed: they wait for approval.", [n]) : __("Counted again: nothing changed."));
 		await load();
 	});
 	busy.value = false;

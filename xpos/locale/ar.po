@@ -16024,3 +16024,12 @@ msgstr "{0} أوفرتايم متقرر كانت دقايقه غلط: رجع م�
 
 msgid "Counted again: nothing decided was wrong."
 msgstr "اتحسب من جديد: مفيش حاجة متقررة كانت غلط."
+
+msgid "Counts the month's overtime again from the punches: the time stayed beyond the shift's hours (coming late takes from it). Changed ones wait for approval again."
+msgstr "بيحسب أوفرتايم الشهر من البصمات: الوقت اللي قعده زيادة عن ساعات الشيفت (التأخير بيتخصم منه). اللي اتغير بيرجع مستني الموافقة."
+
+msgid "{0} overtime changed: they wait for approval."
+msgstr "{0} أوفرتايم اتغير: مستنيين الموافقة."
+
+msgid "Counted again: nothing changed."
+msgstr "اتحسب من جديد: مفيش حاجة اتغيرت."
