@@ -1,5 +1,5 @@
 <template>
-	<div class="flex h-dvh flex-col overflow-hidden bg-muted/40 text-foreground">
+	<div class="staff-screen flex h-dvh flex-col overflow-hidden bg-muted/40 text-foreground">
 		<header class="flex flex-none flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2">
 			<router-link v-if="!isEmbedded()" :to="backTo" class="flex items-center gap-2 rounded-lg px-2 py-1 text-sm text-muted-foreground no-underline hover:bg-muted">
 				<ArrowLeft class="h-4 w-4 rtl:rotate-180" /> {{ backTo === "/admin" ? __("Control panel") : __("POS") }}
@@ -10,8 +10,8 @@
 				<option v-for="b in branchList" :key="b" :value="b">{{ b }}</option>
 			</select>
 			<div class="flex-1" />
-			<nav class="flex gap-1 rounded-xl bg-muted p-1 text-sm">
-				<button v-for="t in shownTabs" :key="t.id" class="rounded-lg px-3 py-1.5 font-semibold" :class="tab === t.id ? 'bg-card shadow text-primary' : 'text-muted-foreground'" @click="tab = t.id; load()">
+			<nav class="order-last flex w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1 text-sm lg:order-none lg:w-auto">
+				<button v-for="t in shownTabs" :key="t.id" class="shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 font-semibold" :class="tab === t.id ? 'bg-card shadow text-primary' : 'text-muted-foreground'" @click="tab = t.id; load()">
 					{{ __(t.label) }}<span v-if="t.id === 'overtime' && pendingCount" class="ms-1 rounded-full bg-destructive px-1.5 text-[11px] text-white">{{ pendingCount }}</span><span v-if="t.id === 'requests' && reqPending" class="ms-1 rounded-full bg-destructive px-1.5 text-[11px] text-white">{{ reqPending }}</span>
 				</button>
 			</nav>
@@ -20,7 +20,7 @@
 			</button>
 		</header>
 
-		<main ref="mainEl" class="flex-1 overflow-y-auto p-4">
+		<main ref="mainEl" class="flex-1 overflow-auto p-2 sm:p-4">
 			<p v-if="error" class="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
 
 			<!-- Employees -->
@@ -867,4 +867,29 @@ onMounted(async () => {
 .col { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .tbl { width: 100%; border-collapse: collapse; background: hsl(var(--card)); border-radius: 12px; overflow: hidden; font-size: 14px; }
 button:disabled { opacity: .5; }
+</style>
+
+<style>
+/* Phones: wide tables scroll sideways inside their box, and small buttons are easy to press. */
+@media (max-width: 767px) {
+	.staff-screen table:not(.grid-tbl) {
+		display: block;
+		max-width: 100%;
+		overflow-x: auto;
+		white-space: nowrap;
+		-webkit-overflow-scrolling: touch;
+	}
+	.staff-screen main button,
+	.staff-screen main select,
+	.staff-screen main input:not([type="checkbox"]):not([type="radio"]) {
+		min-height: 38px;
+	}
+	.staff-screen main table button {
+		min-height: 34px;
+		padding-inline: 6px;
+	}
+	.staff-screen header {
+		padding: 6px 8px;
+	}
+}
 </style>
