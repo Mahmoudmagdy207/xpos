@@ -391,9 +391,9 @@ def missing_recent(branch: str | None = None, days: int = 3) -> list[dict]:
 
 @frappe.whitelist(methods=["POST"])
 def recount_overtime(month: str) -> dict:
-	"""Count a month's overtime again (after the way punches make up a shift changed). Waiting
-	overtime is counted afresh; an approved / rejected one whose minutes are no longer right goes
-	back to waiting with the right minutes (or away when there is no extra time now). Months whose
+	"""Check a month's overtime again (after the way punches make up a shift changed): one whose
+	minutes its day's shift can't hold any more (the shift was put together wrong) goes back to
+	waiting with the right minutes, or away when there is no extra time now. Months whose
 	salaries are approved stay as they are."""
 	from xpos.xpos_restaurant.owner import is_owner
 
@@ -406,33 +406,41 @@ def recount_overtime(month: str) -> dict:
 		if _locked(e, month):
 			continue
 		rows = [r for r in R.sessions(e, start, end, live=True) if r["status"] == "Complete" and r.get("in")]
-		extra = {(str(r["day"]), r["shift"]): int(r["extra"]) for r in rows}
 		by_day: dict = {}
-		for (d, sh), m in extra.items():
-			by_day.setdefault(d, []).append((sh, m))
+		for r in rows:
+			by_day.setdefault(str(r["day"]), []).append(r)
 		for o in frappe.get_all(
 			"Staff Overtime",
-			filters={"employee": e, "attendance_date": ["between", [start, end]], "status": ["in", ["Approved", "Rejected"]]},
+			filters={"employee": e, "attendance_date": ["between", [start, end]], "status": ["in", ["Approved", "Rejected", "Pending"]]},
 			fields=["name", "employee_name", "attendance_date", "shift_type", "status", "minutes"],
 		):
 			d = str(o.attendance_date)
-			now = extra.get((d, o.shift_type))
-			if now is None:
-				# Same day and the same minutes under the other shift's name: only the name was wrong.
-				same = [sh for sh, m in by_day.get(d, []) if m == cint(o.minutes)]
-				if same:
-					frappe.db.set_value("Staff Overtime", o.name, "shift_type", same[0], update_modified=False)
-					continue
-				now = 0
-			if now == cint(o.minutes):
+			# It stays when the day's shift can still hold those minutes, counted any way
+			# (beyond the hours, after the shift's end, or early + after); only a shift that was
+			# put together wrong (a stray punch as its end) goes back to waiting.
+			fits = [r for r in by_day.get(d, []) if cint(o.minutes) <= _most_extra(r) + 30]
+			if fits:
+				if fits[0]["shift"] and fits[0]["shift"] != o.shift_type and not any(r["shift"] == o.shift_type for r in fits):
+					frappe.db.set_value("Staff Overtime", o.name, "shift_type", fits[0]["shift"], update_modified=False)
 				continue
+			now = max([int(r["extra"]) for r in by_day.get(d, [])] or [0])
 			changed.append({"employee": o.employee_name, "day": d, "was": cint(o.minutes), "now": now, "status": o.status})
 			if now >= s.min_ot:
 				frappe.db.set_value("Staff Overtime", o.name, {"status": "Pending", "minutes": now, "approved_minutes": now, "approved_by": None})
 			else:
 				frappe.delete_doc("Staff Overtime", o.name, ignore_permissions=True, force=True)
-		frappe.db.delete("Staff Overtime", {"employee": e, "attendance_date": ["between", [start, end]], "status": "Pending"})
-		# Waiting ones counted afresh (the ones just sent back are re-made with the same minutes).
-		for r in rows:
-			R.overtime_for(e, r["punches"])
 	return {"changed": changed}
+
+
+def _most_extra(r: dict) -> int:
+	"""The most extra minutes a shift can be counted with (beyond its hours, after its end, early + after)."""
+	after = early = 0
+	if r.get("shift_start") and r.get("out") and r.get("shift"):
+		st = frappe.db.get_value("Shift Type", r["shift"], ["start_time", "end_time"], as_dict=True)
+		if st:
+			from xpos.xpos_restaurant.staff import _shift_bounds
+
+			s_start, s_end = _shift_bounds(st, getdate(r["shift_start"]))
+			after = max(int((get_datetime(r["out"]) - s_end).total_seconds() // 60), 0)
+			early = max(int((s_start - get_datetime(r["in"])).total_seconds() // 60), 0) if r.get("in") else 0
+	return max(int(r.get("extra") or 0), after, early + after, int(r.get("early") or 0) + after)

@@ -356,7 +356,7 @@ GAP_AFTER_OUT_HOURS = 4  # a punch this long after a clock-out starts the next s
 
 
 ANCHOR_HOURS = 4  # a first punch this close to a shift start is that shift's start
-AFTER_END_HOURS = 3  # a punch this long after the shift's end starts another shift
+AFTER_END_HOURS = 5  # a punch this long after the shift's end starts another shift
 EXIT_BEFORE_HOURS = 2  # a punch from this long before a shift's end ...
 EXIT_AFTER_HOURS = 3  # ... to this long after it, far from any start, is that shift's leaving
 STRAY_HOURS = 8  # a lone punch this soon after the last shift ended is a stray one
@@ -415,8 +415,11 @@ def _first_last_splits(session: list, ts, branch: str | None, prev_end=None) -> 
 			ends = exit_shift(ts, branch)
 			if not (ends and abs((first_t - ends[1]).total_seconds()) <= ANCHOR_HOURS * 3600):
 				return True
-		# A stray punch soon after a shift ended, then a punch at a shift's start: two things.
 		near = shift_started(ts, branch, hours=2)
+		# A lone punch at no shift's start (01:17 after a long day), then one at a shift's start.
+		if near and not anchor and not exit_shift(first_t, branch) and ts - first_t >= timedelta(hours=6):
+			return True
+		# A stray punch soon after a shift ended, then a punch at a shift's start: two things.
 		if near and prev_end and first_t - get_datetime(prev_end) <= timedelta(hours=STRAY_HOURS) and (not anchor or anchor[1] != near[1]):
 			return True
 	return False
