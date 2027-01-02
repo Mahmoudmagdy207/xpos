@@ -412,6 +412,8 @@ def get_branch_printers(branch: str | None = None) -> dict:
 				"screen_station": d.get("xpos_screen_station") or "",
 				"screen_ip": (d.get("xpos_screen_ip") or "").strip(),
 				"screen_port": cint(d.get("xpos_screen_port")) or 9310,
+				# Where the screen said it is on the shop network (it finds itself; nobody types it).
+				"screen_found": found_addresses(d.name) if d.get("xpos_screen_kind") else [],
 			}
 		)
 	sections = (
@@ -560,10 +562,9 @@ def _screens(branch: str) -> dict:
 	if meta.has_field("xpos_archived"):
 		filters["xpos_archived"] = 0
 	for d in frappe.get_all("POS Device", filters=filters, fields=["name", "xpos_screen_kind", "xpos_screen_station", "xpos_screen_ip", "xpos_screen_port"]):
+		# No typed address: the cashier finds the screen on the shop network by itself.
 		ip = (d.xpos_screen_ip or "").strip()
-		if not ip:
-			continue
-		target = {"ip": ip, "port": cint(d.xpos_screen_port) or SCREEN_PORT, "device": d.name}
+		target = {"ip": ip, "port": cint(d.xpos_screen_port) or SCREEN_PORT, "device": d.name, "found": found_addresses(d.name)}
 		if d.xpos_screen_kind == "Packing":
 			out["packing"].append(target)
 		elif d.xpos_screen_station:
@@ -614,11 +615,40 @@ def lan_screens(pos_profile: str) -> dict:
 		frappe.throw(_("You are not allowed to use this POS Profile"), frappe.PermissionError)
 	branch = frappe.db.get_value("POS Profile", pos_profile, "xpos_branch")
 	if not branch:
-		return {"key": "", "sections": {}, "packing": []}
+		return {"key": "", "branch": "", "sections": {}, "packing": []}
 	screens = _screens(branch)
 	if not screens["sections"] and not screens["packing"]:
-		return {"key": "", **screens}
-	return {"key": branch_key(branch), **screens}
+		return {"key": "", "branch": branch, **screens}
+	return {"key": branch_key(branch), "branch": branch, **screens}
+
+
+FOUND_KEY = "xpos_screen_found:"
+
+
+def found_addresses(device: str) -> list:
+	"""The shop-network addresses a screen last reported (kept a week)."""
+	return (frappe.cache().get_value(FOUND_KEY + device) or {}).get("ips") or []
+
+
+@frappe.whitelist(methods=["POST"])
+def screen_here(addresses=None) -> dict:
+	"""A kitchen / packing screen tells where it is on the shop network (every few minutes), so the
+	cashiers can reach it without anybody typing its address."""
+	import ipaddress
+
+	d = _this_device()
+	if not d or d.status != "Approved" or not d.get("xpos_screen_kind"):
+		return {"ok": False}
+	ips = []
+	for a in frappe.parse_json(addresses) if isinstance(addresses, str) else (addresses or []):
+		try:
+			ip = ipaddress.ip_address(str(a).strip())
+		except ValueError:
+			continue
+		if ip.version == 4 and ip.is_private and not ip.is_loopback and not ip.is_link_local:
+			ips.append(str(ip))
+	frappe.cache().set_value(FOUND_KEY + d.name, {"ips": ips[:4], "at": frappe.utils.now()}, expires_in_sec=7 * 24 * 3600)
+	return {"ok": True}
 
 
 @frappe.whitelist(methods=["POST"])

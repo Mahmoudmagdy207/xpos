@@ -16123,3 +16123,12 @@ msgstr "أوفرتايم"
 
 msgid "Back to the list"
 msgstr "رجوع للقايمة"
+
+msgid "IP (optional: found by itself)"
+msgstr "IP (اختياري: بيتلقي لوحده)"
+
+msgid "On the shop network at"
+msgstr "متلقية على شبكة المحل على"
+
+msgid "Not heard from yet: open the program on that computer."
+msgstr "لسه مبعتتش مكانها: افتح البرنامج على الجهاز ده."

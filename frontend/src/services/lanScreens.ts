@@ -1,10 +1,12 @@
 /**
  * Kitchen and packing screens on the shop network (desktop program only).
  *
- * The owner makes a computer a kitchen screen (of one section) or the packing screen, with a fixed
- * IP, in Other settings > Printers. The branch's cashiers then send every ticket straight to it,
- * like to a network printer, so the screens keep working without internet. The screen keeps the
- * times of Start / Ready / Handed over and uploads them to the server when it can.
+ * The owner makes a computer a kitchen screen (of one section) or the packing screen in Other
+ * settings > Printers. The branch's cashiers then send every ticket straight to it, like to a
+ * network printer, so the screens keep working without internet. Its address needn't be typed:
+ * the cashier finds it on the shop network (electron/screens/discovery.ts), and a typed address
+ * stays first. The screen keeps the times of Start / Ready / Handed over and uploads them to the
+ * server when it can.
  */
 import { call } from "@/services/api";
 import { isElectron } from "@/services/electronBridge";
@@ -13,6 +15,8 @@ import type { KitchenTicket } from "@/services/kitchen";
 export interface Target {
 	ip: string;
 	port: number;
+	device?: string;
+	found?: string[];
 }
 
 export interface DeviceRole {
@@ -28,6 +32,7 @@ export interface DeviceRole {
 
 interface LanMap {
 	key: string;
+	branch?: string;
 	sections: Record<string, Target[]>;
 	packing: Target[];
 }
@@ -36,6 +41,7 @@ interface QueueItem {
 	target: Target;
 	tickets: Record<string, unknown>[];
 	key: string;
+	branch?: string;
 	at: number;
 	tries: number;
 }
@@ -102,11 +108,29 @@ export async function uploadScreenEvents(): Promise<void> {
 	}
 }
 
+/** The screen tells the server its addresses on the shop network (a help for the cashiers). */
+let lastHere = 0;
+async function tellWhereIAm(): Promise<void> {
+	const screen = api();
+	if (!screen?.myAddresses || !isScreenDevice() || Date.now() - lastHere < 5 * 60_000) return;
+	try {
+		const addresses = await screen.myAddresses();
+		await call("xpos.api.kitchen_setup.screen_here", { addresses: JSON.stringify(addresses) });
+		lastHere = Date.now();
+	} catch {
+		/* offline: next time */
+	}
+}
+
 let uploadTimer: ReturnType<typeof setInterval> | null = null;
 export function startScreenUploads(): void {
 	if (uploadTimer || !isScreenDevice()) return;
-	uploadTimer = setInterval(() => void uploadScreenEvents(), 20_000);
+	uploadTimer = setInterval(() => {
+		void uploadScreenEvents();
+		void tellWhereIAm();
+	}, 20_000);
 	void uploadScreenEvents();
+	void tellWhereIAm();
 }
 
 // ---------------------------------------------------------------- the cashier sending to screens
@@ -153,7 +177,7 @@ export function pushToScreens(tickets: KitchenTicket[]): void {
 	if (!api() || !lan?.key || !tickets.length) return;
 	const byTarget = new Map<string, { target: Target; tickets: Record<string, unknown>[] }>();
 	const add = (target: Target, t: KitchenTicket) => {
-		const k = `${target.ip}:${target.port}`;
+		const k = target.device || `${target.ip}:${target.port}`;
 		const entry = byTarget.get(k) || { target, tickets: [] };
 		entry.tickets.push(forScreen(t));
 		byTarget.set(k, entry);
@@ -164,7 +188,7 @@ export function pushToScreens(tickets: KitchenTicket[]): void {
 	}
 	if (!byTarget.size) return;
 	const queue = read<QueueItem[]>(QUEUE_KEY, []);
-	for (const { target, tickets: list } of byTarget.values()) queue.push({ target, tickets: list, key: lan.key, at: Date.now(), tries: 0 });
+	for (const { target, tickets: list } of byTarget.values()) queue.push({ target, tickets: list, key: lan.key, branch: lan.branch, at: Date.now(), tries: 0 });
 	write(QUEUE_KEY, queue);
 	void flushScreenQueue();
 }
@@ -180,14 +204,17 @@ export async function flushScreenQueue(): Promise<void> {
 		if (!queue.length) return;
 		const left: QueueItem[] = [];
 		const down = new Set<string>();
+		const lanBranch = read<LanMap | null>(LAN_KEY, null)?.branch;
 		for (const item of queue) {
-			const k = `${item.target.ip}:${item.target.port}`;
+			const k = item.target.device || `${item.target.ip}:${item.target.port}`;
 			if (Date.now() - item.at > DROP_AFTER_MS) continue;
 			if (down.has(k)) {
 				left.push(item);
 				continue;
 			}
-			const ok = await screen.send(item.target, item.tickets, item.key).catch(() => false);
+			// Fresh addresses from the latest map (the screen may have been found elsewhere).
+			const fresh = findTarget(item.target);
+			const ok = await screen.send(fresh, item.tickets, item.key, item.branch || lanBranch).catch(() => false);
 			if (!ok) {
 				down.add(k);
 				left.push({ ...item, tries: item.tries + 1 });
@@ -199,6 +226,14 @@ export async function flushScreenQueue(): Promise<void> {
 	} finally {
 		flushing = false;
 	}
+}
+
+/** The same screen in the latest map (its typed / reported addresses may have changed). */
+function findTarget(t: Target): Target {
+	if (!t.device) return t;
+	const lan = read<LanMap | null>(LAN_KEY, null);
+	const all = [...Object.values(lan?.sections || {}).flat(), ...(lan?.packing || [])];
+	return all.find((x) => x.device === t.device) || t;
 }
 
 let queueTimer: ReturnType<typeof setInterval> | null = null;

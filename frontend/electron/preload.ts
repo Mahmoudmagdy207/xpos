@@ -545,8 +545,17 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			ipcRenderer.invoke("screen:set-status", ids, status),
 		events: (): Promise<Record<string, unknown>[]> => ipcRenderer.invoke("screen:events"),
 		eventsDone: (eids: string[]): Promise<void> => ipcRenderer.invoke("screen:events-done", eids),
-		send: (target: { ip: string; port: number }, tickets: unknown[], key: string): Promise<boolean> =>
-			ipcRenderer.invoke("screen:send", target, tickets, key),
+		send: (
+			target: { ip: string; port: number; device?: string; found?: string[] },
+			tickets: unknown[],
+			key: string,
+			branch?: string,
+		): Promise<boolean> => ipcRenderer.invoke("screen:send", target, tickets, key, branch),
+		found: (): Promise<{ device: string; ip: string; port: number; kind: string; station: string; at: number }[]> =>
+			ipcRenderer.invoke("screen:found"),
+		myAddresses: (): Promise<string[]> => ipcRenderer.invoke("screen:my-addresses"),
+		find: (branch: string, key: string): Promise<{ device: string; ip: string; port: number; kind: string; station: string; at: number }[]> =>
+			ipcRenderer.invoke("screen:find", branch, key),
 		onChanged: (callback: () => void) => {
 			const handler = () => callback();
 			ipcRenderer.on("screen:changed", handler);

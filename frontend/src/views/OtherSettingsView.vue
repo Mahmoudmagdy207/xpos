@@ -363,8 +363,10 @@
 							<option value="">{{ __("Choose the section") }}</option>
 							<option v-for="sec in printers.sections" :key="sec.name" :value="sec.name">🍳 {{ sec.label }}</option>
 						</select>
-						<input v-if="d.screen_kind" v-model.trim="d.screen_ip" class="field w-40" dir="ltr" :placeholder="__('Screen IP, e.g. 192.168.1.80')" :disabled="!printers.can_edit" />
+						<input v-if="d.screen_kind" v-model.trim="d.screen_ip" class="field w-44" dir="ltr" :placeholder="__('IP (optional: found by itself)')" :disabled="!printers.can_edit" />
 						<button v-if="printers.can_edit" class="btn-ghost !py-1 text-xs" :disabled="busy" @click="saveScreen(d)">💾 {{ __("Save") }}</button>
+						<span v-if="d.screen_kind && (d.screen_found || []).length" class="text-xs text-emerald-700" dir="auto">📡 {{ __("On the shop network at") }} <span dir="ltr">{{ (d.screen_found || []).join(" / ") }}</span></span>
+						<span v-else-if="d.screen_kind" class="text-xs text-muted-foreground">{{ __("Not heard from yet: open the program on that computer.") }}</span>
 						<span v-if="d.kind !== 'desktop' && d.screen_kind" class="text-xs text-amber-700">{{ __("Screens work from the desktop program.") }}</span>
 					</div>
 					<div v-if="!d.screen_kind && printers.lan_tables && d.kind === 'desktop'" class="flex flex-wrap items-center gap-2">

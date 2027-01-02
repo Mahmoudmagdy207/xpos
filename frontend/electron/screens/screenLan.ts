@@ -15,16 +15,22 @@ import path from "path";
 import crypto from "crypto";
 import { app, BrowserWindow, ipcMain } from "electron";
 import { createLogger } from "../logger";
+import { addressesFor, beScreen, findScreens, foundScreens, myAddresses, rememberWorked, sameSig, sign } from "./discovery";
 
 const log = createLogger("Screens");
 
 export interface Target {
 	ip: string;
 	port: number;
+	/** The screen's device (so it can be found when its address changed). */
+	device?: string;
+	/** Addresses the screen last said it has (from the server). */
+	found?: string[];
 }
 
 export interface ScreenConfig {
 	kind: "" | "Kitchen" | "Packing";
+	device?: string;
 	station?: string;
 	label?: string;
 	branch?: string;
@@ -182,8 +188,16 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
 		res.writeHead(code, { "Content-Type": "application/json" });
 		res.end(JSON.stringify(body));
 	};
-	if (!sameKey(String(req.headers["x-xpos-key"] || ""), state.config.key)) return reply(403, { ok: false });
 	const url = (req.url || "/").split("?")[0];
+	// "Who are you?" without the key: the answer is signed, so a cashier can check this is the
+	// branch's screen before it sends the key.
+	if (req.method === "GET" && url === "/whoami") {
+		const nonce = new URL(req.url || "/", "http://x").searchParams.get("nonce") || "";
+		const c = state.config;
+		if (!nonce || nonce.length > 64 || !c.key || !c.device) return reply(404, { ok: false });
+		return reply(200, { device: c.device, sig: sign(c.key, "whoami", nonce, c.device) });
+	}
+	if (!sameKey(String(req.headers["x-xpos-key"] || ""), state.config.key)) return reply(403, { ok: false });
 	if (req.method === "GET" && url === "/ping") return reply(200, { ok: true, kind: state.config.kind, station: state.config.station });
 	if (req.method !== "POST") return reply(404, { ok: false });
 	let body: { tickets?: ScreenTicket[] } = {};
@@ -247,6 +261,55 @@ export function postTo(target: Target, route: string, body: unknown, key: string
 	});
 }
 
+/** Is the branch's screen `device` at this address? (asked without sending the key) */
+function isScreen(target: Target, device: string, key: string): Promise<boolean> {
+	return new Promise((resolve) => {
+		if (!device) return resolve(false);
+		const nonce = crypto.randomBytes(12).toString("hex");
+		const req = http.request({ host: target.ip, port: Number(target.port) || 9310, path: `/whoami?nonce=${nonce}`, method: "GET", timeout: 2500 }, (res) => {
+			let raw = "";
+			res.on("data", (c: Buffer) => {
+				raw += c.toString("utf8");
+				if (raw.length > 2000) req.destroy();
+			});
+			res.on("end", () => {
+				try {
+					const a = JSON.parse(raw);
+					resolve(a.device === device && sameSig(String(a.sig), sign(key, "whoami", nonce, device)));
+				} catch {
+					resolve(false);
+				}
+			});
+		});
+		req.on("timeout", () => req.destroy());
+		req.on("error", () => resolve(false));
+		req.end();
+	});
+}
+
+/** Send to a screen wherever it is: the address that worked last, the typed one, then the one it
+ *  was found at; when none answers, ask the network where it is now and try that. */
+export async function sendToScreen(target: Target, route: string, body: unknown, key: string, branch?: string): Promise<boolean> {
+	const tried = new Set<string>();
+	const attempt = async (): Promise<boolean> => {
+		for (const a of addressesFor(target)) {
+			const k = `${a.ip}:${a.port}`;
+			if (tried.has(k)) continue;
+			tried.add(k);
+			if (a.check && !(await isScreen(a, target.device || "", key))) continue;
+			if (await postTo(a, route, body, key, 3000)) {
+				rememberWorked(target.device, a.ip);
+				return true;
+			}
+		}
+		return false;
+	};
+	if (await attempt()) return true;
+	if (!target.device || !branch) return false;
+	await findScreens(branch, key);
+	return attempt();
+}
+
 /** Tell the other screens what changed here: a kitchen section → the packing screens; the packing
  *  screen (handed over) → the sections' screens. Best effort: they also catch up from the cashier. */
 function forward(tickets: ScreenTicket[]): void {
@@ -259,11 +322,12 @@ function forward(tickets: ScreenTicket[]): void {
 	}
 	const seen = new Set<string>();
 	for (const target of targets) {
-		const k = `${target.ip}:${target.port}`;
+		const id = (x: Target) => x.device || `${x.ip}:${x.port}`;
+		const k = id(target);
 		if (seen.has(k)) continue;
 		seen.add(k);
-		const list = c.kind === "Packing" ? tickets.filter((t) => ((c.sections || {})[t.kitchen_station] || []).some((x) => `${x.ip}:${x.port}` === k)) : tickets;
-		void postTo(target, "/tickets", { tickets: list }, c.key);
+		const list = c.kind === "Packing" ? tickets.filter((t) => ((c.sections || {})[t.kitchen_station] || []).some((x) => id(x) === k)) : tickets;
+		void sendToScreen(target, "/tickets", { tickets: list }, c.key, c.branch);
 	}
 }
 
@@ -303,6 +367,7 @@ function list(): ScreenTicket[] {
 function configure(config: ScreenConfig): void {
 	const before = state.config;
 	state.config = { ...config, kind: config.kind === "Kitchen" || config.kind === "Packing" ? config.kind : "" };
+	answerAsScreen();
 	if (!state.config.kind) {
 		stopServer();
 	} else {
@@ -315,9 +380,19 @@ function configure(config: ScreenConfig): void {
 	changed();
 }
 
+function answerAsScreen(): void {
+	const c = state.config;
+	beScreen(
+		c.kind && c.device && c.branch && c.key
+			? { device: c.device, branch: c.branch, kind: c.kind, station: c.station || "", port: Number(c.port) || 9310, key: c.key }
+			: null,
+	);
+}
+
 export function initScreens(): void {
 	load();
 	if (state.config.kind) startServer(Number(state.config.port) || 9310);
+	answerAsScreen();
 
 	ipcMain.handle("screen:get-config", () => state.config);
 	ipcMain.handle("screen:configure", (_e, config: ScreenConfig) => configure(config || { kind: "" }));
@@ -330,13 +405,18 @@ export function initScreens(): void {
 		save();
 	});
 	// A cashier (or screen) sending tickets to a device on the shop network.
-	ipcMain.handle("screen:send", (_e, target: Target, tickets: ScreenTicket[], key: string) =>
-		postTo(target, "/tickets", { tickets }, key),
+	ipcMain.handle("screen:send", (_e, target: Target, tickets: ScreenTicket[], key: string, branch?: string) =>
+		sendToScreen(target, "/tickets", { tickets }, key, branch),
 	);
+	// Where the screens were found, and this computer's own addresses (a screen tells the server).
+	ipcMain.handle("screen:found", () => foundScreens());
+	ipcMain.handle("screen:my-addresses", () => myAddresses().map((a) => a.ip));
+	ipcMain.handle("screen:find", (_e, branch: string, key: string) => findScreens(branch, key, true).then(() => foundScreens()));
 }
 
 export function stopScreens(): void {
 	stopServer();
+	beScreen(null);
 	if (saveTimer) {
 		clearTimeout(saveTimer);
 		saveTimer = null;

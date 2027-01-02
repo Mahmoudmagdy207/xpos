@@ -107,7 +107,11 @@ export interface ElectronAPI {
 		setStatus: (ids: string[], status: string) => Promise<Record<string, unknown>[]>;
 		events: () => Promise<Record<string, unknown>[]>;
 		eventsDone: (eids: string[]) => Promise<void>;
-		send: (target: { ip: string; port: number }, tickets: unknown[], key: string) => Promise<boolean>;
+		send: (target: { ip: string; port: number; device?: string; found?: string[] }, tickets: unknown[], key: string, branch?: string) => Promise<boolean>;
+		/** Older programs don't have these. */
+		found?: () => Promise<{ device: string; ip: string; port: number; kind: string; station: string; at: number }[]>;
+		myAddresses?: () => Promise<string[]>;
+		find?: (branch: string, key: string) => Promise<{ device: string; ip: string; port: number; kind: string; station: string; at: number }[]>;
 		onChanged: (callback: () => void) => () => void;
 	};
 }
