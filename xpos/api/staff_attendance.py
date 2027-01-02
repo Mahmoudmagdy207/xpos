@@ -444,3 +444,101 @@ def recount_overtime(month: str) -> dict:
 					R.overtime_for(e, r["punches"])
 					changed.append({"employee": frappe.db.get_value("Employee", e, "employee_name"), "day": str(r["day"]), "was": 0, "now": int(r["extra"]), "status": "New"})
 	return {"changed": changed}
+
+
+@frappe.whitelist()
+def month_sheet(month: str | None = None, branch: str | None = None) -> dict:
+	"""The month of every employee day by day (arrived / left / stayed / late / overtime / state),
+	one block per employee, like the fingerprint device's monthly report but from the counted
+	shifts (night shifts on the day they started, late minutes, overtime, days off, leave)."""
+	_view()
+	from xpos.api.staff import _scope
+
+	month = month or nowdate()[:7]
+	start, end = _month_bounds(month)
+	scope = _scope(branch)
+	filters = {"status": "Active", **({"branch": scope} if scope else {})}
+	fields = ["name", "employee_name", "branch", "attendance_device_id"]
+	days = []
+	d = getdate(start)
+	while d <= getdate(end):
+		days.append({"date": str(d), "weekday": R.WEEKDAYS[d.weekday()]})
+		d += timedelta(days=1)
+	today = getdate()
+	out = []
+	for emp in frappe.get_all("Employee", filters=filters, fields=fields, order_by="employee_name asc"):
+		rules = R.employee_rules(emp.name)
+		rows = R.sessions(emp.name, start, end, rules)
+		money = R.month_money(emp.name, start, end, rows, rules)
+		ot: dict = {}
+		for o in frappe.get_all(
+			"Staff Overtime",
+			filters={"employee": emp.name, "attendance_date": ["between", [start, end]], "status": ["!=", "Rejected"]},
+			fields=["attendance_date", "status", "minutes", "approved_minutes"],
+		):
+			k = str(o.attendance_date)
+			cur = ot.setdefault(k, {"minutes": 0, "pending": False})
+			cur["minutes"] += cint(o.approved_minutes if o.status == "Approved" else o.minutes)
+			cur["pending"] = cur["pending"] or o.status == "Pending"
+		leave = set(
+			str(x)
+			for x in frappe.get_all(
+				"Staff Request", filters={"employee": emp.name, "kind": "Paid leave", "status": "Approved", "date": ["between", [start, end]]}, pluck="date"
+			)
+		)
+		absent = set(money["absent_days"])
+		cells: dict = {}
+		for r in rows:
+			k = str(r["day"])
+			c = cells.setdefault(k, {"in": "", "out": "", "next": False, "stayed": 0, "late": 0, "state": "W", "shift": r["shift"] or "", "n": 0})
+			c["n"] += 1
+			if not c["in"] and r["in"]:
+				c["in"] = str(r["in"])[11:16]
+			if r["out"]:
+				c["out"] = str(r["out"])[11:16]
+				c["next"] = str(r["out"])[:10] > k
+			c["stayed"] += cint(r["stayed"])
+			c["late"] += cint(r["late"])
+			if r["status"] in ("Missing in", "Missing out"):
+				c["state"] = "M"
+		for dd in days:
+			k = dd["date"]
+			if k in cells:
+				c = cells[k]
+			elif k in leave:
+				c = cells[k] = {"state": "L"}
+			elif dd["weekday"] in rules.weekly_off:
+				c = cells[k] = {"state": "O"}
+			elif k in absent:
+				c = cells[k] = {"state": "A"}
+			else:
+				continue  # before joining, after leaving, today or later
+			if k in ot:
+				c["ot"] = ot[k]["minutes"]
+				c["ot_pending"] = ot[k]["pending"]
+		done = [r for r in rows if r["status"] == "Complete"]
+		out.append(
+			{
+				"employee": emp.name,
+				"employee_name": emp.employee_name,
+				"branch": emp.branch,
+				"code": emp.attendance_device_id or "",
+				"shift_hours": rules.shift_hours,
+				"cells": cells,
+				"summary": {
+					"days_worked": len({str(r["day"]) for r in rows}),
+					"stayed": sum(cint(r["stayed"]) for r in done),
+					"hours": sum(cint(r["minutes"]) for r in rows),
+					"late_times": len([r for r in rows if r["late"] > 0]),
+					"late_minutes": money["late_minutes"],
+					"absent": len(absent),
+					"allowed_absence": money["allowed_absence"],
+					"days_off": len([1 for c in cells.values() if c.get("state") == "O"]),
+					"leave": len(leave),
+					"missing": len([r for r in rows if r["status"] in ("Missing in", "Missing out")]),
+					"ot_approved": sum(v["minutes"] for v in ot.values() if not v["pending"]),
+					"ot_waiting": sum(v["minutes"] for v in ot.values() if v["pending"]),
+				},
+			}
+		)
+	return {"month": month, "days": days, "today": str(today), "employees": out}

@@ -29,10 +29,10 @@ function copyValues(from: HTMLElement, to: HTMLElement): void {
 }
 
 /** Where a page may end (px from the top of el): under table rows and blocks. */
-function breakPoints(el: HTMLElement): number[] {
+function breakPoints(el: HTMLElement, selector = "tr, li, p, h1, h2, h3, h4, section > div, .stat"): number[] {
 	const top = el.getBoundingClientRect().top;
 	const points = new Set<number>();
-	el.querySelectorAll("tr, li, p, h1, h2, h3, h4, section > div, .stat").forEach((n) => {
+	el.querySelectorAll(selector).forEach((n) => {
 		const r = (n as HTMLElement).getBoundingClientRect();
 		if (r.height > 0) points.add(Math.round(r.bottom - top));
 	});
@@ -66,14 +66,18 @@ export async function downloadPdf(source: HTMLElement, fileName: string): Promis
 		const pxPerMm = canvas.width / scale / pageW; // css px per mm
 		const pagePx = Math.floor(pageH * pxPerMm); // css px that fit on one page
 		const points = breakPoints(copy);
+		// Whole blocks first (one employee's month stays on one page when it fits).
+		const blocks = breakPoints(copy, "[data-pdf-block]");
 		const total = canvas.height / scale;
 		let y = 0;
 		let first = true;
 		while (y < total - 1) {
 			let end = Math.min(y + pagePx, total);
 			if (end < total) {
+				const whole = blocks.filter((p) => p > y + pagePx * 0.3 && p <= y + pagePx);
 				const fit = points.filter((p) => p > y + pagePx * 0.5 && p <= y + pagePx);
-				if (fit.length) end = fit[fit.length - 1];
+				if (whole.length) end = whole[whole.length - 1];
+				else if (fit.length) end = fit[fit.length - 1];
 			}
 			const slice = document.createElement("canvas");
 			slice.width = canvas.width;

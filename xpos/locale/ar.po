@@ -16033,3 +16033,87 @@ msgstr "{0} أوفرتايم اتغير: مستنيين الموافقة."
 
 msgid "Counted again: nothing changed."
 msgstr "اتحسب من جديد: مفيش حاجة اتغيرت."
+
+msgid "Monthly sheet"
+msgstr "كشف الشهر"
+
+msgid "Monthly attendance"
+msgstr "كشف الحضور الشهري"
+
+msgid "Search by name"
+msgstr "دوّر بالاسم"
+
+msgid "Hide who has no punches"
+msgstr "اخفي اللي ملهوش بصمات"
+
+msgid "Night shifts show on the day they started; (+1) = left the next day."
+msgstr "شيفت الليل بيظهر في اليوم اللي بدأ فيه؛ (+1) = مشي تاني يوم."
+
+msgid "Nobody to show."
+msgstr "مفيش حد يظهر."
+
+msgid "Shift hours"
+msgstr "ساعات الشيفت"
+
+msgid "Arrived"
+msgstr "جه"
+
+msgid "Sat"
+msgstr "سبت"
+
+msgid "Sun"
+msgstr "حد"
+
+msgid "Mon"
+msgstr "اتنين"
+
+msgid "Tue"
+msgstr "تلات"
+
+msgid "Wed"
+msgstr "أربع"
+
+msgid "Thu"
+msgstr "خميس"
+
+msgid "Fri"
+msgstr "جمعة"
+
+msgid "W"
+msgstr "ح"
+
+msgid "M"
+msgstr "ن"
+
+msgid "A"
+msgstr "غ"
+
+msgid "O"
+msgstr "ر"
+
+msgid "L"
+msgstr "أ"
+
+msgid "Hours stayed"
+msgstr "ساعات القعاد"
+
+msgid "Hours counted"
+msgstr "الساعات المحسوبة"
+
+msgid "Days off"
+msgstr "أيام الراحة"
+
+msgid "Leave"
+msgstr "أجازة"
+
+msgid "Missing punches"
+msgstr "بصمات ناقصة"
+
+msgid "Overtime approved"
+msgstr "أوفرتايم متوافق عليه"
+
+msgid "W = worked · M = a punch is missing · A = absent · O = day off · L = leave · overtime in amber = waiting for approval"
+msgstr "ح = حضر · ن = بصمة ناقصة · غ = غايب · ر = راحة · أ = أجازة · الأوفرتايم البرتقاني = مستني الموافقة"
+
+msgid "Left at"
+msgstr "مشي"

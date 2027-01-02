@@ -443,6 +443,10 @@
 			</section>
 
 			<!-- Month & payroll -->
+			<section v-if="tab === 'month_sheet'" class="mx-auto overflow-x-auto">
+				<MonthSheet :branch="branch" />
+			</section>
+
 			<section v-if="tab === 'employee_month'" class="mx-auto max-w-6xl">
 				<EmployeeMonth :branch="branch" />
 			</section>
@@ -498,6 +502,7 @@ import { usePosStore } from "@/stores/posStore";
 import { __ } from "@/lib/translate";
 import { canDo, loadJobAccess } from "@/composables/useJobAccess";
 import FingerprintPanel from "@/components/staff/FingerprintPanel.vue";
+import MonthSheet from "@/components/staff/MonthSheet.vue";
 import { downloadPdf } from "@/services/pdfExport";
 import EmployeeMonth from "@/components/staff/EmployeeMonth.vue";
 
@@ -512,10 +517,11 @@ const tabs = [
 	{ id: "people", label: "Employees" },
 	{ id: "reports", label: "Reports" },
 	{ id: "employee_month", label: "Employee month" },
+	{ id: "month_sheet", label: "Monthly sheet" },
 	{ id: "fingerprint", label: "Fingerprint" },
 ];
 // Tabs a job (made by the owner) doesn't include are hidden; the server checks again.
-const TAB_PART: Record<string, string | string[]> = { today: "attendance", punches: "attendance", overtime: "attendance", requests: ["requests", "requests_approve"], month: "payroll", people: "staff_info", reports: "staff_reports", fingerprint: "fingerprint", employee_month: "attendance" };
+const TAB_PART: Record<string, string | string[]> = { today: "attendance", punches: "attendance", overtime: "attendance", requests: ["requests", "requests_approve"], month: "payroll", people: "staff_info", reports: "staff_reports", fingerprint: "fingerprint", employee_month: "attendance", month_sheet: "attendance" };
 const shownTabs = computed(() => tabs.filter((t) => canDo(TAB_PART[t.id]) && (t.id !== "month" || canDo("salaries"))));
 // Salaries and hourly rates only for who may see them (Jobs: "See salaries").
 const canPay = computed(() => canDo("salaries"));
