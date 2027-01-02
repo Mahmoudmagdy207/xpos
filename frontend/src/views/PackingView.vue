@@ -305,7 +305,7 @@ async function deliver(o: Order, undo = false) {
 	busy.value = o.key;
 	try {
 		if (lan) {
-			await window.electronAPI!.screen!.setStatus(o.ids || [], undo ? "Ready" : "Served");
+			await window.electronAPI!.screen!.setStatus([...(o.ids || [])].map(String), undo ? "Ready" : "Served");
 			take(lanBoard(((await window.electronAPI!.screen!.list()) || []) as unknown as LanTicket[]));
 			return;
 		}
