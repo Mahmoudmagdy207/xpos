@@ -16117,3 +16117,6 @@ msgstr "ح = حضر · ن = بصمة ناقصة · غ = غايب · ر = راح�
 
 msgid "Left at"
 msgstr "مشي"
+
+msgid "OT"
+msgstr "أوفرتايم"

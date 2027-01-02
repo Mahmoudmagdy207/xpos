@@ -53,7 +53,7 @@
 							<td v-for="d in data.days" :key="d.date" :class="[cellClass(e, d.date), (e.cells[d.date]?.late || 0) > 0 ? 'late' : '']">{{ hm(e.cells[d.date]?.late) }}</td>
 						</tr>
 						<tr>
-							<th class="lbl">{{ __("Overtime") }}</th>
+							<th class="lbl">{{ __("OT") }}</th>
 							<td v-for="d in data.days" :key="d.date" :class="[cellClass(e, d.date), e.cells[d.date]?.ot ? (e.cells[d.date].ot_pending ? 'otw' : 'ot') : '']">{{ hm(e.cells[d.date]?.ot) }}</td>
 						</tr>
 						<tr>
@@ -170,7 +170,7 @@ onMounted(load);
 }
 .grid-tbl th,
 .grid-tbl td {
-	border: 1px solid var(--border, #e5e7eb);
+	border: 1px solid #d1d5db;
 	padding: 2px 1px;
 	text-align: center;
 	white-space: nowrap;
@@ -181,7 +181,7 @@ onMounted(load);
 	font-weight: 700;
 }
 .grid-tbl .lbl {
-	width: 58px;
+	width: 64px;
 	text-align: start;
 	padding-inline: 4px;
 	background: rgba(0, 0, 0, 0.04);
