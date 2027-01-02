@@ -536,6 +536,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		states: (): Promise<{ enabled: number; device: string; states: Record<string, unknown>[] }> =>
 			ipcRenderer.invoke("tables:states"),
 		refresh: (): Promise<boolean> => ipcRenderer.invoke("tables:refresh"),
+		returned: (r: { ids: string[]; label?: string }): Promise<boolean> => ipcRenderer.invoke("tables:returned", r),
+		returnedElsewhere: (ids: string[]): Promise<{ device: string; at: string; label: string } | null> =>
+			ipcRenderer.invoke("tables:returned-elsewhere", ids),
 	},
 	screen: {
 		getConfig: (): Promise<Record<string, unknown>> => ipcRenderer.invoke("screen:get-config"),

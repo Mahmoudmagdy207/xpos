@@ -340,7 +340,7 @@
 						<b>🔗 {{ __("Share tables between cashiers without internet") }}</b>
 					</label>
 					<p class="text-xs text-muted-foreground">
-						{{ __("Off by default. When on, each cashier computer tells the others (over the shop network) which tables it opened or closed while the internet is down. Put each cashier's address below.") }}
+						{{ __("Off by default. When on, each cashier computer tells the others (over the shop network) which tables it opened or closed while the internet is down. The cashiers find each other by themselves.") }}
 					</p>
 				</div>
 
@@ -370,7 +370,7 @@
 						<span v-if="d.kind !== 'desktop' && d.screen_kind" class="text-xs text-amber-700">{{ __("Screens work from the desktop program.") }}</span>
 					</div>
 					<div v-if="!d.screen_kind && printers.lan_tables && d.kind === 'desktop'" class="flex flex-wrap items-center gap-2">
-						<input v-model.trim="d.screen_ip" class="field w-40" dir="ltr" :placeholder="__('Cashier address on the shop network, e.g. 192.168.1.21')" :disabled="!printers.can_edit" />
+						<input v-model.trim="d.screen_ip" class="field w-44" dir="ltr" :placeholder="__('IP (optional: found by itself)')" :disabled="!printers.can_edit" />
 						<button v-if="printers.can_edit" class="btn-ghost !py-1 text-xs" :disabled="busy" @click="saveScreen(d)">💾 {{ __("Save") }}</button>
 					</div>
 					<div v-if="!d.screen_kind" class="flex flex-wrap items-center gap-2">

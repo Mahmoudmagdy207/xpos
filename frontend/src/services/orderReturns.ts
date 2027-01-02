@@ -10,6 +10,7 @@
  * paid back comes out of the drawer of the shift it was paid in, even for an order of an earlier
  * shift (shown apart, not taken off this shift's sales).
  */
+import { __ } from "@/lib/translate";
 import { call } from "@/services/api";
 import { isElectron } from "@/services/electronBridge";
 import { isNetworkError, isOnline } from "@/utils";
@@ -301,6 +302,13 @@ function lineAction(req: ReturnRequest, l: OrderLine): "restock" | "waste" {
 /** Make the return now, or keep it here until the server answers. */
 export async function submitReturn(req: ReturnRequest): Promise<{ queued: boolean; amount: number }> {
 	const pos = usePosStore();
+	// Another cashier returned it without internet (not on the server yet): not twice.
+	const { returnedElsewhere, announceReturn } = await import("@/services/lanTables");
+	const ids = [req.order.local_id, req.order.name];
+	const elsewhere = await returnedElsewhere(ids);
+	if (elsewhere) {
+		throw new Error(__("This order was already returned on {0} while the internet was off. Wait for the internet to come back.", [elsewhere.device || __("another cashier")]));
+	}
 	const key = (l: OrderLine) => l.row || l.uid;
 	const lines = req.order.items
 		.filter((l) => (req.qty[key(l)] || 0) > 0)
@@ -372,5 +380,7 @@ export async function submitReturn(req: ReturnRequest): Promise<{ queued: boolea
 		});
 	}
 	if (isElectron()) writeLedger([...readLedger(), { ...entry, sent: entry.sent && !queued }]);
+	// Made without internet: the other cashiers must know before the server does.
+	if (queued) announceReturn(ids, req.order.name);
 	return { queued, amount };
 }

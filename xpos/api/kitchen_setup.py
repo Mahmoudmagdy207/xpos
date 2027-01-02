@@ -467,11 +467,22 @@ def lan_tills(pos_profile: str) -> dict:
 	if not user_may_use_profile(pos_profile):
 		frappe.throw(_("You are not allowed to use this POS Profile"), frappe.PermissionError)
 	branch = frappe.db.get_value("POS Profile", pos_profile, "xpos_branch")
-	if not _lan_tables_on(branch):
+	if not branch:
 		return {"enabled": 0}
 	from xpos.xpos_restaurant.devices import device_code
 
 	me = _this_device() or {}
+	# The branch's cashiers always find each other (returns made without internet are told to
+	# the others); tables are shared only when the owner turned it on.
+	if not _lan_tables_on(branch):
+		return {
+			"enabled": 0,
+			"key": branch_key(branch),
+			"branch": branch,
+			"port": TABLES_PORT,
+			"device": device_code(me.get("name")) if me.get("name") else "",
+			"peers": [],
+		}
 	meta = frappe.get_meta("POS Device")
 	filters = {"xpos_branch": branch, "status": "Approved"}
 	if meta.has_field("xpos_archived"):
@@ -485,6 +496,7 @@ def lan_tills(pos_profile: str) -> dict:
 	return {
 		"enabled": 1,
 		"key": branch_key(branch),
+		"branch": branch,
 		"port": TABLES_PORT,
 		"device": device_code(me.get("name")) if me.get("name") else "",
 		"peers": peers,

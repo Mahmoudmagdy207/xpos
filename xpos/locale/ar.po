@@ -16132,3 +16132,12 @@ msgstr "متلقية على شبكة المحل على"
 
 msgid "Not heard from yet: open the program on that computer."
 msgstr "لسه مبعتتش مكانها: افتح البرنامج على الجهاز ده."
+
+msgid "This order was already returned on {0} while the internet was off. Wait for the internet to come back."
+msgstr "الأوردر ده اترجع خلاص على {0} والنت كان قاطع. استنى لما النت يرجع."
+
+msgid "another cashier"
+msgstr "كاشير تاني"
+
+msgid "Off by default. When on, each cashier computer tells the others (over the shop network) which tables it opened or closed while the internet is down. The cashiers find each other by themselves."
+msgstr "مقفول من الأول. لما تفعّله، كل كاشير يبلّغ الباقيين على شبكة المحل بالترابيزات اللي فتحها أو قفلها وقت ما النت مقطوع. الكاشيرات بتلاقي بعض لوحدها."

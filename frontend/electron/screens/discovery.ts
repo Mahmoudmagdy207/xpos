@@ -42,7 +42,9 @@ export interface Me {
 
 const found = new Map<string, Found>(); // device -> where it answered from
 const worked = new Map<string, string>(); // device -> the address that took tickets last
-let me: Me | null = null;
+let screenMe: Me | null = null;
+let cashierMe: Me | null = null;
+let me: Me | null = null; // who this computer answers as: a screen first, else a cashier
 let answerer: dgram.Socket | null = null;
 let lastAsk = 0;
 let asking: Promise<void> | null = null;
@@ -73,9 +75,21 @@ export function myAddresses(): { ip: string; broadcast: string }[] {
 
 // ---------------------------------------------------------------- a screen answers
 
-/** A screen answers the branch's questions; a normal till (kind "") stops answering. */
+/** A screen answers the branch's questions; a normal till (kind "") stops answering as a screen. */
 export function beScreen(next: Me | null): void {
-	me = next && next.kind && next.key && next.device ? next : null;
+	screenMe = next && next.kind && next.key && next.device ? next : null;
+	answer();
+}
+
+/** A cashier answers too (kind "Cashier"), so the branch's cashiers find each other: shared
+ *  tables, and returns made without internet. */
+export function beCashier(next: Me | null): void {
+	cashierMe = next && next.key && next.device ? { ...next, kind: "Cashier", station: "" } : null;
+	answer();
+}
+
+function answer(): void {
+	me = screenMe || cashierMe;
 	if (!me) {
 		if (answerer) {
 			try {
